@@ -9312,8 +9312,6 @@ function dk360DedupeAndRender(){
       fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: polys } });
     }
     try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
-    // [DEBUG TAM] ghi ket qua dedupe ra title de doc duoc khi khong co Console; xoa sau khi xong
-    try{ document.title = 'BEST2 total=' + feats.length + ' keptSegs=' + kept.length + ' lines=' + polys.length; }catch(_){}
   }catch(_){}
 }
 
