@@ -9300,6 +9300,8 @@ function dk360DedupeAndRender(){
       if (won >= DK360_MIN_WIN && won / Math.max(1, total) >= DK360_MIN_FRAC) out.push(pk.f);
     }
     try{ map.getSource(DK360_BEST_SRC).setData({ type: 'FeatureCollection', features: out }); }catch(_){}
+    // [DEBUG TAM] ghi ket qua dedupe ra title de doc duoc khi khong co Console; xoa sau khi xong
+    try{ document.title = 'BEST total=' + prepared.length + ' kept=' + out.length; }catch(_){}
   }catch(_){}
 }
 
@@ -9341,24 +9343,17 @@ function dk360HaversineM(aLng, aLat, bLng, bLat){
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-function dk360SearchImage(lng, lat, half){
-  var bbox = (lng - half) + ',' + (lat - half) + ',' + (lng + half) + ',' + (lat + half);
-  var url = DK360_GRAPH + '?bbox=' + encodeURIComponent(bbox) + '&fields=id,geometry,compass_angle,is_pano,captured_at&limit=20';
+// TIM ANH 360 DO 2026-11-29: dung Image Radius Search cua Mapillary (server tu chon anh "Best"),
+// khoi tu tim bang bbox roi tu chon nhu truoc. "Best" = gan nhat + moi nhat + uu tien anh 360 do.
+// radius toi da 50m (server gioi han), limit=1: tra ve dung 1 anh tot nhat trong vong 50m, hoac rong neu khong co.
+function dk360SearchImage(lng, lat){
+  var url = DK360_GRAPH + '?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng) + '&radius=50&limit=1&fields=id,geometry,compass_angle,is_pano,captured_at';
   var timeoutMs = (typeof dk360SearchTimeoutMs !== 'undefined' && dk360SearchTimeoutMs) ? dk360SearchTimeoutMs : 10000;
   var ctrl = null, timer = null;
   try{ if (typeof AbortController !== 'undefined'){ ctrl = new AbortController(); timer = setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, timeoutMs); } }catch(_){}
   return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(r){ if (timer) clearTimeout(timer); if (!r.ok) throw new Error('graph ' + r.status); return r.json(); }).then(function(j){
     var arr = (j && j.data) || [];
-    var best = null, bestD = Infinity, bestPano = null, bestPanoD = Infinity;
-    for (var i = 0; i < arr.length; i++){
-      var g = arr[i] && arr[i].geometry;
-      var c = g && g.coordinates;
-      if (!c || c.length < 2) continue;
-      var d = dk360HaversineM(lng, lat, c[0], c[1]);
-      if (d < bestD){ bestD = d; best = arr[i]; }
-      if (arr[i].is_pano && d < bestPanoD){ bestPanoD = d; bestPano = arr[i]; }
-    }
-    return bestPano || best;
+    return arr.length ? arr[0] : null;
   }).catch(function(e){ if (timer) clearTimeout(timer); throw e; });
 }
 
@@ -9366,34 +9361,23 @@ function dk360JumpTo(lng, lat){
   var req = ++dk360LastReq;
   if (dk360Prefetched && dk360Prefetched.ok) {
     var _pd = dk360HaversineM(lng, lat, dk360Prefetched.lng, dk360Prefetched.lat);
-    if (_pd <= 220) {
+    if (_pd <= 50) {
       if (dk360Prefetched.img) { dk360OpenViewer(dk360Prefetched.img); } else { dk360Toast('Chưa có ảnh 360° gần điểm này'); }
       return;
     }
   }
-  var sizes = [0.0005, 0.001, 0.002];
-  var i = 0, shrunk = false;
-  var step = function(){
+  dk360SearchImage(lng, lat).then(function(img){
     if (req !== dk360LastReq) return;
-    if (i >= sizes.length){ dk360Toast('Chưa có ảnh 360° gần điểm này'); return; }
-    var half = sizes[i++];
-    dk360SearchImage(lng, lat, half).then(function(img){
-      if (req !== dk360LastReq) return;
-      if (img){ dk360OpenViewer(img); return; }
-      step();
-    }).catch(function(){
-      if (req !== dk360LastReq) return;
-      if (!shrunk && half <= 0.0005){ shrunk = true; sizes.splice(i, 0, half / 2); }
-      if (i < sizes.length){ step(); return; }
-      dk360Toast('Không tải được ảnh 360°, kiểm tra mạng rồi thử lại');
-    });
-  };
-  step();
+    if (img){ dk360OpenViewer(img); return; }
+    dk360Toast('Chưa có ảnh 360° gần điểm này');
+  }).catch(function(){
+    if (req !== dk360LastReq) return;
+    dk360Toast('Không tải được ảnh 360°, kiểm tra mạng rồi thử lại');
+  });
 }
 
 function dk360Prefetch360(lng, lat){
-  var sizes = [0.0005, 0.001, 0.002];
-  var i = 0, shrunk = false, done = false;
+  var done = false;
   var finish = function(img, ok){
     if (done) return; done = true;
     dk360Prefetched = { lng: lng, lat: lat, img: img || null, ok: !!ok };
@@ -9401,18 +9385,11 @@ function dk360Prefetch360(lng, lat){
     try{ updateLoadingProgress(90, 'Đã tìm sẵn ảnh 360°...'); }catch(_){}
     try{ checkLoadingComplete(); }catch(_){}
   };
-  var step = function(){
-    if (i >= sizes.length){ finish(null, true); return; }
-    var half = sizes[i++];
-    dk360SearchImage(lng, lat, half).then(function(img){
-      if (img) finish(img, true); else step();
-    }).catch(function(){
-      if (!shrunk && half <= 0.0005){ shrunk = true; sizes.splice(i, 0, half / 2); }
-      if (i < sizes.length){ step(); return; }
-      finish(null, false);
-    });
-  };
-  step();
+  dk360SearchImage(lng, lat).then(function(img){
+    finish(img, true);
+  }).catch(function(){
+    finish(null, false);
+  });
 }
 
 function dk360LoadLib(){
