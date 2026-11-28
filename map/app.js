@@ -9153,9 +9153,12 @@ function dk360SetMode(on){
       try{ if (typeof map !== 'undefined' && map && typeof map.jumpTo === 'function') map.jumpTo({ bearing: 0, pitch: 0 }); }catch(_){}
       // FIX 2026-11-28: truoc day dk360AddCoverage() khong co ai goi nen duong xanh khong bao gio hien; goi o day khi bat 360 do
       try{ dk360AddCoverage(); }catch(_){}
+      // 2026-11-29: duong xanh chi hien khi dang o che do 360 do
+      try{ dk360SetCoverageVisible(true); }catch(_){}
     } else {
       dk360CloseViewer();
-      // Coverage luon bat nen khong go layer khi tat 360 do (duong xanh van hien o ban do thuong)
+      // 2026-11-29: tat 360 do thi an duong xanh (chi hien khi an vao 360 do)
+      try{ dk360SetCoverageVisible(false); }catch(_){}
     }
   }catch(_){}
 }
@@ -9204,7 +9207,8 @@ function dk360AddCoverage(){
         source: DK360_BEST_SRC,
         minzoom: 6,
         maxzoom: 22,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        // 2026-11-29: duong xanh chi hien khi dang o che do 360 do — mac dinh an
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
         paint: { 'line-color': '#05CB63', 'line-width': 2, 'line-opacity': 0.85 }
       });
     }
@@ -9215,9 +9219,23 @@ function dk360AddCoverage(){
       try{ map.on('moveend', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
     }
     dk360ScheduleDedupe();
+    // Dam bao trang thai an/hien dung voi che do 360 do hien tai (vd sau khi doi style)
+    try{ dk360SetCoverageVisible(typeof dk360Mode !== 'undefined' && !!dk360Mode); }catch(_){}
   }catch(err){
     try{ console.error('[dk360] addCoverage failed', err); }catch(_){}
   }
+}
+
+// 2026-11-29: duong xanh chi hien khi dang o che do 360 do (an vao 360 do moi hien, tat 360 do thi an).
+// Chi an/hien layer GeoJSON dk360-best-lines; KHONG an layer vector (no chi de nap tile, opacity 0) vi
+// MapLibre chi nap tile khi co layer hien thi dung source do.
+function dk360SetCoverageVisible(visible){
+  try{
+    if (typeof map === 'undefined' || !map) return;
+    if (typeof map.getLayer === 'function' && map.getLayer(DK360_BEST_LAYER)){
+      map.setLayoutProperty(DK360_BEST_LAYER, 'visibility', visible ? 'visible' : 'none');
+    }
+  }catch(_){}
 }
 
 // BEST DEDUPE v2 2026-11-29: chi ve 1 duong/pho — cat moi sequence thanh doan ngan, chi giu doan nao thang o cua no.
