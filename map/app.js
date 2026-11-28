@@ -2270,15 +2270,6 @@ function initMap() {
     renderAvoidZonesOnMap();
     initMapillarySignsLayer();
     if (typeof dk360AddCoverage === 'function') dk360AddCoverage();
-    // [DEBUG TAM 2026-11-28] bao cao trang thai layer duong xanh ra title + toast de doc duoc khi khong co Console; xoa sau khi xong
-    setTimeout(function(){
-      try{
-        var d = window.__dk360 || {};
-        var st = 'DK360 calls=' + (d.calls || 0) + ' added=' + (d.added ? 1 : 0) + ' layer=' + (map.getLayer('dk360-coverage-lines') ? 1 : 0) + ' rendered=' + (function(){ try{ return map.queryRenderedFeatures({layers:['dk360-coverage-lines']}).length; }catch(e){ return 'err'; } })() + ' err=' + ((d.errors && d.errors[0]) || 'none');
-        document.title = st;
-        if (typeof showCustomToast === 'function') showCustomToast(st, 'info');
-      }catch(_){}
-    }, 20000);
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     setTimeout(loadStaticWarnings, 1000);
   });
@@ -9171,19 +9162,12 @@ function dk360SetMode(on){
 
 function dk360AddCoverage(){
   try{
-    window.__dk360 = window.__dk360 || { calls: 0, errors: [], added: false };
-    window.__dk360.calls++;
     if (typeof map === 'undefined' || !map) return;
     if (!dk360StyleHooked){
       dk360StyleHooked = true;
       try{ map.on('style.load', function(){ try{ dk360AddCoverage(); }catch(_){} }); }catch(_){}
     }
-    var ready = true;
-    try{ ready = (typeof map.loaded === 'function') ? map.loaded() : true; }catch(_){ ready = true; }
-    if (!ready){
-      try{ map.once('load', function(){ try{ dk360AddCoverage(); }catch(_){} }); }catch(_){}
-      return;
-    }
+    // FIX 2026-11-28: truoc day ham nay dung map.loaded() de cho roi moi them layer — nhung loaded() chi true khi MOI tile da tai xong, trong khi su kien 'load' ban ra tu truoc do, nen ham cu return som roi cho once('load') khong bao gio toi nua (chan doan live: calls=2 added=0 err=none). Gio them source/layer ngay khi style da load (giong initMapillarySignsLayer, giong trang test chay duoc); neu style chua xong thi addSource se throw va duoc bat o catch duoi.
     if (typeof map.getSource === 'function' && !map.getSource(DK360_SRC)){
       map.addSource(DK360_SRC, {
         type: 'vector',
@@ -9205,10 +9189,8 @@ function dk360AddCoverage(){
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#05CB63', 'line-width': 2, 'line-opacity': 0.85 }
       });
-      try{ if (window.__dk360) window.__dk360.added = true; }catch(_){}
     }
   }catch(err){
-    try{ if (window.__dk360) window.__dk360.errors.push(String(err && err.message || err)); }catch(_){}
     try{ console.error('[dk360] addCoverage failed', err); }catch(_){}
   }
 }
