@@ -9220,17 +9220,16 @@ function dk360AddCoverage(){
   }
 }
 
-// BEST DEDUPE 2026-11-28: giu 1 duong/pho (luot chup tot nhat), bo cac luot chup trung nhau.
-// Cach lam: chia ban do thanh o ~10m; moi sequence "thang" cac o no di qua (thang = co quality_score cao nhat
-// trong o do, hoa thi lay luot moi hon). Chi giu sequence nao thang du o (it nhat 2 o va it nhat 20% so o cua no).
-// Test offline tren tile that: Ho Guom 935 sequence >=0.5 -> con 157; Vo Van Men 47 -> con 45 (o thua it trung nen giu gan nhu nguyen).
+// BEST DEDUPE v2 2026-11-29: chi ve 1 duong/pho — cat moi sequence thanh doan ngan, chi giu doan nao thang o cua no.
+// (v1 giu nguyen ca sequence neu thang >=20% so o, nen doan thua van bi ve chong len → van day: live 29/11 total=1170 kept=273 ma
+//  Dinh Tien Hoang van 3-5 duong song song, Le Thai To 5-10 duong. Chat luong la cua ca sequence nen duong thang nhat
+//  se thang moi o no di qua → ve dung 1 duong/pho, cho nao no khong phu thi duong tot thu 2 noi tiep.)
 var DK360_BEST_SRC = 'dk360-best-src';
 var DK360_BEST_LAYER = 'dk360-best-lines';
 var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
-var DK360_CELL = 0.00009; // ~10m
-var DK360_MIN_WIN = 2;
-var DK360_MIN_FRAC = 0.2;
+var DK360_CELL = 0.00015; // ~16m: gop 2 chieu cua cung 1 pho, it gop 2 pho song song cach nhau >20m
+var DK360_MIN_FRAC = 0.5; // doan chi duoc ve khi thang it nhat nua so o no di qua
 
 function dk360DistM(a, b){
   var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
@@ -9239,22 +9238,14 @@ function dk360DistM(a, b){
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function dk360LineCells(rings){
-  var cells = {}, count = 0;
-  for (var r = 0; r < rings.length; r++){
-    var coords = rings[r];
-    for (var i = 0; i + 1 < coords.length; i++){
-      var a = coords[i], b = coords[i+1];
-      if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
-      var d = dk360DistM(a, b);
-      var steps = Math.max(1, Math.min(200, Math.ceil(d / 8)));
-      for (var s = 0; s <= steps; s++){
-        var t = s / steps;
-        var k = Math.round((a[0] + (b[0]-a[0])*t) / DK360_CELL) + ':' + Math.round((a[1] + (b[1]-a[1])*t) / DK360_CELL);
-        if (!cells[k]) { cells[k] = true; count++; }
-      }
-      if (count > 800) return cells;
-    }
+function dk360SegmentCells(a, b){
+  var cells = {};
+  var d = dk360DistM(a, b);
+  var steps = Math.max(1, Math.min(100, Math.ceil(d / 8)));
+  for (var s = 0; s <= steps; s++){
+    var t = s / steps;
+    var k = Math.round((a[0] + (b[0]-a[0])*t) / DK360_CELL) + ':' + Math.round((a[1] + (b[1]-a[1])*t) / DK360_CELL);
+    cells[k] = true;
   }
   return cells;
 }
@@ -9272,8 +9263,9 @@ function dk360DedupeAndRender(){
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
     var feats = [];
     try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], 0.5] }) || []; }catch(_){ feats = []; }
+    // 1) tach moi feature thanh cac doan giua 2 dinh lien ke; moi o ghi lai feature tot nhat di qua no
     var best = {};
-    var prepared = [];
+    var allSegs = [];
     for (var i = 0; i < feats.length; i++){
       var f = feats[i];
       if (!f || !f.geometry || !f.geometry.coordinates) continue;
@@ -9281,27 +9273,47 @@ function dk360DedupeAndRender(){
       if (!rings || !rings.length) continue;
       var q = (f.properties && typeof f.properties.quality_score === 'number') ? f.properties.quality_score : 0;
       var t = (f.properties && typeof f.properties.captured_at === 'number') ? f.properties.captured_at : 0;
-      var cells = dk360LineCells(rings);
-      prepared.push({ f: f, q: q, t: t, cells: cells, won: 0 });
-    }
-    for (var j = 0; j < prepared.length; j++){
-      var p = prepared[j];
-      for (var c in p.cells){
-        var cur = best[c];
-        if (!cur || p.q > cur.q || (p.q === cur.q && p.t > cur.t)) best[c] = p;
+      for (var r = 0; r < rings.length; r++){
+        var coords = rings[r];
+        for (var s = 0; s + 1 < coords.length; s++){
+          var a = coords[s], b = coords[s+1];
+          if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
+          var cells = dk360SegmentCells(a, b);
+          allSegs.push({ fi: i, q: q, t: t, a: a, b: b, cells: cells });
+          for (var c in cells){
+            var cur = best[c];
+            if (!cur || q > cur.q || (q === cur.q && t > cur.t)) best[c] = { fi: i, q: q, t: t };
+          }
+        }
       }
     }
-    var out = [];
-    for (var k = 0; k < prepared.length; k++){
-      var pk = prepared[k];
+    // 2) chi giu doan nao thang it nhat nua so o cua no, roi gop cac doan lien ke thanh duong dai
+    var kept = [];
+    for (var j = 0; j < allSegs.length; j++){
+      var sg = allSegs[j];
       var won = 0, total = 0;
-      for (var c2 in pk.cells){ total++; if (best[c2] === pk) won++; }
-      pk.won = won;
-      if (won >= DK360_MIN_WIN && won / Math.max(1, total) >= DK360_MIN_FRAC) out.push(pk.f);
+      for (var c2 in sg.cells){ total++; if (best[c2] && best[c2].fi === sg.fi) won++; }
+      if (won >= 1 && won / Math.max(1, total) >= DK360_MIN_FRAC) kept.push(sg);
     }
-    try{ map.getSource(DK360_BEST_SRC).setData({ type: 'FeatureCollection', features: out }); }catch(_){}
+    var polys = [];
+    var curLine = null;
+    for (var k = 0; k < kept.length; k++){
+      var ks = kept[k];
+      if (curLine && curLine[curLine.length-1][0] === ks.a[0] && curLine[curLine.length-1][1] === ks.a[1]){
+        curLine.push(ks.b);
+      } else {
+        if (curLine) polys.push(curLine);
+        curLine = [ks.a, ks.b];
+      }
+    }
+    if (curLine) polys.push(curLine);
+    var fc = { type: 'FeatureCollection', features: [] };
+    if (polys.length){
+      fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: polys } });
+    }
+    try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
     // [DEBUG TAM] ghi ket qua dedupe ra title de doc duoc khi khong co Console; xoa sau khi xong
-    try{ document.title = 'BEST total=' + prepared.length + ' kept=' + out.length; }catch(_){}
+    try{ document.title = 'BEST2 total=' + feats.length + ' keptSegs=' + kept.length + ' lines=' + polys.length; }catch(_){}
   }catch(_){}
 }
 
