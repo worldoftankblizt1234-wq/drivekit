@@ -9187,12 +9187,120 @@ function dk360AddCoverage(){
         minzoom: 6,
         maxzoom: 22,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
+        // BEST DEDUPE 2026-11-28: layer vector nay CHI de nap tile (khong ve) — opacity 0 chu KHONG dung visibility 'none',
+        // vi MapLibre chi nap tile cho source khi co layer hien thi dung no (isHidden -> used=false -> khong nap tile).
+        // Duong xanh that su duoc ve o layer GeoJSON dk360-best-lines ben duoi (sau khi dedupe).
+        paint: { 'line-color': '#05CB63', 'line-width': 2, 'line-opacity': 0 }
+      });
+    }
+    // BEST DEDUPE: source + layer GeoJSON ve cac sequence tot nhat (1 duong/pho) sau khi loc trung
+    if (typeof map.getSource === 'function' && !map.getSource(DK360_BEST_SRC)){
+      map.addSource(DK360_BEST_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    }
+    if (typeof map.getLayer === 'function' && !map.getLayer(DK360_BEST_LAYER)){
+      map.addLayer({
+        id: DK360_BEST_LAYER,
+        type: 'line',
+        source: DK360_BEST_SRC,
+        minzoom: 6,
+        maxzoom: 22,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#05CB63', 'line-width': 2, 'line-opacity': 0.85 }
       });
     }
+    // Chay lai dedupe khi tile moi ve hoac khi di chuyen/zoom ban do (debounce)
+    if (!dk360DedupeHooked){
+      dk360DedupeHooked = true;
+      try{ map.on('sourcedata', function(e){ try{ if (e && e.sourceId === DK360_SRC) dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
+      try{ map.on('moveend', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
+    }
+    dk360ScheduleDedupe();
   }catch(err){
     try{ console.error('[dk360] addCoverage failed', err); }catch(_){}
   }
+}
+
+// BEST DEDUPE 2026-11-28: giu 1 duong/pho (luot chup tot nhat), bo cac luot chup trung nhau.
+// Cach lam: chia ban do thanh o ~10m; moi sequence "thang" cac o no di qua (thang = co quality_score cao nhat
+// trong o do, hoa thi lay luot moi hon). Chi giu sequence nao thang du o (it nhat 2 o va it nhat 20% so o cua no).
+// Test offline tren tile that: Ho Guom 935 sequence >=0.5 -> con 157; Vo Van Men 47 -> con 45 (o thua it trung nen giu gan nhu nguyen).
+var DK360_BEST_SRC = 'dk360-best-src';
+var DK360_BEST_LAYER = 'dk360-best-lines';
+var dk360DedupeHooked = false;
+var dk360DedupeTimer = null;
+var DK360_CELL = 0.00009; // ~10m
+var DK360_MIN_WIN = 2;
+var DK360_MIN_FRAC = 0.2;
+
+function dk360DistM(a, b){
+  var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
+  var la1 = a[1]*Math.PI/180, la2 = b[1]*Math.PI/180;
+  var h = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function dk360LineCells(rings){
+  var cells = {}, count = 0;
+  for (var r = 0; r < rings.length; r++){
+    var coords = rings[r];
+    for (var i = 0; i + 1 < coords.length; i++){
+      var a = coords[i], b = coords[i+1];
+      if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
+      var d = dk360DistM(a, b);
+      var steps = Math.max(1, Math.min(200, Math.ceil(d / 8)));
+      for (var s = 0; s <= steps; s++){
+        var t = s / steps;
+        var k = Math.round((a[0] + (b[0]-a[0])*t) / DK360_CELL) + ':' + Math.round((a[1] + (b[1]-a[1])*t) / DK360_CELL);
+        if (!cells[k]) { cells[k] = true; count++; }
+      }
+      if (count > 800) return cells;
+    }
+  }
+  return cells;
+}
+
+function dk360ScheduleDedupe(){
+  try{
+    if (dk360DedupeTimer) clearTimeout(dk360DedupeTimer);
+    dk360DedupeTimer = setTimeout(function(){ try{ dk360DedupeAndRender(); }catch(_){} }, 400);
+  }catch(_){}
+}
+
+function dk360DedupeAndRender(){
+  try{
+    if (typeof map === 'undefined' || !map) return;
+    if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
+    var feats = [];
+    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], 0.5] }) || []; }catch(_){ feats = []; }
+    var best = {};
+    var prepared = [];
+    for (var i = 0; i < feats.length; i++){
+      var f = feats[i];
+      if (!f || !f.geometry || !f.geometry.coordinates) continue;
+      var rings = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      if (!rings || !rings.length) continue;
+      var q = (f.properties && typeof f.properties.quality_score === 'number') ? f.properties.quality_score : 0;
+      var t = (f.properties && typeof f.properties.captured_at === 'number') ? f.properties.captured_at : 0;
+      var cells = dk360LineCells(rings);
+      prepared.push({ f: f, q: q, t: t, cells: cells, won: 0 });
+    }
+    for (var j = 0; j < prepared.length; j++){
+      var p = prepared[j];
+      for (var c in p.cells){
+        var cur = best[c];
+        if (!cur || p.q > cur.q || (p.q === cur.q && p.t > cur.t)) best[c] = p;
+      }
+    }
+    var out = [];
+    for (var k = 0; k < prepared.length; k++){
+      var pk = prepared[k];
+      var won = 0, total = 0;
+      for (var c2 in pk.cells){ total++; if (best[c2] === pk) won++; }
+      pk.won = won;
+      if (won >= DK360_MIN_WIN && won / Math.max(1, total) >= DK360_MIN_FRAC) out.push(pk.f);
+    }
+    try{ map.getSource(DK360_BEST_SRC).setData({ type: 'FeatureCollection', features: out }); }catch(_){}
+  }catch(_){}
 }
 
 function dk360RemoveCoverage(){
