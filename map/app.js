@@ -2837,6 +2837,20 @@ async function doSearch(query) {
       box.appendChild(div);
     });
   }
+  const tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
+  if (tollMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'sug-section-title';
+    title.innerHTML = `<i class="fas fa-money-bill-wave"></i> Trạm thu phí (${tollMatches.length})`;
+    box.appendChild(title);
+    tollMatches.slice(0, 8).forEach(st => {
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
+      div.onclick = () => selectLocation(st.lat, st.lng, st.name);
+      box.appendChild(div);
+    });
+  }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
     const title = document.createElement('div');
@@ -2859,7 +2873,7 @@ async function doSearch(query) {
   try {
     const { results, counts } = await apiSearch(query);
     loadingDiv.remove();
-    const currentCount = restStopMatches.length + poiMatches.length;
+    const currentCount = restStopMatches.length + poiMatches.length + tollMatches.length;
     const remainingSlots = Math.max(0, 20 - currentCount);
     const displayResults = results.slice(0, remainingSlots);
     if (displayResults.length > 0) {
@@ -2882,12 +2896,12 @@ async function doSearch(query) {
         box.appendChild(div);
       });
       renderSearchResultMarkers(displayResults, query);
-    } else if (restStopMatches.length === 0 && poiMatches.length === 0) {
+    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
     }
   } catch (e) {
     loadingDiv.remove();
-    if (restStopMatches.length === 0 && poiMatches.length === 0) {
+    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0) {
       box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
     }
   }
