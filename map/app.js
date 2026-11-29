@@ -1034,6 +1034,8 @@ let tempPoiTag = null;
 let restStopFilterActive = false;
 let currentDetailPoi = null;
 let allRestStops = [];
+let allTollStations = [];
+let tollStationMarkers = [];
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1133,7 +1135,7 @@ const POI_TAG_CONFIG = {
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 13, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2283,6 +2285,7 @@ function initMap() {
     if (lastUserPos) updateUserMarkerOnMap(lastUserPos, lastHeading);
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
+    loadTollStations();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     renderAvoidZonesOnMap();
@@ -2363,6 +2366,7 @@ function initMap() {
     zoomRenderTimer = setTimeout(() => {
       renderCommunityPoisOnMap();
       renderRestStopMarkers();
+      renderTollStationMarkers();
       renderSavedPlacesOnMap();
       renderReportsOnMap();
       renderAvoidZonesOnMap();
@@ -2514,6 +2518,32 @@ function renderRestStopMarkers() {
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
     restStopMarkers.push(marker);
+  });
+}
+// Tram thu phi (v86): du lieu tinh tu OSM (map/toll_stations.json, 515 tram sau khi gom trung),
+// hien nhu tram dung nghi, zoom >= 13. Khong dung Firestore de khoi phai nhap tay 515 doc.
+async function loadTollStations() {
+  if (allTollStations.length) return;
+  try {
+    const r = await fetch('toll_stations.json');
+    const d = await r.json();
+    allTollStations = (d.stations || []).filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number');
+    renderTollStationMarkers();
+  } catch (e) { console.warn('Toll stations:', e); }
+}
+function renderTollStationMarkers() {
+  tollStationMarkers.forEach(m => m.remove());
+  tollStationMarkers = [];
+  const z = map ? map.getZoom() : 17;
+  if (z < ZOOM_CONFIG.tollStation) return;
+  allTollStations.forEach(st => {
+    const el = document.createElement('div');
+    el.style.width = '32px'; el.style.height = '32px';
+    el.innerHTML = `<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);font-size:0.9rem;"><i class="fas fa-money-bill"></i></div>`;
+    const name = st.name || 'Trạm thu phí (chưa có tên)';
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([st.lng, st.lat]).addTo(map);
+    marker.setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<div style="font-weight:700">${escapeHtml(name)}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}</div>`));
+    tollStationMarkers.push(marker);
   });
 }
 function renderCommunityPoisOnMap() {
