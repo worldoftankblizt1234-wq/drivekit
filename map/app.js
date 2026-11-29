@@ -9185,8 +9185,8 @@ function dk360AddCoverage(){
         type: 'line',
         source: DK360_SRC,
         'source-layer': 'sequence',
-        // BEST-ONLY 2026-11-28: chi ve sequence chat luong cao (quality_score >= 0.5), bo All captures cho nhe va dep hon
-        filter: ['>=', ['get', 'quality_score'], 0.5],
+        // BEST-ONLY 2026-11-28, nang len 0.6 o v4 2026-11-29: chi ve sequence chat luong cao, bo All captures cho nhe va dep hon
+        filter: ['>=', ['get', 'quality_score'], DK360_MIN_QUALITY],
         minzoom: 6,
         maxzoom: 22,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -9239,17 +9239,19 @@ function dk360SetCoverageVisible(visible){
   }catch(_){}
 }
 
-// BEST DEDUPE v3 2026-11-29: giong che do "Best captures" cua Mapillary — 1 sequence tot nhat moi pho.
-// (v2 bieu quyet tung doan theo o, van de lai 2-3 duong song song o bo bac Ho Guom + doan lac cat qua nha + doan dut.
-//  v3: xep sequence theo chat luong roi giu truoc (greedy), doan nao nam trong 25m cua doan tot hon thi bo;
-//  offline tren tile Ho Guom that: v3 R=25m giam tong do dai duong tu 161km (v2) xuong 144km ma van phu 98.5% so o co duong,
-//  bo doan lac <30m, noi cho dut <=20m.)
+// BEST DEDUPE v4 2026-11-29: giong che do "Best captures" cua Mapillary — loc sequence theo chat luong + 1 duong/pho.
+// (v3 greedy R=25m + quality>=0.5 van de lai doan cheo cat qua nha + 2-3 duong song song: live 29/11 07:25.
+//  Thu nghiem offline tile Ho Guom that: doan lac tap trung o sequence chat luong thap (0.5-0.6); nang nguong len 0.6
+//  giam doan lac tu 19.7km xuong 7.5km (-62%), so pho co duong giam ~17% (chu yeu la hem nho chi co anh kem + vung bi cat lac).
+//  Y tuong "chon nguyen sequence, bo ca sequence neu >50% trung" da thu offline: mat toi 27% so pho (qua manh) nen KHONG dung.
+//  v4 = greedy theo doan nhu v3, nhung R=30m va chi xet sequence quality>=0.6.)
 var DK360_BEST_SRC = 'dk360-best-src';
 var DK360_BEST_LAYER = 'dk360-best-lines';
 var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
 var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
-var DK360_SUPPRESS_R = 25; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 25m
+var DK360_MIN_QUALITY = 0.6; // chi xet sequence chat luong >= 0.6 (doan lac chu yeu la sequence 0.5-0.6)
+var DK360_SUPPRESS_R = 30; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 30m
 var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
 var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
 var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
@@ -9279,7 +9281,7 @@ function dk360DedupeAndRender(){
     if (typeof map === 'undefined' || !map) return;
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
     var feats = [];
-    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], 0.5] }) || []; }catch(_){ feats = []; }
+    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], DK360_MIN_QUALITY] }) || []; }catch(_){ feats = []; }
     // 1) thu thap sequence (chat luong >= 0.5), xep tot nhat truoc: quality cao truoc, moi hon truoc
     var list = [];
     for (var i = 0; i < feats.length; i++){
