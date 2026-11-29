@@ -9204,8 +9204,9 @@ function dk360AddCoverage(){
         type: 'line',
         source: DK360_SRC,
         'source-layer': 'sequence',
-        // BEST-ONLY 2026-11-28, nang len 0.6 o v4 2026-11-29: chi ve sequence chat luong cao, bo All captures cho nhe va dep hon
-        filter: ['>=', ['get', 'quality_score'], DK360_MIN_QUALITY],
+        // v8.0 (all capture): tile 'mly1_public' khong co quality_score — dung coalesce de mac dinh 0,
+        // khong thi filter loai het (get tra null, >= null 0 = false). Van tuong thich tile Best cu (co quality).
+        filter: ['>=', ['coalesce', ['get', 'quality_score'], 0], DK360_MIN_QUALITY],
         minzoom: 6,
         maxzoom: 22,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -9230,7 +9231,25 @@ function dk360AddCoverage(){
         layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
         // V3 2026-11-29: net DAY len giong Mapillary Best captures (truoc day width 2 nhin nhu soi to) — day dan theo zoom
         // v8 2026-11-29 (user duyet 'lam net day len'): day them ~60% — z14: 4->6, z16: 5->8, z18: 7->10
-        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3, 14, 6, 16, 8, 18, 10], 'line-opacity': 0.85 }
+        // v8.0 2026-11-29 (user chot all capture): doan tren duong doi sang XANH DAM #059669
+        paint: { 'line-color': DK360_DARK_GREEN, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3, 14, 6, 16, 8, 18, 10], 'line-opacity': 0.85 }
+      });
+    }
+    // v8.0 2026-11-29 (user chot all capture): source + layer GeoJSON ve cac doan anh NGOAI DUONG (do cam).
+    // Doan ngoai duong = doan sequence khong co duong that trong vong DK360_COVER_R (50m). Cung chi hien
+    // o che do 360 do; cung gop trung lap nhu duong xanh (1 net duy nhat, khong chong nhau).
+    if (typeof map.getSource === 'function' && !map.getSource(DK360_OFFROAD_SRC)){
+      map.addSource(DK360_OFFROAD_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    }
+    if (typeof map.getLayer === 'function' && !map.getLayer(DK360_OFFROAD_LAYER)){
+      map.addLayer({
+        id: DK360_OFFROAD_LAYER,
+        type: 'line',
+        source: DK360_OFFROAD_SRC,
+        minzoom: 6,
+        maxzoom: 22,
+        layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
+        paint: { 'line-color': DK360_OFFROAD_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3, 14, 6, 16, 8, 18, 10], 'line-opacity': 0.85 }
       });
     }
     // Chi chay lai dedupe khi ban do DA TAI XONG het tile (idle) hoac khi di chuyen/zoom xong (moveend).
@@ -9255,6 +9274,8 @@ function dk360AddCoverage(){
       dk360LineClickHooked = true;
       try{ map.on('click', DK360_BEST_LAYER, function(ev){ try{ if (typeof dk360HandleTap === 'function') dk360HandleTap(ev.lngLat); }catch(_){} }); }catch(_){}
       try{ map.on('click', DK360_LAYER, function(ev){ try{ if (typeof dk360HandleTap === 'function') dk360HandleTap(ev.lngLat); }catch(_){} }); }catch(_){}
+      // v8.0: bam ca duong do cam ngoai duong cung mo anh 360 do
+      try{ map.on('click', DK360_OFFROAD_LAYER, function(ev){ try{ if (typeof dk360HandleTap === 'function') dk360HandleTap(ev.lngLat); }catch(_){} }); }catch(_){}
     }
     dk360ScheduleDedupe();
     // Dam bao trang thai an/hien dung voi che do 360 do hien tai (vd sau khi doi style)
@@ -9273,6 +9294,10 @@ function dk360SetCoverageVisible(visible){
     if (typeof map.getLayer === 'function' && map.getLayer(DK360_BEST_LAYER)){
       map.setLayoutProperty(DK360_BEST_LAYER, 'visibility', visible ? 'visible' : 'none');
     }
+    // v8.0: an/hien ca layer do cam ngoai duong cung luc voi layer xanh dam
+    if (typeof map.getLayer === 'function' && map.getLayer(DK360_OFFROAD_LAYER)){
+      map.setLayoutProperty(DK360_OFFROAD_LAYER, 'visibility', visible ? 'visible' : 'none');
+    }
   }catch(_){}
 }
 
@@ -9283,6 +9308,10 @@ function dk360SetCoverageVisible(visible){
 //  va 95% so pho cua v4, chi cat ~3km doan lac; duong doi tren cung 1 pho snap ve cung tim duong -> nhin nhu 1 duong.)
 var DK360_BEST_SRC = 'dk360-best-src';
 var DK360_BEST_LAYER = 'dk360-best-lines';
+var DK360_OFFROAD_SRC = 'dk360-offroad-src'; // v8.0: doan anh ngoai duong (do cam)
+var DK360_OFFROAD_LAYER = 'dk360-offroad-lines';
+var DK360_DARK_GREEN = '#059669'; // v8.0: xanh dam cho doan tren duong (user chot)
+var DK360_OFFROAD_COLOR = '#EA580C'; // v8.0: do cam cho doan ngoai duong (user chot)
 var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
 var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
@@ -9502,6 +9531,117 @@ function dk360BuildRoadLines(mapillaryList){
   return outPolys.length ? outPolys : null;
 }
 
+// v8.0 2026-11-29 (user chot all capture): xay duong DO CAM cho cac doan anh NGOAI DUONG.
+// Lay tat ca doan sequence, giu lai doan nao co diem giua cach moi duong that > DK360_COVER_R (50m)
+// (doan trong 50m cua duong da duoc ve xanh dam tren duong that roi, khong ve lai do cam de khoi chong).
+// Sau do gop trung lap giong duong xanh (bo doan nao >=60% diem mau trong 12m cua doan da giu) de chi
+// con 1 net do cam duy nhat moi cho — dung quy tac user chot (ke ca doan ngoai duong).
+// Tra ve mang polyline, hoac null neu khong co.
+function dk360BuildOffroadLines(mapillaryList){
+  var roadSrc = dk360FindRoadSource();
+  if (!roadSrc) return null;
+  var roadFeats = [];
+  try{ roadFeats = map.querySourceFeatures(roadSrc.source, { sourceLayer: roadSrc.sourceLayer }) || []; }catch(_){ return null; }
+  var roadGrid = {};
+  function roadCellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+  var roadSegCount = 0;
+  for (var rf = 0; rf < roadFeats.length; rf++){
+    var rfeat = roadFeats[rf];
+    if (!rfeat || !rfeat.geometry || !rfeat.geometry.coordinates) continue;
+    var rcls = rfeat.properties && rfeat.properties.class;
+    if (!rcls || !DK360_ROAD_CLASSES[rcls]) continue;
+    var rtype = rfeat.geometry.type;
+    var rlines = rtype === 'LineString' ? [rfeat.geometry.coordinates] : (rtype === 'MultiLineString' ? rfeat.geometry.coordinates : null);
+    if (!rlines) continue;
+    for (var rl = 0; rl < rlines.length; rl++){
+      var rc = rlines[rl];
+      for (var rs = 0; rs + 1 < rc.length; rs++){
+        var ra = rc[rs], rb = rc[rs+1];
+        if (!ra || !rb || typeof ra[0] !== 'number' || typeof rb[0] !== 'number') continue;
+        var rm = [(ra[0] + rb[0]) / 2, (ra[1] + rb[1]) / 2];
+        var rk = roadCellKey(rm[0], rm[1]);
+        (roadGrid[rk] = roadGrid[rk] || []).push({ a: ra, b: rb });
+        roadSegCount++;
+      }
+    }
+  }
+  if (!roadSegCount) return null;
+  function nearRoad(p){
+    var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+      var arr = roadGrid[(cx + dx) + ':' + (cy + dy)];
+      if (!arr) continue;
+      for (var k = 0; k < arr.length; k++){
+        var r = dk360ClosestOnSeg(p, arr[k].a, arr[k].b);
+        if (r.d <= DK360_COVER_R) return true;
+      }
+    }
+    return false;
+  }
+  var keptSegs = [];
+  for (var i = 0; i < mapillaryList.length; i++){
+    var feat = mapillaryList[i];
+    if (!feat || !feat.rings) continue;
+    for (var r = 0; r < feat.rings.length; r++){
+      var coords = feat.rings[r];
+      for (var s = 0; s + 1 < coords.length; s++){
+        var a = coords[s], b = coords[s+1];
+        if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
+        var m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (nearRoad(m)) continue;
+        keptSegs.push({ a: a, b: b });
+      }
+    }
+  }
+  if (!keptSegs.length) return null;
+  var polys = [];
+  var curLine = null;
+  for (var k2 = 0; k2 < keptSegs.length; k2++){
+    var ks2 = keptSegs[k2];
+    if (curLine && curLine[curLine.length-1][0] === ks2.a[0] && curLine[curLine.length-1][1] === ks2.a[1]){
+      curLine.push(ks2.b);
+    } else {
+      if (curLine) polys.push(curLine);
+      curLine = [ks2.a, ks2.b];
+    }
+  }
+  if (curLine) polys.push(curLine);
+  var longPolys = [];
+  for (var p = 0; p < polys.length; p++) if (dk360PolyLen(polys[p]) >= DK360_MIN_POLY_M) longPolys.push(polys[p]);
+  if (!longPolys.length) return null;
+  try{
+    longPolys.sort(function(a, b){ return dk360PolyLen(b) - dk360PolyLen(a); });
+    var keptGrid = {};
+    function keptCellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+    function nearKept(p){
+      var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+        var arr = keptGrid[(cx + dx) + ':' + (cy + dy)];
+        if (!arr) continue;
+        for (var k = 0; k < arr.length; k++) if (dk360DistM(p, arr[k]) <= DK360_SUP_R) return true;
+      }
+      return false;
+    }
+    var keptPolys = [];
+    for (var sp = 0; sp < longPolys.length; sp++){
+      var poly = longPolys[sp];
+      var total = 0, near = 0, acc = 0;
+      for (var si = 0; si < poly.length; si++){
+        if (si > 0) acc += dk360DistM(poly[si - 1], poly[si]);
+        if (si === 0 || acc >= 10) { total++; if (nearKept(poly[si])) near++; acc = 0; }
+      }
+      if (total > 0 && near / total >= DK360_SUP_THRESH) continue;
+      keptPolys.push(poly);
+      for (var kp = 0; kp < poly.length; kp++){
+        var kk = keptCellKey(poly[kp][0], poly[kp][1]);
+        (keptGrid[kk] = keptGrid[kk] || []).push(poly[kp]);
+      }
+    }
+    longPolys = keptPolys;
+  }catch(_){}
+  return longPolys.length ? longPolys : null;
+}
+
 function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
@@ -9520,7 +9660,7 @@ function dk360DedupeAndRender(){
       }
     }catch(_){}
     var feats = [];
-    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], DK360_MIN_QUALITY] }) || []; }catch(_){ feats = []; }
+    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['coalesce', ['get', 'quality_score'], 0], DK360_MIN_QUALITY] }) || []; }catch(_){ feats = []; }
     // 1) thu thap sequence (chat luong >= 0.5), xep tot nhat truoc: quality cao truoc, moi hon truoc
     var list = [];
     for (var i = 0; i < feats.length; i++){
@@ -9541,6 +9681,12 @@ function dk360DedupeAndRender(){
         dk360V6Status = 'v6:' + roadLines.length;
         var fc6 = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: roadLines } }] };
         try{ map.getSource(DK360_BEST_SRC).setData(fc6); }catch(_){}
+        // v8.0: ve them duong DO CAM cho doan ngoai duong (cung list, cung lan tinh)
+        try{
+          var offLines6 = dk360BuildOffroadLines(list);
+          var fcOff6 = { type: 'FeatureCollection', features: offLines6 && offLines6.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: offLines6 } }] : [] };
+          if (map.getSource(DK360_OFFROAD_SRC)) map.getSource(DK360_OFFROAD_SRC).setData(fcOff6);
+        }catch(_){}
         try{ var _c6 = map.getCenter(); dk360LastCenter = [_c6.lng, _c6.lat]; dk360LastZoom = map.getZoom(); dk360HasLines = true; }catch(_){}
         return;
       }
@@ -9667,6 +9813,12 @@ function dk360DedupeAndRender(){
       try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
       try{ var _cf = map.getCenter(); dk360LastCenter = [_cf.lng, _cf.lat]; dk360LastZoom = map.getZoom(); dk360HasLines = true; }catch(_){}
     }
+    // v8.0 (fallback): ve them duong DO CAM cho doan ngoai duong (cung list, cung lan tinh)
+    try{
+      var offLinesF = dk360BuildOffroadLines(list);
+      var fcOffF = { type: 'FeatureCollection', features: offLinesF && offLinesF.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: offLinesF } }] : [] };
+      if (map.getSource(DK360_OFFROAD_SRC)) map.getSource(DK360_OFFROAD_SRC).setData(fcOffF);
+    }catch(_){}
     // neu finalPolys rong thi GIU duong cu (khong setData rong) — tranh mat duong o zoom cao / vung chua tai xong
   }catch(_){}
 }
