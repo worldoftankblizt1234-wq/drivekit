@@ -259,9 +259,11 @@ function getSignLayerFilter() {
   try {
     const cats = (signDisplaySettings && signDisplaySettings.cats) || {};
     const codeExpr = ['coalesce', ['get', 'object_value'], ['get', 'value'], ''];
+    // FIX 2026-11-29: dung ['index-of', prefix, code] >= 0 thay vi ['in', prefix, code].
+    // 'in' voi haystack la string co the khong duoc ho tro o mot so ban MapLibre -> addLayer throw -> layer khong bao gio duoc them (chan doan live: src:Y nhung L:N).
     const clauses = [];
-    Object.keys(SIGN_CAT_PREFIX).forEach(function(k){ if (cats[k]) clauses.push(['in', SIGN_CAT_PREFIX[k], codeExpr]); });
-    if (cats.other) clauses.push(['all', ['!', ['in', 'regulatory--', codeExpr]], ['!', ['in', 'warning--', codeExpr]], ['!', ['in', 'mandatory--', codeExpr]], ['!', ['in', 'information--', codeExpr]]]);
+    Object.keys(SIGN_CAT_PREFIX).forEach(function(k){ if (cats[k]) clauses.push(['>=', ['index-of', SIGN_CAT_PREFIX[k], codeExpr], 0]); });
+    if (cats.other) clauses.push(['all', ['<', ['index-of', 'regulatory--', codeExpr], 0], ['<', ['index-of', 'warning--', codeExpr], 0], ['<', ['index-of', 'mandatory--', codeExpr], 0], ['<', ['index-of', 'information--', codeExpr], 0]]);
     if (!clauses.length) return ['==', codeExpr, '§no-sign§'];
     return clauses.length === 1 ? clauses[0] : ['any'].concat(clauses);
   } catch (e) { return null; }
@@ -680,6 +682,9 @@ function addMapillarySignsLayer() {
     ];
   }
   const sizeMul = getSignIconSize();
+  // FIX 2026-11-29: boc addLayer trong try/catch — neu filter/expression loi thi tra false de caller retry,
+  // thay vi throw pha ca initMapillarySignsLayer (lam layer khong bao gio duoc them).
+  try {
   map.addLayer({
     id: TRAFFIC_SIGN_LAYER_ID, type: 'symbol', source: TRAFFIC_SIGN_SOURCE_ID,
     'source-layer': 'traffic_sign',
@@ -695,6 +700,7 @@ function addMapillarySignsLayer() {
     },
     paint: { 'icon-opacity': 0.95 }
   });
+  } catch (e) { return false; }
   if (!signDisplaySettings.show) {
     map.setLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility', 'none');
   }
@@ -759,6 +765,18 @@ function initMapillarySignsLayer() {
   map.on('sourcedata', _signSourcedataHandler);
   // Add layer NGAY, không đợi sourcedata — icon thiếu sẽ được nạp qua styleimagemissing.
   addMapillarySignsLayer();
+  // FIX 2026-11-29: retry them layer neu chua co (vi du addLayer loi lan dau). Lam 3 lan, moi lan cach 3s.
+  try{
+    var _signRetryN = 0;
+    var _signRetry = setInterval(function(){
+      try{
+        if (!map || map.getLayer(TRAFFIC_SIGN_LAYER_ID)) { clearInterval(_signRetry); return; }
+        addMapillarySignsLayer();
+        _signRetryN++;
+        if (_signRetryN >= 3) clearInterval(_signRetry);
+      }catch(_){ clearInterval(_signRetry); }
+    }, 3000);
+  }catch(_){}
   setTimeout(preloadVisibleSignIcons, 2000);
 }
 
@@ -828,7 +846,7 @@ window.setSignSpeedOnly = function(on) {
   if (map && map.getLayer(TRAFFIC_SIGN_LAYER_ID)) {
     const expr = on
       ? ['case',
-          ['in', 'speed', ['coalesce', ['get', 'object_value'], ['get', 'value'], '']],
+          ['>=', ['index-of', 'speed', ['coalesce', ['get', 'object_value'], ['get', 'value'], '']], 0],
           ['coalesce', ['get', 'object_value'], ['get', 'value'], 'sign-fallback'],
           ''
         ]
@@ -2271,17 +2289,7 @@ function initMap() {
     initMapillarySignsLayer();
     // CHAN DOAN TAM 2026-11-29 (bien bao mat): ghi trang thai bien bao + v6 vao title de kiem tra live, se xoa sau khi xong.
     try{
-      setTimeout(function(){
-        try{
-          var hasL = !!(map && map.getLayer && map.getLayer(TRAFFIC_SIGN_LAYER_ID));
-          var vis = hasL ? (map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility') || 'visible') : 'nolayer';
-          var rend = 0;
-          try{ rend = (map.queryRenderedFeatures({ layers: [TRAFFIC_SIGN_LAYER_ID] }) || []).length; }catch(_){}
-          var hasS = !!(map && map.getSource && map.getSource(TRAFFIC_SIGN_SOURCE_ID));
-          var hasBest = !!(map && map.getSource && map.getSource(DK360_BEST_SRC));
-          document.title = 'DK sign L:' + (hasL?'Y':'N') + ' vis:' + vis + ' rend:' + rend + ' src:' + (hasS?'Y':'N') + ' best:' + (hasBest?'Y':'N');
-        }catch(_){}
-      }, 8000);
+      setTimeout(function(){ try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){} }, 8000);
     }catch(_){}
     if (typeof dk360AddCoverage === 'function') dk360AddCoverage();
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
@@ -9264,6 +9272,19 @@ var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
 var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
 var DK360_MIN_QUALITY = 0.6; // chi xet sequence chat luong >= 0.6 (doan lac chu yeu la sequence 0.5-0.6)
+var dk360V6Status = 'chua-chay'; // CHAN DOAN TAM 2026-11-29: 'v6:N' neu ve duong that duoc N polyline, 'fallback' neu roi ve dedupe cu
+// CHAN DOAN TAM 2026-11-29 (bien bao mat + v6): ghi trang thai vao title de kiem tra live, se xoa sau khi xong.
+function dk360UpdateDiagTitle(){
+  try{
+    var hasL = !!(map && map.getLayer && map.getLayer(TRAFFIC_SIGN_LAYER_ID));
+    var vis = hasL ? (map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility') || 'visible') : 'nolayer';
+    var rend = 0;
+    try{ rend = (map.queryRenderedFeatures({ layers: [TRAFFIC_SIGN_LAYER_ID] }) || []).length; }catch(_){}
+    var hasS = !!(map && map.getSource && map.getSource(TRAFFIC_SIGN_SOURCE_ID));
+    var hasBest = !!(map && map.getSource && map.getSource(DK360_BEST_SRC));
+    document.title = 'DK sign L:' + (hasL?'Y':'N') + ' vis:' + vis + ' rend:' + rend + ' src:' + (hasS?'Y':'N') + ' best:' + (hasBest?'Y':'N') + ' v6:' + (typeof dk360V6Status !== 'undefined' ? dk360V6Status : '?');
+  }catch(_){}
+}
 var DK360_SUPPRESS_R = 30; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 30m
 var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
 var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
@@ -9448,11 +9469,15 @@ function dk360DedupeAndRender(){
     try{
       var roadLines = dk360BuildRoadLines(list);
       if (roadLines && roadLines.length){
+        dk360V6Status = 'v6:' + roadLines.length;
         var fc6 = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: roadLines } }] };
         try{ map.getSource(DK360_BEST_SRC).setData(fc6); }catch(_){}
+        try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){}
         return;
       }
     }catch(_){}
+    dk360V6Status = 'fallback';
+    try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){}
     // 2) greedy: sequence tot nhat giu truoc; doan nao co diem giua nam trong 25m cua doan tot hon thi bo
     var grid = {};
     function cellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
