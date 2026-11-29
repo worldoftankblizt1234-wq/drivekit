@@ -1119,6 +1119,7 @@ const POI_TAG_CONFIG = {
   supermarket: { icon: 'fa-shopping-cart', label: 'Siêu thị', color: '#10b981' },
   rest_stop: { icon: 'fa-bed', label: 'Trạm dừng nghỉ', color: '#3b82f6' },
   gas_station: { icon: 'fa-gas-pump', label: 'Cây xăng', color: '#f59e0b' },
+  toll_station: { icon: 'fa-money-bill', label: 'Trạm thu phí', color: '#f59e0b' },
   cafe: { icon: 'fa-coffee', label: 'Cafe', color: '#8b5cf6' },
   restaurant: { icon: 'fa-utensils', label: 'Nhà hàng', color: '#ef4444' },
   pharmacy: { icon: 'fa-prescription-bottle-medical', label: 'Nhà thuốc', color: '#06b6d4' },
