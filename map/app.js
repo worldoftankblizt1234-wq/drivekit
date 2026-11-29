@@ -9283,7 +9283,7 @@ var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
 var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
-var DK360_COVER_R = 25; // m (v7.5, tu 15m): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 25m (GPS lech + duong rong); van chat hon ban kinh bam 50m de khong to nham pho ben canh
+var DK360_COVER_R = 50; // m (v7.8, tu 25m): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 50m — KHOP ban kinh bam mo 360° (50m), cho nao bam duoc la cho do xanh; doi lai co the to nham pho song song cach 30-50m
 var DK360_GAP_BRIDGE = 50; // m (v7.7): noi doan dut ngan hon 50m (anh thua, cach nhau >25m) de duong xanh lien mach — khop ban kinh bam 50m; doan khong anh dai hon 50m thi van cat (dung la khong co anh)
 var DK360_SUP_R = 12; // m (v7.1): 2 duong song song cach nhau <= 12m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
 var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
