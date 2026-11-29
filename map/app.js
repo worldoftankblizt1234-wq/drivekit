@@ -9763,7 +9763,11 @@ function dk360EnsureFrame(){
     f.innerHTML = '<div id="dk360Bar"><span>Phố 360°<small>Mapillary</small></span><button type="button" id="dk360CloseBtn" title="Đóng khung 360°">✕</button></div><div id="dk360ViewerBox"></div>';
     document.body.appendChild(f);
     var x = document.getElementById('dk360CloseBtn');
-    if (x) x.addEventListener('click', function(){ try{ dk360SetMode(false); }catch(_){} });
+    // FIX 2026-11-29 (dong khung anh 360 lam mat duong xanh): truoc day nut X goi dk360SetMode(false)
+    // -> thoat HAN che do 360 (an duong xanh), nen dong anh xong duong bien mat, phai bat lai 360 moi co.
+    // Gio nut X chi dong khung anh (dk360CloseViewer), van o lai che do 360, duong xanh giu nguyen.
+    // Muon thoat han che do 360 thi dung nut #dk360ExitBtn (tron, goc duoi-phai).
+    if (x) x.addEventListener('click', function(){ try{ dk360CloseViewer(); }catch(_){} });
     dk360FrameEl = f;
     try{
       var m = document.getElementById('map');
