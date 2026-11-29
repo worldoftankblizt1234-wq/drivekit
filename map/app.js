@@ -1035,7 +1035,6 @@ let restStopFilterActive = false;
 let currentDetailPoi = null;
 let allRestStops = [];
 let allTollStations = [];
-let tollStationMarkers = [];
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -2355,14 +2354,10 @@ function initMap() {
     try{ if (document.getElementById('vehicleParamsSheet') && document.getElementById('vehicleParamsSheet').classList.contains('open') && typeof closeVehicleParamsSheet === 'function') closeVehicleParamsSheet(); }catch(_){ }
     showLocationPopup(e.lngLat);
   });
-  let tollRenderTimer = null;
   map.on('moveend', () => {
     if (map.getZoom() < 13) { staticWarningMarkers.forEach(m => m.remove()); staticWarningMarkers = []; return; }
     if (staticWarningsTimer) clearTimeout(staticWarningsTimer);
     staticWarningsTimer = setTimeout(loadStaticWarnings, 600);
-    // Keo ban do sang vung moi thi ve lai marker tram trong khung hinh (debounce de khoi nhap nhay).
-    if (tollRenderTimer) clearTimeout(tollRenderTimer);
-    tollRenderTimer = setTimeout(renderTollStationMarkers, 300);
   });
   let zoomRenderTimer = null;
   map.on('zoomend', () => {
@@ -2370,7 +2365,6 @@ function initMap() {
     zoomRenderTimer = setTimeout(() => {
       renderCommunityPoisOnMap();
       renderRestStopMarkers();
-      renderTollStationMarkers();
       renderSavedPlacesOnMap();
       renderReportsOnMap();
       renderAvoidZonesOnMap();
@@ -2524,39 +2518,73 @@ function renderRestStopMarkers() {
     restStopMarkers.push(marker);
   });
 }
-// Tram thu phi (v86): du lieu tinh tu OSM (map/toll_stations.json, 515 tram sau khi gom trung),
-// hien nhu tram dung nghi, zoom >= 13. Khong dung Firestore de khoi phai nhap tay 515 doc.
+// Tram thu phi (v86/v89): du lieu tinh tu OSM (map/toll_stations.json, 515 tram sau khi gom trung).
+// v89: KHONG dung marker DOM nua — 515 marker DOM lam do web khi zoom (v86) va loc theo khung
+// hinh van chua du (v88). Dua tram len lop ban do (GeoJSON source + symbol layer) de GPU ve,
+// giong cach ban do nen ve: du lieu van o tren may (file JSON tren Cloudflare Pages), chi doi
+// cach ve — ban do ve thay vi tao 515 cuc DOM. Bam vao icon tram mo popup ten + toa do.
+const TOLL_SRC_ID = 'toll-stations-src';
+const TOLL_ICON_LAYER = 'toll-stations-icon';
+const TOLL_LABEL_LAYER = 'toll-stations-label';
+let tollLayerClickBound = false;
 async function loadTollStations() {
-  if (allTollStations.length) return;
+  if (allTollStations.length) { addTollStationLayer(); return; }
   try {
     const r = await fetch('toll_stations.json');
     const d = await r.json();
     allTollStations = (d.stations || []).filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number');
-    renderTollStationMarkers();
+    addTollStationLayer();
   } catch (e) { console.warn('Toll stations:', e); }
 }
-function renderTollStationMarkers() {
-  tollStationMarkers.forEach(m => m.remove());
-  tollStationMarkers = [];
-  const z = map ? map.getZoom() : 17;
-  if (z < ZOOM_CONFIG.tollStation) return;
-  // Chi ve tram trong khung hinh dang xem (cong them 10% bien) — ve het 515 marker DOM
-  // cung luc lam web do tren dien thoai.
-  const bounds = map.getBounds();
-  const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
-  const latPad = (ne.lat - sw.lat) * 0.1 + 0.02;
-  const lngPad = (ne.lng - sw.lng) * 0.1 + 0.02;
-  allTollStations.forEach(st => {
-    if (st.lat < sw.lat - latPad || st.lat > ne.lat + latPad) return;
-    if (st.lng < sw.lng - lngPad || st.lng > ne.lng + lngPad) return;
-    const el = document.createElement('div');
-    el.style.width = '32px'; el.style.height = '32px';
-    el.innerHTML = `<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);font-size:0.9rem;"><i class="fas fa-money-bill"></i></div>`;
-    const name = st.name || 'Trạm thu phí (chưa có tên)';
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([st.lng, st.lat]).addTo(map);
-    marker.setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<div style="font-weight:700">${escapeHtml(name)}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}</div>`));
-    tollStationMarkers.push(marker);
-  });
+function tollStationsGeoJSON() {
+  return { type: 'FeatureCollection', features: allTollStations.map(st => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [st.lng, st.lat] }, properties: { name: st.name || 'Trạm thu phí (chưa có tên)', lat: st.lat, lng: st.lng } })) };
+}
+function makeTollStationIcon() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fillStyle = '#f59e0b'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('₫', 32, 34);
+  return ctx.getImageData(0, 0, size, size);
+}
+function addTollStationLayer() {
+  if (!map || !allTollStations.length) return;
+  try {
+    if (!map.getSource(TOLL_SRC_ID)) {
+      map.addSource(TOLL_SRC_ID, { type: 'geojson', data: tollStationsGeoJSON() });
+    } else {
+      map.getSource(TOLL_SRC_ID).setData(tollStationsGeoJSON());
+    }
+    if (!map.hasImage('toll-station-icon')) {
+      map.addImage('toll-station-icon', makeTollStationIcon(), { pixelRatio: 2 });
+    }
+    if (!map.getLayer(TOLL_ICON_LAYER)) {
+      map.addLayer({ id: TOLL_ICON_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: ZOOM_CONFIG.tollStation, layout: { 'icon-image': 'toll-station-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+    }
+    if (!tollLayerClickBound) {
+      tollLayerClickBound = true;
+      map.on('click', TOLL_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div>`)
+          .addTo(map);
+      });
+    }
+    if (!map.getLayer(TOLL_LABEL_LAYER)) {
+      map.addLayer({ id: TOLL_LABEL_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: 15, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#92400e', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Toll layer:', e); }
 }
 function renderCommunityPoisOnMap() {
   communityPoiMarkers.forEach(m => m.remove());
@@ -3460,6 +3488,7 @@ function changeLayer(type, btn) {
       renderRestStopMarkers();
       renderSavedPlacesOnMap();
       renderReportsOnMap();
+      if (typeof addTollStationLayer === 'function') addTollStationLayer();
       if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     }, 100);
   });
