@@ -9228,7 +9228,7 @@ function dk360AddCoverage(){
         // 2026-11-29: duong xanh chi hien khi dang o che do 360 do — mac dinh an
         layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
         // V3 2026-11-29: net DAY len giong Mapillary Best captures (truoc day width 2 nhin nhu soi to) — day dan theo zoom
-        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 12, 2, 14, 3, 16, 4, 18, 6], 'line-opacity': 0.85 }
+        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 12, 2, 14, 4, 16, 5, 18, 7], 'line-opacity': 0.85 }
       });
     }
     // Chay lai dedupe khi tile moi ve hoac khi di chuyen/zoom ban do (debounce)
@@ -9287,7 +9287,7 @@ var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
 var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 15m
-var DK360_SUP_R = 10; // m (v7): 2 duong song song cach nhau <= 10m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
+var DK360_SUP_R = 12; // m (v7.1): 2 duong song song cach nhau <= 12m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
 var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
 
