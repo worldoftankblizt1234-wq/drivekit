@@ -2269,6 +2269,20 @@ function initMap() {
     renderReportsOnMap();
     renderAvoidZonesOnMap();
     initMapillarySignsLayer();
+    // CHAN DOAN TAM 2026-11-29 (bien bao mat): ghi trang thai bien bao + v6 vao title de kiem tra live, se xoa sau khi xong.
+    try{
+      setTimeout(function(){
+        try{
+          var hasL = !!(map && map.getLayer && map.getLayer(TRAFFIC_SIGN_LAYER_ID));
+          var vis = hasL ? (map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility') || 'visible') : 'nolayer';
+          var rend = 0;
+          try{ rend = (map.queryRenderedFeatures({ layers: [TRAFFIC_SIGN_LAYER_ID] }) || []).length; }catch(_){}
+          var hasS = !!(map && map.getSource && map.getSource(TRAFFIC_SIGN_SOURCE_ID));
+          var hasBest = !!(map && map.getSource && map.getSource(DK360_BEST_SRC));
+          document.title = 'DK sign L:' + (hasL?'Y':'N') + ' vis:' + vis + ' rend:' + rend + ' src:' + (hasS?'Y':'N') + ' best:' + (hasBest?'Y':'N');
+        }catch(_){}
+      }, 8000);
+    }catch(_){}
     if (typeof dk360AddCoverage === 'function') dk360AddCoverage();
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     setTimeout(loadStaticWarnings, 1000);
@@ -9256,6 +9270,7 @@ var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
 var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
+var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 15m
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, path: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc snap (bo construction, rail)
 
 function dk360DistM(a, b){
@@ -9346,6 +9361,70 @@ function dk360SnapPolyline(poly, roadGrid){
   return out;
 }
 
+// v6 2026-11-29: ve DUONG THAT thay vi loc sequence. Lay duong tu style hien tai, to xanh doan nao co
+// diem Mapillary trong vong DK360_COVER_R. Duong that da la tim duong hoan hao (1 duong/pho, khong lech,
+// khong doan lac cat qua nha). Tra ve mang polyline (duong that), hoac null neu khong lay duoc duong.
+function dk360BuildRoadLines(mapillaryList){
+  var roadSrc = dk360FindRoadSource();
+  if (!roadSrc) return null;
+  var roadFeats = [];
+  try{ roadFeats = map.querySourceFeatures(roadSrc.source, { sourceLayer: roadSrc.sourceLayer }) || []; }catch(_){ return null; }
+  if (!roadFeats.length) return null;
+  // chi muc diem Mapillary vao luoi (de tra cuu nhanh)
+  var mpGrid = {};
+  function mpCellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+  var mpCount = 0;
+  for (var i = 0; i < mapillaryList.length; i++){
+    var feat = mapillaryList[i];
+    if (!feat || !feat.rings) continue;
+    for (var r = 0; r < feat.rings.length; r++){
+      var coords = feat.rings[r];
+      for (var c = 0; c < coords.length; c++){
+        var p = coords[c];
+        if (!p || typeof p[0] !== 'number' || typeof p[1] !== 'number') continue;
+        var k = mpCellKey(p[0], p[1]);
+        (mpGrid[k] = mpGrid[k] || []).push(p);
+        mpCount++;
+      }
+    }
+  }
+  if (!mpCount) return null;
+  function hasCoverageNear(p){
+    var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+      var arr = mpGrid[(cx + dx) + ':' + (cy + dy)];
+      if (!arr) continue;
+      for (var k = 0; k < arr.length; k++) if (dk360DistM(p, arr[k]) <= DK360_COVER_R) return true;
+    }
+    return false;
+  }
+  var outPolys = [];
+  for (var rf = 0; rf < roadFeats.length; rf++){
+    var rfeat = roadFeats[rf];
+    if (!rfeat || !rfeat.geometry || !rfeat.geometry.coordinates) continue;
+    var rcls = rfeat.properties && rfeat.properties.class;
+    if (!rcls || !DK360_ROAD_CLASSES[rcls]) continue;
+    var rtype = rfeat.geometry.type;
+    var rlines = rtype === 'LineString' ? [rfeat.geometry.coordinates] : (rtype === 'MultiLineString' ? rfeat.geometry.coordinates : null);
+    if (!rlines) continue;
+    for (var rl = 0; rl < rlines.length; rl++){
+      var rc = rlines[rl];
+      var cur = [];
+      for (var j = 0; j < rc.length; j++){
+        var pt = rc[j];
+        if (!pt || typeof pt[0] !== 'number' || typeof pt[1] !== 'number') continue;
+        if (hasCoverageNear(pt)) cur.push(pt);
+        else {
+          if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
+          cur = [];
+        }
+      }
+      if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
+    }
+  }
+  return outPolys.length ? outPolys : null;
+}
+
 function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
@@ -9364,6 +9443,16 @@ function dk360DedupeAndRender(){
       list.push({ rings: rings, q: q, t: t });
     }
     list.sort(function(a, b){ return (b.q - a.q) || (b.t - a.t); });
+    // v6 2026-11-29: ve DUONG THAT thay vi loc sequence (duong that = tim duong hoan hao, 1 duong/pho).
+    // Neu lay duoc duong that co Mapillary thi ve luon va return; khong thi roi xuong dedupe v4/v5 cu ben duoi.
+    try{
+      var roadLines = dk360BuildRoadLines(list);
+      if (roadLines && roadLines.length){
+        var fc6 = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: roadLines } }] };
+        try{ map.getSource(DK360_BEST_SRC).setData(fc6); }catch(_){}
+        return;
+      }
+    }catch(_){}
     // 2) greedy: sequence tot nhat giu truoc; doan nao co diem giua nam trong 25m cua doan tot hon thi bo
     var grid = {};
     function cellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
