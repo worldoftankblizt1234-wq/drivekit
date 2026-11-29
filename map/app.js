@@ -9414,6 +9414,30 @@ function dk360SnapPolyline(poly, roadGrid){
   return out;
 }
 
+// v8.3 2026-11-29 (user bao "co anh ma van dut", nhieu khu): chen them dinh doc theo duong moi ~stepM met.
+// Duong thang dai it dinh (ngoai o, QL) thi diem giua duong khong duoc kiem tra anh — anh o giua duong
+// nhung 2 dinh 2 dau xa anh nen ca doan bi trang. Lam day dinh thi kiem tra doc ca doan duong.
+// Tra ve mang toa do moi (dinh goc + dinh chen).
+function dk360Densify(line, stepM){
+  var out = [];
+  for (var i = 0; i < line.length; i++){
+    var p = line[i];
+    if (i > 0 && p && line[i-1]){
+      var prev = line[i-1];
+      if (typeof prev[0] === 'number' && typeof p[0] === 'number' && typeof prev[1] === 'number' && typeof p[1] === 'number'){
+        var d = dk360DistM(prev, p);
+        var n = Math.floor(d / stepM);
+        for (var k = 1; k <= n; k++){
+          var t = k / (n + 1);
+          out.push([prev[0] + (p[0]-prev[0])*t, prev[1] + (p[1]-prev[1])*t]);
+        }
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
 // v6 2026-11-29: ve DUONG THAT thay vi loc sequence. Lay duong tu style hien tai, to xanh doan nao co
 // diem Mapillary trong vong DK360_COVER_R. Duong that da la tim duong hoan hao (1 duong/pho, khong lech,
 // khong doan lac cat qua nha). Tra ve mang polyline (duong that), hoac null neu khong lay duoc duong.
@@ -9462,6 +9486,9 @@ function dk360BuildRoadLines(mapillaryList){
     if (!rlines) continue;
     for (var rl = 0; rl < rlines.length; rl++){
       var rc = rlines[rl];
+      // v8.3: lam day dinh moi 10m truoc khi kiem tra anh (xem dk360Densify) — duong thang dai it dinh
+      // thi anh o giua duong van duoc tinh, khong bi trang oan.
+      try{ rc = dk360Densify(rc, 10); }catch(_){}
       var cur = [];
       var gap = []; // dinh khong anh ke tu dinh co anh cuoi (de noi dut)
       var gapLen = 0; // do dai doan khong anh dang cho
@@ -9521,6 +9548,34 @@ function dk360BuildRoadLines(mapillaryList){
       }
     }
     outPolys = keptPolys;
+  }catch(_){}
+  // v8.3 2026-11-29 (user bao "co anh ma van dut", nhieu khu): noi cac doan xanh o nga ba.
+  // Duong that bi cat nho o moi nga re (moi feature 1 doan) nen net xanh dut o do du 2 ben deu co anh.
+  // Noi 2 doan khi dau-cuoi cach nhau <= 20m (DK360_BRIDGE_M) va huong lech < 35 do (DK360_BRIDGE_ANGLE)
+  // — khong noi doi vi ca 2 doan deu da xanh that, chi khac nhau o cho bi cat.
+  try{
+    var _merged = outPolys.slice();
+    function _dirEnd(pl){ var n = pl.length; return [pl[n-1][0] - pl[n-2][0], pl[n-1][1] - pl[n-2][1]]; }
+    function _dirStart(pl){ return [pl[1][0] - pl[0][0], pl[1][1] - pl[0][1]]; }
+    function _angleDeg(u, v){
+      var du = Math.sqrt(u[0]*u[0] + u[1]*u[1]) || 1, dv = Math.sqrt(v[0]*v[0] + v[1]*v[1]) || 1;
+      var c = (u[0]*v[0] + u[1]*v[1]) / (du * dv);
+      if (c > 1) c = 1; if (c < -1) c = -1;
+      return Math.acos(c) * 180 / Math.PI;
+    }
+    for (var _ii = 0; _ii < _merged.length; _ii++){
+      if (!_merged[_ii] || _merged[_ii].length < 2) continue;
+      for (var _jj = 0; _jj < _merged.length; _jj++){
+        if (_ii === _jj || !_merged[_jj] || _merged[_jj].length < 2) continue;
+        if (dk360DistM(_merged[_ii][_merged[_ii].length-1], _merged[_jj][0]) <= DK360_BRIDGE_M && _angleDeg(_dirEnd(_merged[_ii]), _dirStart(_merged[_jj])) < DK360_BRIDGE_ANGLE){
+          _merged[_ii] = _merged[_ii].concat(_merged[_jj].slice(1));
+          _merged[_jj] = null;
+        }
+      }
+    }
+    var _joined = [];
+    for (var _f2 = 0; _f2 < _merged.length; _f2++) if (_merged[_f2]) _joined.push(_merged[_f2]);
+    if (_joined.length) outPolys = _joined;
   }catch(_){}
   return outPolys.length ? outPolys : null;
 }
