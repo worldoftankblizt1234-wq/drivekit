@@ -9275,15 +9275,15 @@ var DK360_BEST_LAYER = 'dk360-best-lines';
 var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
 var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
-var DK360_MIN_QUALITY = 0.6; // chi xet sequence chat luong >= 0.6 (doan lac chu yeu la sequence 0.5-0.6)
+var DK360_MIN_QUALITY = 0; // (v7.5) bo loc chat luong: bam mo 360° khong loc chat luong, duong nao co anh la to xanh (ke ca sequence chat luong thap)
 var dk360V6Status = 'chua-chay'; // 'v6:N' neu ve duong that duoc N polyline, 'fallback' neu roi ve dedupe cu
 var DK360_SUPPRESS_R = 30; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 30m
-var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
+var DK360_MIN_POLY_M = 15; // (v7.5) bo polyline ngan hon 15m (tu 30m): doan ngan co anh cung to xanh, khop voi bam mo 360°
 var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
 var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
-var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 15m
+var DK360_COVER_R = 25; // m (v7.5, tu 15m): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 25m (GPS lech + duong rong); van chat hon ban kinh bam 50m de khong to nham pho ben canh
 var DK360_SUP_R = 12; // m (v7.1): 2 duong song song cach nhau <= 12m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
 var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
