@@ -9232,9 +9232,20 @@ function dk360AddCoverage(){
       });
     }
     // Chay lai dedupe khi tile moi ve hoac khi di chuyen/zoom ban do (debounce)
+    // FIX 2026-11-29 (duong xanh bien mat khi zoom len z17): truoc day chi chay lai khi tile Mapillary ve.
+    // Khi zoom, tile DUONG moi ve sau, luc dedupe chay thi querySourceFeatures chua co duong -> ve rong,
+    // roi tile duong ve xong khong co ai chay lai. Gio chay lai ca khi tile duong ve.
     if (!dk360DedupeHooked){
       dk360DedupeHooked = true;
-      try{ map.on('sourcedata', function(e){ try{ if (e && e.sourceId === DK360_SRC) dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
+      try{ map.on('sourcedata', function(e){
+        try{
+          if (!e) return;
+          if (e.sourceId === DK360_SRC) { dk360ScheduleDedupe(); return; }
+          var rs = null;
+          try{ rs = dk360FindRoadSource(); }catch(_){}
+          if (rs && e.sourceId === rs.source) dk360ScheduleDedupe();
+        }catch(_){}
+      }); }catch(_){}
       try{ map.on('moveend', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
     }
     dk360ScheduleDedupe();
@@ -9276,6 +9287,8 @@ var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
 var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 15m
+var DK360_SUP_R = 10; // m (v7): 2 duong song song cach nhau <= 10m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
+var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
 
 function dk360DistM(a, b){
@@ -9427,6 +9440,39 @@ function dk360BuildRoadLines(mapillaryList){
       if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
     }
   }
+  // v7 2026-11-29: gop 2 chieu song song thanh 1 duong/pho. Sap xep dai truoc; 1 duong bi bo neu
+  // >= 60% diem mau (cach nhau ~10m) cua no nam trong 10m cua duong da giu. 2 chieu cua 1 pho cach
+  // nhau 5-8m nen bi gop; 2 pho rieng cach nhau 15m+ nen giu nguyen.
+  try{
+    outPolys.sort(function(a, b){ return dk360PolyLen(b) - dk360PolyLen(a); });
+    var keptGrid = {};
+    function keptCellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+    function nearKept(p){
+      var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+        var arr = keptGrid[(cx + dx) + ':' + (cy + dy)];
+        if (!arr) continue;
+        for (var k = 0; k < arr.length; k++) if (dk360DistM(p, arr[k]) <= DK360_SUP_R) return true;
+      }
+      return false;
+    }
+    var keptPolys = [];
+    for (var sp = 0; sp < outPolys.length; sp++){
+      var poly = outPolys[sp];
+      var total = 0, near = 0, acc = 0;
+      for (var si = 0; si < poly.length; si++){
+        if (si > 0) acc += dk360DistM(poly[si - 1], poly[si]);
+        if (si === 0 || acc >= 10) { total++; if (nearKept(poly[si])) near++; acc = 0; }
+      }
+      if (total > 0 && near / total >= DK360_SUP_THRESH) continue; // trung lap voi duong da giu -> bo
+      keptPolys.push(poly);
+      for (var kp = 0; kp < poly.length; kp++){
+        var kk = keptCellKey(poly[kp][0], poly[kp][1]);
+        (keptGrid[kk] = keptGrid[kk] || []).push(poly[kp]);
+      }
+    }
+    outPolys = keptPolys;
+  }catch(_){}
   return outPolys.length ? outPolys : null;
 }
 
