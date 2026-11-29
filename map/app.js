@@ -9287,6 +9287,9 @@ var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapilla
 var DK360_SUP_R = 12; // m (v7.1): 2 duong song song cach nhau <= 12m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
 var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
+var dk360LastCenter = null; // [lng, lat] luc tinh duong xanh lan cuoi (v7.3: de biet co can tinh lai khong)
+var dk360LastZoom = null; // zoom luc tinh lan cuoi
+var dk360HasLines = false; // lan tinh cuoi co ra duong xanh khong
 
 function dk360DistM(a, b){
   var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
@@ -9477,6 +9480,19 @@ function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
+    // v7.3 2026-11-29 (duong xanh MAT HOAN TOAN o zoom 18): chi tinh lai khi di chuyen sang vung moi
+    // hoac khi zoom RA (vung nhin rong hon, can duong cho vung moi). Chi zoom VAO thi GIU duong cu
+    // (duong da tinh cho vung rong hon van bao phu duoc vung nho hon), khong tinh lai — vi o zoom cao
+    // (z18) querySourceFeatures tra ve rong (tile duong/coverage khong co du lieu) nen duong bien mat.
+    try{
+      var _cz = (map.getZoom && map.getZoom()) || 0;
+      var _cc = (map.getCenter && map.getCenter()) || null;
+      if (_cc && dk360LastCenter && dk360HasLines){
+        var _moved = dk360DistM([dk360LastCenter[0], dk360LastCenter[1]], [_cc.lng, _cc.lat]) > 200;
+        var _zoomedOut = (typeof dk360LastZoom === 'number') && _cz < dk360LastZoom - 0.5;
+        if (!_moved && !_zoomedOut) return; // chi zoom vao / dung yen: giu duong cu
+      }
+    }catch(_){}
     var feats = [];
     try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], DK360_MIN_QUALITY] }) || []; }catch(_){ feats = []; }
     // 1) thu thap sequence (chat luong >= 0.5), xep tot nhat truoc: quality cao truoc, moi hon truoc
@@ -9499,6 +9515,7 @@ function dk360DedupeAndRender(){
         dk360V6Status = 'v6:' + roadLines.length;
         var fc6 = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: roadLines } }] };
         try{ map.getSource(DK360_BEST_SRC).setData(fc6); }catch(_){}
+        try{ var _c6 = map.getCenter(); dk360LastCenter = [_c6.lng, _c6.lat]; dk360LastZoom = map.getZoom(); dk360HasLines = true; }catch(_){}
         return;
       }
     }catch(_){}
@@ -9621,8 +9638,10 @@ function dk360DedupeAndRender(){
     var fc = { type: 'FeatureCollection', features: [] };
     if (finalPolys.length){
       fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: finalPolys } });
+      try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
+      try{ var _cf = map.getCenter(); dk360LastCenter = [_cf.lng, _cf.lat]; dk360LastZoom = map.getZoom(); dk360HasLines = true; }catch(_){}
     }
-    try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
+    // neu finalPolys rong thi GIU duong cu (khong setData rong) — tranh mat duong o zoom cao / vung chua tai xong
   }catch(_){}
 }
 
