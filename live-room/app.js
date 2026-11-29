@@ -76,6 +76,21 @@ function closeSheets() {
   ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel'].forEach((id) => $(id)?.classList.add('hidden'));
 }
 
+/* ========== Chỉ chạy trong iframe của app chính ========== */
+// Mở trực tiếp ngoài web (không gắn iframe) -> báo lỗi "Chưa được kết nối"
+// và không cho dùng. Chỉ khi nằm trong iframe (app DriveKit, cùng origin)
+// thì window.self !== window.top mới đúng; nhúng ở web khác (khác origin,
+// không đọc được window.top) cũng coi như chưa kết nối.
+let inIframe = false;
+try { inIframe = window.self !== window.top; } catch (e) { inIframe = false; }
+if (!inIframe) {
+  $('homeScreen').classList.add('hidden');
+  $('roomScreen').classList.add('hidden');
+  $('standaloneError').classList.remove('hidden');
+  document.title = 'Chưa được kết nối — Live Room';
+  throw new Error('Live Room chưa được kết nối: chỉ mở được trong iframe của app DriveKit');
+}
+
 /* ========== Auth ========== */
 // Khi live-room không liên kết được với tài khoản nào (chưa đăng nhập,
 // Firebase lỗi, hoặc trạng thái đăng nhập không trả về) thì báo rõ ràng

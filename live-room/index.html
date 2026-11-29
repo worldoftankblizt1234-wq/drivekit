@@ -95,12 +95,26 @@
 
   #toast{ position:absolute; left:50%; bottom:150px; transform:translateX(-50%); z-index:50; background:rgba(15,23,42,.96); border:1px solid var(--border);
     color:var(--text); padding:10px 16px; border-radius:999px; font-size:.85rem; font-weight:700; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+
+  /* ---------- Mở trực tiếp ngoài web (không qua iframe app chính) ---------- */
+  #standaloneError{ height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  #standaloneError .err-icon{ font-size:2.4rem; color:var(--danger); }
+  #standaloneError h1{ font-size:1.4rem; font-weight:900; color:var(--danger); }
+  #standaloneError .btn-app{ display:inline-block; padding:13px 22px; border-radius:12px; background:var(--primary); color:#fff; font-weight:800; text-decoration:none; }
   .live-pin{ width:34px; height:34px; border-radius:50%; background:var(--primary); border:2px solid #fff; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:900; box-shadow:0 2px 8px rgba(0,0,0,.4); }
   .live-pin.me{ background:var(--green); }
   .live-pin.viewing{ outline:3px solid #f59e0b; }
 </style>
 </head>
 <body>
+
+<!-- ============ MỞ TRỰC TIẾP NGOÀI WEB: CHƯA ĐƯỢC KẾT NỐI ============ -->
+<div id="standaloneError" class="hidden">
+  <div class="err-icon"><i class="fas fa-plug-circle-xmark"></i></div>
+  <h1>Chưa được kết nối</h1>
+  <p class="sub">Live Room chỉ mở được từ trong app DriveKit.<br>Vui lòng mở app rồi bấm nút “Mở Live Room”.</p>
+  <a class="btn-app" href="../map/">Mở app DriveKit</a>
+</div>
 
 <!-- ============ MÀN HÌNH CHÍNH ============ -->
 <div id="homeScreen">
@@ -218,6 +232,6 @@
   <div id="toast" class="hidden"></div>
 </div>
 
-<script type="module" src="app.js?v=20261129v2"></script>
+<script type="module" src="app.js?v=20261129v3"></script>
 </body>
 </html>
