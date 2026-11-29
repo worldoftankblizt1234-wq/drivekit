@@ -4,9 +4,13 @@
    Trong phòng: bản đồ nền, thời tiết, chỉ đường (host mở bảng
    chọn xe, hiện 1/X, đủ X mới sang chế độ chỉ đường như app
    chính), tìm kiếm, gọi (tạm khóa), 2 nút <-> chuyển góc nhìn
-   người khác, thêm POI, thêm cảnh báo, kết thúc phiên (host).
+   người khác (hàng cuối sát mép đáy), nút locate me, thêm POI,
+   thêm cảnh báo, kết thúc phiên (host).
    Dùng chung Firebase drivekit-c88ef + Worker với app chính,
    cùng cấu trúc RTDB live_rooms/<mã>/members như app chính.
+   GPS: đẩy lên RTDB 7s/lần; marker người khác nội suy 7s giữa
+   2 lần cập nhật; vị trí của mình cập nhật ~1s bằng watchPosition
+   (đọc GPS như app chính).
    ===================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -24,7 +28,7 @@ const firebaseConfig = {
 };
 const WORKER_URL = 'https://map-birthday.anhminhadof123.workers.dev';
 const MAP_STYLE = `${WORKER_URL}/api/style?provider=trackasia`;
-const GPS_INTERVAL = 6000;
+const GPS_INTERVAL = 7000;
 const HEARTBEAT_TIMEOUT = 120000;
 
 let app = null, auth = null, db = null, fsdb = null;
@@ -56,6 +60,10 @@ let viewUid = null; // null = xem mình
 let navState = 'idle', navDest = null, navRoute = null, navigating = false;
 let gpsInterval = null, roomUnsub = null, wxTimer = null;
 let toastTimer = null;
+let geoWatchId = null; // watchPosition: vị trí của mình cập nhật ~1s
+let memberAnims = {}; // uid -> {from:[lng,lat], to:[lng,lat], start}
+let memberTargets = {}; // uid -> [lng,lat] mục tiêu mới nhất
+let animRafId = null;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,12 +217,24 @@ function locateMe(fly) {
     { enableHighAccuracy: true, timeout: 15000 });
   });
 }
+function startMyWatch() {
+  // Đọc GPS như app chính: watchPosition cập nhật vị trí của mình
+  // ~1s/lần khi di chuyển, marker của mình trượt theo ngay tại máy.
+  if (!navigator.geolocation || geoWatchId != null) return;
+  geoWatchId = navigator.geolocation.watchPosition((pos) => {
+    myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+    myHeading = pos.coords.heading || 0;
+    try { localStorage.setItem('drivekit_last_pos', JSON.stringify(myPos)); } catch (e) {}
+    updateMyMarker();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+}
 function startGpsLoop() {
+  startMyWatch();
   if (gpsInterval) clearInterval(gpsInterval);
-  gpsInterval = setInterval(async () => {
-    if (!roomCode || !currentUser) return;
-    const ok = await locateMe(false);
-    if (ok) pushMyPosition();
+  // Chỉ đẩy vị trí của mình lên RTDB 7s/lần (myPos đã tươi nhờ watch).
+  gpsInterval = setInterval(() => {
+    if (!roomCode || !currentUser || !myPos) return;
+    pushMyPosition();
   }, GPS_INTERVAL);
 }
 async function pushMyPosition() {
@@ -287,22 +307,29 @@ function renderMembers() {
     d.addEventListener('click', () => setView(isMe ? null : m.uid));
     strip.appendChild(d);
   });
-  // Marker trên bản đồ
+  // Marker trên bản đồ — người khác nội suy trong 7s giữa 2 lần GPS,
+  // không nhảy cục từ điểm cũ sang điểm mới.
   if (!map) return;
   const seen = new Set();
   act.forEach((m) => {
     if (!m.lat || !m.lng || m.uid === currentUser?.uid) return;
     seen.add(m.uid);
+    const target = [m.lng, m.lat];
     if (!memberMarkers[m.uid]) {
       const el = document.createElement('div');
       el.className = 'live-pin'; el.textContent = (m.name || 'U').charAt(0).toUpperCase();
       el.addEventListener('click', () => setView(m.uid));
-      memberMarkers[m.uid] = new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]).addTo(map);
-    } else memberMarkers[m.uid].setLngLat([m.lng, m.lat]);
+      memberMarkers[m.uid] = new maplibregl.Marker({ element: el }).setLngLat(target).addTo(map);
+      memberTargets[m.uid] = target;
+    } else if (!memberTargets[m.uid] || memberTargets[m.uid][0] !== target[0] || memberTargets[m.uid][1] !== target[1]) {
+      memberTargets[m.uid] = target;
+      const cur = memberMarkers[m.uid].getLngLat();
+      startMemberAnim(m.uid, [cur.lng, cur.lat], target);
+    }
     memberMarkers[m.uid].getElement().classList.toggle('viewing', viewUid === m.uid);
   });
   Object.keys(memberMarkers).forEach((uid) => {
-    if (!seen.has(uid)) { try { memberMarkers[uid].remove(); } catch (e) {} delete memberMarkers[uid]; }
+    if (!seen.has(uid)) { try { memberMarkers[uid].remove(); } catch (e) {} delete memberMarkers[uid]; delete memberTargets[uid]; delete memberAnims[uid]; }
   });
   // Đang xem ai thì bám theo người đó
   if (viewUid) {
@@ -311,18 +338,44 @@ function renderMembers() {
     else setView(null);
   }
 }
+function startMemberAnim(uid, from, to) {
+  memberAnims[uid] = { from, to, start: performance.now() };
+  if (animRafId == null) animRafId = requestAnimationFrame(tickMemberAnims);
+}
+function tickMemberAnims(now) {
+  let active = false;
+  for (const uid of Object.keys(memberAnims)) {
+    const a = memberAnims[uid];
+    const mk = memberMarkers[uid];
+    if (!mk) { delete memberAnims[uid]; continue; }
+    const t = Math.min(1, (now - a.start) / GPS_INTERVAL);
+    mk.setLngLat([
+      a.from[0] + (a.to[0] - a.from[0]) * t,
+      a.from[1] + (a.to[1] - a.from[1]) * t,
+    ]);
+    if (t >= 1) delete memberAnims[uid]; else active = true;
+  }
+  animRafId = active ? requestAnimationFrame(tickMemberAnims) : null;
+}
 function setView(uid) {
   viewUid = uid;
   const m = members.find((x) => x.uid === uid);
-  $('viewChip').classList.toggle('hidden', !m);
+  $('viewName').innerHTML = m
+    ? `<i class="fas fa-eye"></i> ${esc(m.name || 'User')}`
+    : '<i class="fas fa-eye"></i> Vị trí của tôi';
   if (m) {
-    $('viewName').textContent = m.name || 'User';
     if (m.lat && m.lng && map) map.flyTo({ center: [m.lng, m.lat], zoom: 16 });
   } else if (myPos && map) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 });
   renderMembers();
 }
 $('btnPrevView').addEventListener('click', () => cycleView(-1));
 $('btnNextView').addEventListener('click', () => cycleView(1));
+// Nút locate me: về vị trí của mình (đọc GPS như app chính) + về góc nhìn của mình
+$('btnLocateMe').addEventListener('click', async () => {
+  setView(null);
+  if (myPos && map) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 });
+  else await locateMe(true);
+});
 function cycleView(dir) {
   const others = activeMembers().filter((m) => m.uid !== currentUser?.uid);
   if (others.length === 0) { toast('Chưa có người khác trong phòng'); return; }
@@ -334,6 +387,9 @@ function cycleView(dir) {
 /* ========== Rời / kết thúc phiên ========== */
 async function leaveRoomLocal(removeMe = true) {
   if (gpsInterval) { clearInterval(gpsInterval); gpsInterval = null; }
+  if (geoWatchId != null) { try { navigator.geolocation.clearWatch(geoWatchId); } catch (e) {} geoWatchId = null; }
+  if (animRafId != null) { cancelAnimationFrame(animRafId); animRafId = null; }
+  memberAnims = {}; memberTargets = {};
   if (wxTimer) { clearInterval(wxTimer); wxTimer = null; }
   if (roomUnsub) { roomUnsub(); roomUnsub = null; }
   if (removeMe && currentUser && roomCode) {

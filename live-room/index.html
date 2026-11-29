@@ -53,10 +53,10 @@
   .member-dot.viewing{ border-color:#fff; }
   .member-dot .v{ font-size:.6rem; display:block; }
 
-  #viewChip{ position:absolute; top:102px; left:10px; z-index:10; }
-
-  /* Toolbar dưới */
-  .toolbar{ position:absolute; left:10px; right:10px; bottom:12px; z-index:10; display:flex; flex-direction:column; gap:8px; }
+  /* Toolbar dưới: 1 hàng nút hành động + hàng chuyển người xem sát mép đáy */
+  .toolbar{ position:absolute; left:0; right:0; bottom:0; z-index:10; display:flex; flex-direction:column; gap:8px;
+    padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, rgba(15,23,42,.92), rgba(15,23,42,0)); }
   .tool-row{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .tool-btn{ flex:1 1 auto; min-width:64px; max-width:110px; padding:10px 6px; border:1px solid var(--border); border-radius:12px;
     background:rgba(15,23,42,.94); color:var(--text); font-size:.72rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:4px; }
@@ -65,6 +65,14 @@
   .tool-btn.locked{ opacity:.55; }
   .tool-btn.danger{ background:var(--danger); border-color:var(--danger); }
   #destChip{ text-align:center; font-size:.8rem; font-weight:700; background:rgba(15,23,42,.92); border:1px solid var(--border); border-radius:999px; padding:8px 12px; }
+  /* Hàng cuối sát đáy: [◀] [đang xem: tên] [▶] [◎ vị trí của tôi] */
+  .view-row{ display:flex; gap:8px; align-items:center; }
+  .view-nav{ flex:0 0 auto; width:48px; height:44px; border:1px solid var(--border); border-radius:12px;
+    background:rgba(15,23,42,.94); color:var(--text); font-size:1rem; }
+  #viewName{ flex:1; min-width:0; text-align:center; font-size:.85rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    background:rgba(15,23,42,.92); border:1px solid var(--border); border-radius:999px; padding:12px 8px; }
+  #btnLocateMe{ flex:0 0 auto; width:44px; height:44px; border-radius:50%; border:1px solid var(--primary);
+    background:var(--primary); color:#fff; font-size:1.05rem; }
 
   /* HUD dẫn đường (giống app chính: banner trên + nút kết thúc) */
   #navHud{ position:absolute; top:10px; left:10px; right:10px; z-index:20; background:var(--primary); border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px; }
@@ -93,7 +101,7 @@
   #vehicleCount{ font-size:1.3rem; font-weight:900; color:var(--green); text-align:center; margin:4px 0 10px; }
   .who-chose{ font-size:.8rem; color:var(--muted); margin-bottom:10px; line-height:1.6; }
 
-  #toast{ position:absolute; left:50%; bottom:150px; transform:translateX(-50%); z-index:50; background:rgba(15,23,42,.96); border:1px solid var(--border);
+  #toast{ position:absolute; left:50%; bottom:200px; transform:translateX(-50%); z-index:50; background:rgba(15,23,42,.96); border:1px solid var(--border);
     color:var(--text); padding:10px 16px; border-radius:999px; font-size:.85rem; font-weight:700; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
 
   /* ---------- Mở trực tiếp ngoài web (không qua iframe app chính) ---------- */
@@ -153,7 +161,6 @@
   </div>
 
   <div id="membersStrip"></div>
-  <div id="viewChip" class="chip hidden"><i class="fas fa-eye"></i> Đang xem: <span id="viewName"></span></div>
 
   <div id="navHud" class="hidden">
     <div class="t"><div class="dest" id="navDest">—</div><div class="meta" id="navMeta">—</div></div>
@@ -166,14 +173,16 @@
       <button class="tool-btn primary" id="btnDirections"><i class="fas fa-route"></i>Chỉ đường</button>
       <button class="tool-btn" id="btnSearch"><i class="fas fa-search"></i>Tìm kiếm</button>
       <button class="tool-btn locked" id="btnCall"><i class="fas fa-phone"></i>Gọi 🔒</button>
-      <button class="tool-btn" id="btnPrevView"><i class="fas fa-chevron-left"></i>Người trước</button>
-      <button class="tool-btn" id="btnNextView"><i class="fas fa-chevron-right"></i>Người sau</button>
-    </div>
-    <div class="tool-row">
       <button class="tool-btn" id="btnAddPoi"><i class="fas fa-map-pin"></i>Thêm POI</button>
       <button class="tool-btn" id="btnAddWarning"><i class="fas fa-triangle-exclamation"></i>Thêm cảnh báo</button>
       <button class="tool-btn danger hidden" id="btnEndSession"><i class="fas fa-power-off"></i>Kết thúc phiên</button>
       <button class="tool-btn hidden" id="btnLeaveRoom"><i class="fas fa-sign-out-alt"></i>Rời phòng</button>
+    </div>
+    <div class="view-row">
+      <button class="view-nav" id="btnPrevView" title="Người trước"><i class="fas fa-chevron-left"></i></button>
+      <div id="viewName"><i class="fas fa-eye"></i> Vị trí của tôi</div>
+      <button class="view-nav" id="btnNextView" title="Người sau"><i class="fas fa-chevron-right"></i></button>
+      <button id="btnLocateMe" title="Về vị trí của tôi"><i class="fas fa-location-crosshairs"></i></button>
     </div>
   </div>
 
@@ -232,6 +241,6 @@
   <div id="toast" class="hidden"></div>
 </div>
 
-<script type="module" src="app.js?v=20261129v3"></script>
+<script type="module" src="app.js?v=20261129v4"></script>
 </body>
 </html>
