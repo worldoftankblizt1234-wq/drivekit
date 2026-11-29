@@ -2287,10 +2287,6 @@ function initMap() {
     renderReportsOnMap();
     renderAvoidZonesOnMap();
     initMapillarySignsLayer();
-    // CHAN DOAN TAM 2026-11-29 (bien bao mat): ghi trang thai bien bao + v6 vao title de kiem tra live, se xoa sau khi xong.
-    try{
-      setTimeout(function(){ try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){} }, 8000);
-    }catch(_){}
     if (typeof dk360AddCoverage === 'function') dk360AddCoverage();
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     setTimeout(loadStaticWarnings, 1000);
@@ -9272,19 +9268,7 @@ var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
 var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
 var DK360_MIN_QUALITY = 0.6; // chi xet sequence chat luong >= 0.6 (doan lac chu yeu la sequence 0.5-0.6)
-var dk360V6Status = 'chua-chay'; // CHAN DOAN TAM 2026-11-29: 'v6:N' neu ve duong that duoc N polyline, 'fallback' neu roi ve dedupe cu
-// CHAN DOAN TAM 2026-11-29 (bien bao mat + v6): ghi trang thai vao title de kiem tra live, se xoa sau khi xong.
-function dk360UpdateDiagTitle(){
-  try{
-    var hasL = !!(map && map.getLayer && map.getLayer(TRAFFIC_SIGN_LAYER_ID));
-    var vis = hasL ? (map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility') || 'visible') : 'nolayer';
-    var rend = 0;
-    try{ rend = (map.queryRenderedFeatures({ layers: [TRAFFIC_SIGN_LAYER_ID] }) || []).length; }catch(_){}
-    var hasS = !!(map && map.getSource && map.getSource(TRAFFIC_SIGN_SOURCE_ID));
-    var hasBest = !!(map && map.getSource && map.getSource(DK360_BEST_SRC));
-    document.title = 'DK sign L:' + (hasL?'Y':'N') + ' vis:' + vis + ' rend:' + rend + ' src:' + (hasS?'Y':'N') + ' best:' + (hasBest?'Y':'N') + ' v6:' + (typeof dk360V6Status !== 'undefined' ? dk360V6Status : '?');
-  }catch(_){}
-}
+var dk360V6Status = 'chua-chay'; // 'v6:N' neu ve duong that duoc N polyline, 'fallback' neu roi ve dedupe cu
 var DK360_SUPPRESS_R = 30; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 30m
 var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
 var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
@@ -9292,7 +9276,7 @@ var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
 var DK360_COVER_R = 15; // m (v6): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 15m
-var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, path: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc snap (bo construction, rail)
+var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
 
 function dk360DistM(a, b){
   var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
@@ -9472,12 +9456,10 @@ function dk360DedupeAndRender(){
         dk360V6Status = 'v6:' + roadLines.length;
         var fc6 = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: roadLines } }] };
         try{ map.getSource(DK360_BEST_SRC).setData(fc6); }catch(_){}
-        try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){}
         return;
       }
     }catch(_){}
     dk360V6Status = 'fallback';
-    try{ if (typeof dk360UpdateDiagTitle === 'function') dk360UpdateDiagTitle(); }catch(_){}
     // 2) greedy: sequence tot nhat giu truoc; doan nao co diem giua nam trong 25m cua doan tot hon thi bo
     var grid = {};
     function cellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
