@@ -9021,6 +9021,7 @@ var dk360Prefetched = null;
 var dk360LastMapMoveAt = 0;
 var dk360StyleHooked = false;
 var dk360RotateHooked = false;
+var dk360LineClickHooked = false;
 var dk360HiddenEls = [];
 var dk360SyncSeq = 0;
 var dk360JumpTimer = null;
@@ -9244,6 +9245,16 @@ function dk360AddCoverage(){
       dk360DedupeHooked = true;
       try{ map.on('idle', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
       try{ map.on('moveend', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
+    }
+    // v7.9 (user duyet 'sua di'): bam truc tiep vao duong xanh cung mo anh 360 do.
+    // Truoc day chi co general map click goi dk360HandleTap; kiem tra live v7.8 o Bien Hoa thay bam
+    // duong xanh chi dat diem (mo popup vi tri) chu khong mo anh, trong khi bam cham tim thi mo duoc.
+    // Layer handler chay TRUOC general map click, goi thang dk360HandleTap; dedupe 300ms trong
+    // dk360HandleTap dam bao khong chay dk360JumpTo 2 lan khi ca 2 handler cung chay.
+    if (!dk360LineClickHooked){
+      dk360LineClickHooked = true;
+      try{ map.on('click', DK360_BEST_LAYER, function(ev){ try{ if (typeof dk360HandleTap === 'function') dk360HandleTap(ev.lngLat); }catch(_){} }); }catch(_){}
+      try{ map.on('click', DK360_LAYER, function(ev){ try{ if (typeof dk360HandleTap === 'function') dk360HandleTap(ev.lngLat); }catch(_){} }); }catch(_){}
     }
     dk360ScheduleDedupe();
     // Dam bao trang thai an/hien dung voi che do 360 do hien tai (vd sau khi doi style)
@@ -9679,13 +9690,17 @@ function dk360CloseOpenPopup(){
 
 function dk360HandleTap(lngLat){
   try{
-    if (!dk360Mode) return false;
+    // v7.9: them fallback class dk360-mode-on (phong khi bien dk360Mode lech voi UI).
+    var _modeOn = dk360Mode;
+    try{ if (!_modeOn && document.body && document.body.classList.contains('dk360-mode-on')) _modeOn = true; }catch(_){}
+    if (!_modeOn) return false;
     if (!lngLat || typeof lngLat.lat !== 'number' || typeof lngLat.lng !== 'number') return false;
     var key = lngLat.lat.toFixed(5) + ',' + lngLat.lng.toFixed(5);
     var now = Date.now();
     if (key === dk360LastTapKey && (now - dk360LastTapAt) < 300) return true;
     dk360LastTapKey = key; dk360LastTapAt = now;
-    dk360CloseOpenPopup();
+    // v7.9: dong popup rieng trong try-catch — neu no loi thi van phai mo anh, khong duoc return false.
+    try{ dk360CloseOpenPopup(); }catch(_){}
     dk360JumpTo(lngLat.lng, lngLat.lat);
     return true;
   }catch(_){ return false; }
