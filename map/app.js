@@ -2355,10 +2355,14 @@ function initMap() {
     try{ if (document.getElementById('vehicleParamsSheet') && document.getElementById('vehicleParamsSheet').classList.contains('open') && typeof closeVehicleParamsSheet === 'function') closeVehicleParamsSheet(); }catch(_){ }
     showLocationPopup(e.lngLat);
   });
+  let tollRenderTimer = null;
   map.on('moveend', () => {
     if (map.getZoom() < 13) { staticWarningMarkers.forEach(m => m.remove()); staticWarningMarkers = []; return; }
     if (staticWarningsTimer) clearTimeout(staticWarningsTimer);
     staticWarningsTimer = setTimeout(loadStaticWarnings, 600);
+    // Keo ban do sang vung moi thi ve lai marker tram trong khung hinh (debounce de khoi nhap nhay).
+    if (tollRenderTimer) clearTimeout(tollRenderTimer);
+    tollRenderTimer = setTimeout(renderTollStationMarkers, 300);
   });
   let zoomRenderTimer = null;
   map.on('zoomend', () => {
@@ -2536,7 +2540,15 @@ function renderTollStationMarkers() {
   tollStationMarkers = [];
   const z = map ? map.getZoom() : 17;
   if (z < ZOOM_CONFIG.tollStation) return;
+  // Chi ve tram trong khung hinh dang xem (cong them 10% bien) — ve het 515 marker DOM
+  // cung luc lam web do tren dien thoai.
+  const bounds = map.getBounds();
+  const sw = bounds.getSouthWest(), ne = bounds.getNorthEast();
+  const latPad = (ne.lat - sw.lat) * 0.1 + 0.02;
+  const lngPad = (ne.lng - sw.lng) * 0.1 + 0.02;
   allTollStations.forEach(st => {
+    if (st.lat < sw.lat - latPad || st.lat > ne.lat + latPad) return;
+    if (st.lng < sw.lng - lngPad || st.lng > ne.lng + lngPad) return;
     const el = document.createElement('div');
     el.style.width = '32px'; el.style.height = '32px';
     el.innerHTML = `<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);font-size:0.9rem;"><i class="fas fa-money-bill"></i></div>`;
