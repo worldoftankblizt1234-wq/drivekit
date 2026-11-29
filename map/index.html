@@ -233,19 +233,9 @@
   </div>
   <div class="profile-body">
     <div class="profile-card" id="liveRoomCard">
-      <h3><span><i class="fas fa-satellite-dish" style="color:#10b981;"></i> Live Room</span><span class="live-badge-status" id="liveStatusBadge" style="display:none;">OFF</span></h3>
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px; background:var(--bg-2); border-radius:10px; margin-bottom:12px;">
-        <div><div style="font-weight:800; font-size:0.9rem;">Chế độ Live</div><div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">Chia sẻ vị trí 6s/lần</div></div>
-        <label class="switch"><input type="checkbox" id="liveToggleSwitch" onchange="toggleLiveRoom()"><span class="slider"></span></label>
-      </div>
-      <div id="liveFeatures" style="opacity:0.4; pointer-events:none; display:flex; flex-direction:column; gap:12px; position:relative;">
-        <div id="liveDisabledOverlay" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.85); border-radius:8px; z-index:5; font-size:0.75rem; font-weight:700; color:var(--warning);">🔒 Bật Live để sử dụng</div>
-        <div id="liveRoomCodeBox" style="display:none; flex-direction:column; gap:6px;"><label style="font-size:0.75rem; font-weight:700; color:var(--text-muted);">Mã phòng của bạn</label><div style="display:flex; align-items:center; gap:8px; padding:12px; background:var(--bg); border:2px dashed #10b981; border-radius:10px;"><span id="liveRoomCodeText" style="flex:1; text-align:center; font-family:var(--font-mono); font-size:1.3rem; font-weight:900; letter-spacing:4px; color:#10b981;">------</span><button onclick="copyLiveRoomCode()" style="background:#10b981; color:white; border:none; padding:8px 12px; border-radius:6px; font-size:0.75rem; font-weight:700; cursor:pointer;"><i class="fas fa-copy"></i> Copy</button></div></div>
-        <div id="liveRoomActions" style="display:flex; flex-direction:column; gap:8px;"><button class="profile-btn" onclick="createLiveRoom()" style="background:var(--primary); color:white; border:none; justify-content:center;"><span><i class="fas fa-plus-circle"></i> Tạo phòng mới</span></button><div style="display:flex; gap:8px;"><input type="text" id="liveJoinCodeInput" placeholder="Nhập mã phòng..." maxlength="6" style="flex:1; padding:10px; background:var(--bg-2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-family:var(--font-mono); font-weight:800; letter-spacing:2px; text-align:center; text-transform:uppercase;"><button onclick="joinLiveRoom()" style="background:var(--success); color:white; border:none; padding:0 16px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-sign-in-alt"></i> Vào</button></div></div>
-        <div id="livePublicBox" style="display:none; padding:12px; background:var(--bg-2); border-radius:10px; border-left:3px solid var(--warning);"><div style="display:flex; align-items:center; justify-content:space-between;"><div><div style="font-weight:800; font-size:0.85rem;"><i class="fas fa-globe" style="color:var(--warning);"></i> Chế độ Public</div><div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">Người trong 10km thấy bạn</div></div><label class="switch"><input type="checkbox" id="livePublicSwitch" onchange="toggleLivePublic()"><span class="slider"></span></label></div></div>
-        <div id="liveMembersBox" style="display:none;"><div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;"><label style="font-size:0.75rem; font-weight:700; color:var(--text-muted);">Người đang live</label><span id="liveMemberCount" style="font-size:0.75rem; color:var(--text-muted);">0</span></div><div id="liveMemberList" style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto;"><div style="text-align:center; padding:16px; color:var(--text-muted); font-size:0.75rem;"><i class="fas fa-users" style="font-size:1.5rem; opacity:0.3; display:block; margin-bottom:6px;"></i>Chưa có ai</div></div></div>
-        <button id="liveLeaveBtn" onclick="leaveLiveRoom()" style="display:none; width:100%; padding:12px; background:var(--danger); color:white; border:none; border-radius:10px; font-weight:800; cursor:pointer;"><i class="fas fa-sign-out-alt"></i> Rời phòng</button>
-      </div>
+      <h3><span><i class="fas fa-satellite-dish" style="color:#10b981;"></i> Live Room</span></h3>
+      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Chia sẻ vị trí theo thời gian thực với cả phòng.</div>
+      <button class="profile-btn" onclick="openLiveRoomFrame()" style="background:var(--primary); color:white; border:none; justify-content:center; width:100%;"><span><i class="fas fa-satellite-dish"></i> Mở Live Room</span></button>
     </div>
     <button class="profile-btn" onclick="shareRoute()"><span><i class="fas fa-share-alt"></i> Chia sẻ lộ trình hiện tại</span><i class="fas fa-chevron-right"></i></button>
     <div class="profile-btn" style="cursor: default;"><span><i class="fas fa-moon"></i> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
@@ -438,7 +428,18 @@
   <div class="vps-footer"><button type="button" class="vps-done-btn" onclick="closeVehicleParamsSheet()">Xong</button></div>
 </div>
 
+<!-- Live Room iframe: mo tu nut "Mo Live Room" o the Live Room; dau X dong khung = tat toan bo Live Room -->
+<div id="liveRoomFrameWrap" style="display:none; position:fixed; inset:0; z-index:2000; background:rgba(2,6,23,.6);">
+  <div style="position:absolute; inset:0; display:flex; flex-direction:column; background:#0f172a;">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:#1e293b; border-bottom:1px solid #334155;">
+      <b style="color:#f1f5f9;"><i class="fas fa-satellite-dish" style="color:#10b981;"></i> Live Room</b>
+      <button onclick="closeLiveRoomFrame()" style="border:none; background:#ef4444; color:#fff; width:40px; height:40px; border-radius:10px; font-size:1rem; font-weight:900; cursor:pointer;" title="Đóng và tắt Live Room">✕</button>
+    </div>
+    <iframe id="liveRoomFrame" src="" title="Live Room" style="flex:1; width:100%; border:0; background:#0f172a;"></iframe>
+  </div>
+</div>
+
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261129v81"></script>
+<script type="module" src="app.js?v=20261129v82"></script>
 </body>
 </html>

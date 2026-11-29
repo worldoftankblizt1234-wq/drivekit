@@ -1,0 +1,526 @@
+/* =====================================================
+   DriveKit — Live Room (live-room/app.js)
+   Màn hình chính: Xin chào (tên), nút + tạo phòng, ô nhập mã.
+   Trong phòng: bản đồ nền, thời tiết, chỉ đường (host mở bảng
+   chọn xe, hiện 1/X, đủ X mới sang chế độ chỉ đường như app
+   chính), tìm kiếm, gọi (tạm khóa), 2 nút <-> chuyển góc nhìn
+   người khác, thêm POI, thêm cảnh báo, kết thúc phiên (host).
+   Dùng chung Firebase drivekit-c88ef + Worker với app chính,
+   cùng cấu trúc RTDB live_rooms/<mã>/members như app chính.
+   ===================================================== */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, set, get, onValue, remove, onDisconnect, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAYxZYEnoxtzpUMaYfQXYWF3lojUX51R48",
+  authDomain: "drivekit-c88ef.firebaseapp.com",
+  databaseURL: "https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "drivekit-c88ef",
+  storageBucket: "drivekit-c88ef.firebasestorage.app",
+  messagingSenderId: "1073887619343",
+  appId: "1:1073887619343:web:d89a872968bc4ee871f67a"
+};
+const WORKER_URL = 'https://map-birthday.anhminhadof123.workers.dev';
+const MAP_STYLE = `${WORKER_URL}/api/style?provider=trackasia`;
+const GPS_INTERVAL = 6000;
+const HEARTBEAT_TIMEOUT = 120000;
+
+let app = null, auth = null, db = null, fsdb = null;
+try {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app); db = getDatabase(app); fsdb = getFirestore(app);
+} catch (e) { console.warn('[LiveRoom] Firebase init failed:', e); }
+
+const VEHICLES = [
+  { mode: 'driving', label: 'Ô tô', icon: 'fa-car' },
+  { mode: 'driving-traffic', label: 'Ô tô (kẹt xe)', icon: 'fa-car' },
+  { mode: 'motorcycle', label: 'Xe máy', icon: 'fa-motorcycle' },
+  { mode: 'truck', label: 'Xe tải', icon: 'fa-truck' },
+  { mode: 'bus', label: 'Xe buýt', icon: 'fa-bus' },
+  { mode: 'hd', label: 'Xe công nghệ', icon: 'fa-taxi' },
+  { mode: 'walking', label: 'Đi bộ', icon: 'fa-person-walking' },
+  { mode: 'bicycle', label: 'Xe đạp', icon: 'fa-bicycle' },
+];
+const WARN_TTL = { traffic: 1800000, accident: 3600000, pothole: 86400000, flood: 10800000, police: 3600000, speed_camera: 86400000, toll: 86400000 * 30, road_collapse: 604800000 };
+
+let currentUser = null;
+let roomCode = null, isHost = false;
+let members = [];
+let myPos = null, myHeading = 0;
+let map = null, myMarker = null;
+let memberMarkers = {};
+let destMarker = null, destination = null;
+let viewUid = null; // null = xem mình
+let navState = 'idle', navDest = null, navRoute = null, navigating = false;
+let gpsInterval = null, roomUnsub = null, wxTimer = null;
+let toastTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const myName = () => currentUser ? (currentUser.displayName || currentUser.email.split('@')[0]) : 'bạn';
+const activeMembers = () => members.filter((m) => Date.now() - (m.timestamp || Date.now()) < HEARTBEAT_TIMEOUT);
+
+function toast(msg, ms = 2600) {
+  const el = $('toast'); if (!el) return;
+  el.textContent = msg; el.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+function showScreen(which) {
+  $('homeScreen').classList.toggle('hidden', which !== 'home');
+  $('roomScreen').classList.toggle('hidden', which !== 'room');
+  if (which === 'room' && map) setTimeout(() => map.resize(), 50);
+}
+function closeSheets() {
+  ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel'].forEach((id) => $(id)?.classList.add('hidden'));
+}
+
+/* ========== Auth ========== */
+onAuthStateChanged(auth, (user) => {
+  currentUser = user || null;
+  $('helloName').textContent = user ? myName() : 'bạn';
+  $('loginBox').classList.toggle('hidden', !!user);
+});
+$('btnLoginGoogle')?.addEventListener('click', async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); toast('Đã đăng nhập'); }
+  catch (e) { toast('Đăng nhập thất bại: ' + (e.message || e)); }
+});
+
+/* ========== Màn hình chính: tạo / vào phòng ========== */
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+$('btnCreateRoom').addEventListener('click', async () => {
+  if (!currentUser) { $('homeMsg').textContent = 'Vui lòng đăng nhập Google trước.'; return; }
+  const code = genCode();
+  try {
+    await set(ref(db, `live_rooms/${code}`), { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false });
+    await joinRoomInner(code, true);
+  } catch (e) { $('homeMsg').textContent = 'Lỗi tạo phòng: ' + (e.message || e); }
+});
+$('joinCodeInput').addEventListener('input', () => {
+  const v = $('joinCodeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('joinCodeInput').value = v;
+  $('btnJoinRoom').classList.toggle('hidden', v.length !== 6);
+});
+$('btnJoinRoom').addEventListener('click', async () => {
+  if (!currentUser) { $('homeMsg').textContent = 'Vui lòng đăng nhập Google trước.'; return; }
+  const code = $('joinCodeInput').value.toUpperCase().trim();
+  if (code.length !== 6) return;
+  try {
+    const snap = await get(ref(db, `live_rooms/${code}`));
+    if (!snap.exists()) { $('homeMsg').textContent = 'Phòng không tồn tại!'; return; }
+    await joinRoomInner(code, false);
+  } catch (e) { $('homeMsg').textContent = 'Lỗi vào phòng: ' + (e.message || e); }
+});
+$('btnCopyCode').addEventListener('click', () => {
+  if (!roomCode) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(roomCode).then(() => toast('Đã copy mã phòng!'));
+});
+
+async function joinRoomInner(code, asHost) {
+  roomCode = code; isHost = asHost;
+  $('homeMsg').textContent = '';
+  $('roomCodeText').textContent = code;
+  $('btnEndSession').classList.toggle('hidden', !asHost);
+  $('btnLeaveRoom').classList.toggle('hidden', asHost);
+  destination = null; navState = 'idle'; navDest = null; navigating = false; viewUid = null;
+  $('destChip').classList.add('hidden'); $('navHud').classList.add('hidden'); closeSheets();
+  showScreen('room');
+  initMap();
+  await locateMe(true);
+  const myRef = ref(db, `live_rooms/${code}/members/${currentUser.uid}`);
+  await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
+  onDisconnect(myRef).remove();
+  startGpsLoop();
+  subscribeRoom(code);
+  loadWeather();
+  toast(asHost ? `Đã tạo phòng: ${code}` : `Đã vào phòng: ${code}`);
+}
+
+/* ========== Bản đồ nền + GPS ========== */
+function initialCenter() {
+  try {
+    const lp = JSON.parse(localStorage.getItem('drivekit_last_pos') || 'null');
+    if (lp && isFinite(lp.lat) && isFinite(lp.lng)) return [lp.lng, lp.lat];
+  } catch (e) {}
+  return [105.8542, 21.0285]; // Hà Nội
+}
+function initMap() {
+  if (map) { map.resize(); return; }
+  map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true });
+  window.__liveRoomMap = map;
+  map.on('load', () => { if (myPos) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 }); });
+}
+function locateMe(fly) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { toast('Thiết bị không hỗ trợ GPS'); return resolve(false); }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+      myHeading = pos.coords.heading || 0;
+      try { localStorage.setItem('drivekit_last_pos', JSON.stringify(myPos)); } catch (e) {}
+      updateMyMarker();
+      if (fly && map) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 });
+      resolve(true);
+    }, () => { toast('Không lấy được GPS. Hãy bật định vị!'); resolve(false); },
+    { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
+function startGpsLoop() {
+  if (gpsInterval) clearInterval(gpsInterval);
+  gpsInterval = setInterval(async () => {
+    if (!roomCode || !currentUser) return;
+    const ok = await locateMe(false);
+    if (ok) pushMyPosition();
+  }, GPS_INTERVAL);
+}
+async function pushMyPosition() {
+  if (!currentUser || !roomCode || !myPos) return;
+  try {
+    await set(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}`), {
+      uid: currentUser.uid, name: myName(), lat: myPos.lat, lng: myPos.lng,
+      heading: myHeading || 0, vehicle: myVehicle() || null, timestamp: Date.now(),
+    });
+  } catch (e) { /* mất mạng: lần sau đẩy lại */ }
+}
+function myVehicle() {
+  const me = members.find((m) => m.uid === currentUser?.uid);
+  return me?.vehicle || null;
+}
+function updateMyMarker() {
+  if (!map || !myPos) return;
+  if (!myMarker) {
+    const el = document.createElement('div');
+    el.className = 'live-pin me'; el.textContent = (myName() || 'U').charAt(0).toUpperCase();
+    el.addEventListener('click', () => setView(null));
+    myMarker = new maplibregl.Marker({ element: el }).setLngLat([myPos.lng, myPos.lat]).addTo(map);
+  } else myMarker.setLngLat([myPos.lng, myPos.lat]);
+  if (viewUid === null && navigating) map.panTo([myPos.lng, myPos.lat]);
+}
+
+/* ========== Theo dõi phòng (thành viên + nav + kết thúc) ========== */
+function subscribeRoom(code) {
+  if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+  roomUnsub = onValue(ref(db, `live_rooms/${code}`), (snap) => {
+    const data = snap.val();
+    if (!data) { // phòng đã bị xóa
+      if (roomCode) { toast('Phòng đã đóng'); leaveRoomLocal(false); }
+      return;
+    }
+    if (data.endedAt) { // host kết thúc phiên -> mọi người out về màn hình chính Live Room
+      if (roomCode) { toast('Host đã kết thúc phiên'); leaveRoomLocal(true); }
+      return;
+    }
+    members = Object.values(data.members || {});
+    renderMembers();
+    // Luồng chỉ đường: nav node do host ghi
+    const nav = data.nav || { state: 'idle' };
+    if (nav.state !== navState) {
+      navState = nav.state; navDest = nav.dest || null;
+      if (navState === 'choosing') { renderVehiclePanel(); $('vehiclePanel').classList.remove('hidden'); }
+      else if (navState === 'ready') { $('vehiclePanel').classList.add('hidden'); startNavigation(); }
+      else { $('vehiclePanel').classList.add('hidden'); }
+    } else if (navState === 'choosing') renderVehiclePanel();
+    // Host tự chuyển sang ready khi đủ X
+    if (navState === 'choosing' && isHost) {
+      const act = activeMembers(), chosen = act.filter((m) => m.vehicle);
+      if (act.length > 0 && chosen.length >= act.length) {
+        set(ref(db, `live_rooms/${code}/nav/state`), 'ready').catch(() => {});
+      }
+    }
+  }, (err) => console.warn('[LiveRoom] subscribe:', err));
+}
+function renderMembers() {
+  const act = activeMembers();
+  $('memberCount').textContent = act.length;
+  const strip = $('membersStrip');
+  strip.innerHTML = '';
+  act.forEach((m) => {
+    const isMe = m.uid === currentUser?.uid;
+    const d = document.createElement('div');
+    d.className = 'member-dot' + (isMe ? ' me' : '') + (viewUid === m.uid ? ' viewing' : '');
+    d.textContent = (m.name || 'U').charAt(0).toUpperCase();
+    d.title = m.name || 'User';
+    d.addEventListener('click', () => setView(isMe ? null : m.uid));
+    strip.appendChild(d);
+  });
+  // Marker trên bản đồ
+  if (!map) return;
+  const seen = new Set();
+  act.forEach((m) => {
+    if (!m.lat || !m.lng || m.uid === currentUser?.uid) return;
+    seen.add(m.uid);
+    if (!memberMarkers[m.uid]) {
+      const el = document.createElement('div');
+      el.className = 'live-pin'; el.textContent = (m.name || 'U').charAt(0).toUpperCase();
+      el.addEventListener('click', () => setView(m.uid));
+      memberMarkers[m.uid] = new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]).addTo(map);
+    } else memberMarkers[m.uid].setLngLat([m.lng, m.lat]);
+    memberMarkers[m.uid].getElement().classList.toggle('viewing', viewUid === m.uid);
+  });
+  Object.keys(memberMarkers).forEach((uid) => {
+    if (!seen.has(uid)) { try { memberMarkers[uid].remove(); } catch (e) {} delete memberMarkers[uid]; }
+  });
+  // Đang xem ai thì bám theo người đó
+  if (viewUid) {
+    const v = act.find((m) => m.uid === viewUid);
+    if (v?.lat && v?.lng && map) map.panTo([v.lng, v.lat]);
+    else setView(null);
+  }
+}
+function setView(uid) {
+  viewUid = uid;
+  const m = members.find((x) => x.uid === uid);
+  $('viewChip').classList.toggle('hidden', !m);
+  if (m) {
+    $('viewName').textContent = m.name || 'User';
+    if (m.lat && m.lng && map) map.flyTo({ center: [m.lng, m.lat], zoom: 16 });
+  } else if (myPos && map) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 });
+  renderMembers();
+}
+$('btnPrevView').addEventListener('click', () => cycleView(-1));
+$('btnNextView').addEventListener('click', () => cycleView(1));
+function cycleView(dir) {
+  const others = activeMembers().filter((m) => m.uid !== currentUser?.uid);
+  if (others.length === 0) { toast('Chưa có người khác trong phòng'); return; }
+  let i = others.findIndex((m) => m.uid === viewUid);
+  i = (i + dir + others.length) % others.length;
+  setView(others[i].uid);
+}
+
+/* ========== Rời / kết thúc phiên ========== */
+async function leaveRoomLocal(removeMe = true) {
+  if (gpsInterval) { clearInterval(gpsInterval); gpsInterval = null; }
+  if (wxTimer) { clearInterval(wxTimer); wxTimer = null; }
+  if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+  if (removeMe && currentUser && roomCode) {
+    await remove(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}`)).catch(() => {});
+  }
+  clearRoute();
+  Object.values(memberMarkers).forEach((mk) => { try { mk.remove(); } catch (e) {} });
+  memberMarkers = {};
+  if (myMarker) { try { myMarker.remove(); } catch (e) {} myMarker = null; }
+  if (destMarker) { try { destMarker.remove(); } catch (e) {} destMarker = null; }
+  roomCode = null; isHost = false; members = []; navState = 'idle'; navDest = null; navigating = false; viewUid = null;
+  closeSheets(); $('weatherCard').classList.add('hidden');
+  showScreen('home');
+}
+$('btnLeaveRoom').addEventListener('click', async () => { await leaveRoomLocal(true); toast('Đã rời phòng'); });
+$('btnEndSession').addEventListener('click', async () => {
+  if (!isHost || !roomCode) return;
+  if (!confirm('Kết thúc phiên cho cả phòng? Mọi người sẽ về màn hình chính Live Room.')) return;
+  try { await set(ref(db, `live_rooms/${roomCode}/endedAt`), Date.now()); } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+  await leaveRoomLocal(true);
+});
+
+/* ========== Tìm kiếm (điểm đến) ========== */
+$('btnSearch').addEventListener('click', () => { closeSheets(); $('searchPanel').classList.remove('hidden'); $('searchInput').focus(); });
+$('btnCloseSearch').addEventListener('click', () => $('searchPanel').classList.add('hidden'));
+let searchTimer = null;
+$('searchInput').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runSearch, 400);
+});
+async function runSearch() {
+  const q = $('searchInput').value.trim();
+  const box = $('searchResults');
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Đang tìm…</div>';
+  try {
+    let url = `${WORKER_URL}/api/search?q=${encodeURIComponent(q)}`;
+    if (myPos) url += `&lat=${myPos.lat}&lng=${myPos.lng}`;
+    const r = await fetch(url);
+    const j = await r.json();
+    const results = j.results || [];
+    if (results.length === 0) { box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Không tìm thấy.</div>'; return; }
+    box.innerHTML = '';
+    results.slice(0, 8).forEach((res) => {
+      const d = document.createElement('div');
+      d.className = 'result-item';
+      d.innerHTML = `<b>${esc(res.name || res.display_name || 'Địa điểm')}</b><span>${esc(res.address || res.display_name || '')}</span>`;
+      d.addEventListener('click', () => setDestination({ lat: res.lat, lng: res.lng ?? res.lon, name: res.name || res.display_name }));
+      box.appendChild(d);
+    });
+  } catch (e) { box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Lỗi tìm kiếm, thử lại sau.</div>'; }
+}
+function setDestination(dest) {
+  if (!dest?.lat || !dest?.lng) return;
+  destination = dest;
+  $('destName').textContent = dest.name || `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}`;
+  $('destChip').classList.remove('hidden');
+  $('searchPanel').classList.add('hidden');
+  if (map) {
+    if (destMarker) destMarker.remove();
+    const el = document.createElement('div');
+    el.style.cssText = 'width:28px;height:28px;border-radius:50% 50% 50% 0;background:#ef4444;border:2px solid #fff;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.4);';
+    destMarker = new maplibregl.Marker({ element: el }).setLngLat([dest.lng, dest.lat]).addTo(map);
+    map.flyTo({ center: [dest.lng, dest.lat], zoom: 15 });
+  }
+  toast('Đã chọn điểm đến — host bấm Chỉ đường để bắt đầu chọn xe');
+}
+
+/* ========== Chỉ đường: host mở bảng chọn xe, đủ X mới dẫn đường ========== */
+$('btnDirections').addEventListener('click', async () => {
+  if (!roomCode) return;
+  if (!isHost) { toast('Chỉ host mới bắt đầu chỉ đường được'); return; }
+  if (!destination) { toast('Chọn điểm đến trước (nút Tìm kiếm)'); closeSheets(); $('searchPanel').classList.remove('hidden'); return; }
+  try {
+    // Reset lựa chọn xe của mọi người rồi mở bảng chọn
+    const updates = {};
+    activeMembers().forEach((m) => { updates[`live_rooms/${roomCode}/members/${m.uid}/vehicle`] = null; });
+    updates[`live_rooms/${roomCode}/nav`] = { state: 'choosing', dest: destination, hostUid: currentUser.uid, startedAt: Date.now() };
+    await update(ref(db), updates);
+  } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+});
+$('btnCloseVehicle').addEventListener('click', () => $('vehiclePanel').classList.add('hidden'));
+$('vehicleCancel').addEventListener('click', async () => {
+  if (!isHost) { $('vehiclePanel').classList.add('hidden'); return; }
+  try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'idle' }); } catch (e) {}
+  $('vehiclePanel').classList.add('hidden');
+});
+function renderVehiclePanel() {
+  const act = activeMembers();
+  const chosen = act.filter((m) => m.vehicle);
+  $('vehicleCount').textContent = `${chosen.length}/${act.length}`;
+  $('whoChose').innerHTML = act.map((m) => {
+    const v = VEHICLES.find((x) => x.mode === m.vehicle);
+    return `${esc(m.name || 'User')}: ${v ? esc(v.label) : 'chưa chọn'}`;
+  }).join('<br>');
+  const list = $('vehicleList');
+  list.innerHTML = '';
+  const mine = myVehicle();
+  VEHICLES.forEach((v) => {
+    const b = document.createElement('button');
+    b.className = 'vehicle-opt' + (mine === v.mode ? ' chosen' : '');
+    b.innerHTML = `<i class="fas ${v.icon}"></i>${esc(v.label)}${mine === v.mode ? '<small>✓ đã chọn</small>' : ''}`;
+    b.addEventListener('click', async () => {
+      try {
+        await set(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}/vehicle`), v.mode);
+        toast(`Bạn chọn: ${v.label}`);
+      } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+    });
+    list.appendChild(b);
+  });
+}
+async function fetchRoute(origin, dest, mode) {
+  let url = `${WORKER_URL}/api/route?fromLat=${origin.lat}&fromLng=${origin.lng}&toLat=${dest.lat}&toLng=${dest.lng}&mode=${encodeURIComponent(mode)}`;
+  let r = null, lastErr = '';
+  for (let a = 0; a < 3; a++) {
+    try {
+      r = await fetch(url);
+      if (r.ok) break;
+      if ([502, 503, 504].includes(r.status)) { lastErr = 'Máy chủ dẫn đường đang khởi động lại'; if (a < 2) await new Promise((res) => setTimeout(res, 2000)); continue; }
+      break;
+    } catch (e) { lastErr = e.message || 'Lỗi kết nối'; if (a < 2) await new Promise((res) => setTimeout(res, 2000)); else throw e; }
+  }
+  if (!r || !r.ok) throw new Error(lastErr || 'Không tìm được tuyến đường');
+  const j = await r.json();
+  const routes = (j.routes || []).filter((x) => x.distance > 0 && Array.isArray(x.geometry?.coordinates) && x.geometry.coordinates.length >= 2);
+  if (!routes.length) throw new Error('Không tìm được tuyến đường hợp lệ');
+  routes.sort((a, b) => a.duration - b.duration);
+  return routes[0];
+}
+async function startNavigation() {
+  if (!navDest || !myPos) { toast('Chưa có vị trí GPS hoặc điểm đến'); return; }
+  const mode = myVehicle() || 'driving';
+  const label = VEHICLES.find((v) => v.mode === mode)?.label || mode;
+  try {
+    const route = await fetchRoute(myPos, navDest, mode);
+    navRoute = route; navigating = true;
+    drawRoute(route);
+    $('navDest').textContent = `${navDest.name || 'Điểm đến'} • ${label}`;
+    $('navMeta').textContent = `${(route.distance / 1000).toFixed(1)} km • khoảng ${Math.round(route.duration / 60)} phút`;
+    $('navHud').classList.remove('hidden');
+    toast('Đã đủ ' + activeMembers().length + '/' + activeMembers().length + ' — bắt đầu dẫn đường');
+  } catch (e) {
+    toast('Không dẫn đường được: ' + (e.message || e));
+    if (isHost && roomCode) { try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'choosing', dest: navDest, hostUid: currentUser.uid, startedAt: Date.now() }); } catch (_) {} }
+  }
+}
+function drawRoute(route) {
+  if (!map) return;
+  clearRoute();
+  const coords = route.geometry.coordinates.map((c) => [c[1], c[0]]);
+  map.addSource('lr-route-src', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } } });
+  map.addLayer({ id: 'lr-route-layer', type: 'line', source: 'lr-route-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#0f766e', 'line-width': 8 } });
+  const bounds = new maplibregl.LngLatBounds();
+  coords.forEach((p) => bounds.extend(p));
+  map.fitBounds(bounds, { padding: { top: 90, bottom: 220, left: 30, right: 30 }, maxZoom: 16 });
+}
+function clearRoute() {
+  if (!map) return;
+  try { if (map.getLayer('lr-route-layer')) map.removeLayer('lr-route-layer'); } catch (e) {}
+  try { if (map.getSource('lr-route-src')) map.removeSource('lr-route-src'); } catch (e) {}
+  navRoute = null; navigating = false;
+  $('navHud')?.classList.add('hidden');
+}
+$('btnEndNav').addEventListener('click', async () => {
+  clearRoute();
+  if (isHost && roomCode) { try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'idle' }); } catch (e) {} }
+  toast('Đã kết thúc dẫn đường');
+});
+
+/* ========== Gọi (tạm khóa) ========== */
+$('btnCall').addEventListener('click', () => toast('Tính năng gọi tạm khóa'));
+
+/* ========== Thời tiết (vẫn có trong phòng) ========== */
+$('weatherChip').addEventListener('click', () => $('weatherCard').classList.toggle('hidden'));
+$('btnCloseWeather').addEventListener('click', () => $('weatherCard').classList.add('hidden'));
+async function loadWeather() {
+  if (!myPos) return;
+  try {
+    const r = await fetch(`${WORKER_URL}/api/weather/current?lat=${myPos.lat}&lon=${myPos.lng}`);
+    if (!r.ok) return;
+    const j = await r.json();
+    const temp = Math.round(j.main?.temp ?? NaN);
+    $('weatherText').textContent = isFinite(temp) ? `${temp}°` : '--°';
+    $('wxTemp').textContent = isFinite(temp) ? `${temp}°` : '--°';
+    $('wxDesc').textContent = j.weather?.[0]?.description || '';
+    $('wxHum').textContent = j.main?.humidity != null ? `${j.main.humidity}%` : '--';
+    $('wxWind').textContent = j.wind?.speed != null ? `${j.wind.speed} m/s` : '--';
+  } catch (e) { /* giữ --° */ }
+  if (wxTimer) clearInterval(wxTimer);
+  wxTimer = setInterval(loadWeather, 30 * 60 * 1000);
+}
+
+/* ========== Thêm POI / Thêm cảnh báo ========== */
+$('btnAddPoi').addEventListener('click', () => { closeSheets(); $('poiPanel').classList.remove('hidden'); });
+$('btnClosePoi').addEventListener('click', () => $('poiPanel').classList.add('hidden'));
+$('btnSavePoi').addEventListener('click', async () => {
+  if (!currentUser) return toast('Chưa đăng nhập!');
+  if (!myPos) return toast('Chưa lấy được vị trí GPS!');
+  const name = $('poiNameInput').value.trim();
+  if (name.length < 2) return toast('Tên địa điểm quá ngắn!');
+  const tag = $('poiTypeSelect').value;
+  try {
+    await addDoc(collection(fsdb, tag === 'rest_stop' ? 'rest_stops' : 'community_pois'), {
+      lat: myPos.lat, lng: myPos.lng, name, tag, uid: currentUser.uid,
+      authorName: myName(), timestamp: Date.now(), upvotes: 0,
+    });
+    $('poiPanel').classList.add('hidden'); $('poiNameInput').value = '';
+    toast('Đã thêm địa điểm!');
+  } catch (e) { toast('Lỗi lưu: ' + (e.message || e)); }
+});
+$('btnAddWarning').addEventListener('click', () => { closeSheets(); $('warnPanel').classList.remove('hidden'); });
+$('btnCloseWarn').addEventListener('click', () => $('warnPanel').classList.add('hidden'));
+$('btnSaveWarn').addEventListener('click', async () => {
+  if (!currentUser) return toast('Chưa đăng nhập!');
+  if (!myPos) return toast('Chưa lấy được vị trí GPS!');
+  const type = $('warnTypeSelect').value;
+  const now = Date.now();
+  try {
+    await set(ref(db, `reports/${now}_${currentUser.uid}`), {
+      lat: myPos.lat, lng: myPos.lng, type, timestamp: now,
+      expiresAt: now + (WARN_TTL[type] || 3600000), uid: currentUser.uid,
+    });
+    $('warnPanel').classList.add('hidden');
+    toast('Đã gửi cảnh báo!');
+  } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+});
+
+// Mở sẵn màn hình chính; nếu URL có ?room=XXXXXX thì tự vào phòng đó sau khi đăng nhập
+showScreen('home');

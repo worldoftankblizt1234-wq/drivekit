@@ -3608,12 +3608,26 @@ function animateLiveTo(animState, newLat, newLng, duration = LIVE_ANIM_DURATION)
   startLiveAnim(animState);
 }
 
-window.toggleLiveRoom = async function() {
-  if (!currentUser) { document.getElementById('liveToggleSwitch').checked = false; return alert('Vui lòng đăng nhập!'); }
-  const on = document.getElementById('liveToggleSwitch').checked;
-  if (on) await startLiveSession();
-  else await stopLiveSession();
+/* [Live Room 2026-11-29] Thanh gat Live cu da bo: mo Live Room bang nut
+   "Mo Live Room" o the Live Room, hien file live-room trong iframe ngay
+   trong app chinh. Dau X dong khung = tat toan bo Live Room. */
+window.openLiveRoomFrame = function() {
+  if (!currentUser) return alert('Vui lòng đăng nhập!');
+  const wrap = document.getElementById('liveRoomFrameWrap');
+  const frame = document.getElementById('liveRoomFrame');
+  if (!wrap || !frame) return;
+  try { closeMenu(); } catch (e) {}
+  frame.src = '../live-room/';
+  wrap.style.display = 'block';
 };
+window.closeLiveRoomFrame = async function() {
+  const wrap = document.getElementById('liveRoomFrameWrap');
+  const frame = document.getElementById('liveRoomFrame');
+  if (wrap) wrap.style.display = 'none';
+  if (frame) frame.src = 'about:blank'; // unload iframe -> dung session Live Room trong iframe
+  try { await stopLiveSession(); } catch (e) {} // tat ca session Live Room o app chinh
+};
+window.toggleLiveRoom = window.openLiveRoomFrame;
 
 async function startLiveSession() {
   liveEnabled = true;
@@ -3624,7 +3638,7 @@ async function startLiveSession() {
       await createLiveRoom(true);
       startLiveGpsLoop();
     },
-    (err) => { alert('Không lấy được GPS. Hãy bật định vị!'); document.getElementById('liveToggleSwitch').checked = false; liveEnabled = false; updateLiveUI(); },
+    (err) => { alert('Không lấy được GPS. Hãy bật định vị!'); const _sw = document.getElementById('liveToggleSwitch'); if (_sw) _sw.checked = false; liveEnabled = false; updateLiveUI(); },
     { enableHighAccuracy: true, timeout: 15000 }
   );
 }
@@ -3700,6 +3714,7 @@ window.createLiveRoom = createLiveRoom;
 window.joinLiveRoom = async function() {
   if (!currentUser) return alert('Vui lòng đăng nhập!');
   const input = document.getElementById('liveJoinCodeInput');
+  if (!input) return; // o nhap ma cu da bo, vao phong bang file live-room
   const code = (input.value || '').toUpperCase().trim();
   if (!code || code.length !== 6) return alert('Mã phòng phải có 6 ký tự!');
   const snap = await get(ref(db, `live_rooms/${code}`));
@@ -3733,7 +3748,9 @@ window.leaveLiveRoom = async function() {
 
 window.toggleLivePublic = async function() {
   if (!currentUser || !liveRoomCode) return;
-  const on = document.getElementById('livePublicSwitch').checked;
+  const _psw = document.getElementById('livePublicSwitch');
+  if (!_psw) return; // cong tac Public cu da bo
+  const on = _psw.checked;
   liveIsPublic = on;
   await set(ref(db, `live_rooms/${liveRoomCode}/public`), on);
   if (on) await pushLivePositionToRTDB();
