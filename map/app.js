@@ -9239,12 +9239,11 @@ function dk360SetCoverageVisible(visible){
   }catch(_){}
 }
 
-// BEST DEDUPE v4 2026-11-29: giong che do "Best captures" cua Mapillary — loc sequence theo chat luong + 1 duong/pho.
-// (v3 greedy R=25m + quality>=0.5 van de lai doan cheo cat qua nha + 2-3 duong song song: live 29/11 07:25.
-//  Thu nghiem offline tile Ho Guom that: doan lac tap trung o sequence chat luong thap (0.5-0.6); nang nguong len 0.6
-//  giam doan lac tu 19.7km xuong 7.5km (-62%), so pho co duong giam ~17% (chu yeu la hem nho chi co anh kem + vung bi cat lac).
-//  Y tuong "chon nguyen sequence, bo ca sequence neu >50% trung" da thu offline: mat toi 27% so pho (qua manh) nen KHONG dung.
-//  v4 = greedy theo doan nhu v3, nhung R=30m va chi xet sequence quality>=0.6.)
+// BEST DEDUPE v5 2026-11-29: road-snapping — keo duong xanh vao tim duong that (nhu Mapillary map-matching).
+// (v4 loc quality/khoang cach da cham gioi han: doan lac la sequence CHAT LUONG CAO nen loc quality khong loai duoc;
+//  duong doi nam tren cac cach khac nhau (duong xe vs loi di bo ven ho) cach nhau >30m.
+//  Thu nghiem offline tile Ho Guom that (duong z16 day du): snap R=30m + noi off-road <50m giu 97% do dai
+//  va 95% so pho cua v4, chi cat ~3km doan lac; duong doi tren cung 1 pho snap ve cung tim duong -> nhin nhu 1 duong.)
 var DK360_BEST_SRC = 'dk360-best-src';
 var DK360_BEST_LAYER = 'dk360-best-lines';
 var dk360DedupeHooked = false;
@@ -9255,6 +9254,9 @@ var DK360_SUPPRESS_R = 30; // m: doan moi bi bo neu diem giua cua no cach doan t
 var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
 var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
 var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
+var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
+var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
+var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, path: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc snap (bo construction, rail)
 
 function dk360DistM(a, b){
   var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
@@ -9274,6 +9276,74 @@ function dk360ScheduleDedupe(){
     if (dk360DedupeTimer) clearTimeout(dk360DedupeTimer);
     dk360DedupeTimer = setTimeout(function(){ try{ dk360DedupeAndRender(); }catch(_){} }, 400);
   }catch(_){}
+}
+
+// Diem gan nhat tren doan AB (tra ve {q, d}: diem + khoang cach met).
+function dk360ClosestOnSeg(p, a, b){
+  var dx = b[0] - a[0], dy = b[1] - a[1];
+  var len2 = dx*dx + dy*dy;
+  var t = len2 ? ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / len2 : 0;
+  if (t < 0) t = 0; if (t > 1) t = 1;
+  var q = [a[0] + t*dx, a[1] + t*dy];
+  return { q: q, d: dk360DistM(p, q) };
+}
+
+// Tim nguon duong trong style hien tai (TrackAsia: source 'base', source-layer 'road';
+// style dang OpenMapTiles: source-layer 'transportation'). Tra ve null neu khong tim thay.
+function dk360FindRoadSource(){
+  try{
+    var st = (typeof map !== 'undefined' && map && map.getStyle) ? map.getStyle() : null;
+    if (!st || !st.layers) return null;
+    for (var i = 0; i < st.layers.length; i++){
+      var l = st.layers[i];
+      if (!l || l.type !== 'line' || !l.source || !l['source-layer']) continue;
+      if (l['source-layer'] === 'road' || l['source-layer'] === 'transportation'){
+        return { source: l.source, sourceLayer: l['source-layer'] };
+      }
+    }
+  }catch(_){}
+  return null;
+}
+
+// Snap 1 polyline vao tim duong: dinh nao cach duong <= DK360_SNAP_R thi keo ve diem gan nhat tren duong;
+// doan off-road ngan (< DK360_SNAP_BRIDGE) thi noi thang; doan off-road dai thi cat bo. Tra ve mang cac doan da snap.
+function dk360SnapPolyline(poly, roadGrid){
+  function nearestRoad(p){
+    var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+    var best = null, bestD = Infinity;
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+      var arr = roadGrid[(cx + dx) + ':' + (cy + dy)];
+      if (!arr) continue;
+      for (var k = 0; k < arr.length; k++){
+        var r = dk360ClosestOnSeg(p, arr[k].a, arr[k].b);
+        if (r.d < bestD){ bestD = r.d; best = r.q; }
+      }
+    }
+    return bestD <= DK360_SNAP_R ? best : null;
+  }
+  var snapped = [];
+  for (var i = 0; i < poly.length; i++) snapped.push(nearestRoad(poly[i]));
+  var out = [];
+  var cur = [];
+  var offRun = [];
+  var offLen = 0;
+  function flushCur(){ if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) out.push(cur); cur = []; }
+  for (var j = 0; j < poly.length; j++){
+    if (snapped[j]){
+      if (offRun.length){
+        if (offLen >= DK360_SNAP_BRIDGE) flushCur();
+        offRun = []; offLen = 0;
+      }
+      cur.push(snapped[j]);
+    } else {
+      if (cur.length){
+        offRun.push(poly[j]);
+        if (offRun.length > 1) offLen += dk360DistM(offRun[offRun.length-2], poly[j]);
+      }
+    }
+  }
+  flushCur();
+  return out;
 }
 
 function dk360DedupeAndRender(){
@@ -9367,6 +9437,48 @@ function dk360DedupeAndRender(){
     }
     var finalPolys = [];
     for (var f2 = 0; f2 < merged.length; f2++) if (merged[f2]) finalPolys.push(merged[f2]);
+    // 6) ROAD-SNAP v5 2026-11-29: keo duong xanh vao tim duong that (nhu Mapillary map-matching).
+    //    Duong doi tren cung 1 pho snap ve cung tim duong -> nhin nhu 1 duong; doan lac cat qua nha
+    //    (xa duong) bi cat bo; doan off-road ngan (<50m, do GPS lech) thi noi thang.
+    //    Neu khong tim duoc duong (style khac) thi giu nguyen finalPolys (khong snap).
+    try{
+      var roadSrc = dk360FindRoadSource();
+      if (roadSrc){
+        var roadFeats = [];
+        try{ roadFeats = map.querySourceFeatures(roadSrc.source, { sourceLayer: roadSrc.sourceLayer }) || []; }catch(_){ roadFeats = []; }
+        var roadGrid = {};
+        function roadCellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+        var roadSegCount = 0;
+        for (var rf = 0; rf < roadFeats.length; rf++){
+          var rfeat = roadFeats[rf];
+          if (!rfeat || !rfeat.geometry || !rfeat.geometry.coordinates) continue;
+          var rcls = rfeat.properties && rfeat.properties.class;
+          if (!rcls || !DK360_ROAD_CLASSES[rcls]) continue;
+          var rtype = rfeat.geometry.type;
+          var rlines = rtype === 'LineString' ? [rfeat.geometry.coordinates] : (rtype === 'MultiLineString' ? rfeat.geometry.coordinates : null);
+          if (!rlines) continue;
+          for (var rl = 0; rl < rlines.length; rl++){
+            var rc = rlines[rl];
+            for (var rs = 0; rs + 1 < rc.length; rs++){
+              var ra = rc[rs], rb = rc[rs+1];
+              if (!ra || !rb || typeof ra[0] !== 'number' || typeof rb[0] !== 'number') continue;
+              var rm = [(ra[0] + rb[0]) / 2, (ra[1] + rb[1]) / 2];
+              var rk = roadCellKey(rm[0], rm[1]);
+              (roadGrid[rk] = roadGrid[rk] || []).push({ a: ra, b: rb });
+              roadSegCount++;
+            }
+          }
+        }
+        if (roadSegCount > 0){
+          var snappedPolys = [];
+          for (var sp = 0; sp < finalPolys.length; sp++){
+            var subs = dk360SnapPolyline(finalPolys[sp], roadGrid);
+            for (var sb = 0; sb < subs.length; sb++) snappedPolys.push(subs[sb]);
+          }
+          if (snappedPolys.length) finalPolys = snappedPolys;
+        }
+      }
+    }catch(_){}
     var fc = { type: 'FeatureCollection', features: [] };
     if (finalPolys.length){
       fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: finalPolys } });
