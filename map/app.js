@@ -9582,6 +9582,44 @@ function dk360BuildRoadLines(mapillaryList){
 
 // v8.1 2026-11-29 (user chot bo do cam): ham dk360BuildOffroadLines da bi xoa.
 
+// v8.4 2026-11-29 (user chung minh "co anh ma van dut": bam khoang trang QL1A van mo duoc anh that):
+// Lop 'sequence' trong tile mly1_public bi DON GIAN HOA — duong thang dai chi con 2 dau, thieu diem giua
+// duong (tile Tam Hoa z14: sequence chi 2.257 diem, image co 29.389 diem — gap ~13 lan; gan vong xoay
+// Tam Hoa: sequence 84 diem, image 1.462 diem). Con bam mo anh dung API tim anh RIENG LE theo ban kinh,
+// nen 2 nguon khong khop nhau o cho thua anh. Ham nay lay diem anh rieng le tu lop 'image' trong tile
+// (cung tile voi sequence, khong can goi mang) de bo sung vao luoi phu — duong xanh se dung chung nguon
+// (vi tri anh that) voi bam mo anh. Loai trung theo o luoi DK360_CELL (~16m) de nhe; cache theo bbox
+// (lam tron 0.01 do ~1km) + zoom nen chi query lai khi di chuyen dang ke.
+var dk360ImgPts = null;
+var dk360ImgKey = '';
+function dk360GetImagePts(){
+  try{
+    if (typeof map === 'undefined' || !map) return dk360ImgPts || [];
+    var b = map.getBounds && map.getBounds();
+    if (!b) return dk360ImgPts || [];
+    var z = Math.round((map.getZoom && map.getZoom()) || 0);
+    var key = Math.round(b.getWest()*100)/100 + ',' + Math.round(b.getSouth()*100)/100 + ',' + Math.round(b.getEast()*100)/100 + ',' + Math.round(b.getNorth()*100)/100 + ',z' + z;
+    if (key === dk360ImgKey && dk360ImgPts) return dk360ImgPts;
+    var feats = [];
+    try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'image' }) || []; }catch(_){ feats = []; }
+    var seen = {};
+    var pts = [];
+    for (var i = 0; i < feats.length; i++){
+      var f = feats[i];
+      if (!f || !f.geometry || !f.geometry.coordinates) continue;
+      var c = f.geometry.coordinates;
+      if (typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+      var k = Math.round(c[0] / DK360_CELL) + ':' + Math.round(c[1] / DK360_CELL);
+      if (seen[k]) continue;
+      seen[k] = 1;
+      pts.push([c[0], c[1]]);
+    }
+    dk360ImgPts = pts;
+    dk360ImgKey = key;
+    return pts;
+  }catch(_){ return dk360ImgPts || []; }
+}
+
 function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
@@ -9613,6 +9651,17 @@ function dk360DedupeAndRender(){
       list.push({ rings: rings, q: q, t: t });
     }
     list.sort(function(a, b){ return (b.q - a.q) || (b.t - a.t); });
+    // v8.4: bo sung diem anh rieng le (lop 'image') vao list — moi diem 1 ring rieng (1 diem/ring) de
+    // v6 dua vao luoi phu, con fallback khong ve doan lac (ring 1 diem thi vong lap s+1 < coords.length
+    // khong chay). q=0, t=0 nen xep sau sequence that.
+    try{
+      var _imgPts = dk360GetImagePts();
+      if (_imgPts && _imgPts.length){
+        var _imgRings = [];
+        for (var _ip = 0; _ip < _imgPts.length; _ip++) _imgRings.push([[_imgPts[_ip][0], _imgPts[_ip][1]]]);
+        list.push({ rings: _imgRings, q: 0, t: 0 });
+      }
+    }catch(_){}
     // v6 2026-11-29: ve DUONG THAT thay vi loc sequence (duong that = tim duong hoan hao, 1 duong/pho).
     // Neu lay duoc duong that co Mapillary thi ve luon va return; khong thi roi xuong dedupe v4/v5 cu ben duoi.
     try{
