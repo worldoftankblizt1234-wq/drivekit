@@ -77,14 +77,38 @@ function closeSheets() {
 }
 
 /* ========== Auth ========== */
-onAuthStateChanged(auth, (user) => {
-  currentUser = user || null;
-  $('helloName').textContent = user ? myName() : 'bạn';
-  $('loginBox').classList.toggle('hidden', !!user);
-});
+// Khi live-room không liên kết được với tài khoản nào (chưa đăng nhập,
+// Firebase lỗi, hoặc trạng thái đăng nhập không trả về) thì báo rõ ràng
+// "Không nhận được thông tin tài khoản" thay vì im lặng.
+const NO_ACCOUNT_MSG = 'Không nhận được thông tin tài khoản';
+let authChecked = false;
+function showNoAccount() {
+  $('helloName').textContent = 'bạn';
+  $('loginBox').classList.remove('hidden');
+  $('homeMsg').textContent = NO_ACCOUNT_MSG;
+}
+function clearNoAccountMsg() {
+  if ($('homeMsg').textContent === NO_ACCOUNT_MSG) $('homeMsg').textContent = '';
+}
+if (auth) {
+  onAuthStateChanged(auth, (user) => {
+    authChecked = true;
+    currentUser = user || null;
+    if (user) {
+      $('helloName').textContent = myName();
+      $('loginBox').classList.add('hidden');
+      clearNoAccountMsg();
+    } else showNoAccount();
+  });
+  // Phòng trường hợp trạng thái đăng nhập treo không trả về (vd: iframe
+  // bị chặn lưu trữ): sau 6s vẫn chưa có thông tin thì báo luôn.
+  setTimeout(() => { if (!authChecked) showNoAccount(); }, 6000);
+} else {
+  showNoAccount();
+}
 $('btnLoginGoogle')?.addEventListener('click', async () => {
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); toast('Đã đăng nhập'); }
-  catch (e) { toast('Đăng nhập thất bại: ' + (e.message || e)); }
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $('homeMsg').textContent = NO_ACCOUNT_MSG; }
 });
 
 /* ========== Màn hình chính: tạo / vào phòng ========== */
@@ -95,7 +119,7 @@ function genCode() {
   return c;
 }
 $('btnCreateRoom').addEventListener('click', async () => {
-  if (!currentUser) { $('homeMsg').textContent = 'Vui lòng đăng nhập Google trước.'; return; }
+  if (!currentUser) { $('homeMsg').textContent = NO_ACCOUNT_MSG; return; }
   const code = genCode();
   try {
     await set(ref(db, `live_rooms/${code}`), { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false });
@@ -108,7 +132,7 @@ $('joinCodeInput').addEventListener('input', () => {
   $('btnJoinRoom').classList.toggle('hidden', v.length !== 6);
 });
 $('btnJoinRoom').addEventListener('click', async () => {
-  if (!currentUser) { $('homeMsg').textContent = 'Vui lòng đăng nhập Google trước.'; return; }
+  if (!currentUser) { $('homeMsg').textContent = NO_ACCOUNT_MSG; return; }
   const code = $('joinCodeInput').value.toUpperCase().trim();
   if (code.length !== 6) return;
   try {
