@@ -9228,24 +9228,21 @@ function dk360AddCoverage(){
         // 2026-11-29: duong xanh chi hien khi dang o che do 360 do — mac dinh an
         layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
         // V3 2026-11-29: net DAY len giong Mapillary Best captures (truoc day width 2 nhin nhu soi to) — day dan theo zoom
-        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 12, 2, 14, 4, 16, 5, 18, 7], 'line-opacity': 0.85 }
+        // v8 2026-11-29 (user duyet 'lam net day len'): day them ~60% — z14: 4->6, z16: 5->8, z18: 7->10
+        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3, 14, 6, 16, 8, 18, 10], 'line-opacity': 0.85 }
       });
     }
-    // Chay lai dedupe khi tile moi ve hoac khi di chuyen/zoom ban do (debounce)
-    // FIX 2026-11-29 (duong xanh bien mat khi zoom len z17): truoc day chi chay lai khi tile Mapillary ve.
-    // Khi zoom, tile DUONG moi ve sau, luc dedupe chay thi querySourceFeatures chua co duong -> ve rong,
-    // roi tile duong ve xong khong co ai chay lai. Gio chay lai ca khi tile duong ve.
+    // Chi chay lai dedupe khi ban do DA TAI XONG het tile (idle) hoac khi di chuyen/zoom xong (moveend).
+    // FIX 2026-11-29 (duong xanh nhap nhay khi zoom: co luc noi, co luc mat, co luc dut):
+    // truoc day chay lai tren MOI su kien 'sourcedata' (moi tile ve la chay 1 lan).
+    // Khi zoom, tile ve tung dot -> querySourceFeatures chi tra ve tile DA TAI (bo du lieu thieu),
+    // nen duong luc co luc khong; luc tile duong chua ve thi dk360BuildRoadLines tra rong
+    // va code roi xuong dedupe v4/v5 cu (ve tu sequence, khac han v6) -> duong doi hinh lien tuc.
+    // Gio chi chay khi idle (tat ca tile da ve, bo du lieu day du) -> duong on dinh o moi muc zoom.
+    // (idle cung sua duoc loi cu 'duong bien mat khi zoom len z17' vi tile duong ve xong moi chay.)
     if (!dk360DedupeHooked){
       dk360DedupeHooked = true;
-      try{ map.on('sourcedata', function(e){
-        try{
-          if (!e) return;
-          if (e.sourceId === DK360_SRC) { dk360ScheduleDedupe(); return; }
-          var rs = null;
-          try{ rs = dk360FindRoadSource(); }catch(_){}
-          if (rs && e.sourceId === rs.source) dk360ScheduleDedupe();
-        }catch(_){}
-      }); }catch(_){}
+      try{ map.on('idle', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
       try{ map.on('moveend', function(){ try{ dk360ScheduleDedupe(); }catch(_){} }); }catch(_){}
     }
     dk360ScheduleDedupe();
@@ -9441,7 +9438,7 @@ function dk360BuildRoadLines(mapillaryList){
     }
   }
   // v7 2026-11-29: gop 2 chieu song song thanh 1 duong/pho. Sap xep dai truoc; 1 duong bi bo neu
-  // >= 60% diem mau (cach nhau ~10m) cua no nam trong 10m cua duong da giu. 2 chieu cua 1 pho cach
+  // >= 60% diem mau (cach nhau ~10m) cua no nam trong 12m (v7.1, tu 10m) cua duong da giu. 2 chieu cua 1 pho cach
   // nhau 5-8m nen bi gop; 2 pho rieng cach nhau 15m+ nen giu nguyen.
   try{
     outPolys.sort(function(a, b){ return dk360PolyLen(b) - dk360PolyLen(a); });
