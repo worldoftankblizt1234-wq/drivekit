@@ -9209,7 +9209,8 @@ function dk360AddCoverage(){
         maxzoom: 22,
         // 2026-11-29: duong xanh chi hien khi dang o che do 360 do — mac dinh an
         layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': (typeof dk360Mode !== 'undefined' && dk360Mode) ? 'visible' : 'none' },
-        paint: { 'line-color': '#05CB63', 'line-width': 2, 'line-opacity': 0.85 }
+        // V3 2026-11-29: net DAY len giong Mapillary Best captures (truoc day width 2 nhin nhu soi to) — day dan theo zoom
+        paint: { 'line-color': '#05CB63', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1, 12, 2, 14, 3, 16, 4, 18, 6], 'line-opacity': 0.85 }
       });
     }
     // Chay lai dedupe khi tile moi ve hoac khi di chuyen/zoom ban do (debounce)
@@ -9238,16 +9239,20 @@ function dk360SetCoverageVisible(visible){
   }catch(_){}
 }
 
-// BEST DEDUPE v2 2026-11-29: chi ve 1 duong/pho — cat moi sequence thanh doan ngan, chi giu doan nao thang o cua no.
-// (v1 giu nguyen ca sequence neu thang >=20% so o, nen doan thua van bi ve chong len → van day: live 29/11 total=1170 kept=273 ma
-//  Dinh Tien Hoang van 3-5 duong song song, Le Thai To 5-10 duong. Chat luong la cua ca sequence nen duong thang nhat
-//  se thang moi o no di qua → ve dung 1 duong/pho, cho nao no khong phu thi duong tot thu 2 noi tiep.)
+// BEST DEDUPE v3 2026-11-29: giong che do "Best captures" cua Mapillary — 1 sequence tot nhat moi pho.
+// (v2 bieu quyet tung doan theo o, van de lai 2-3 duong song song o bo bac Ho Guom + doan lac cat qua nha + doan dut.
+//  v3: xep sequence theo chat luong roi giu truoc (greedy), doan nao nam trong 25m cua doan tot hon thi bo;
+//  offline tren tile Ho Guom that: v3 R=25m giam tong do dai duong tu 161km (v2) xuong 144km ma van phu 98.5% so o co duong,
+//  bo doan lac <30m, noi cho dut <=20m.)
 var DK360_BEST_SRC = 'dk360-best-src';
 var DK360_BEST_LAYER = 'dk360-best-lines';
 var dk360DedupeHooked = false;
 var dk360DedupeTimer = null;
-var DK360_CELL = 0.00015; // ~16m: gop 2 chieu cua cung 1 pho, it gop 2 pho song song cach nhau >20m
-var DK360_MIN_FRAC = 0.5; // doan chi duoc ve khi thang it nhat nua so o no di qua
+var DK360_CELL = 0.00015; // ~16m: o luoi chi muc diem da giu (de tra cuu nhanh)
+var DK360_SUPPRESS_R = 25; // m: doan moi bi bo neu diem giua cua no cach doan tot hon <= 25m
+var DK360_MIN_POLY_M = 30; // bo polyline ngan hon 30m (doan lac cat qua nha)
+var DK360_BRIDGE_M = 20; // noi 2 duong neu dau-cuoi cach nhau <= 20m
+var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 
 function dk360DistM(a, b){
   var R = 6371000, dLa = (b[1]-a[1]) * Math.PI/180, dLo = (b[0]-a[0]) * Math.PI/180;
@@ -9256,16 +9261,10 @@ function dk360DistM(a, b){
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function dk360SegmentCells(a, b){
-  var cells = {};
-  var d = dk360DistM(a, b);
-  var steps = Math.max(1, Math.min(100, Math.ceil(d / 8)));
-  for (var s = 0; s <= steps; s++){
-    var t = s / steps;
-    var k = Math.round((a[0] + (b[0]-a[0])*t) / DK360_CELL) + ':' + Math.round((a[1] + (b[1]-a[1])*t) / DK360_CELL);
-    cells[k] = true;
-  }
-  return cells;
+function dk360PolyLen(line){
+  var L = 0;
+  for (var i = 0; i + 1 < line.length; i++) L += dk360DistM(line[i], line[i+1]);
+  return L;
 }
 
 function dk360ScheduleDedupe(){
@@ -9281,9 +9280,8 @@ function dk360DedupeAndRender(){
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
     var feats = [];
     try{ feats = map.querySourceFeatures(DK360_SRC, { sourceLayer: 'sequence', filter: ['>=', ['get', 'quality_score'], 0.5] }) || []; }catch(_){ feats = []; }
-    // 1) tach moi feature thanh cac doan giua 2 dinh lien ke; moi o ghi lai feature tot nhat di qua no
-    var best = {};
-    var allSegs = [];
+    // 1) thu thap sequence (chat luong >= 0.5), xep tot nhat truoc: quality cao truoc, moi hon truoc
+    var list = [];
     for (var i = 0; i < feats.length; i++){
       var f = feats[i];
       if (!f || !f.geometry || !f.geometry.coordinates) continue;
@@ -9291,43 +9289,85 @@ function dk360DedupeAndRender(){
       if (!rings || !rings.length) continue;
       var q = (f.properties && typeof f.properties.quality_score === 'number') ? f.properties.quality_score : 0;
       var t = (f.properties && typeof f.properties.captured_at === 'number') ? f.properties.captured_at : 0;
-      for (var r = 0; r < rings.length; r++){
-        var coords = rings[r];
+      list.push({ rings: rings, q: q, t: t });
+    }
+    list.sort(function(a, b){ return (b.q - a.q) || (b.t - a.t); });
+    // 2) greedy: sequence tot nhat giu truoc; doan nao co diem giua nam trong 25m cua doan tot hon thi bo
+    var grid = {};
+    function cellKey(lng, lat){ return Math.round(lng / DK360_CELL) + ':' + Math.round(lat / DK360_CELL); }
+    function nearKept(p){
+      var cx = Math.round(p[0] / DK360_CELL), cy = Math.round(p[1] / DK360_CELL);
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++){
+        var pts = grid[(cx + dx) + ':' + (cy + dy)];
+        if (!pts) continue;
+        for (var k = 0; k < pts.length; k++) if (dk360DistM(p, pts[k]) <= DK360_SUPPRESS_R) return true;
+      }
+      return false;
+    }
+    function addToGrid(p){ var k = cellKey(p[0], p[1]); (grid[k] = grid[k] || []).push(p); }
+    var kept = [];
+    for (var fi = 0; fi < list.length; fi++){
+      var feat = list[fi];
+      var keptThis = [];
+      for (var r = 0; r < feat.rings.length; r++){
+        var coords = feat.rings[r];
         for (var s = 0; s + 1 < coords.length; s++){
           var a = coords[s], b = coords[s+1];
           if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
-          var cells = dk360SegmentCells(a, b);
-          allSegs.push({ fi: i, q: q, t: t, a: a, b: b, cells: cells });
-          for (var c in cells){
-            var cur = best[c];
-            if (!cur || q > cur.q || (q === cur.q && t > cur.t)) best[c] = { fi: i, q: q, t: t };
-          }
+          var m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          if (nearKept(m)) continue;
+          kept.push({ a: a, b: b }); keptThis.push({ a: a, b: b });
         }
       }
+      // chi nap diem cua feature nay sau khi xu ly xong ca feature (de no khong tu chan chinh no)
+      for (var g = 0; g < keptThis.length; g++){
+        var ks = keptThis[g];
+        addToGrid(ks.a);
+        addToGrid([(ks.a[0] + ks.b[0]) / 2, (ks.a[1] + ks.b[1]) / 2]);
+        addToGrid(ks.b);
+      }
     }
-    // 2) chi giu doan nao thang it nhat nua so o cua no, roi gop cac doan lien ke thanh duong dai
-    var kept = [];
-    for (var j = 0; j < allSegs.length; j++){
-      var sg = allSegs[j];
-      var won = 0, total = 0;
-      for (var c2 in sg.cells){ total++; if (best[c2] && best[c2].fi === sg.fi) won++; }
-      if (won >= 1 && won / Math.max(1, total) >= DK360_MIN_FRAC) kept.push(sg);
-    }
+    // 3) gop cac doan lien ke thanh duong dai
     var polys = [];
     var curLine = null;
-    for (var k = 0; k < kept.length; k++){
-      var ks = kept[k];
-      if (curLine && curLine[curLine.length-1][0] === ks.a[0] && curLine[curLine.length-1][1] === ks.a[1]){
-        curLine.push(ks.b);
+    for (var k2 = 0; k2 < kept.length; k2++){
+      var ks2 = kept[k2];
+      if (curLine && curLine[curLine.length-1][0] === ks2.a[0] && curLine[curLine.length-1][1] === ks2.a[1]){
+        curLine.push(ks2.b);
       } else {
         if (curLine) polys.push(curLine);
-        curLine = [ks.a, ks.b];
+        curLine = [ks2.a, ks2.b];
       }
     }
     if (curLine) polys.push(curLine);
+    // 4) bo polyline ngan hon 30m (doan lac cat qua nha/khu pho)
+    var keptPolys = [];
+    for (var p = 0; p < polys.length; p++) if (dk360PolyLen(polys[p]) >= DK360_MIN_POLY_M) keptPolys.push(polys[p]);
+    // 5) noi dut: noi 2 duong neu dau-cuoi cach nhau <= 20m va huong lech < 35 do
+    function dirEnd(pl){ var n = pl.length; return [pl[n-1][0] - pl[n-2][0], pl[n-1][1] - pl[n-2][1]]; }
+    function dirStart(pl){ return [pl[1][0] - pl[0][0], pl[1][1] - pl[0][1]]; }
+    function angleDeg(u, v){
+      var du = Math.sqrt(u[0]*u[0] + u[1]*u[1]) || 1, dv = Math.sqrt(v[0]*v[0] + v[1]*v[1]) || 1;
+      var c = (u[0]*v[0] + u[1]*v[1]) / (du * dv);
+      if (c > 1) c = 1; if (c < -1) c = -1;
+      return Math.acos(c) * 180 / Math.PI;
+    }
+    var merged = keptPolys.slice();
+    for (var ii = 0; ii < merged.length; ii++){
+      if (!merged[ii] || merged[ii].length < 2) continue;
+      for (var jj = 0; jj < merged.length; jj++){
+        if (ii === jj || !merged[jj] || merged[jj].length < 2) continue;
+        if (dk360DistM(merged[ii][merged[ii].length-1], merged[jj][0]) <= DK360_BRIDGE_M && angleDeg(dirEnd(merged[ii]), dirStart(merged[jj])) < DK360_BRIDGE_ANGLE){
+          merged[ii] = merged[ii].concat(merged[jj].slice(1));
+          merged[jj] = null;
+        }
+      }
+    }
+    var finalPolys = [];
+    for (var f2 = 0; f2 < merged.length; f2++) if (merged[f2]) finalPolys.push(merged[f2]);
     var fc = { type: 'FeatureCollection', features: [] };
-    if (polys.length){
-      fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: polys } });
+    if (finalPolys.length){
+      fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: finalPolys } });
     }
     try{ map.getSource(DK360_BEST_SRC).setData(fc); }catch(_){}
   }catch(_){}
