@@ -9284,6 +9284,7 @@ var DK360_BRIDGE_ANGLE = 35; // ...va huong lech nhau < 35 do
 var DK360_SNAP_R = 30; // m (v5): dinh duong xanh snap vao tim duong neu cach duong <= 30m
 var DK360_SNAP_BRIDGE = 50; // m (v5): noi thang qua doan off-road ngan hon 50m (GPS lech); doan off-road dai hon thi cat bo (doan lac)
 var DK360_COVER_R = 25; // m (v7.5, tu 15m): 1 dinh duong duoc to xanh neu co diem Mapillary trong vong 25m (GPS lech + duong rong); van chat hon ban kinh bam 50m de khong to nham pho ben canh
+var DK360_GAP_BRIDGE = 50; // m (v7.7): noi doan dut ngan hon 50m (anh thua, cach nhau >25m) de duong xanh lien mach — khop ban kinh bam 50m; doan khong anh dai hon 50m thi van cat (dung la khong co anh)
 var DK360_SUP_R = 12; // m (v7.1): 2 duong song song cach nhau <= 12m thi chi giu 1 (2 chieu cua cung 1 pho cach nhau 5-8m; 2 pho rieng cach nhau 15m+)
 var DK360_SUP_THRESH = 0.6; // (v7): neu >= 60% diem mau cua 1 duong nam trong SUP_R cua duong da giu thi coi la trung lap -> bo
 var DK360_ROAD_CLASSES = { street: 1, street_limited: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, tertiary_link: 1, secondary_link: 1, primary_link: 1, motorway: 1, trunk: 1, motorway_link: 1, trunk_link: 1, minor: 1 }; // loai duong duoc ve xanh (v6.1: BO 'path' — loi di bo gay doan cheo cat qua nha + duong doi song song voi duong chinh; giu 'service' de ngo/hem van co duong)
@@ -9428,15 +9429,29 @@ function dk360BuildRoadLines(mapillaryList){
     for (var rl = 0; rl < rlines.length; rl++){
       var rc = rlines[rl];
       var cur = [];
+      var gap = []; // dinh khong anh ke tu dinh co anh cuoi (de noi dut)
+      var gapLen = 0; // do dai doan khong anh dang cho
       for (var j = 0; j < rc.length; j++){
         var pt = rc[j];
         if (!pt || typeof pt[0] !== 'number' || typeof pt[1] !== 'number') continue;
-        if (hasCoverageNear(pt)) cur.push(pt);
-        else {
-          if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
-          cur = [];
+        if (hasCoverageNear(pt)){
+          if (gap.length){
+            if (gapLen <= DK360_GAP_BRIDGE){
+              for (var g = 0; g < gap.length; g++) cur.push(gap[g]); // noi dut ngan: giu ca dinh trong doan khong anh
+            } else {
+              if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
+              cur = [];
+            }
+            gap = []; gapLen = 0;
+          }
+          cur.push(pt);
+        } else {
+          var prevPt = gap.length ? gap[gap.length - 1] : (cur.length ? cur[cur.length - 1] : null);
+          if (prevPt) gapLen += dk360DistM(prevPt, pt);
+          gap.push(pt);
         }
       }
+      // doan khong anh o cuoi duong (khong con anh sau do) thi khong noi — duong xanh dung o dinh co anh cuoi
       if (cur.length >= 2 && dk360PolyLen(cur) >= DK360_MIN_POLY_M) outPolys.push(cur);
     }
   }
