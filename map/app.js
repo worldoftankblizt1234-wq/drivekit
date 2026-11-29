@@ -1123,7 +1123,7 @@ const POI_TAG_CONFIG = {
   cafe: { icon: 'fa-coffee', label: 'Cafe', color: '#8b5cf6' },
   restaurant: { icon: 'fa-utensils', label: 'Nhà hàng', color: '#ef4444' },
   pharmacy: { icon: 'fa-prescription-bottle-medical', label: 'Nhà thuốc', color: '#06b6d4' },
-  atm: { icon: 'fa-money-bill-wave', label: 'ATM', color: '#ec4899' },
+  atm: { icon: 'fa-credit-card', label: 'ATM', color: '#ec4899' },
   repair: { icon: 'fa-wrench', label: 'Sửa xe', color: '#64748b' },
   hotel: { icon: 'fa-hotel', label: 'Khách sạn', color: '#dc2626' },
   hospital: { icon: 'fa-hospital', label: 'Bệnh viện', color: '#e11d48' },
