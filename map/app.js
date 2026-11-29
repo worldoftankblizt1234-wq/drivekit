@@ -9480,17 +9480,17 @@ function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
-    // v7.3 2026-11-29 (duong xanh MAT HOAN TOAN o zoom 18): chi tinh lai khi di chuyen sang vung moi
-    // hoac khi zoom RA (vung nhin rong hon, can duong cho vung moi). Chi zoom VAO thi GIU duong cu
-    // (duong da tinh cho vung rong hon van bao phu duoc vung nho hon), khong tinh lai — vi o zoom cao
-    // (z18) querySourceFeatures tra ve rong (tile duong/coverage khong co du lieu) nen duong bien mat.
+    // v7.6 2026-11-29 (duong nho/hem trang nhung van bam duoc 360°, khong chi o Ha Noi): tinh lai ca khi
+    // zoom VAO (duong nho/hem chi co trong tile zoom cao, phai tinh lai moi to xanh). An toan vi ca 2
+    // duong (v6 va fallback) deu KHONG setData rong — o z18 querySourceFeatures tra ve rong thi giu
+    // duong cu, khong mat duong.
     try{
       var _cz = (map.getZoom && map.getZoom()) || 0;
       var _cc = (map.getCenter && map.getCenter()) || null;
       if (_cc && dk360LastCenter && dk360HasLines){
         var _moved = dk360DistM([dk360LastCenter[0], dk360LastCenter[1]], [_cc.lng, _cc.lat]) > 200;
-        var _zoomedOut = (typeof dk360LastZoom === 'number') && _cz < dk360LastZoom - 0.5;
-        if (!_moved && !_zoomedOut) return; // chi zoom vao / dung yen: giu duong cu
+        var _zoomed = (typeof dk360LastZoom === 'number') && Math.abs(_cz - dk360LastZoom) > 0.5;
+        if (!_moved && !_zoomed) return; // dung yen, cung zoom: giu duong cu
       }
     }catch(_){}
     var feats = [];
