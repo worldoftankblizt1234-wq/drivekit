@@ -11,11 +11,16 @@
    GPS: đẩy lên RTDB 7s/lần; marker người khác nội suy 7s giữa
    2 lần cập nhật; vị trí của mình cập nhật ~1s bằng watchPosition
    (đọc GPS như app chính).
+   Data bản đồ + tìm kiếm như app chính: POI/trạm dừng đọc bằng
+   Firestore onSnapshot, cảnh báo đọc bằng RTDB onValue (Worker chỉ
+   làm search/route/weather); tìm kiếm: link Google Maps, kết quả
+   POI/trạm dừng local trước rồi mới tới Worker, pin kết quả trên
+   bản đồ.
    ===================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAYxZYEnoxtzpUMaYfQXYWF3lojUX51R48",
@@ -48,6 +53,38 @@ const VEHICLES = [
   { mode: 'bicycle', label: 'Xe đạp', icon: 'fa-bicycle' },
 ];
 const WARN_TTL = { traffic: 1800000, accident: 3600000, pothole: 86400000, flood: 10800000, police: 3600000, speed_camera: 86400000, toll: 86400000 * 30, road_collapse: 604800000 };
+// Cấu hình POI + cảnh báo: copy y hệt app chính (map/app.js POI_TAG_CONFIG,
+// renderReportsOnMap) để marker trong live-room giống hệt ngoài app chính.
+const POI_TAG_CONFIG = {
+  supermarket: { icon: 'fa-shopping-cart', label: 'Siêu thị', color: '#10b981' },
+  rest_stop: { icon: 'fa-bed', label: 'Trạm dừng nghỉ', color: '#3b82f6' },
+  gas_station: { icon: 'fa-gas-pump', label: 'Cây xăng', color: '#f59e0b' },
+  cafe: { icon: 'fa-coffee', label: 'Cafe', color: '#8b5cf6' },
+  restaurant: { icon: 'fa-utensils', label: 'Nhà hàng', color: '#ef4444' },
+  pharmacy: { icon: 'fa-prescription-bottle-medical', label: 'Nhà thuốc', color: '#06b6d4' },
+  atm: { icon: 'fa-money-bill-wave', label: 'ATM', color: '#ec4899' },
+  repair: { icon: 'fa-wrench', label: 'Sửa xe', color: '#64748b' },
+  hotel: { icon: 'fa-hotel', label: 'Khách sạn', color: '#dc2626' },
+  hospital: { icon: 'fa-hospital', label: 'Bệnh viện', color: '#e11d48' },
+  parking: { icon: 'fa-square-parking', label: 'Bãi đỗ xe', color: '#0ea5e9' },
+  ev_charging: { icon: 'fa-charging-station', label: 'Trạm sạc EV', color: '#84cc16' },
+  market: { icon: 'fa-store', label: 'Chợ / Cửa hàng', color: '#f97316' },
+  wc: { icon: 'fa-restroom', label: 'Nhà vệ sinh', color: '#14b8a6' },
+  car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
+  electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
+  eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
+};
+const REPORT_ICONS = {
+  police: ['#3b82f6', 'fa-shield-alt', 'CSGT'],
+  toll: ['#f59e0b', 'fa-money-bill', 'Trạm thu phí'],
+  accident: ['#ef4444', 'fa-car-crash', 'Tai nạn'],
+  traffic: ['#f97316', 'fa-traffic-light', 'Kẹt xe'],
+  pothole: ['#f59e0b', 'fa-exclamation-circle', 'Ổ gà'],
+  flood: ['#06b6d4', 'fa-water', 'Ngập nước'],
+  bridge_collapse: ['#dc2626', 'fa-road-circle-xmark', 'Sập cầu'],
+  road_collapse: ['#b91c1c', 'fa-triangle-exclamation', 'Sập đường'],
+};
+const ZOOM_GATE = { communityPoi: 15, restStop: 13, report: 14 };
 
 let currentUser = null;
 let roomCode = null, isHost = false;
@@ -60,6 +97,10 @@ let viewUid = null; // null = xem mình
 let navState = 'idle', navDest = null, navRoute = null, navigating = false;
 let gpsInterval = null, roomUnsub = null, wxTimer = null;
 let toastTimer = null;
+// Data bản đồ đọc như app chính: POI + trạm dừng (Firestore) + cảnh báo (RTDB)
+let allRestStops = [], allCommunityPois = [], allReports = {};
+let dataUnsubs = [];
+let poiMarkers = [], reportMarkers = [], searchResultMarkers = [];
 let geoWatchId = null; // watchPosition: vị trí của mình cập nhật ~1s
 let memberAnims = {}; // uid -> {from:[lng,lat], to:[lng,lat], start}
 let memberTargets = {}; // uid -> [lng,lat] mục tiêu mới nhất
@@ -179,6 +220,7 @@ async function joinRoomInner(code, asHost) {
   $('destChip').classList.add('hidden'); $('navHud').classList.add('hidden'); closeSheets();
   showScreen('room');
   initMap();
+  initDataSubscriptions();
   await locateMe(true);
   const myRef = ref(db, `live_rooms/${code}/members/${currentUser.uid}`);
   await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
@@ -202,6 +244,7 @@ function initMap() {
   map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true });
   window.__liveRoomMap = map;
   map.on('load', () => { if (myPos) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 }); });
+  map.on('zoomend', renderDataMarkers);
 }
 function locateMe(fly) {
   return new Promise((resolve) => {
@@ -259,6 +302,81 @@ function updateMyMarker() {
     myMarker = new maplibregl.Marker({ element: el }).setLngLat([myPos.lng, myPos.lat]).addTo(map);
   } else myMarker.setLngLat([myPos.lng, myPos.lat]);
   if (viewUid === null && navigating) map.panTo([myPos.lng, myPos.lat]);
+}
+
+/* ========== Data bản đồ như app chính: POI, trạm dừng, cảnh báo ========== */
+// App chính đọc POI/trạm dừng bằng Firestore onSnapshot và cảnh báo bằng
+// RTDB onValue (Worker chỉ làm search/route/weather/style) — live-room
+// đọc y hệt vậy, marker vẽ y hệt app chính (cùng icon, màu, ngưỡng zoom).
+function initDataSubscriptions() {
+  cleanupDataSubscriptions();
+  if (!fsdb || !db) return;
+  dataUnsubs.push(onSnapshot(collection(fsdb, 'rest_stops'), (snap) => {
+    allRestStops = snap.docs.map((d) => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
+    renderDataMarkers();
+  }, (err) => console.warn('[LiveRoom] FS rest_stops:', err)));
+  dataUnsubs.push(onSnapshot(collection(fsdb, 'community_pois'), (snap) => {
+    allCommunityPois = snap.docs.map((d) => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
+    renderDataMarkers();
+  }, (err) => console.warn('[LiveRoom] FS community_pois:', err)));
+  dataUnsubs.push(onValue(ref(db, 'reports'), (snap) => {
+    const data = snap.val() || {};
+    allReports = {};
+    Object.entries(data).forEach(([k, v]) => {
+      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera') return;
+      allReports[k] = { id: k, _id: k, source: 'rtdb', ...v };
+    });
+    renderDataMarkers();
+  }, (err) => console.warn('[LiveRoom] RTDB reports:', err)));
+}
+function cleanupDataSubscriptions() {
+  dataUnsubs.forEach((u) => { try { u(); } catch (e) {} });
+  dataUnsubs = [];
+  clearDataMarkers();
+}
+function clearDataMarkers() {
+  [...poiMarkers, ...reportMarkers].forEach((m) => { try { m.remove(); } catch (e) {} });
+  poiMarkers = []; reportMarkers = [];
+}
+function renderDataMarkers() {
+  if (!map) return;
+  clearDataMarkers();
+  const z = map.getZoom();
+  if (z >= ZOOM_GATE.restStop) {
+    allRestStops.forEach((poi) => {
+      if (!poi.lat || !poi.lng) return;
+      const el = document.createElement('div');
+      el.style.width = '40px'; el.style.height = '40px';
+      el.innerHTML = `<div class="community-poi-pin rest-stop-pin"><i class="fas fa-bed"></i><div class="verified-badge"><i class="fas fa-check"></i></div></div>`;
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); setDestination({ lat: poi.lat, lng: poi.lng, name: poi.name }); });
+      poiMarkers.push(marker);
+    });
+  }
+  if (z >= ZOOM_GATE.communityPoi) {
+    allCommunityPois.forEach((poi) => {
+      if (!poi.lat || !poi.lng) return;
+      const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
+      const el = document.createElement('div');
+      el.style.width = '32px'; el.style.height = '32px';
+      el.innerHTML = `<div class="community-poi-pin" style="background:${conf.color}"><i class="fas ${conf.icon}"></i><div class="verified-badge"><i class="fas fa-check"></i></div></div>`;
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); setDestination({ lat: poi.lat, lng: poi.lng, name: poi.name }); });
+      poiMarkers.push(marker);
+    });
+  }
+  if (z >= ZOOM_GATE.report) {
+    const now = Date.now();
+    Object.values(allReports).forEach((rep) => {
+      if (!rep.lat || !rep.lng || now > rep.expiresAt) return;
+      const [color, icon, title] = REPORT_ICONS[rep.type] || REPORT_ICONS.pothole;
+      const el = document.createElement('div');
+      el.innerHTML = `<div style="background:${color};color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas ${icon}"></i></div>`;
+      const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`<b>${title}</b><br><small>Cảnh báo động (RTDB)</small>`);
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([rep.lng, rep.lat]).setPopup(popup).addTo(map);
+      reportMarkers.push(marker);
+    });
+  }
 }
 
 /* ========== Theo dõi phòng (thành viên + nav + kết thúc) ========== */
@@ -391,6 +509,8 @@ async function leaveRoomLocal(removeMe = true) {
   if (animRafId != null) { cancelAnimationFrame(animRafId); animRafId = null; }
   memberAnims = {}; memberTargets = {};
   if (wxTimer) { clearInterval(wxTimer); wxTimer = null; }
+  cleanupDataSubscriptions();
+  clearSearchResultMarkers();
   if (roomUnsub) { roomUnsub(); roomUnsub = null; }
   if (removeMe && currentUser && roomCode) {
     await remove(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}`)).catch(() => {});
@@ -420,30 +540,134 @@ $('searchInput').addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(runSearch, 400);
 });
+// Đọc tọa độ từ link Google Maps dán vào ô tìm kiếm — y hệt app chính.
+function parseGmapsUrl(url) {
+  let m = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = url.match(/[?&](?:q|ll)=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = url.match(/!3d(-?\d+\.?\d*)!4d(-?\d+\.?\d*)/);
+  if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+  m = url.match(/\/place\/([^/]+)\/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+  if (m) return { lat: parseFloat(m[2]), lng: parseFloat(m[3]), name: decodeURIComponent(m[1].replace(/\+/g, ' ')) };
+  return null;
+}
+function calcDist(lat1, lng1, lat2, lng2) {
+  const R = 6371000, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function clearSearchResultMarkers() {
+  searchResultMarkers.forEach((m) => { try { m.remove(); } catch (e) {} });
+  searchResultMarkers = [];
+}
+function renderSearchResultMarkers(results, originalQuery) {
+  clearSearchResultMarkers();
+  if (!map || !results || results.length === 0) return;
+  const center = results[0];
+  if (!center?.lat || !center?.lng) return;
+  results.forEach((r) => {
+    if (!r.lat || !r.lng) return;
+    if (calcDist(center.lat, center.lng, r.lat, r.lng) > 1000 && r !== center) return;
+    const el = document.createElement('div');
+    el.className = 'search-result-pin';
+    let displayName = (r.name || 'Địa điểm').split(',')[0];
+    if (displayName.length > 25) displayName = displayName.substring(0, 25) + '...';
+    el.innerHTML = `<div class="search-result-label">${esc(displayName)}</div><div class="search-result-dot"></div>`;
+    const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([r.lng, r.lat]).addTo(map);
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); setDestination({ lat: r.lat, lng: r.lng, name: r.name }); });
+    searchResultMarkers.push(marker);
+  });
+}
+function addSugSection(box, icon, title) {
+  const t = document.createElement('div');
+  t.className = 'sug-section-title';
+  t.innerHTML = `<i class="fas ${icon}"></i> ${esc(title)}`;
+  box.appendChild(t);
+}
+function addSugItem(box, iconHtml, name, sub, onClick) {
+  const d = document.createElement('div');
+  d.className = 'sug-item';
+  d.innerHTML = `${iconHtml}<div style="flex:1;min-width:0;"><div style="font-weight:700;">${esc(name)}</div>${sub ? `<div style="font-size:.7rem;color:var(--muted);font-weight:700;margin-top:2px;">${sub}</div>` : ''}</div>`;
+  d.addEventListener('click', onClick);
+  box.appendChild(d);
+}
+// Tìm kiếm như app chính: link Google Maps trước, rồi trạm dừng + POI cộng
+// đồng đã tải (local), rồi mới tới kết quả Worker (tối đa 20 kết quả).
 async function runSearch() {
-  const q = $('searchInput').value.trim();
+  const qRaw = $('searchInput').value.trim();
   const box = $('searchResults');
-  if (q.length < 2) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Đang tìm…</div>';
+  if (qRaw.length < 2) { box.innerHTML = ''; clearSearchResultMarkers(); return; }
+  if (qRaw.startsWith('http://') || qRaw.startsWith('https://')) {
+    if (qRaw.includes('google.com/maps') || qRaw.includes('goo.gl/maps')) {
+      const coords = parseGmapsUrl(qRaw);
+      box.innerHTML = '';
+      if (coords) {
+        addSugItem(box, '<i class="fas fa-map-marker-alt"></i>', coords.name || 'Vị trí từ Google Maps', '', () =>
+          setDestination({ lat: coords.lat, lng: coords.lng, name: coords.name || 'Vị trí từ Google Maps' }));
+      } else {
+        box.innerHTML = '<div class="sug-item" style="color:var(--danger);">Không đọc được toạ độ từ link rút gọn.</div>';
+      }
+      return;
+    }
+  }
+  const q = qRaw.toLowerCase();
+  box.innerHTML = '';
+  const restMatches = allRestStops.filter((p) => p.name && p.name.toLowerCase().includes(q));
+  if (restMatches.length > 0) {
+    addSugSection(box, 'fa-bed', `Trạm dừng nghỉ (${restMatches.length})`);
+    restMatches.forEach((poi) => addSugItem(box, '<i class="fas fa-bed" style="color:#3b82f6;font-size:1.1rem;"></i>', poi.name,
+      '<i class="fas fa-bed"></i> Trạm dừng nghỉ', () => setDestination({ lat: poi.lat, lng: poi.lng, name: poi.name })));
+  }
+  const poiMatches = allCommunityPois.filter((p) => p.name && p.name.toLowerCase().includes(q));
+  if (poiMatches.length > 0) {
+    addSugSection(box, 'fa-users', `Địa điểm cộng đồng (${poiMatches.length})`);
+    poiMatches.forEach((poi) => {
+      const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
+      addSugItem(box, '<i class="fas fa-user-check" style="color:#10b981;"></i>', poi.name,
+        `<i class="fas ${conf.icon}" style="color:${conf.color};"></i> ${esc(conf.label)}`,
+        () => setDestination({ lat: poi.lat, lng: poi.lng, name: poi.name }));
+    });
+  }
+  const loadingDiv = document.createElement('div');
+  loadingDiv.className = 'sug-item';
+  loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang tìm địa điểm khác...';
+  box.appendChild(loadingDiv);
   try {
-    let url = `${WORKER_URL}/api/search?q=${encodeURIComponent(q)}`;
+    let url = `${WORKER_URL}/api/search?q=${encodeURIComponent(qRaw)}`;
     if (myPos) url += `&lat=${myPos.lat}&lng=${myPos.lng}`;
     const r = await fetch(url);
     const j = await r.json();
     const results = j.results || [];
-    if (results.length === 0) { box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Không tìm thấy.</div>'; return; }
-    box.innerHTML = '';
-    results.slice(0, 8).forEach((res) => {
-      const d = document.createElement('div');
-      d.className = 'result-item';
-      d.innerHTML = `<b>${esc(res.name || res.display_name || 'Địa điểm')}</b><span>${esc(res.address || res.display_name || '')}</span>`;
-      d.addEventListener('click', () => setDestination({ lat: res.lat, lng: res.lng ?? res.lon, name: res.name || res.display_name }));
-      box.appendChild(d);
-    });
-  } catch (e) { box.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:.85rem;">Lỗi tìm kiếm, thử lại sau.</div>'; }
+    loadingDiv.remove();
+    const currentCount = restMatches.length + poiMatches.length;
+    const displayResults = results.slice(0, Math.max(0, 20 - currentCount));
+    if (displayResults.length > 0) {
+      addSugSection(box, 'fa-map-marked-alt', 'Địa điểm khác');
+      displayResults.forEach((res) => {
+        const isPoi = res.type === 'poi';
+        const typeIcon = isPoi ? 'fa-map-marker-alt' : (res.type === 'address' ? 'fa-location-dot' : (res.type === 'place' ? 'fa-map-location-dot' : 'fa-road'));
+        const typeLabel = isPoi ? (res.category || 'Địa điểm') : res.type === 'address' ? 'Địa chỉ' : res.type === 'place' ? 'Địa danh' : (res.type === 'street' ? 'Đường' : 'Khác');
+        const typeColor = isPoi ? '#10b981' : '#94a3b8';
+        addSugItem(box, `<i class="fas ${typeIcon}" style="color:${typeColor};font-size:1rem;"></i>`,
+          res.name || res.display_name || 'Địa điểm',
+          `<i class="fas ${typeIcon}"></i> ${esc(typeLabel)}`,
+          () => setDestination({ lat: res.lat, lng: res.lng ?? res.lon, name: res.name || res.display_name }));
+      });
+      renderSearchResultMarkers(displayResults, qRaw);
+    } else if (restMatches.length === 0 && poiMatches.length === 0) {
+      box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
+    }
+  } catch (e) {
+    loadingDiv.remove();
+    if (restMatches.length === 0 && poiMatches.length === 0) {
+      box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
+    }
+  }
 }
 function setDestination(dest) {
   if (!dest?.lat || !dest?.lng) return;
+  clearSearchResultMarkers();
   destination = dest;
   $('destName').textContent = dest.name || `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}`;
   $('destChip').classList.remove('hidden');

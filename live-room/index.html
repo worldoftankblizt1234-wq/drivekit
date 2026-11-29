@@ -112,6 +112,24 @@
   .live-pin{ width:34px; height:34px; border-radius:50%; background:var(--primary); border:2px solid #fff; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:900; box-shadow:0 2px 8px rgba(0,0,0,.4); }
   .live-pin.me{ background:var(--green); }
   .live-pin.viewing{ outline:3px solid #f59e0b; }
+
+  /* Marker POI / trạm dừng / cảnh báo + gợi ý tìm kiếm: y hệt app chính */
+  .community-poi-pin{ position:relative; width:32px; height:32px; background:#10b981; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 4px 10px rgba(0,0,0,.35); }
+  .community-poi-pin i{ transform:rotate(45deg); color:#fff; font-size:.85rem; }
+  .community-poi-pin .verified-badge{ position:absolute; top:-4px; right:-4px; width:16px; height:16px; background:#3b82f6; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; border:1.5px solid #fff; transform:rotate(45deg); }
+  .community-poi-pin .verified-badge i{ font-size:.5rem; transform:rotate(0); }
+  .community-poi-pin.rest-stop-pin{ width:40px; height:40px; background:linear-gradient(135deg,#3b82f6,#1d4ed8); border:3px solid #fff;
+    box-shadow:0 4px 12px rgba(59,130,246,.6), 0 0 0 4px rgba(59,130,246,.2); animation:restStopPulse 2s infinite; }
+  @keyframes restStopPulse{ 0%,100%{ box-shadow:0 4px 12px rgba(59,130,246,.6), 0 0 0 4px rgba(59,130,246,.2); } 50%{ box-shadow:0 4px 12px rgba(59,130,246,.8), 0 0 0 8px rgba(59,130,246,.1); } }
+  .search-result-pin{ display:flex; flex-direction:column; align-items:center; cursor:pointer; }
+  .search-result-label{ background:var(--card); color:var(--text); padding:6px 10px; border-radius:8px; font-size:.75rem; font-weight:700;
+    box-shadow:0 4px 12px rgba(0,0,0,.3); white-space:nowrap; max-width:160px; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; border:1px solid var(--border); text-align:center; }
+  .search-result-dot{ width:14px; height:14px; background:#ef4444; border:2px solid #fff; border-radius:50%; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .sug-section-title{ padding:10px 4px 6px; font-size:.75rem; font-weight:900; text-transform:uppercase; letter-spacing:.5px; color:var(--green); display:flex; align-items:center; gap:6px; }
+  .sug-item{ display:flex; gap:10px; align-items:center; padding:12px 4px; border-bottom:1px solid var(--border); cursor:pointer; font-size:.92rem; }
+  .sug-item > i{ color:var(--muted); font-size:1rem; }
 </style>
 </head>
 <body>
@@ -189,7 +207,7 @@
   <!-- Tìm kiếm -->
   <div id="searchPanel" class="sheet hidden">
     <h3>Tìm kiếm điểm đến <button id="btnCloseSearch">✕</button></h3>
-    <input id="searchInput" type="text" placeholder="Nhập tên đường, địa điểm…" autocomplete="off">
+    <input id="searchInput" type="text" placeholder="Tìm địa điểm hoặc dán link Google Maps…" autocomplete="off">
     <div id="searchResults"></div>
   </div>
 
@@ -241,6 +259,6 @@
   <div id="toast" class="hidden"></div>
 </div>
 
-<script type="module" src="app.js?v=20261129v4"></script>
+<script type="module" src="app.js?v=20261129v5"></script>
 </body>
 </html>
