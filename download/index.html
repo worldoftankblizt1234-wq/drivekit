@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tải DriveKit — Bản đồ và dẫn đường cho tài xế Việt</title>
-<meta name="description" content="Tải DriveKit về điện thoại: cài app trên Android, thêm vào màn hình chính trên iPhone, hoặc dùng ngay trên trình duyệt. Miễn phí, không cần cài đặt.">
+<title>Tải Đường Việt — Bản đồ và dẫn đường cho tài xế Việt</title>
+<meta name="description" content="Tải Đường Việt về điện thoại: cài app trên Android, thêm vào màn hình chính trên iPhone, hoặc dùng ngay trên trình duyệt. Miễn phí, không cần cài đặt.">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -41,13 +41,13 @@
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="../">DriveKit</a>
+  <a class="logo" href="../">Đường Việt</a>
   <nav><a href="../">Trang chủ</a></nav>
 </header>
 <div class="wrap">
   <div class="hero">
-    <img src="../assets/icons/icon-192.png" alt="Icon DriveKit">
-    <h1>Tải DriveKit</h1>
+    <img src="../assets/icons/icon-192.png" alt="Icon Đường Việt">
+    <h1>Tải Đường Việt</h1>
     <p>Bản đồ và dẫn đường cho tài xế Việt — biển báo, trạm dừng nghỉ, cảnh báo tốc độ, thời tiết dọc tuyến đường.</p>
     <span class="pill">Miễn phí • Không cần tài khoản</span>
   </div>
@@ -56,12 +56,12 @@
     <section class="card" id="android">
       <h2>📱 Android</h2>
       <p class="tag">Cài thành app, mở như app thật</p>
-      <button class="btn" id="btnInstall" style="display:none">Cài DriveKit</button>
+      <button class="btn" id="btnInstall" style="display:none">Cài Đường Việt</button>
       <p class="hint" id="installHint">Mở trang này bằng Chrome trên Android để hiện nút cài.</p>
       <ol>
         <li>Mở trang này bằng <strong>Chrome</strong> trên điện thoại Android.</li>
-        <li>Bấm nút <strong>Cài DriveKit</strong> ở trên, hoặc bấm dấu ⋮ rồi chọn <strong>Cài đặt ứng dụng</strong>.</li>
-        <li>Icon DriveKit sẽ hiện trên màn hình chính, mở là vào thẳng bản đồ.</li>
+        <li>Bấm nút <strong>Cài Đường Việt</strong> ở trên, hoặc bấm dấu ⋮ rồi chọn <strong>Cài đặt ứng dụng</strong>.</li>
+        <li>Icon Đường Việt sẽ hiện trên màn hình chính, mở là vào thẳng bản đồ.</li>
       </ol>
       <p class="hint">Đang mở trong Facebook/Zalo? Bấm ⋮ rồi chọn “Mở bằng trình duyệt” trước đã.</p>
     </section>
@@ -74,21 +74,21 @@
         <li>Bấm nút <strong>Chia sẻ</strong> (hình vuông có mũi tên đi lên) ở dưới màn hình.</li>
         <li>Chọn <strong>Thêm vào Màn hình chính</strong>, rồi bấm <strong>Thêm</strong>.</li>
       </ol>
-      <p class="hint">iPhone không có nút cài tự động như Android, làm theo 3 bước trên là xong. Icon DriveKit sẽ nằm trên màn hình chính như app thật.</p>
+      <p class="hint">iPhone không có nút cài tự động như Android, làm theo 3 bước trên là xong. Icon Đường Việt sẽ nằm trên màn hình chính như app thật.</p>
     </section>
 
     <section class="card" id="web">
       <h2>🌐 Dùng trên web</h2>
       <p class="tag">Không cần cài gì hết</p>
       <p>Mở trình duyệt trên điện thoại hay máy tính đều dùng được ngay, không cần tải app.</p>
-      <a class="btn green" href="../map/">Mở DriveKit trên web</a>
+      <a class="btn green" href="../map/">Mở Đường Việt trên web</a>
       <p class="hint">Cần đăng nhập bằng Google hoặc email để dùng bản đồ, xem biển báo và thời tiết.</p>
     </section>
   </div>
 
   <div class="note">💡 Mẹo: cài app xong thì mở nhanh hơn, không cần gõ link mỗi lần. Bản web và bản app là một — dữ liệu, tài khoản dùng chung.</div>
 
-  <footer><a href="../">← Về trang chủ DriveKit</a></footer>
+  <footer><a href="../">← Về trang chủ Đường Việt</a></footer>
 </div>
 <script>
   if ('serviceWorker' in navigator) {
@@ -98,7 +98,7 @@
   var btn = document.getElementById('btnInstall');
   var hint = document.getElementById('installHint');
   if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
-    hint.textContent = 'DriveKit đã được cài trên máy này rồi, mở icon trên màn hình chính là dùng.';
+    hint.textContent = 'Đường Việt đã được cài trên máy này rồi, mở icon trên màn hình chính là dùng.';
   }
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
@@ -110,13 +110,13 @@
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
     deferredPrompt.userChoice.then(function (r) {
-      if (r.outcome === 'accepted') { btn.textContent = 'Đã cài xong ✓'; hint.textContent = 'Mở icon DriveKit trên màn hình chính để dùng.'; }
+      if (r.outcome === 'accepted') { btn.textContent = 'Đã cài xong ✓'; hint.textContent = 'Mở icon Đường Việt trên màn hình chính để dùng.'; }
       deferredPrompt = null;
     });
   });
   window.addEventListener('appinstalled', function () {
     btn.textContent = 'Đã cài xong ✓';
-    hint.textContent = 'Mở icon DriveKit trên màn hình chính để dùng.';
+    hint.textContent = 'Mở icon Đường Việt trên màn hình chính để dùng.';
   });
 </script>
 </body>

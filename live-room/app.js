@@ -1,5 +1,5 @@
 /* =====================================================
-   DriveKit — Live Room (live-room/app.js)
+   Đường Việt — Live Room (live-room/app.js)
    Màn hình chính: Xin chào (tên), nút + tạo phòng, ô nhập mã.
    Trong phòng: bản đồ nền, thời tiết, chỉ đường (host mở bảng
    chọn xe, hiện 1/X, đủ X mới sang chế độ chỉ đường như app
@@ -127,7 +127,7 @@ function closeSheets() {
 
 /* ========== Chỉ chạy trong iframe của app chính ========== */
 // Mở trực tiếp ngoài web (không gắn iframe) -> báo lỗi "Chưa được kết nối"
-// và không cho dùng. Chỉ khi nằm trong iframe (app DriveKit, cùng origin)
+// và không cho dùng. Chỉ khi nằm trong iframe (app Đường Việt, cùng origin)
 // thì window.self !== window.top mới đúng; nhúng ở web khác (khác origin,
 // không đọc được window.top) cũng coi như chưa kết nối.
 let inIframe = false;
@@ -137,7 +137,7 @@ if (!inIframe) {
   $('roomScreen').classList.add('hidden');
   $('standaloneError').classList.remove('hidden');
   document.title = 'Chưa được kết nối — Live Room';
-  throw new Error('Live Room chưa được kết nối: chỉ mở được trong iframe của app DriveKit');
+  throw new Error('Live Room chưa được kết nối: chỉ mở được trong iframe của app Đường Việt');
 }
 
 /* ========== Auth ========== */

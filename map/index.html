@@ -7,7 +7,7 @@
 <link rel="manifest" href="../manifest.webmanifest" />
 <link rel="icon" href="../assets/icons/icon-192.png" />
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
-<title>DriveKit — Mọi hành trình, một giải pháp</title>
+<title>Đường Việt — Mọi hành trình, một giải pháp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Fira+Code:wght@500;600;700&display=swap&subset=vietnamese" rel="stylesheet" />
@@ -21,14 +21,14 @@
 <div class="loading-screen" id="loadingScreen">
   <div class="spinner"></div>
   <div style="text-align:center;">
-    <h2 style="color:var(--text); margin-bottom:8px;">DriveKit</h2>
+    <h2 style="color:var(--text); margin-bottom:8px;">Đường Việt</h2>
     <p class="loading-text" id="loadingText">Đang khởi tạo hệ thống...</p>
     <div class="loading-percent" id="loadingPercent">0%</div>
   </div>
 </div>
 <div class="auth-screen hidden" id="authScreen">
   <div class="auth-box">
-    <h2 id="authTitle">DriveKit 🚌</h2>
+    <h2 id="authTitle">Đường Việt 🚌</h2>
     <p id="authSubtitle">Mọi hành trình, một giải pháp</p>
     <button class="btn-auth btn-google" id="btnGoogleAuth"><i class="fab fa-google"></i> Đăng nhập bằng Google</button>
     <div style="text-align:center; color:var(--text-muted); margin: 16px 0; font-size:0.85rem;">hoặc dùng Email</div>
@@ -60,7 +60,7 @@
   </div>
   <div id="wxSheet" style="display:none">
     <div id="wxSheetHandle"><span id="wxSheetGrip"></span><button type="button" id="wxSheetX" onclick="wxCloseSheet()">✕</button></div>
-    <iframe id="wxFrame" title="Thời tiết DriveKit"></iframe>
+    <iframe id="wxFrame" title="Thời tiết Đường Việt"></iframe>
   </div>
   <div class="wx-drive-strip" id="wxDriveStrip" style="display:none"><i class="fas fa-cloud-rain"></i><span id="wxDriveStripText"></span></div>
   <div id="wxNavBar" style="display:none" onclick="wxToggleSheet()"><div class="wxnb-main"><span id="wxNavBarMain">…</span><button type="button" id="wxNavBarToggle" onclick="event.stopPropagation();wxToggleNavBar()" aria-label="Mở rộng thời tiết">^</button></div><div class="wxnb-rows" id="wxNavBarRows" style="display:none"><div class="wxnb-row" id="wxNavBarRowCur"></div><div class="wxnb-row" id="wxNavBarRowRoute"></div><div class="wxnb-row" id="wxNavBarRowDest"></div></div></div>
@@ -441,6 +441,6 @@
 </div>
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261129v91"></script>
+<script type="module" src="app.js?v=20261130v92"></script>
 </body>
 </html>

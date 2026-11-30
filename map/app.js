@@ -1,5 +1,5 @@
 /* =====================================================
-   DriveKit - app.js FULL - 2026-11-22
+   Đường Việt - app.js FULL - 2026-11-22
    File duy nhat, thay cho viec noi v4 + v5 + v6 + v7 le te
    Gom:
    - Base: off-route popup (lech huong -> hoi doi huong), search pill + hamburger,
@@ -48,7 +48,7 @@ try{ if (typeof ensureNavMinimap === 'undefined') var ensureNavMinimap = __clean
 try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensureNavMinimap || __cleanMinimapStub; window.ensureNavMinimapPassive = window.ensureNavMinimapPassive || __cleanMinimapStub; window.ensureNavMinimapWithControls = window.ensureNavMinimapWithControls || __cleanMinimapStub; window.syncRouteToMinimap = window.syncRouteToMinimap || function(){}; window.syncUserToMinimap = window.syncUserToMinimap || function(){}; } }catch(e){}
 
 /* =====================================================
-   DriveKit — app.js FULL (ĐÃ SYNC DEMO MAPILLARY + FIX)
+   Đường Việt — app.js FULL (ĐÃ SYNC DEMO MAPILLARY + FIX)
    Part 1: Config → Route → Navigation
    ===================================================== */
 
@@ -79,7 +79,7 @@ try {
   fsdb = getFirestore(app);
 } catch (e) {
   firebaseInitError = e;
-  try { console.warn('[DriveKit] Firebase init failed, running map-only:', e); } catch (_) {}
+  try { console.warn('[Đường Việt] Firebase init failed, running map-only:', e); } catch (_) {}
   try { window.__drivekitFirebaseError = e; } catch (_) {}
 }
 
@@ -1820,13 +1820,13 @@ function initAppUI() {
 
   checkWorkerHealth().then(h => {
     if (!h) {
-      showCustomToast('⚠️ Không kết nối được máy chủ DriveKit', 'warning');
+      showCustomToast('⚠️ Không kết nối được máy chủ Đường Việt', 'warning');
       return;
     }
-    if (!h.mapillary) console.warn('[DriveKit] Worker chưa cấu hình Mapillary token — biển báo sẽ trống');
-    if (!h.d1)        console.warn('[DriveKit] Worker chưa gắn D1 — biển báo tĩnh sẽ không tải được');
-    if (!h.kv)        console.warn('[DriveKit] Worker chưa gắn KV — cache sẽ tắt, chậm hơn');
-    if (!h.valhalla_url) console.warn('[DriveKit] Worker thiếu VALHALLA_URL — dùng mặc định Codespaces (có thể ngủ)');
+    if (!h.mapillary) console.warn('[Đường Việt] Worker chưa cấu hình Mapillary token — biển báo sẽ trống');
+    if (!h.d1)        console.warn('[Đường Việt] Worker chưa gắn D1 — biển báo tĩnh sẽ không tải được');
+    if (!h.kv)        console.warn('[Đường Việt] Worker chưa gắn KV — cache sẽ tắt, chậm hơn');
+    if (!h.valhalla_url) console.warn('[Đường Việt] Worker thiếu VALHALLA_URL — dùng mặc định Codespaces (có thể ngủ)');
   });
 
   if (lastUserPos) {
@@ -1932,7 +1932,7 @@ if (authToggleBtn) {
       authToggleText.textContent = 'Đã có tài khoản?';
       authToggleBtn.textContent = 'Đăng nhập';
     } else {
-      authTitle.textContent = 'DriveKit 🚌';
+      authTitle.textContent = 'Đường Việt 🚌';
       authSubtitle.textContent = 'Mọi hành trình, một giải pháp';
       btnSubmitAuth.textContent = 'Đăng nhập';
       authToggleText.textContent = 'Chưa có tài khoản?';
@@ -2752,7 +2752,7 @@ window.submitReport = async function(type) {
   } catch (e) { alert('Lỗi: ' + e.message); }
 };
 /* =====================================================
-   DriveKit — app.js FULL (ĐÃ SYNC DEMO MAPILLARY)
+   Đường Việt — app.js FULL (ĐÃ SYNC DEMO MAPILLARY)
    Part 2: Search → GPS → POI → Live → Menu → Share → Nav
    ===================================================== */
 
@@ -2878,54 +2878,26 @@ async function doSearch(query) {
       box.appendChild(div);
     });
   }
-  const _tollCatQ = q.normalize('NFC').replace(/\s+/g, ' ');
-  const _isTollCategory = _tollCatQ === 'trạm thu phí' || _tollCatQ === 'thu phí' || _tollCatQ === 'tram thu phi' || _tollCatQ === 'thu phi';
-  if (_isTollCategory && (typeof allTollStations === 'undefined' || allTollStations.length === 0) && typeof loadTollStations === 'function') { try { await loadTollStations(); } catch (e) {} }
-  let tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
-  if (_isTollCategory) {
-    let _tollRef = null;
-    if (lastUserPos) _tollRef = { lat: lastUserPos.lat, lng: lastUserPos.lng };
-    else if (typeof map !== 'undefined' && map) { const _c = map.getCenter(); _tollRef = { lat: _c.lat, lng: _c.lng }; }
-    tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).map((st, _i) => ({ st, _i, _d: _tollRef ? calcDist(_tollRef.lat, _tollRef.lng, st.lat, st.lng) : 0 })).sort((a, b) => (a._d - b._d) || (a._i - b._i)).map(x => x.st);
-  }
+  const tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
   if (tollMatches.length > 0) {
     const title = document.createElement('div');
     title.className = 'sug-section-title';
     title.innerHTML = `<i class="fas fa-money-bill-wave"></i> Trạm thu phí (${tollMatches.length})`;
     box.appendChild(title);
-    const appendTollRow = (st) => {
-      const _tollName = st.name || 'Trạm thu phí';
+    tollMatches.slice(0, 8).forEach(st => {
       const div = document.createElement('div');
       div.className = 'sug-item';
-      div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(_tollName)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
-      div.onclick = () => selectLocation(st.lat, st.lng, _tollName);
-      return div;
-    };
-    let _tollShown = 0;
-    let _tollMoreBtn = null;
-    const _tollShowNext = () => {
-      const _next = tollMatches.slice(_tollShown, _tollShown + 100);
-      _next.forEach(st => { const _row = appendTollRow(st); if (_tollMoreBtn) box.insertBefore(_row, _tollMoreBtn); else box.appendChild(_row); });
-      _tollShown += _next.length;
-      if (_tollMoreBtn) {
-        const _remain = tollMatches.length - _tollShown;
-        if (_remain <= 0) { _tollMoreBtn.remove(); _tollMoreBtn = null; }
-        else _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${_remain}`;
-      }
-    };
-    tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
-    _tollShown = Math.min(8, tollMatches.length);
-    if (tollMatches.length > _tollShown) {
-      _tollMoreBtn = document.createElement('div');
-      _tollMoreBtn.className = 'sug-item';
-      _tollMoreBtn.style.justifyContent = 'center';
-      _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${tollMatches.length - _tollShown}`;
-      _tollMoreBtn.onclick = _tollShowNext;
-      box.appendChild(_tollMoreBtn);
-    }
+      div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
+      div.onclick = () => selectLocation(st.lat, st.lng, st.name);
+      box.appendChild(div);
+    });
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'sug-section-title community';
+    title.innerHTML = `<i class="fas fa-users"></i> Địa điểm cộng đồng (${poiMatches.length})`;
+    box.appendChild(title);
     poiMatches.forEach(poi => {
       const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
       const div = document.createElement('div');
@@ -4142,7 +4114,7 @@ window.shareRoute = function() {
   const params = new URLSearchParams({ fromLat: startPoint.lat, fromLng: startPoint.lng, fromName: startPoint.name, toLat: endPoint.lat, toLng: endPoint.lng, toName: endPoint.name });
   const shareUrl = `${baseUrl}?${params.toString()}`;
   if (navigator.share) {
-    navigator.share({ title: 'DriveKit - Lộ trình', text: `Lộ trình từ ${startPoint.name} đến ${endPoint.name}`, url: shareUrl })
+    navigator.share({ title: 'Đường Việt - Lộ trình', text: `Lộ trình từ ${startPoint.name} đến ${endPoint.name}`, url: shareUrl })
       .then(() => { saveSharedLinkToStorage(startPoint.name, endPoint.name, shareUrl); showCustomToast('Đã chia sẻ!', 'success'); })
       .catch(() => {});
   } else {
@@ -4155,7 +4127,7 @@ window.shareLocation = function(lat, lng, name) {
   const params = new URLSearchParams({ fromLat: lat, fromLng: lng, fromName: name, toLat: lat, toLng: lng, toName: name });
   const shareUrl = `${baseUrl}?${params.toString()}`;
   if (navigator.share) {
-    navigator.share({ title: 'DriveKit - Vị trí', text: `Vị trí: ${name}`, url: shareUrl })
+    navigator.share({ title: 'Đường Việt - Vị trí', text: `Vị trí: ${name}`, url: shareUrl })
       .then(() => { saveSharedLinkToStorage(name, name, shareUrl); showCustomToast('Đã chia sẻ!', 'success'); })
       .catch(() => {});
   } else {
@@ -4631,7 +4603,7 @@ window.endTrip = async function(save) {
   document.getElementById('searchClearBtn').classList.add('hidden');
   endPoint = null;
   if (lastUserPos) map.flyTo({ center: [lastUserPos.lng, lastUserPos.lat], zoom: 16 });
-  alert(save ? '✅ Đã lưu chuyến đi. Cảm ơn bạn đã dùng DriveKit!' : '🏁 Đã kết thúc chuyến đi.');
+  alert(save ? '✅ Đã lưu chuyến đi. Cảm ơn bạn đã dùng Đường Việt!' : '🏁 Đã kết thúc chuyến đi.');
 };
 async function saveHistoryToFirestore(start, end, distance) {
   if (!currentUser) return;
@@ -7347,7 +7319,7 @@ try{
 
 /* ================= V5 ================= */
 /* =====================================================
-   DriveKit - FIX LOCATED ME v5 - 2026-11-22
+   Đường Việt - FIX LOCATED ME v5 - 2026-11-22
    Tra lai nut "Vi tri cua toi" / #mainLocateBtn
    - NAM NGOAI bottom sheet, KHONG dua vao bottom sheet
    - Loi v4: inject CSS bottom:auto + translateY(-150px) -> nut mat
@@ -7507,7 +7479,7 @@ try{
 
 /* ================= V6 ================= */
 /* =====================================================
-   DriveKit - FIX LA BAN + LOCATED v6 - 2026-11-22
+   Đường Việt - FIX LA BAN + LOCATED v6 - 2026-11-22
    Tra lai nut La ban #btnCompass + Vi tri #mainLocateBtn
    - CA 2 DEU NAM NGOAI bottom sheet, KHONG dua vao sheet
    - Loi v4: inject bottom:auto + translateY(-150px) -> ca 2 nut bay mat
@@ -7703,7 +7675,7 @@ try{
 
 /* ================= V7 ================= */
 /* =====================================================
-   DriveKit - V7 SHEET NOI + CUM FAB DINH LIEN - 2026-11-22
+   Đường Việt - V7 SHEET NOI + CUM FAB DINH LIEN - 2026-11-22
    Van de cu: La ban cach Vi tri 122px, sheet bit kin day, map bi che
    Moi:
    - Sheet: floating card (cach day 12px, bo 28px), thu gon chi con header
@@ -7885,7 +7857,7 @@ try{
 
 /* ================= V8 ROUTE PREVIEW ================= */
 /* =====================================================
-   DriveKit - V8 ROUTE PREVIEW GIONG GOOGLE MAPS - 2026-11-22
+   Đường Việt - V8 ROUTE PREVIEW GIONG GOOGLE MAPS - 2026-11-22
    Flow moi:
    - Bam Chi duong / fetchAndShowRouteOptions() -> hien preview, KHONG dan ngay
    - Map: 3 tuyen cung luc, moi tuyen co nhan "9 phut" + so 1 2 3
@@ -7982,7 +7954,7 @@ try{
     const doShare = ()=>{
       try{
         if (typeof window.shareRoute === 'function') return window.shareRoute();
-        if (navigator.share) return navigator.share({ title:'DriveKit', text:'Tuyến đường DriveKit', url: location.href });
+        if (navigator.share) return navigator.share({ title:'Đường Việt', text:'Tuyến đường Đường Việt', url: location.href });
         if (typeof showCustomToast === 'function') showCustomToast('Đã copy link tuyến đường', 'success');
       }catch(e){}
     };
@@ -8280,7 +8252,7 @@ try{
 
 /* ================= V9 BO NUT BAT DAU O BUOC DAU ================= */
 /* =====================================================
-   DriveKit - V9 BO NUT BAT DAU O BUOC DAU - 2026-11-22
+   Đường Việt - V9 BO NUT BAT DAU O BUOC DAU - 2026-11-22
    Yeu cau: Buoc dau CHI CO "Xem tat ca tuyen duong"
    - Xem preview, chon tuyen 1/2/3 xong MOI duoc an "Bat dau"
    - Nut "Bat dau dan duong" o buoc dau (trong #dirSheet / HTML) -> AN HAN
@@ -8430,7 +8402,7 @@ try{
 
 /* ================= V10 THAM SO XE BOTTOM SHEET ================= */
 /* =====================================================
-   DriveKit - V10 THAM SO XE RA BOTTOM SHEET RIENG - 2026-11-22
+   Đường Việt - V10 THAM SO XE RA BOTTOM SHEET RIENG - 2026-11-22
    Yeu cau: An het tham so xe trong #dirSheet
    - Bam O to / Ket xe (type car) -> mo bottom sheet moi: Tham so xe hoi (So cho ngoi) + nut Back
    - Bam Xe tai (type truck) -> mo bottom sheet moi: Tham so xe tai (So truc + Canh bao) + nut Back
@@ -8723,7 +8695,7 @@ try{
 })();
 
 /* ================= V11 SHEET 3 NAC + FAB TRONG SUOT (2026-11-24) =================
-   DriveKit - V11: bottom sheet "Tinh nang nhanh" 3 nac + cum FAB nen trong suot
+   Đường Việt - V11: bottom sheet "Tinh nang nhanh" 3 nac + cum FAB nen trong suot
    - Chi THEM MOI, khong doi ten / khong xoa ham cu, khong sua buildPremiumSheet.
    - Trang thai: peek (mac dinh, chi icon) / half (nhan + tieu de) / full (them nhom
      Da luu / Cong dong / Cai dat). Luu localStorage, nho lan sau mo app.

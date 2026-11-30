@@ -1,4 +1,4 @@
-/* sw.js - DriveKit Map Tile Cache (TTL 36h) */
+/* sw.js - Đường Việt Map Tile Cache (TTL 36h) */
 const CACHE_NAME = 'drivekit-map-cache-v2'; // Đổi version để xoá cache cũ
 const MAP_HOSTS = [
   'api.maptiler.com', 

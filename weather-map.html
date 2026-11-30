@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Thời tiết trên tuyến đường — DriveKit</title>
+<title>Thời tiết trên tuyến đường — Đường Việt</title>
 <meta name="theme-color" content="#0f172a" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap&subset=vietnamese" rel="stylesheet" />
@@ -100,7 +100,7 @@
         <div class="cell"><i class="fas fa-clock"></i>Giờ tới<b id="wmNextTime">--</b></div>
       </div>
     </div>
-    <div class="foot">Dữ liệu: OpenWeatherMap qua máy chủ DriveKit · Dự báo theo mốc 3 giờ</div>
+    <div class="foot">Dữ liệu: OpenWeatherMap qua máy chủ Đường Việt · Dự báo theo mốc 3 giờ</div>
   </div>
 </div>
 <script>
@@ -265,7 +265,7 @@ function renderCurrentInto(prefix, curObj, slot, tz, etaMin, nowSec){
 }
 async function loadWeather(){
   if (!isFinite(lat) || !isFinite(lon)) {
-    showState('Chưa có vị trí', 'Mở trang này từ thời tiết trong app DriveKit để xem thời tiết trên tuyến đường.');
+    showState('Chưa có vị trí', 'Mở trang này từ thời tiết trong app Đường Việt để xem thời tiết trên tuyến đường.');
     return;
   }
   showState('Đang tải thời tiết...', '');
@@ -305,7 +305,7 @@ async function loadWeather(){
 document.getElementById('wxRefresh').addEventListener('click', loadWeather);
 onAuthStateChanged(auth, function(user){
   if (!user) {
-    showState('Ko xác nhận được người dùng', 'Mở trang này từ thời tiết trong app DriveKit khi đã đăng nhập.');
+    showState('Ko xác nhận được người dùng', 'Mở trang này từ thời tiết trong app Đường Việt khi đã đăng nhập.');
     return;
   }
   loadWeather();
