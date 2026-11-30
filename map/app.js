@@ -9218,7 +9218,7 @@ function dk360SetRowState(){
 function dk360HideChrome(on){
   try{
     if (on){
-      var sels = ['#homeBottomSheet', '#topBarSplit', '.floating-search', '#searchBar', '.search-bar', '#suggestionsBox', '#mainMenuBtn', '#menuBtn', '#fabClusterLeft', '#fabClusterRight', '#btnCompass', '#mainLocateBtn', '#btnLayerMenu', '#btnQuickPin', '#btnReport', '#btnRestStopFilter', '#mainDirBtn', '#btnNearbySearch'];
+      var sels = ['#homeBottomSheet', '#topBarSplit', '.floating-search', '#searchBar', '.search-bar', '#suggestionsBox', '#mainMenuBtn', '#menuBtn', '#fabClusterLeft', '#fabClusterRight', '#btnCompass', '#mainLocateBtn', '#btnLayerMenu', '#btnQuickPin', '#btnReport', '#btnRestStopFilter', '#mainDirBtn', '#btnNearbySearch', '#btnAiFab'];
       for (var i = 0; i < sels.length; i++){
         var els = null;
         try{ els = document.querySelectorAll(sels[i]); }catch(_){ els = null; }
@@ -10675,3 +10675,289 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   window._wxTest={wxCond:wxCond, wxPickSlot:wxPickSlot, wxRouteSamples:wxRouteSamples};
 })();
 
+
+/* =====================================================================
+   TRO LY AI — AI ASSISTANT (2026-12-01)
+   Chat + goi y dia diem + lap ke hoach + phan tich tuyen duong.
+   Moi lan goi AI deu qua Cloudflare Worker 'ai' (endpoint o AI_WORKER_URL
+   ben duoi — KHONG co API key trong frontend, key nam o phia Worker).
+   ---------------------------------------------------------------------
+   TC (Time Credit) — DE XUAT, CHUA CHOT, CHUA AP DUNG:
+     Hoi dap: 1 TC · Tim dia diem: 1 TC · Lap ke hoach: 2 TC
+     Phan tich tuyen duong: 3 TC · Phan tich nang cao: 5 TC
+   Khi he thong TC duoc chot, chi can sua 2 cho:
+   - aiCheckTc(action): tra ve false + hien loi khi het TC (chan goi Worker).
+   - Trong aiAsk(), sau khi Worker tra reply thanh cong: tru TC
+     theo aiTcCost(action).
+   Hien tai aiCheckTc() LUON tra ve true: khong tru, khong chan.
+   ===================================================================== */
+(function aiAssistant(){
+  if (window._aiAssistantDone) return; window._aiAssistantDone = true;
+
+  const AI_WORKER_URL = 'https://ai.adofminh123.workers.dev/';
+  const AI_TIMEOUT_MS = 120000;
+  const AI_HISTORY_MAX = 10;
+
+  const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'
+    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
+    + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
+    + 'Bạn KHÔNG có dữ liệu vị trí thời gian thực, không xem được bản đồ, không đặt chỗ hay gọi xe — chỉ tư vấn.\n'
+    + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
+    + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
+
+  let aiHistory = []; // [{role, content}] — chi giu toi da AI_HISTORY_MAX tin
+  let aiBusy = false;
+  let aiWelcomed = false;
+
+  /* --- TC hook (xem ghi chu TC o dau khoi nay) --- */
+  function aiCheckTc(action){
+    // TODO(TC): khi chot he thong TC, kiem tra so du o day.
+    // Tra ve false neu het TC (aiAsk se hien loi, khong goi Worker).
+    return true;
+  }
+  function aiTcCost(action){
+    return { qa: 1, place: 1, plan: 2, route: 3, advanced: 5 }[action] || 1;
+  }
+
+  function aiEl(id){ return document.getElementById(id); }
+  function aiShowError(msg){
+    const el = aiEl('aiError');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+  function aiHideError(){
+    const el = aiEl('aiError');
+    if (el) el.classList.add('hidden');
+  }
+  function aiFormatReply(text){
+    let html = escapeHtml(text);
+    html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    return html;
+  }
+  function aiAddMsg(role, text, provider){
+    const list = aiEl('aiChatList');
+    if (!list) return null;
+    const div = document.createElement('div');
+    div.className = 'ai-msg ' + (role === 'user' ? 'user' : 'ai');
+    div.innerHTML = aiFormatReply(text) + (provider ? '<div class="ai-provider">Được trả lời bởi ' + escapeHtml(provider) + '</div>' : '');
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+    return div;
+  }
+  function aiAddTyping(){
+    const list = aiEl('aiChatList');
+    if (!list) return null;
+    const div = document.createElement('div');
+    div.className = 'ai-msg ai typing';
+    div.innerHTML = '<span></span><span></span><span></span>';
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+    return div;
+  }
+
+  async function aiCallWorker(messages){
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+    try{
+      const r = await fetch(AI_WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages, max_tokens: 1000, temperature: 0.7 }),
+        signal: ctrl.signal,
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.reply) throw new Error('WORKER_ERROR');
+      return j;
+    }catch(e){
+      if (e && e.name === 'AbortError') throw new Error('AI phản hồi quá lâu (hơn 2 phút), vui lòng thử lại.');
+      if (e && e.message === 'WORKER_ERROR') throw new Error('AI hiện không trả lời được, vui lòng thử lại sau.');
+      throw new Error('Không kết nối được tới AI, kiểm tra mạng rồi thử lại.');
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
+  async function aiAsk(userText, action, systemExtra){
+    if (aiBusy) return;
+    if (!aiCheckTc(action || 'qa')){
+      aiShowError('Bạn đã hết lượt AI (TC) cho hôm nay, vui lòng thử lại sau.');
+      return;
+    }
+    aiHideError();
+    aiAddMsg('user', userText);
+    aiHistory.push({ role: 'user', content: userText });
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
+    const messages = [{ role: 'system', content: system }].concat(aiHistory);
+    aiBusy = true;
+    const sendBtn = aiEl('aiSendBtn');
+    if (sendBtn) sendBtn.disabled = true;
+    const typing = aiAddTyping();
+    try{
+      const res = await aiCallWorker(messages);
+      if (typing) typing.remove();
+      aiAddMsg('ai', res.reply, res.provider || '');
+      aiHistory.push({ role: 'assistant', content: res.reply });
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+      // TODO(TC): tru TC o day sau khi co reply thanh cong — aiTcCost(action).
+    }catch(e){
+      if (typing) typing.remove();
+      aiShowError(e && e.message ? e.message : 'AI hiện không trả lời được, vui lòng thử lại sau.');
+      aiHistory.pop(); // tin loi khong dua vao lich su de lan sau goi lai sach
+    }finally{
+      aiBusy = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+
+  function aiSendFromInput(){
+    const input = aiEl('aiInput');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text || aiBusy) return;
+    input.value = '';
+    let extra = '';
+    try{
+      if (typeof lastUserPos !== 'undefined' && lastUserPos){
+        extra = 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.';
+      }
+    }catch(e){}
+    aiAsk(text, 'qa', extra);
+  }
+
+  /* --- Du lieu tuyen duong hien tai (de AI phan tich) --- */
+  function aiRouteSummaryText(){
+    if (typeof currentRouteData === 'undefined' || !currentRouteData) return null;
+    const distKm = (currentRouteData.distance || 0) / 1000;
+    const durMin = Math.round((currentRouteData.duration || 0) / 60);
+    const from = (typeof startPoint !== 'undefined' && startPoint && startPoint.name) || 'Vị trí bắt đầu';
+    const to = (typeof endPoint !== 'undefined' && endPoint && endPoint.name) || 'Điểm đến';
+    const vehicle = (typeof VEHICLE_LABELS !== 'undefined' && VEHICLE_LABELS[currentVehicleMode]) || currentVehicleMode || 'ô tô';
+    const steps = (currentRouteData.legs && currentRouteData.legs[0] && currentRouteData.legs[0].steps) || [];
+    const stepLines = steps.slice(0, 5).map(s => {
+      const ins = (s.maneuver && s.maneuver.instruction) || s.instruction || '';
+      const d = s.distance ? ' (' + (s.distance / 1000).toFixed(1) + ' km)' : '';
+      return ins ? '- ' + ins + d : null;
+    }).filter(Boolean);
+    let txt = 'DỮ LIỆU TUYẾN ĐƯỜNG HIỆN TẠI:\n'
+      + '- Từ: ' + from + '\n- Đến: ' + to + '\n'
+      + '- Phương tiện: ' + vehicle + '\n'
+      + '- Quãng đường: ' + distKm.toFixed(1) + ' km\n'
+      + '- Thời gian dự kiến: ' + durMin + ' phút\n'
+      + '- Số bước rẽ: ' + steps.length + '\n';
+    if (stepLines.length) txt += '- Một số đoạn đầu:\n' + stepLines.join('\n') + '\n';
+    return txt;
+  }
+  async function aiTollAlongRoute(){
+    try{
+      if (typeof allTollStations === 'undefined') return '';
+      if (!allTollStations.length && typeof loadTollStations === 'function'){
+        await Promise.race([loadTollStations(), new Promise(r => setTimeout(r, 3000))]);
+      }
+      if (!allTollStations.length) return '';
+      if (typeof currentRouteCoords === 'undefined' || !currentRouteCoords || currentRouteCoords.length < 2) return '';
+      const stride = Math.max(1, Math.floor(currentRouteCoords.length / 300));
+      const pts = [];
+      for (let i = 0; i < currentRouteCoords.length; i += stride) pts.push(currentRouteCoords[i]);
+      const found = [];
+      for (const st of allTollStations){
+        for (const p of pts){
+          if (calcDist(st.lat, st.lng, p[0], p[1]) <= 300){ found.push(st.name || 'Trạm thu phí (chưa có tên)'); break; }
+        }
+      }
+      if (!found.length) return '- Trạm thu phí trên tuyến: không có trạm nào trong bán kính 300 m.\n';
+      return '- Trạm thu phí trên tuyến (' + found.length + '): ' + found.slice(0, 8).join('; ') + (found.length > 8 ? '...' : '') + '.\n  (Chưa có dữ liệu giá phí — đừng tự bịa giá.)\n';
+    }catch(e){ return ''; }
+  }
+  function aiWeatherText(){
+    const parts = [];
+    try{
+      const r2 = aiEl('wxNavBarRowRoute');
+      if (r2 && r2.style.display !== 'none' && r2.textContent.trim()) parts.push('Thời tiết trên tuyến: ' + r2.textContent.replace(/\s+/g, ' ').trim());
+      const ds = aiEl('wxDriveStripText');
+      if (ds && ds.textContent.trim()) parts.push('Cảnh báo thời tiết: ' + ds.textContent.replace(/\s+/g, ' ').trim());
+    }catch(e){}
+    return parts.length ? '- ' + parts.join('\n- ') + '\n' : '';
+  }
+  async function aiBuildRouteContext(deep){
+    const base = aiRouteSummaryText();
+    if (!base) return null;
+    let txt = base + await aiTollAlongRoute() + aiWeatherText();
+    if (deep){
+      txt += '- Yêu cầu: phân tích SÂU — giờ khởi hành tốt nhất, có nên đi tuyến này hay chọn tuyến khác, điểm dừng nghỉ/xăng dọc đường, lưu ý an toàn.\n';
+    }
+    return txt;
+  }
+
+  /* --- Chip tac vu nhanh --- */
+  async function aiQuickAction(kind){
+    openAiSheet();
+    const input = aiEl('aiInput');
+    if (kind === 'qa'){
+      if (input){ input.placeholder = 'Hỏi AI bất cứ điều gì...'; input.focus(); }
+      return;
+    }
+    if (kind === 'place'){
+      if (input){
+        input.value = 'Gợi ý cho tôi một quán cà phê đẹp, yên tĩnh gần vị trí hiện tại của tôi';
+        input.focus();
+        try{ input.setSelectionRange(input.value.length, input.value.length); }catch(e){}
+      }
+      return;
+    }
+    if (kind === 'plan'){
+      if (input){
+        input.value = 'Lập kế hoạch đi chơi 1 ngày từ [điểm đi] đến [điểm đến] bằng xe máy, gồm các điểm dừng chân và ăn uống';
+        input.focus();
+      }
+      return;
+    }
+    if (kind === 'route' || kind === 'advanced'){
+      if (aiBusy) return;
+      const deep = kind === 'advanced';
+      const ctx = await aiBuildRouteContext(deep);
+      if (!ctx){
+        aiShowError('Chưa có tuyến đường nào. Hãy chọn điểm đi và điểm đến, bấm “Xem tất cả tuyến đường” rồi thử lại.');
+        return;
+      }
+      aiAsk(deep
+        ? 'Phân tích SÂU tuyến đường hiện tại của tôi: giờ đi tốt nhất, có nên đi tuyến này không, điểm dừng nghỉ, lưu ý an toàn.'
+        : 'Phân tích tuyến đường hiện tại của tôi và cho lời khuyên.', kind, ctx);
+    }
+  }
+
+  /* --- Mo / dong sheet --- */
+  function openAiSheet(){
+    const sheet = aiEl('aiSheet');
+    if (!sheet) return;
+    if (sheet.classList.contains('open')){ closeAiSheet(); return; }
+    sheet.classList.add('open');
+    if (!aiWelcomed){
+      aiWelcomed = true;
+      aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cần giúp gì?');
+    }
+    const input = aiEl('aiInput');
+    if (input) setTimeout(() => { try{ input.focus(); }catch(e){} }, 350);
+  }
+  function closeAiSheet(){
+    const sheet = aiEl('aiSheet');
+    if (sheet) sheet.classList.remove('open');
+  }
+
+  window.openAiSheet = openAiSheet;
+  window.closeAiSheet = closeAiSheet;
+  window.aiQuickAction = aiQuickAction;
+  window.aiSendFromInput = aiSendFromInput;
+  window.aiAsk = aiAsk;
+
+  function aiBindInput(){
+    const input = aiEl('aiInput');
+    if (!input) return;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter'){ e.preventDefault(); aiSendFromInput(); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aiBindInput);
+  else aiBindInput();
+})();
