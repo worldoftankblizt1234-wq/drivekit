@@ -2878,7 +2878,7 @@ async function doSearch(query) {
       box.appendChild(div);
     });
   }
-  const _tollCatQ = q.replace(/\s+/g, ' ');
+  const _tollCatQ = q.normalize('NFC').replace(/\s+/g, ' ');
   const _isTollCategory = _tollCatQ === 'trạm thu phí' || _tollCatQ === 'thu phí' || _tollCatQ === 'tram thu phi' || _tollCatQ === 'thu phi';
   if (_isTollCategory && (typeof allTollStations === 'undefined' || allTollStations.length === 0) && typeof loadTollStations === 'function') { try { await loadTollStations(); } catch (e) {} }
   let tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
@@ -2913,27 +2913,19 @@ async function doSearch(query) {
         else _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${_remain}`;
       }
     };
-    if (_isTollCategory) {
-      tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
-      _tollShown = Math.min(8, tollMatches.length);
-      if (tollMatches.length > _tollShown) {
-        _tollMoreBtn = document.createElement('div');
-        _tollMoreBtn.className = 'sug-item';
-        _tollMoreBtn.style.justifyContent = 'center';
-        _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${tollMatches.length - _tollShown}`;
-        _tollMoreBtn.onclick = _tollShowNext;
-        box.appendChild(_tollMoreBtn);
-      }
-    } else {
-      tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
+    tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
+    _tollShown = Math.min(8, tollMatches.length);
+    if (tollMatches.length > _tollShown) {
+      _tollMoreBtn = document.createElement('div');
+      _tollMoreBtn.className = 'sug-item';
+      _tollMoreBtn.style.justifyContent = 'center';
+      _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${tollMatches.length - _tollShown}`;
+      _tollMoreBtn.onclick = _tollShowNext;
+      box.appendChild(_tollMoreBtn);
     }
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
-    const title = document.createElement('div');
-    title.className = 'sug-section-title community';
-    title.innerHTML = `<i class="fas fa-users"></i> Địa điểm cộng đồng (${poiMatches.length})`;
-    box.appendChild(title);
     poiMatches.forEach(poi => {
       const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
       const div = document.createElement('div');
