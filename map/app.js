@@ -2878,19 +2878,55 @@ async function doSearch(query) {
       box.appendChild(div);
     });
   }
-  const tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
+  const _tollCatQ = q.replace(/\s+/g, ' ');
+  const _isTollCategory = _tollCatQ === 'trạm thu phí' || _tollCatQ === 'thu phí' || _tollCatQ === 'tram thu phi' || _tollCatQ === 'thu phi';
+  if (_isTollCategory && (typeof allTollStations === 'undefined' || allTollStations.length === 0) && typeof loadTollStations === 'function') { try { await loadTollStations(); } catch (e) {} }
+  let tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
+  if (_isTollCategory) {
+    let _tollRef = null;
+    if (lastUserPos) _tollRef = { lat: lastUserPos.lat, lng: lastUserPos.lng };
+    else if (typeof map !== 'undefined' && map) { const _c = map.getCenter(); _tollRef = { lat: _c.lat, lng: _c.lng }; }
+    tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).map((st, _i) => ({ st, _i, _d: _tollRef ? calcDist(_tollRef.lat, _tollRef.lng, st.lat, st.lng) : 0 })).sort((a, b) => (a._d - b._d) || (a._i - b._i)).map(x => x.st);
+  }
   if (tollMatches.length > 0) {
     const title = document.createElement('div');
     title.className = 'sug-section-title';
     title.innerHTML = `<i class="fas fa-money-bill-wave"></i> Trạm thu phí (${tollMatches.length})`;
     box.appendChild(title);
-    tollMatches.slice(0, 8).forEach(st => {
+    const appendTollRow = (st) => {
+      const _tollName = st.name || 'Trạm thu phí';
       const div = document.createElement('div');
       div.className = 'sug-item';
-      div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
-      div.onclick = () => selectLocation(st.lat, st.lng, st.name);
-      box.appendChild(div);
-    });
+      div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(_tollName)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
+      div.onclick = () => selectLocation(st.lat, st.lng, _tollName);
+      return div;
+    };
+    let _tollShown = 0;
+    let _tollMoreBtn = null;
+    const _tollShowNext = () => {
+      const _next = tollMatches.slice(_tollShown, _tollShown + 100);
+      _next.forEach(st => { const _row = appendTollRow(st); if (_tollMoreBtn) box.insertBefore(_row, _tollMoreBtn); else box.appendChild(_row); });
+      _tollShown += _next.length;
+      if (_tollMoreBtn) {
+        const _remain = tollMatches.length - _tollShown;
+        if (_remain <= 0) { _tollMoreBtn.remove(); _tollMoreBtn = null; }
+        else _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${_remain}`;
+      }
+    };
+    if (_isTollCategory) {
+      tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
+      _tollShown = Math.min(8, tollMatches.length);
+      if (tollMatches.length > _tollShown) {
+        _tollMoreBtn = document.createElement('div');
+        _tollMoreBtn.className = 'sug-item';
+        _tollMoreBtn.style.justifyContent = 'center';
+        _tollMoreBtn.innerHTML = `<i class="fas fa-chevron-down"></i> Xem thêm • còn ${tollMatches.length - _tollShown}`;
+        _tollMoreBtn.onclick = _tollShowNext;
+        box.appendChild(_tollMoreBtn);
+      }
+    } else {
+      tollMatches.slice(0, 8).forEach(st => box.appendChild(appendTollRow(st)));
+    }
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
