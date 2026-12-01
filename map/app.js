@@ -99,7 +99,7 @@ try {
 const WORKER_URL = 'https://map-birthday.anhminhadof123.workers.dev';
 const MAPTILER_STYLE = `${WORKER_URL}/api/style?provider=maptiler`;
 const TRACKASIA_STYLE = `${WORKER_URL}/api/style?provider=trackasia`;
-const NEARBY_API_URL = 'https://potential-space-trout-p7r7pgrjwjvw26g6j-8000.app.github.dev/api/nearby';
+const NEARBY_API_URL = 'https://map-birthday.anhminhadof123.workers.dev/api/nearby';
 
 /* ========== MAPILLARY SIGNS ========== */
 const MAPILLARY_VTP_URL = (z, x, y) => `${WORKER_URL}/api/mapillary-tiles/${z}/${x}/${y}`;
@@ -1577,9 +1577,50 @@ function updateNearbyCenterMarker(lat, lon) {
     nearbyCenterMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lon, lat]).addTo(map);
   } else { nearbyCenterMarker.setLngLat([lon, lat]); }
 }
+// ===== NEARBY: gop API (Worker Geoapify/LocationIQ) + POI cong dong (Firestore) =====
+// Alias loai POI (cung 1 loai, 2 ten) — theo poi-categories.js
+const NEARBY_FS_TAG_ALIAS = {
+  superstore: ['supermarket'], supermarket: ['superstore'],
+  pharmacy: ['pharmacy_and_drug_store'], pharmacy_and_drug_store: ['pharmacy'],
+  ev_charging: ['ev_charging_station'], ev_charging_station: ['ev_charging'],
+  wc: ['public_restroom'], public_restroom: ['wc'],
+};
+function nearbyNormName(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+}
+// POI cong dong (Firestore, app da tai san vao allCommunityPois) trong ban kinh + dung loai.
+// POI Firestore: { lat, lng, name, tag } — tag la loai (vd gas_station, restaurant).
+function nearbyCommunityPois(lat, lon, radiusKm, category){
+  if(!Array.isArray(allCommunityPois) || !allCommunityPois.length) return [];
+  const tags = [category, ...(NEARBY_FS_TAG_ALIAS[category]||[])];
+  const out = [];
+  for(const p of allCommunityPois){
+    if(!p || !tags.includes(p.tag)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'community' });
+  }
+  return out;
+}
+// Gop ket qua API + POI cong dong: bo trung (cung ten chuan hoa + trong 50m),
+// giu ban API (ten chuan OSM), xep tat ca theo khoang cach gan nhat.
+function nearbyMergeResults(apiResults, fsResults, clat, clon){
+  const merged = (Array.isArray(apiResults) ? apiResults : []).map(p => ({
+    name: p.name, lat: p.lat, lon: p.lon,
+    distance_km: (typeof p.distance_km === 'number' && p.distance_km != null) ? p.distance_km : Math.round(liveHaversine(clat, clon, p.lat, p.lon)*10)/10,
+    source: 'api'
+  }));
+  for(const fp of (Array.isArray(fsResults) ? fsResults : [])){
+    const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(fp.name) && liveHaversine(m.lat, m.lon, fp.lat, fp.lon) <= 0.05);
+    if(!dup) merged.push(fp);
+  }
+  merged.sort((a,b) => a.distance_km - b.distance_km);
+  return merged;
+}
 window.fetchNearbyPlaces = async function(event) {
   if (!currentNearbyCenter) return alert('Vui lòng chọn vị trí tâm trước!');
-  const radius = document.getElementById('nearbyRadius').value;
+  const radius = parseFloat(document.getElementById('nearbyRadius').value) || 2;
   const category = document.getElementById('nearbyCategory').value;
   const btnSearch = event && event.target ? event.target.closest('button') : null;
   const oldText = btnSearch ? btnSearch.innerHTML : '';
@@ -1587,11 +1628,21 @@ window.fetchNearbyPlaces = async function(event) {
   nearbyResultMarkers.forEach(m => m.remove());
   nearbyResultMarkers = [];
   try {
-    const url = `${NEARBY_API_URL}?lat=${currentNearbyCenter.lat}&lon=${currentNearbyCenter.lon}&radius=${radius}&category=${category}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Lỗi kết nối máy chủ');
-    const data = await res.json();
-    const results = Array.isArray(data) ? data : (data.data || []);
+    // 1) API ben ngoai qua Worker (Geoapify chinh, LocationIQ du phong).
+    // Neu API loi thi van hien POI cong dong, khong bao loi.
+    let apiResults = [];
+    try {
+      const url = `${NEARBY_API_URL}?lat=${currentNearbyCenter.lat}&lon=${currentNearbyCenter.lon}&radius=${radius}&category=${category}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        apiResults = Array.isArray(data) ? data : (data.data || []);
+      }
+    } catch(e) { console.warn('Nearby API:', e); }
+    // 2) POI cong dong trong Firestore (da tai san).
+    const fsResults = nearbyCommunityPois(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category);
+    // 3) Gop 2 nguon, bo trung, xep theo khoang cach.
+    const results = nearbyMergeResults(apiResults, fsResults, currentNearbyCenter.lat, currentNearbyCenter.lon);
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
@@ -1620,7 +1671,7 @@ function renderNearbyResultsSheet(results, category) {
   results.forEach(place => {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
-    div.innerHTML = `<div class="nearby-result-icon"><i class="fas fa-map-marker-alt"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}</div><div class="nearby-result-distance"><i class="fas fa-route"></i> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><i class="fas fa-directions"></i></button>`;
+    div.innerHTML = `<div class="nearby-result-icon"><i class="fas fa-map-marker-alt"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}</div><div class="nearby-result-distance"><i class="fas fa-route"></i> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><i class="fas fa-directions"></i></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
