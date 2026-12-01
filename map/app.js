@@ -11164,7 +11164,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiCallWorker(messages, exclude, opts){
     opts = opts || {};
     const timeoutMs = (typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0) ? opts.timeoutMs : AI_TIMEOUT_MS;
-    const maxTokens = (typeof opts.maxTokens === 'number' && opts.maxTokens > 0) ? opts.maxTokens : 1000;
+    const maxTokens = (typeof opts.maxTokens === 'number' && opts.maxTokens > 0) ? opts.maxTokens : 4000;
     const temperature = (typeof opts.temperature === 'number') ? opts.temperature : 0.7;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
