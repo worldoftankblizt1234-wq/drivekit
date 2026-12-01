@@ -3239,7 +3239,7 @@ window.refreshGPS = function() {
     startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
     document.getElementById('dirInputStart').value = 'Vị trí của tôi (GPS)';
     document.getElementById('btnClearStart').classList.remove('hidden');
-    lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+    lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
     try{ _dkLastAcc=pos.coords.accuracy||null; }catch(e){}
     if (map) {
       map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 16 });
@@ -3287,7 +3287,7 @@ function dkAutoGpsOnLoad(){
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(function(pos){
       try{
-        lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+        lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
         try{ _dkLastAcc=pos.coords.accuracy||null; }catch(e){}
         lastHeading = pos.coords.heading || 0;
         if (!startPoint) {
@@ -3543,7 +3543,7 @@ function startWatching() {
     }
     lastPosForSpeed = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     lastTimeForSpeed = now;
-    const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, speed: speed || 0, accuracy: pos.coords.accuracy || 10, heading: pos.coords.heading };
+    const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, speed: speed || 0, accuracy: pos.coords.accuracy || 10, heading: pos.coords.heading, ts: now };
     // [SYNC 2026-11-28] BO LOC KALMAN: thay tron co dinh 0.65/0.35 - tin fix tot hon fix xau (theo accuracy)
     // va du doan vi tri bang van toc -> cham dung yen, khong nhay.
     const kf = kalmanFilterPos(newPos.lat, newPos.lng, newPos.accuracy, now);
@@ -3964,7 +3964,7 @@ async function startLiveSession() {
   updateLiveUI();
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
-      lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+      lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
       await createLiveRoom(true);
       startLiveGpsLoop();
     },
@@ -3978,7 +3978,7 @@ function startLiveGpsLoop() {
   liveGpsInterval = setInterval(() => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, heading: pos.coords.heading };
+        const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, heading: pos.coords.heading, ts: Date.now() };
         if (lastUserPos && liveHaversine(lastUserPos.lat, lastUserPos.lng, newPos.lat, newPos.lng) * 1000 < 1) return;
         lastUserPos = newPos;
         pushLivePositionToRTDB();
@@ -10952,6 +10952,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
+    + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.\n'
@@ -11094,26 +11095,37 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const tmo = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : 8000;
     return new Promise((resolve) => {
       try{
-        if (typeof startPoint !== 'undefined' && startPoint && startPoint.lat) return resolve(true);
-        if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
+        // GPS CU (2026-12-01): lastUserPos qua 5 phut thi coi nhu het han,
+        // lay lai moi — tranh AI nhan toa do cu (VD mo app o nha roi di Da
+        // Nang, AI van tuong user o nha). lastUserPos.ts duoc gan o moi
+        // cho set GPS (refreshGPS, init GPS, watchPosition, Live Room).
+        const GPS_MAX_AGE_MS = 5 * 60 * 1000;
+        const posFresh = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && lastUserPos.ts && (Date.now() - lastUserPos.ts) < GPS_MAX_AGE_MS);
+        const hasStart = (typeof startPoint !== 'undefined' && startPoint && startPoint.lat);
+        if (hasStart && posFresh) return resolve(true);
+        if (posFresh){
           startPoint = { lat: lastUserPos.lat, lng: lastUserPos.lng, name: 'Vị trí của tôi' };
           const el = document.getElementById('dirInputStart');
           if (el) el.value = 'Vị trí của tôi (GPS)';
           return resolve(true);
         }
-        if (!navigator.geolocation) return resolve(false);
+        if (!navigator.geolocation) return resolve(hasStart);
         let done = false;
-        const timer = setTimeout(() => { if (!done){ done = true; resolve(false); } }, tmo);
+        const timer = setTimeout(() => { if (!done){ done = true; resolve(hasStart); } }, tmo);
         navigator.geolocation.getCurrentPosition((pos) => {
           if (done) return; done = true; clearTimeout(timer);
           try{
-            lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-            startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
-            const el = document.getElementById('dirInputStart');
-            if (el) el.value = 'Vị trí của tôi (GPS)';
+            lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
+            // Chi dat startPoint khi chua co — giu nguyen diem bat dau
+            // nguoi dung chon tay.
+            if (!hasStart){
+              startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
+              const el = document.getElementById('dirInputStart');
+              if (el) el.value = 'Vị trí của tôi (GPS)';
+            }
           }catch(e){}
           resolve(true);
-        }, () => { if (!done){ done = true; clearTimeout(timer); resolve(false); } }, { timeout: tmo });
+        }, () => { if (!done){ done = true; clearTimeout(timer); resolve(hasStart); } }, { timeout: tmo });
       }catch(e){ resolve(false); }
     });
   }
@@ -11129,6 +11141,41 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     'dai noi hue': 'Đại Nội',
     'hoang thanh hue': 'Đại Nội',
   };
+  // Hien toa do GPS dang dung trong khung AI (2026-12-01) — de user thay
+  // AI dang dung vi tri nao, khoi bi "sai GPS" ma khong biet sai o dau.
+  function aiUpdateGpsLine(){
+    try{
+      const el = aiEl('aiGpsLine');
+      if (!el) return;
+      if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
+        el.textContent = '📍 GPS: ' + lastUserPos.lat.toFixed(5) + ', ' + lastUserPos.lng.toFixed(5) + (lastUserPos.accuracy ? ' (±' + Math.round(lastUserPos.accuracy) + 'm)' : '');
+      } else {
+        el.textContent = '📍 GPS: chưa có vị trí';
+      }
+    }catch(e){}
+  }
+  // Tach diem den tu cau LAP KE HOACH (loose hon aiExtractNavDest): chi chay
+  // khi cau co y dinh lap ke hoach/chuyen di. Lay ten sau "toi/den" cuoi cung.
+  // VD "Lap ke hoach di choi 1 ngay tu cho toi toi kinh thanh hue" -> "kinh thành huế".
+  function aiExtractPlanDest(text){
+    try{
+      const raw = String(text || '').trim();
+      if (!raw) return null;
+      const n = aiNormName(raw);
+      const isPlan = n.indexOf('lap ke hoach') !== -1 || n.indexOf('di choi') !== -1 || n.indexOf('chuyen di') !== -1 || n.indexOf('lich trinh') !== -1;
+      if (!isPlan) return null;
+      const strict = aiExtractNavDest(raw);
+      if (strict) return strict;
+      const m = raw.match(/(?:tới|toi|đến|den)\s+(.+)$/i);
+      if (m && m[1]){
+        let dest = m[1].trim().replace(/[.,!?;]+$/, '');
+        dest = dest.replace(/\s+bằng\s+.*$/i, '').replace(/\s+bang\s+.*$/i, '').trim();
+        if (dest.indexOf('[') !== -1 || dest.indexOf(']') !== -1) return null; // template chua dien
+        if (dest.length >= 2 && dest.length <= 60) return dest;
+      }
+      return null;
+    }catch(e){ return null; }
+  }
   async function aiDoNavigate(destName){
     let lat = null, lng = null;
     try{
@@ -11359,6 +11406,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }
       }
     }catch(e){}
+    try{ aiUpdateGpsLine(); }catch(e){}
     // Gui kem toan bo du lieu app (tom tat gon) cho moi cau hoi — xem aiBuildAppContext.
     try{
       const appCtx = aiBuildAppContext(action || 'qa');
@@ -11399,6 +11447,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiHistory.push({ role: 'assistant', content: res.reply });
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
       // TODO(TC): tru TC o day sau khi co reply thanh cong — aiTcCost(action).
+      // LAP KE HOACH -> TU NOI CHI DUONG (2026-12-01): neu cau hoi la lap
+      // ke hoach di toi 1 dia diem, tu dong hien tuyen toi do tren ban do
+      // thay vi de AI bao "mo tinh nang chi duong".
+      if (!opts.isRetry){
+        try{
+          const planDest = aiExtractPlanDest(userText);
+          if (planDest){
+            const navReply = await aiDoNavigate(planDest);
+            aiAddMsg('ai', navReply, 'Đường Việt');
+            aiHistory.push({ role: 'assistant', content: navReply });
+            if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+          }
+        }catch(e){}
+      }
     }catch(e){
       if (typing) typing.remove();
       const isTimeout = e && e.message === 'AI_TIMEOUT';
@@ -11549,6 +11611,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (!sheet) return;
     if (sheet.classList.contains('open')){ closeAiSheet(); return; }
     sheet.classList.add('open');
+    try{ aiUpdateGpsLine(); }catch(e){}
     if (!aiWelcomed){
       aiWelcomed = true;
       aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cần giúp gì?');
