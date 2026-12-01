@@ -4105,6 +4105,11 @@ window.openHotelFrame = function(opts) {
   frame.src = 'hotelAI.html' + (q.toString() ? '?' + q.toString() : '');
   wrap.style.display = 'block';
 };
+/* Nut "Tim khach san" trong menu dau ba gach: dong menu roi mo khung hotelAI.html */
+window.openHotelFrameFromMenu = function() {
+  try { closeMenu(); } catch (e) {}
+  window.openHotelFrame();
+};
 window.closeHotelFrame = function() {
   const wrap = document.getElementById('hotelFrameWrap');
   const frame = document.getElementById('hotelFrame');
