@@ -941,16 +941,26 @@ async function handleHotels(p, env){
   if(!city) return json({ error:'missing city, vd ?city=Da Lat' }, 400);
   if(!env.LITEAPI_KEY) return json({ error:'missing liteapi key in Worker env' }, 500);
   const checkin = String(p.get('checkin')||''), checkout = String(p.get('checkout')||'');
-  // So nguoi 1-30, chia thanh nhieu phong (toi da 3 nguoi/phong — LiteAPI
-  // tra loi 2001 "no availability" neu 1 phong nhet 4-6 nguoi; 2 nguoi/phong
-  // thi co gia. Mac dinh rooms = ceil(adults/2). Gia tra ve la gia 1 PHONG,
-  // tong cho ca doan = gia phong x so phong (xem hotelAI.html + app.js).
+  // So nguoi 1-30 + tre em 0-10, chia thanh nhieu phong (toi da 3 nguoi
+  // lon + 2 tre em/phong — LiteAPI tra loi 2001 "no availability" neu 1
+  // phong nhet 4-6 nguoi; 2 nguoi/phong thi co gia. Mac dinh rooms =
+  // max(ceil(adults/2), ceil(children/2)). Gia tra ve la gia 1 PHONG, tong
+  // cho ca doan = gia phong x so phong (xem hotelAI.html + app.js).
+  // Tre em trong LiteAPI: children la MANG TUOI, khong phai so luong
+  // (test 2026-12-01: {adults:2, children:[5]} -> 33 roomTypes).
   const adults = Math.min(30, Math.max(1, parseInt(p.get('adults'))||2));
+  const children = Math.min(10, Math.max(0, parseInt(p.get('children'))||0));
   let rooms = Math.min(10, Math.max(1, parseInt(p.get('rooms'))||Math.ceil(adults/2)));
   if (rooms * 3 < adults) rooms = Math.min(10, Math.ceil(adults/3));
+  if (rooms * 2 < children) rooms = Math.min(10, Math.ceil(children/2));
   const occupancies = [];
-  { let rem = adults;
-    for (let i = 0; i < rooms; i++){ const left = rooms - i; const n = Math.min(3, Math.ceil(rem / left)); occupancies.push({ adults: n }); rem -= n; } }
+  { let remA = adults, remC = children;
+    for (let i = 0; i < rooms; i++){ const left = rooms - i;
+      const n = Math.min(3, Math.ceil(remA / left));
+      const c = Math.min(2, Math.ceil(remC / left));
+      const occ = { adults: n };
+      if (c > 0) occ.children = Array(c).fill(8); // tuoi mac dinh 8
+      occupancies.push(occ); remA -= n; remC -= c; } }
   const limit = Math.min(20, Math.max(1, parseInt(p.get('limit'))||10));
   const currency = 'VND';
   let nights = 0;
@@ -960,7 +970,7 @@ async function handleHotels(p, env){
     nights = Math.round((d2-d1)/86400000);
     if(nights>30) return json({ error:'toi da 30 dem' }, 400);
   }
-  const ck = `ht:${city.toLowerCase()}:${checkin}:${checkout}:${adults}:${rooms}:${limit}`;
+  const ck = `ht:${city.toLowerCase()}:${checkin}:${checkout}:${adults}:${children}:${rooms}:${limit}`;
   if(env.DRIVEKIT_KV){
     try{ const c=await env.DRIVEKIT_KV.get(ck); if(c){ const arr=JSON.parse(c); if(Array.isArray(arr)) return json(arr); } }catch(e){}
   }
@@ -970,7 +980,7 @@ async function handleHotels(p, env){
     id:h.id, name:h.name||'', stars:h.stars||null, rating:typeof h.rating==='number'?h.rating:null,
     reviewCount:h.reviewCount||null, address:h.address||'', city:h.city||city,
     lat:typeof h.latitude==='number'?h.latitude:null, lng:typeof h.longitude==='number'?h.longitude:null,
-    photo:h.main_photo||h.thumbnail||null, cheapest_total:null, cheapest_per_night:null, nights, adults, roomCount:rooms, rooms:[]
+    photo:h.main_photo||h.thumbnail||null, cheapest_total:null, cheapest_per_night:null, nights, adults, children, roomCount:rooms, rooms:[]
   })).filter(x=>x.id&&x.name);
   if(nights>0 && list.length){
     const rres = await liteFetchRates(env, list.map(x=>x.id), checkin, checkout, occupancies, currency);

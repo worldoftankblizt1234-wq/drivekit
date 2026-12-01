@@ -88,11 +88,14 @@
     <div class="full"><label>Thành phố</label><input id="city" value="Da Lat" placeholder="VD: Da Lat, Vung Tau, Ha Noi"></div>
     <div><label>Nhận phòng</label><input id="checkin" type="date"></div>
     <div><label>Trả phòng</label><input id="checkout" type="date"></div>
-    <div><label>Số người (tối đa 30)</label><input id="adults" type="number" min="1" max="30" value="2" onchange="autoRooms()"></div>
-    <div><label>Số phòng</label><input id="rooms" type="number" min="1" max="10" value="1"><div class="hint">Tự chia tối đa 3 người/phòng</div></div>
+    <div><label>Số người lớn (tối đa 30)</label><input id="adults" type="number" min="1" max="30" value="2" onchange="autoRooms()"></div>
+    <div><label>Trẻ em</label><input id="children" type="number" min="0" max="10" value="0" onchange="autoRooms()"></div>
+    <div><label>Số phòng</label><input id="rooms" type="number" min="1" max="10" value="1"><div class="hint">Tự chia tối đa 3 người lớn + 2 trẻ em/phòng</div></div>
+    <div><label>Tiền đặt khách sạn dự kiến (đ)</label><input id="hotelBudget" inputmode="numeric" placeholder="VD: 8000000 — để trống = xem tất cả"></div>
     <button class="btn" id="searchBtn" onclick="doSearch()">🔍 Tìm khách sạn</button>
   </div>
   <div id="status"></div>
+  <div id="filterNote" style="display:none;margin:8px 0;font-size:13px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px"></div>
   <div class="sortrow" id="sortRow" style="display:none">
     <button class="sortchip on" data-sort="cheap" onclick="setSort('cheap',this)">Giá rẻ nhất</button>
     <button class="sortchip" data-sort="rating" onclick="setSort('rating',this)">Đánh giá cao nhất</button>
@@ -121,7 +124,7 @@ const WORKER = 'https://map-birthday.anhminhadof123.workers.dev';
 const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let hotels = [], selected = null, currentCity = '', currentNights = 0, currentRooms = 1, sortBy = 'cheap';
+let hotels = [], allHotels = [], selected = null, currentCity = '', currentNights = 0, currentRooms = 1, currentAdults = 2, currentChildren = 0, hotelBudget = 0, sortBy = 'cheap';
 
 
 function dstr(d){ return d.toISOString().slice(0,10); }
@@ -133,11 +136,25 @@ function initDates(){
   $('checkout').value = params.get('checkout') || dstr(co);
   $('city').value = params.get('city') || 'Da Lat';
   $('adults').value = params.get('adults') || '2';
+  $('children').value = params.get('children') || '0';
+  $('hotelBudget').value = params.get('hotelBudget') || '';
   autoRooms();
 }
 function autoRooms(){
   const a = Math.min(30, Math.max(1, parseInt($('adults').value)||2));
-  $('rooms').value = Math.ceil(a/2);
+  const c = Math.min(10, Math.max(0, parseInt($('children').value)||0));
+  $('rooms').value = Math.max(Math.ceil(a/2), Math.ceil(c/2));
+}
+function applyHotelBudgetFilter(list){
+  if(!hotelBudget) return list;
+  return list.filter(h => h.cheapest_total != null && h.cheapest_total * (h.roomCount || currentRooms || 1) <= hotelBudget);
+}
+function clearHotelFilter(){
+  hotelBudget = 0; $('hotelBudget').value = '';
+  hotels = allHotels;
+  $('filterNote').style.display = 'none';
+  $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + currentCity + ' · ' + currentNights + ' đêm · ' + currentAdults + ' người lớn' + (currentChildren ? ' + ' + currentChildren + ' trẻ em' : '') + ' · ' + currentRooms + ' phòng.';
+  renderList();
 }
 function closePage(){
   try{ window.parent.postMessage({type:'hotel-cancelled'}, '*'); }catch(e){}
@@ -222,9 +239,13 @@ async function doSearch(){
   const city = $('city').value.trim();
   const checkin = $('checkin').value, checkout = $('checkout').value;
   let adults = Math.min(30, Math.max(1, parseInt($('adults').value)||2));
+  let children = Math.min(10, Math.max(0, parseInt($('children').value)||0));
   let rooms = Math.min(10, Math.max(1, parseInt($('rooms').value)||Math.ceil(adults/2)));
   if(rooms * 3 < adults) rooms = Math.min(10, Math.ceil(adults/3));
-  $('adults').value = adults; $('rooms').value = rooms;
+  if(rooms * 2 < children) rooms = Math.min(10, Math.ceil(children/2));
+  let hBudget = parseInt(String($('hotelBudget').value).replace(/[^\d]/g, ''), 10) || 0;
+  $('adults').value = adults; $('children').value = children; $('rooms').value = rooms;
+  if(hBudget) $('hotelBudget').value = hBudget;
   if(!city){ $('status').textContent = 'Nhập tên thành phố đã nhé.'; return; }
   if(!checkin || !checkout || checkout <= checkin){ $('status').textContent = 'Chọn ngày nhận / trả phòng hợp lệ (trả sau nhận).'; return; }
   $('searchBtn').disabled = true;
@@ -234,16 +255,21 @@ async function doSearch(){
   currentCity = city; currentRooms = rooms;
   try{
     const url = WORKER + '/api/hotels?city=' + encodeURIComponent(city)
-      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&rooms=' + rooms + '&limit=' + 10;
+      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&children=' + children + '&rooms=' + rooms + '&limit=' + 10;
     const r = await fetch(url);
     const data = await r.json();
     if(!r.ok){ $('status').textContent = 'Lỗi: ' + (data.error || ('HTTP ' + r.status)); return; }
-    hotels = data;
+    allHotels = data; hotelBudget = hBudget;
+    currentAdults = adults; currentChildren = children;
+    hotels = applyHotelBudgetFilter(allHotels);
     currentNights = (data[0] && data[0].nights) || 0;
-    if(!hotels.length){ $('status').textContent = 'Không tìm thấy khách sạn nào ở ' + city + '.'; return; }
+    if(!hotels.length){ $('status').textContent = 'Không tìm thấy khách sạn nào ở ' + city + (hBudget ? ' trong tiền khách sạn ≤ ' + fmt(hBudget) + ' — bấm Xem tất cả để bỏ lọc.' : '.'); $('filterNote').style.display = 'none'; if(hBudget){ $('filterNote').innerHTML = 'Đang lọc theo tiền khách sạn ≤ <b>' + fmt(hBudget) + '</b> — <button onclick="clearHotelFilter()" style="border:none;background:#d97706;color:#fff;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer">Xem tất cả</button>'; $('filterNote').style.display = 'block'; } return; }
     const priced = hotels.filter(h => h.cheapest_total != null).length;
-    $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + city + ' · ' + currentNights + ' đêm · ' + adults + ' người · ' + rooms + ' phòng. '
-      + (priced < hotels.length ? (hotels.length - priced) + ' khách sạn không hiện giá vì hết phòng hoặc không có giá cho ngày và số người này — thử đổi ngày khác.' : '');
+    $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + city + ' · ' + currentNights + ' đêm · ' + adults + ' người lớn' + (children ? ' + ' + children + ' trẻ em' : '') + ' · ' + rooms + ' phòng. '
+      + (priced < hotels.length ? (hotels.length - priced) + ' khách sạn không hiện giá vì hết phòng hoặc không có giá cho ngày và số người này — thử đổi ngày khác.' : '')
+      + (hBudget ? ' Đang lọc theo tiền khách sạn ≤ ' + fmt(hBudget) + ' (' + hotels.length + '/' + allHotels.length + ' khách sạn).' : '');
+    if(hBudget && hotels.length < allHotels.length){ $('filterNote').innerHTML = 'Đang lọc theo tiền khách sạn ≤ <b>' + fmt(hBudget) + '</b> — <button onclick="clearHotelFilter()" style="border:none;background:#d97706;color:#fff;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer">Xem tất cả</button>'; $('filterNote').style.display = 'block'; }
+    else $('filterNote').style.display = 'none';
     $('sortRow').style.display = 'flex';
     renderList();
   }catch(e){
@@ -342,7 +368,7 @@ function pickRoom(hotelId, roomIdx, btn){
     id: h.id, name: h.name, stars: h.stars, rating: h.rating, reviewCount: h.reviewCount,
     address: h.address, city: currentCity, lat: h.lat, lng: h.lng, photo: h.photo,
     checkin: $('checkin').value, checkout: $('checkout').value, nights: currentNights,
-    adults: parseInt($('adults').value)||2, rooms: rc,
+    adults: parseInt($('adults').value)||2, children: parseInt($('children').value)||0, rooms: rc,
     cheapest_total: h.cheapest_total,
     room: { name: rm.name, price_total: rm.price_total, price_per_night: rm.price_per_night, breakfast: rm.breakfast, board: rm.board, maxOccupancy: rm.maxOccupancy }
   };
@@ -359,7 +385,7 @@ function confirmSelect(){
   $('main').style.display = 'none';
   $('bar').style.display = 'none';
   const rc = selected.rooms || 1;
-  $('doneText').textContent = selected.name + ' · ' + selected.room.name + ' · ' + fmt(selected.room.price_total * rc) + ' (' + selected.nights + ' đêm, ' + selected.adults + ' người, ' + rc + ' phòng).';
+  $('doneText').textContent = selected.name + ' · ' + selected.room.name + ' · ' + fmt(selected.room.price_total * rc) + ' (' + selected.nights + ' đêm, ' + selected.adults + ' người' + (selected.children ? ', ' + selected.children + ' trẻ em' : '') + ', ' + rc + ' phòng).';
   $('done').style.display = 'block';
 }
 initDates();

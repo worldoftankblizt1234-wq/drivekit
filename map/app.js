@@ -4102,7 +4102,9 @@ window.openHotelFrame = function(opts) {
   if (opts.checkin) q.set('checkin', opts.checkin);
   if (opts.checkout) q.set('checkout', opts.checkout);
   if (opts.adults) q.set('adults', String(opts.adults));
-  frame.src = 'hotelAI.html?v=20261201v115' + (q.toString() ? '&' + q.toString() : '');
+  if (opts.children) q.set('children', String(opts.children));
+  if (opts.hotelBudget) q.set('hotelBudget', String(opts.hotelBudget));
+  frame.src = 'hotelAI.html?v=20261201v116' + (q.toString() ? '&' + q.toString() : '');
   wrap.style.display = 'block';
 };
 window.closeHotelFrame = function() {
@@ -4122,8 +4124,12 @@ window.addEventListener('message', function(ev) {
     const money = (n) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
     const hRooms = h.rooms || 1;
     const hTotal = (h.room && h.room.price_total ? h.room.price_total : 0) * hRooms;
-    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + '/phòng' + (hRooms > 1 ? ' × ' + hRooms + ' phòng = tổng ' + money(hTotal) : '') + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người, ' + hRooms + ' phòng)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày. Trong câu trả lời, viết tên khách sạn “' + h.name + '” ở một dòng riêng để tôi copy được, và nhắc tôi có thể tìm tên này trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.';
-    try { aiAsk(msg, 'plan', ''); } catch (e) {}
+    // Tin CONG KHAI (hien trong bong bong chat): chi thong tin khach san.
+    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + '/phòng' + (hRooms > 1 ? ' × ' + hRooms + ' phòng = tổng ' + money(hTotal) : '') + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người' + (h.children ? ', ' + h.children + ' trẻ em' : '') + ', ' + hRooms + ' phòng)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '.';
+    // Huong dan AN (gui kem system, khong hien trong chat): lay KS lam cho o,
+    // viet ten KS trong dau `...` de hien khung copy, nhac tim tren app dat phong.
+    const hidden = 'Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày. Trong câu trả lời, viết tên khách sạn “' + h.name + '” trong dấu `...` ở một dòng riêng để hiện khung copy, và nhắc tôi có thể tìm tên này trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.';
+    try { aiAsk(msg, 'plan', hidden); } catch (e) {}
   }
 });
 window.toggleLiveRoom = window.openLiveRoomFrame;
@@ -11124,8 +11130,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Khi người dùng nhờ chỉ đường, ứng dụng sẽ hỏi họ chọn loại xe nào và hỏi thêm tham số xe nếu cần (số chỗ ngồi, số trục, loại xe buýt) trước khi hiện tuyến đường; nếu họ chỉ nói tên một thành phố chung chung thì ứng dụng sẽ hỏi địa điểm cụ thể trong thành phố đó hoặc gợi ý địa điểm nổi tiếng — bạn không cần hỏi lại những điều này.\n'
     + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
-    + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
-    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn ở một dòng riêng để họ copy được, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
+    + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) và thời tiết hiện tại ở vị trí user và điểm đến (nếu có) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Khi lập kế hoạch thì nhắc user về mưa/nắng theo thời tiết đó. Không gửi kèm email hay ID tài khoản của người dùng.\n'
+    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn trong dấu `...` ở một dòng riêng để hiện khung copy, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
 
@@ -11178,7 +11184,28 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   function aiFormatReply(text){
     let html = escapeHtml(text);
     html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    // Ten khach san trong dau `...` -> khung copy (bam nut de copy ten).
+    html = html.replace(/`([^`\n]+)`/g, function(m, p1){
+      return '<span style="display:inline-flex;align-items:center;gap:8px;background:#1e293b;border:1px solid #475569;border-radius:10px;padding:7px 10px;margin:4px 0;font-weight:700;color:#fff"><span>' + p1 + '</span><button type="button" onclick="aiCopyText(this)" style="border:none;background:#2563eb;color:#fff;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-size:13px">📋 Copy</button></span>';
+    });
     return html;
+  }
+  window.aiCopyText = function(btn){
+    try{
+      const txt = btn && btn.previousElementSibling ? btn.previousElementSibling.textContent : '';
+      const done = () => { btn.textContent = '✓ Đã copy'; setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done).catch(() => aiCopyFallback(txt, done)); }
+      else aiCopyFallback(txt, done);
+    }catch(e){}
+  };
+  function aiCopyFallback(txt, done){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      if (done) done();
+    }catch(e){}
   }
   function aiAddMsg(role, text, provider){
     const list = aiEl('aiChatList');
@@ -11437,7 +11464,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!raw) return null;
       const n = aiNormName(raw);
       if (n.indexOf('toi da chon khach san') === 0) return null; // tra ve tu hotelAI.html -> khong hien nut lai
-      const isTrip = /khach san|dat phong|dat khach san|du lich|di choi|chuyen di|lap ke hoach|lich trinh|nghi duong|nghi mat|di bien|tham quan|di nghi/.test(n);
+      let isTrip = /khach san|dat phong|dat khach san|du lich|di choi|chuyen di|lap ke hoach|lich trinh|nghi duong|nghi mat|di bien|tham quan|di nghi|ngan sach|tien phong/.test(n);
+      if (!isTrip){
+        // "Di Da Lat 2 dem" (co thanh pho + so dem/ngay) cung la chuyen di.
+        let c0 = null;
+        for (const [name, keys] of AI_TRIP_CITIES){ if (keys.some(k => n.indexOf(k) !== -1)){ c0 = name; break; } }
+        if (c0 && /(\d+)\s*(dem|ngay)/.test(n)) isTrip = true;
+      }
       if (!isTrip) return null;
       let city = null;
       for (const [name, keys] of AI_TRIP_CITIES){
@@ -11472,11 +11505,42 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!checkin && nights){ const d = new Date(Date.now() + 7 * 86400000); checkin = d.toISOString().slice(0, 10); const d2 = new Date(checkin + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + nights); checkout = d2.toISOString().slice(0, 10); }
       const ppl = n.match(/(\d+)\s*nguoi/);
       if (ppl) adults = parseInt(ppl[1]);
+      if (!adults){ const vc = n.match(/(\d+)\s*vo chong/); if (vc) adults = parseInt(vc[1]); }
+      // Tre em: "2 tre em / 2 be / 2 con". Neu cau co "gom / bao gom / trong
+      // do" thi so "N nguoi" la tong so, tru tre em ra de ra so nguoi lon.
+      let children = null;
+      const ch = n.match(/(\d+)\s*(tre em|tre con|em be|con nho|be|con)\b/);
+      if (ch) children = parseInt(ch[1]);
+      if (children && adults && adults > children && /(gom|trong do)/.test(n)) adults = adults - children;
+      // Tien: doc tren text GOC (aiNormName xoa dau phay -> "2,5" thanh "2 5").
+      // Don vi dung (?![a-zà-ỹ]) thay cho \b: "tr" trong "2 trẻ em" khong
+      // phai tien, va "tỷ" ket thuc bang ky tu khong phai ASCII nen \b that bai.
+      const amtRe = /(\d+(?:[.,]\d+)?)\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|k)(?![a-zà-ỹ])/i;
+      const amt = (t) => {
+        const m = String(t || '').match(amtRe);
+        if (!m) return null;
+        const v = parseFloat(m[1].replace(',', '.'));
+        const u = m[2].toLowerCase();
+        return Math.round(v * ((u === 'tỷ' || u === 'ty') ? 1e9 : (u === 'triệu' || u === 'trieu' || u === 'tr') ? 1e6 : 1e3));
+      };
+      const amtD = (t) => { const dd = String(t || '').match(/(\d[\d.]{5,})\s*đ/); return dd ? (parseInt(dd[1].replace(/\./g, ''), 10) || null) : null; };
+      let tripBudget = null, hotelBudget = null;
+      const hb = raw.match(/(khách sạn|khach san|tiền phòng|tien phong|đặt phòng|dat phong).{0,30}?(\d+(?:[.,]\d+)?)\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|k)(?![a-zà-ỹ])/i)
+        || raw.match(/(\d+(?:[.,]\d+)?)\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|k)(?![a-zà-ỹ]).{0,20}?(khách sạn|khach san|tiền phòng|tien phong)/i);
+      if (hb) hotelBudget = amt(hb[0]);
+      if (!hotelBudget){ const hbd = raw.match(/(khách sạn|khach san|tiền phòng|tien phong|đặt phòng|dat phong).{0,30}?(\d[\d.]{5,})\s*đ/i); if (hbd) hotelBudget = amtD(hbd[0]); }
+      const tb = raw.match(/(ngân sách|ngan sach|tổng|tong|dự kiến|du kien|budget|chi phí|chi phi|đi chơi|di choi|chuyến đi|chuyen di).{0,30}?(\d+(?:[.,]\d+)?)\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|k)(?![a-zà-ỹ])/i);
+      if (tb) tripBudget = amt(tb[0]);
+      if (!tripBudget && !hotelBudget){
+        const any = raw.match(amtRe);
+        if (any) tripBudget = amt(any[0]);
+        else tripBudget = amtD(raw);
+      }
       const missing = [];
       if (!checkin || !checkout) missing.push('ngày đi');
       if (!nights) missing.push('số đêm');
       if (!adults) missing.push('số người');
-      return { city, checkin, checkout, nights, adults, missing };
+      return { city, checkin, checkout, nights, adults, children, tripBudget, hotelBudget, missing };
     }catch(e){ return null; }
   }
   function aiShowHotelButton(trip){
@@ -11494,13 +11558,99 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       btn.textContent = '🏨 Chọn khách sạn ở ' + trip.city;
       btn.style.cssText = 'width:100%;padding:13px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer';
       btn.addEventListener('click', () => {
-        try{ window.openHotelFrame({ city: trip.city, checkin: trip.checkin, checkout: trip.checkout, adults: trip.adults }); }catch(e){}
+        try{
+          const v = aiTripFormSave();
+          window.openHotelFrame({ city: v.city || trip.city, checkin: v.checkin || trip.checkin, checkout: v.checkout || trip.checkout, adults: v.adults || trip.adults, children: v.children, hotelBudget: v.hotelBudget });
+        }catch(e){}
       });
       div.appendChild(btn);
       const s = document.createElement('div');
       s.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:6px';
       s.textContent = sub;
       div.appendChild(s);
+      list.appendChild(div);
+      list.scrollTop = list.scrollHeight;
+    }catch(e){}
+  }
+  /* [Trip form 2026-12-01] Thong tin chuyen di: tu cau hoi (aiExtractTrip)
+     + khung nhap tay trong bang AI. Du lieu dung cho AI lap ke hoach va mo
+     hotelAI.html (gui toan bo sang do, loc theo tien khach san). */
+  let aiTripData = null;
+  function aiTripMoneyFmt(n){ return new Intl.NumberFormat('vi-VN').format(n) + 'đ'; }
+  function aiTripDataLine(){
+    if (!aiTripData) return '';
+    const p = [];
+    if (aiTripData.city) p.push(aiTripData.city);
+    if (aiTripData.nights) p.push(aiTripData.nights + ' đêm');
+    if (aiTripData.adults) p.push(aiTripData.adults + ' người lớn' + (aiTripData.children ? ' + ' + aiTripData.children + ' trẻ em' : ''));
+    else if (aiTripData.children) p.push(aiTripData.children + ' trẻ em');
+    if (aiTripData.tripBudget) p.push('ngân sách đi chơi ' + aiTripMoneyFmt(aiTripData.tripBudget));
+    if (aiTripData.hotelBudget) p.push('tiền khách sạn ' + aiTripMoneyFmt(aiTripData.hotelBudget) + ' (tổng cả kỳ nghỉ)');
+    return p.length ? 'Thông tin chuyến đi (user đã cho): ' + p.join(', ') + '. Lập kế hoạch trong ngân sách này.' : '';
+  }
+  function aiTripFormValues(){
+    const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const num = v => { const x = parseInt(String(v).replace(/[^\d]/g, ''), 10); return isNaN(x) ? null : x; };
+    return {
+      city: (g('aiTripCity') || '').trim() || null,
+      nights: num(g('aiTripNights')),
+      adults: num(g('aiTripAdults')),
+      children: num(g('aiTripChildren')),
+      tripBudget: num(g('aiTripBudget')),
+      hotelBudget: num(g('aiTripHotelBudget')),
+      checkin: aiTripData && aiTripData.checkin, checkout: aiTripData && aiTripData.checkout
+    };
+  }
+  function aiTripFormSave(){
+    const v = aiTripFormValues();
+    aiTripData = Object.assign({}, aiTripData || {}, v);
+    return aiTripData;
+  }
+  function aiShowTripForm(trip){
+    try{
+      const list = aiEl('aiChatList');
+      if (!list || !trip || !trip.city) return;
+      aiTripData = aiTripData || {};
+      ['city', 'checkin', 'checkout', 'nights', 'adults', 'children', 'tripBudget', 'hotelBudget'].forEach(k => { if (trip[k] != null) aiTripData[k] = trip[k]; });
+      let div = document.getElementById('aiTripFormBox');
+      if (div){ // da hien roi -> chi cap nhat gia tri moi, khong them khung moi
+        const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
+        set('aiTripCity', aiTripData.city); set('aiTripNights', aiTripData.nights);
+        set('aiTripAdults', aiTripData.adults); set('aiTripChildren', aiTripData.children);
+        set('aiTripBudget', aiTripData.tripBudget); set('aiTripHotelBudget', aiTripData.hotelBudget);
+        return;
+      }
+      div = document.createElement('div');
+      div.className = 'ai-msg ai';
+      div.id = 'aiTripFormBox';
+      const inp = 'width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px;margin-top:3px';
+      const lab = 'font-size:12px;color:var(--text-muted)';
+      div.innerHTML =
+        '<div style="font-size:13px;font-weight:800;margin-bottom:8px">🧳 Thông tin chuyến đi</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<label style="' + lab + '">Điểm đến<input id="aiTripCity" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Số đêm<input id="aiTripNights" type="number" min="1" max="30" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Người lớn<input id="aiTripAdults" type="number" min="1" max="30" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Trẻ em<input id="aiTripChildren" type="number" min="0" max="10" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Tổng tiền đi chơi (đ)<input id="aiTripBudget" inputmode="numeric" placeholder="VD: 20000000" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Tiền đặt khách sạn (đ)<input id="aiTripHotelBudget" inputmode="numeric" placeholder="VD: 8000000" style="' + inp + '" value=""></label>' +
+        '</div>' +
+        '<button id="aiTripHotelBtn" type="button" style="width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">🏨 Tìm khách sạn</button>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Nhập xong bấm Tìm khách sạn — toàn bộ thông tin đưa sang trang chọn khách sạn, lọc theo tiền khách sạn.</div>';
+      const set = (id, v) => { const el = div.querySelector('#' + id); if (el && v != null) el.value = v; };
+      set('aiTripCity', aiTripData.city); set('aiTripNights', aiTripData.nights);
+      set('aiTripAdults', aiTripData.adults); set('aiTripChildren', aiTripData.children);
+      set('aiTripBudget', aiTripData.tripBudget); set('aiTripHotelBudget', aiTripData.hotelBudget);
+      div.querySelector('#aiTripHotelBtn').addEventListener('click', () => {
+        try{
+          const v = aiTripFormSave();
+          window.openHotelFrame({ city: v.city || aiTripData.city, checkin: v.checkin, checkout: v.checkout, adults: v.adults, children: v.children, hotelBudget: v.hotelBudget });
+        }catch(e){}
+      });
+      ['aiTripCity', 'aiTripNights', 'aiTripAdults', 'aiTripChildren', 'aiTripBudget', 'aiTripHotelBudget'].forEach(id => {
+        const el = div.querySelector('#' + id);
+        if (el) el.addEventListener('change', () => { try{ aiTripFormSave(); }catch(e){} });
+      });
       list.appendChild(div);
       list.scrollTop = list.scrollHeight;
     }catch(e){}
@@ -12084,6 +12234,48 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return txt;
   }
 
+  /* [Weather AI 2026-12-01] Lay thoi tiet hien tai (Worker /api/weather,
+     mo ta tieng Viet san, cache 10 phut) de AI dung khi lap ke hoach. */
+  const aiWxCache = new Map();
+  async function aiGetWeather(lat, lon){
+    const key = lat.toFixed(2) + '|' + lon.toFixed(2);
+    const hit = aiWxCache.get(key);
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
+    try{
+      const r = await fetch(WORKER_URL + '/api/weather/current?lat=' + lat + '&lon=' + lon, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return null;
+      const j = await r.json();
+      aiWxCache.set(key, { at: Date.now(), data: j });
+      return j;
+    }catch(e){ return null; }
+  }
+  function aiWxLine(j, label){
+    try{
+      const w = j && j.weather && j.weather[0];
+      const m = j && j.main; if (!w || !m) return '';
+      const hum = (m.humidity != null) ? ', độ ẩm ' + m.humidity + '%' : '';
+      const wind = (j.wind && j.wind.speed != null) ? ', gió ' + j.wind.speed + ' m/s' : '';
+      return 'Thời tiết ' + label + ': ' + Math.round(m.temp) + '°C, ' + (w.description || '') + hum + wind + '.';
+    }catch(e){ return ''; }
+  }
+  async function aiWeatherText(){
+    const lines = [];
+    try{
+      if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
+        const l = aiWxLine(await aiGetWeather(lastUserPos.lat, lastUserPos.lng), 'hiện tại ở vị trí của bạn');
+        if (l) lines.push(l);
+      }
+    }catch(e){}
+    try{
+      if (typeof currentRouteData !== 'undefined' && currentRouteData && typeof endPoint !== 'undefined' && endPoint && endPoint.lat){
+        const l = aiWxLine(await aiGetWeather(endPoint.lat, endPoint.lng), 'ở điểm đến ' + (endPoint.name || ''));
+        if (l && lines.indexOf(l) === -1) lines.push(l);
+      }
+    }catch(e){}
+    if (!lines.length) return '';
+    return 'THỜI TIẾT (dùng khi lập kế hoạch, nhắc user mưa/nắng):\n' + lines.join('\n');
+  }
+
   async function aiAsk(userText, action, systemExtra, opts){
     if (aiBusy) return;
     opts = opts || {};
@@ -12177,6 +12369,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
     }catch(e){}
     try{ aiUpdateGpsLine(); }catch(e){}
+    // Thoi tiet hien tai (vi tri user + diem den neu co tuyen) gui kem cho AI.
+    try{
+      const wx = await aiWeatherText();
+      if (wx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + wx;
+    }catch(e){}
     // Gui kem toan bo du lieu app (tom tat gon) cho moi cau hoi — xem aiBuildAppContext.
     try{
       const appCtx = aiBuildAppContext(action || 'qa');
@@ -12185,7 +12382,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (aiTrip){
       const miss = aiTrip.missing.length ? (' Thiếu: ' + aiTrip.missing.join(', ') + ' — hỏi ngắn gọn 1 câu cuối bài, đừng hỏi dài và đừng chặn việc chọn khách sạn (trang chọn khách sạn đã có ô nhập ngày/số người).') : '';
       systemExtra = (systemExtra ? systemExtra + '\n' : '') + 'Người dùng đang hỏi về đi du lịch/đặt khách sạn ở ' + aiTrip.city + '.' + miss + ' KHÔNG tự bịa giá khách sạn.';
+      aiTripData = aiTripData || {};
+      ['city', 'checkin', 'checkout', 'nights', 'adults', 'children', 'tripBudget', 'hotelBudget'].forEach(k => { if (aiTrip[k] != null) aiTripData[k] = aiTrip[k]; });
     }
+    try{
+      const tripLine = aiTripDataLine();
+      if (tripLine) systemExtra = (systemExtra ? systemExtra + '\n' : '') + tripLine;
+    }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
@@ -12237,6 +12440,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       // Du lich / khach san: hien nut chon khach san sau cau tra loi (khong chan user).
       if (!opts.isRetry && aiTrip && aiTrip.city){
+        try{ aiShowTripForm(aiTrip); }catch(e){}
         try{ aiShowHotelButton(aiTrip); }catch(e){}
       }
     }catch(e){
