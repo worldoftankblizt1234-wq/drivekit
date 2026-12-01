@@ -11095,11 +11095,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return div;
   }
 
-  async function aiCallWorker(messages, exclude){
+  async function aiCallWorker(messages, exclude, opts){
+    opts = opts || {};
+    const timeoutMs = (typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0) ? opts.timeoutMs : AI_TIMEOUT_MS;
+    const maxTokens = (typeof opts.maxTokens === 'number' && opts.maxTokens > 0) ? opts.maxTokens : 1000;
+    const temperature = (typeof opts.temperature === 'number') ? opts.temperature : 0.7;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try{
-      const body = { messages, max_tokens: 1000, temperature: 0.7 };
+      const body = { messages, max_tokens: maxTokens, temperature };
       if (exclude && exclude.length) body.exclude = exclude;
       const r = await fetch(AI_WORKER_URL, {
         method: 'POST',
@@ -11141,10 +11145,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // "tim duong toi X" VA ca cau ngan bat dau bang "Den X" / "Toi X"
     // (vd "Den kinh thanh hue(Dai noi)") — truoc day thieu truong hop nay
     // nen cau do roi xuong Worker, AI chi noi mieng ma khong hien tuyen.
-    if (!/(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|tìm đường|tim duong|đi đến|di den|đi tới|di toi)/i.test(t) && !/^(đến|den|tới|toi)\s+/i.test(t)) return null;
+    // Them mau tu nhien (2026-12-01): "cho toi den/tới X", "dua toi den/tới X",
+    // "chi toi den/tới X", "chi cho toi den/tới X" (vd "The cho toi den pho
+    // di bo Nguyen Hue") — truoc day khong nhan nen dem ca cau di tim, khong ra.
+    if (!/(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong|đi đến|di den|đi tới|di toi|cho tôi đến|cho toi den|cho tôi tới|cho toi toi|đưa tôi đến|dua toi den|đưa tôi tới|dua toi toi|chỉ tôi đến|chi toi den|chỉ tôi tới|chi toi toi|chỉ cho tôi đến|chi cho toi den|chỉ cho tôi tới|chi cho toi toi)/i.test(t) && !/^(đến|den|tới|toi)\s+/i.test(t)) return null;
     let d = t
-      .replace(/^(làm ơn|lam on|giúp tôi|giup toi|hãy|hay|bạn ơi|ban oi|làm sao|lam sao)\s+/i, '')
-      .replace(/^(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong)\s*/i, '')
+      .replace(/^(làm ơn|lam on|giúp tôi|giup toi|hãy|hay|bạn ơi|ban oi|làm sao|lam sao|thế thì|the thi|vậy thì|vay thi|thế|the|vậy|vay)\s+/i, '')
+      .replace(/^(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong|đưa tôi|dua toi|chỉ tôi|chi toi|chỉ cho tôi|chi cho toi)\s*/i, '')
       // "tu X toi/den Y" -> lay Y lam diem den (vd "tu cho toi toi kinh
       // thanh hue" -> "kinh thanh hue"). Truoc day thieu buoc nay nen ca
       // cum "tu cho toi toi ..." bi dua lam ten diem den, tim khong ra.
@@ -11209,15 +11216,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     'dai noi hue': 'Đại Nội',
     'hoang thanh hue': 'Đại Nội',
   };
-  // Ten tinh/thanh pho (da bo dau, viet thuong) — neu diem den la 1 trong
-  // nay thi la DIEM CHUNG CHUNG (ca thanh pho), AI phai hoi lai dia diem
-  // cu the thay vi chi duong toi 1 POI ngau nhien co ten chua ten thanh pho.
-  // (TomTom idxSet=POI khong tra ve ban than thanh pho, nen khong phan
-  // biet duoc qua ket qua tim kiem — dung danh sach nay.)
-  const AI_VAGUE_CITIES = new Set([
-    'an giang','ba ria vung tau','bac giang','bac kan','bac lieu','bac ninh','ben tre','binh dinh','binh duong','binh phuoc','binh thuan','ca mau','can tho','cao bang','dak lak','dak nong','dien bien','dong nai','dong thap','gia lai','ha giang','ha nam','ha noi','hanoi','ha tinh','hai duong','hai phong','hau giang','hoa binh','hue','thua thien hue','hung yen','khanh hoa','kien giang','kon tum','lai chau','lam dong','lang son','lao cai','long an','nam dinh','nghe an','ninh binh','ninh thuan','phu tho','phu yen','quang binh','quang nam','quang ngai','quang ninh','quang tri','soc trang','son la','tay ninh','thai binh','thai nguyen','thanh hoa','tien giang','tra vinh','tuyen quang','vinh long','vinh phuc','yen bai',
-    'tp hcm','thanh pho ho chi minh','ho chi minh','sai gon','saigon','da nang','danang','da lat','dalat','nha trang','vung tau','bien hoa','quy nhon','vinh','pleiku','buon ma thuot','phan thiet','my tho','rach gia','dong hoi','dong ha','tam ky','hoi an','tuy hoa','phan rang','cam ranh','bao loc','thu dau mot','tan an','cao lanh','long xuyen','vi thanh','ha long','viet tri'
-  ]);
+  // Nhan biet cau hoi (2026-12-01): neu user dang trong luong chi duong ma
+  // go 1 cau hoi thi tra loi cau hoi binh thuong, khong ep thanh cau tra loi
+  // cho luong (vd "Pho di bo Nguyen Hue co gi khong vui khong" — truoc day
+  // bi dem di tim nhu ten dia diem nen bao "Khong tim thay").
+  function aiIsQuestion(text){
+    const t = aiNormName(text);
+    if (!t) return false;
+    if (/[?]/.test(text)) return true;
+    if (/(co gi|la gi|cai gi|o dau|nhu the nao|ra sao|bao nhieu|may gio|khi nao|tai sao|vi sao|the nao)/.test(t)) return true;
+    if (/\bco\b.*\bkhong\s*$/.test(t)) return true; // cau hoi co...khong
+    return false;
+  }
   // Loai xe ho tro trong AI (2026-12-01): du 6 loai, giong nut xe tren app.
   const AI_VEHICLE_CHOICES = [
     { mode: 'driving', label: '🚗 Ô tô', value: 'ô tô' },
@@ -11353,7 +11363,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         for (const h of results){
           if (!h || !h.lat || !h.lng) continue;
           const s = scoreHit(h, cn);
-          if (s > bestScore){ bestScore = s; hit = h; }
+          // Chi nhan neu ten co lien quan (diem >= 60) — diem 10 la khong
+          // lien quan gi, khong de POI ngau nhien cuop query (vd "Pho di bo
+          // Nguyen Hue" -> quan "Bun Bo Hue Ngu Uyen" diem 10).
+          if (s >= 60 && s > bestScore){ bestScore = s; hit = h; }
         }
         if (bestScore >= 80) break;
       }catch(e){}
@@ -11362,22 +11375,100 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{
         const r = await apiSearch(destName, lat, lng);
         const results = (r && r.results) || [];
-        hit = results.find(x => x && x.lat && x.lng) || null;
+        const cn = aiNormName(destName);
+        for (const h of results){
+          if (!h || !h.lat || !h.lng) continue;
+          const s = scoreHit(h, cn);
+          if (s >= 60 && s > bestScore){ bestScore = s; hit = h; }
+        }
       }catch(e){}
     }
+    // TomTom chi tra POI (idxSet=POI) nen khong co ten duong (vd "Pho di bo
+    // Nguyen Hue" chi tra quan bun bo). Du phong: Nominatim (OpenStreetMap,
+    // mien phi, khong key) tra ca duong/pho. Chi goi khi TomTom khong ra.
+    if (!hit){
+      try{
+        const nh = await aiSearchNominatim(destName);
+        if (nh){ hit = nh; bestScore = 70; }
+      }catch(e){}
+    }
+    if (hit) hit._score = bestScore;
     return hit;
   }
 
-  // Phan biet diem den CU THE / CHUNG CHUNG (2026-12-01):
+  // Tim dia diem/duong bang Nominatim (OpenStreetMap, mien phi, khong key).
+  // Dung lam du phong khi TomTom khong tra ra (vd ten duong). Timeout 5s.
+  // Chi nhan neu ten tra ve co lien quan toi query (khop chuoi con tro len).
+  async function aiSearchNominatim(query){
+    try{
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      try{
+        const url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(query) + '&format=json&addressdetails=1&limit=3&countrycodes=vn';
+        const r = await fetch(url, { signal: ctrl.signal, headers: { 'Accept': 'application/json' } });
+        if (!r.ok) return null;
+        const arr = await r.json().catch(() => null);
+        if (!Array.isArray(arr) || !arr.length) return null;
+        const qn = aiNormName(query);
+        for (const item of arr){
+          const la = parseFloat(item.lat), lo = parseFloat(item.lon);
+          if (isNaN(la) || isNaN(lo)) continue;
+          const disp = String(item.display_name || '');
+          const name = (disp.split(',')[0] || query).trim() || query;
+          const nn = aiNormName(name);
+          if (nn.indexOf(qn) !== -1 || qn.indexOf(nn) !== -1) return { lat: la, lng: lo, name };
+        }
+        return null;
+      }finally{ clearTimeout(timer); }
+    }catch(e){ return null; }
+  }
+
+  // Phan loai diem den bang AI (2026-12-01): AI tu quyet 'cu the' hay
+  // 'chung chung', khong can danh sach thanh pho them tay. Tra 'specific' /
+  // 'vague' / null (neu AI khong tra loi duoc). 100milionseek de CUOI CUNG
+  // (cham nhat): goi truoc bo no ra, chi goi no khi cac nha khac deu loi.
+  async function aiClassifyDest(destText){
+    const messages = [
+      { role: 'system', content: 'Bạn phân loại địa điểm. Trả lời duy nhất 1 từ: CHUNG nếu là tên một tỉnh/thành phố/khu vực rộng (ví dụ: Hà Nội, TP HCM, Đà Nẵng, Đồng Nai), CUTHE nếu là một địa điểm cụ thể (một tòa nhà, một con đường, một quán, một danh lam). Không giải thích.' },
+      { role: 'user', content: 'Phân loại địa điểm này: ' + destText }
+    ];
+    const readVerdict = (reply) => {
+      // Bo khoang trang roi doc tu dau (chiu duoc cat ngan: 'cu' -> cu the,
+      // 'chung' -> chung chung; chap nhan ca 'cu the'/'specific' neu AI tra loi dai).
+      const t = aiNormName(reply || '').replace(/[^a-z]/g, '');
+      if (!t) return null;
+      if (t.indexOf('chung') === 0 || t.indexOf('general') === 0) return 'vague';
+      if (t.indexOf('cuthe') === 0 || t.indexOf('cu') === 0 || t.indexOf('specific') === 0) return 'specific';
+      return null;
+    };
+    try{
+      // Lan 1: bo 100milionseek (cham nhat) — Gemini/Groq/GitHub/Cloudflare tra loi nhanh.
+      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 10, temperature: 0 });
+      const v1 = readVerdict(r1 && r1.reply);
+      if (v1) return v1;
+    }catch(e){}
+    try{
+      // Lan 2 (chi khi lan 1 loi het): 100milionseek o cuoi — chi goi minh no.
+      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 10, temperature: 0 });
+      const v2 = readVerdict(r2 && r2.reply);
+      if (v2) return v2;
+    }catch(e){}
+    return null;
+  }
+
+  // Phan biet diem den CU THE / CHUNG CHUNG bang AI (2026-12-01):
   // - toa do trong cau -> cu the
-  // - ten tinh/thanh pho (AI_VAGUE_CITIES) -> chung chung
-  // - tim thay 1 dia diem cu the -> cu the
-  // - khong tim thay -> notfound
+  // - AI tu phan loai (aiClassifyDest): 'vague' -> chung chung, 'specific' -> cu the
+  // - AI khong tra loi duoc -> du phong: co hit thi cu the (cach cu), khong thi notfound
+  // Tim kiem + phan loai chay SONG SONG de khong them thoi gian cho.
   async function aiResolveNavDest(destText){
     const c = (typeof parseCoordsText === 'function') ? parseCoordsText(destText) : null;
     if (c) return { kind: 'coords', dest: { name: 'Tọa độ ' + c.lat.toFixed(5) + ', ' + c.lng.toFixed(5), lat: c.lat, lng: c.lng } };
-    if (AI_VAGUE_CITIES.has(aiNormName(destText))) return { kind: 'vague', cityName: destText };
-    const hit = await aiFindNavHit(destText);
+    const [hit, verdict] = await Promise.all([
+      aiFindNavHit(destText).catch(() => null),
+      aiClassifyDest(destText).catch(() => null),
+    ]);
+    if (verdict === 'vague') return { kind: 'vague', cityName: destText };
     if (!hit) return { kind: 'notfound' };
     return { kind: 'specific', dest: { name: hit.name, lat: hit.lat, lng: hit.lng } };
   }
@@ -11444,7 +11535,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   // Doan loai xe tu cau tra loi (go chu hoac bam nut): tra mode ('driving',
   // 'motorcycle', 'truck', 'bus', 'walking', 'bicycle') hoac null.
   function aiVehicleFromText(text){
-    const t = aiNormName(text);
+    if (aiIsQuestion(text)) return null;
+    // "pho di bo" la ten duong (pho di bo Nguyen Hue), khong phai chon xe
+    // "di bo" — bo cum nay truoc khi doan, de cau hoi ve pho di bo khong bi
+    // hieu nham thanh chon xe di bo.
+    const t = aiNormName(text).replace(/pho di bo/g, ' ').replace(/\s+/g, ' ').trim();
     if (!t) return null;
     if (t.indexOf('o to') !== -1 || t.indexOf('oto') !== -1 || t.indexOf('xe hoi') !== -1 || t.indexOf('car') !== -1) return 'driving';
     if (t.indexOf('xe may') !== -1 || t.indexOf('xemay') !== -1) return 'motorcycle';
@@ -11587,6 +11682,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiHandlePendingNav(userText){
     const p = aiPendingNav;
     if (!p) return false;
+    // Cau hoi thi tra loi binh thuong, khong ep thanh cau tra loi cho luong
+    // dang doi (vd dang doi chon dia diem ma user hoi "Pho di bo Nguyen Hue
+    // co gi khong vui khong" -> tra loi cau hoi, huy luong cu).
+    if (aiIsQuestion(userText)) return false;
     const addUser = () => {
       aiAddMsg('user', userText);
       aiHistory.push({ role: 'user', content: userText });
