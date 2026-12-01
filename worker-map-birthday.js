@@ -743,6 +743,122 @@ async function handleGeocode(lat, lng, env){
   });
 }
 
+/* ========== NEARBY SEARCH (2026-12-01): Geoapify chinh, LocationIQ du phong.
+   App gui: ?lat=&lon=&radius=<km>&category=<app value>&limit=
+   Tra ve: mang [{name, lat, lon, distance_km, address}] — dung format
+   fetchNearbyPlaces() o app dang doc (place.name/lat/lon/distance_km).
+   Map 34 loai cua app sang category Geoapify (dang cham) va tag OSM
+   cua LocationIQ. KV cache 24h theo o 100m + loai + ban kinh. */
+const NEARBY_TTL = 24*3600;
+const NEARBY_CAT = {
+  restaurant:{ geo:'catering.restaurant', liq:'amenity:restaurant' },
+  cafe:{ geo:'catering.cafe', liq:'amenity:cafe' },
+  gas_station:{ geo:'service.vehicle.fuel', liq:'amenity:fuel' },
+  atm:{ geo:'service.financial.atm', liq:'amenity:atm' },
+  bank_or_credit_union:{ geo:'service.financial.bank', liq:'amenity:bank' },
+  hospital:{ geo:'healthcare.hospital', liq:'amenity:hospital' },
+  pharmacy_and_drug_store:{ geo:'healthcare.pharmacy', liq:'amenity:pharmacy' },
+  superstore:{ geo:'commercial.supermarket', liq:'shop:supermarket' },
+  convenience_store:{ geo:'commercial.convenience', liq:'shop:convenience' },
+  hotel:{ geo:'accommodation.hotel', liq:'tourism:hotel' },
+  parking:{ geo:'parking', liq:'amenity:parking' },
+  food_and_drink:{ geo:'catering', liq:'amenity:restaurant,amenity:cafe,amenity:fast_food,amenity:bar,amenity:food_court' },
+  bar:{ geo:'catering.bar', liq:'amenity:bar' },
+  fast_food_restaurant:{ geo:'catering.fast_food', liq:'amenity:fast_food' },
+  food_court:{ geo:'catering.food_court', liq:'amenity:food_court' },
+  shopping:{ geo:'commercial', liq:'shop:*' },
+  shopping_mall:{ geo:'commercial.shopping_mall', liq:'shop:mall' },
+  market:{ geo:'commercial.marketplace', liq:'amenity:marketplace' },
+  laundry_service:{ geo:'commercial.laundry', liq:'shop:laundry' },
+  health_care:{ geo:'healthcare', liq:'amenity:doctors,amenity:clinic,amenity:hospital,amenity:pharmacy,amenity:dentist' },
+  dental_clinic:{ geo:'healthcare.dentist', liq:'amenity:dentist' },
+  gym:{ geo:'leisure.fitness_centre', liq:'leisure:fitness_centre' },
+  ev_charging_station:{ geo:'service.vehicle.charging_station', liq:'amenity:charging_station' },
+  airport:{ geo:'airport', liq:'airport' },
+  train_station:{ geo:'railway_station', liq:'railway:station' },
+  education:{ geo:'education', liq:'amenity:school,amenity:college,amenity:university,amenity:library' },
+  college_university:{ geo:'education.university', liq:'amenity:university,amenity:college' },
+  high_school:{ geo:'education.school', liq:'amenity:school' },
+  library:{ geo:'education.library', liq:'amenity:library' },
+  community_and_government:{ geo:'office.government', liq:'office:government' },
+  police_station:{ geo:'service.police', liq:'amenity:police' },
+  fire_station:{ geo:'service.fire_station', liq:'amenity:fire_station' },
+  post_office:{ geo:'service.post_office', liq:'amenity:post_office' },
+  public_restroom:{ geo:'amenity.toilet', liq:'amenity:toilets' },
+};
+function nearbyDistKm(lat1, lon1, lat2, lon2){
+  const R=6371, dLa=(lat2-lat1)*Math.PI/180, dLo=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+async function fetchGeoapifyNearby(lat, lon, radiusM, geoCat, limit, env){
+  const keys=[env.GEOAPIFY_KEY1, env.GEOAPIFY_KEY2].filter(Boolean);
+  for(const key of keys){
+    try{
+      const u=`https://api.geoapify.com/v2/places?categories=${encodeURIComponent(geoCat)}&filter=circle:${lon},${lat},${radiusM}&bias=proximity:${lon},${lat}&limit=${limit}&apiKey=${encodeURIComponent(key)}`;
+      const r=await fetch(u, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(6000) });
+      if(!r.ok) continue;
+      const j=await r.json();
+      const feats=Array.isArray(j.features)?j.features:[];
+      if(!feats.length) return [];
+      return feats.map(f=>{
+        const p=f.properties||{};
+        const la=typeof p.lat==='number'?p.lat:(f.geometry&&f.geometry.coordinates?f.geometry.coordinates[1]:null);
+        const lo=typeof p.lon==='number'?p.lon:(f.geometry&&f.geometry.coordinates?f.geometry.coordinates[0]:null);
+        const dKm=typeof p.distance==='number'?Math.round(p.distance/100)/10:(la!=null&&lo!=null?Math.round(nearbyDistKm(lat, lon, la, lo)*10)/10:null);
+        return { name:p.name||'', lat:la, lon:lo, distance_km:dKm, address:p.formatted||'' };
+      }).filter(x=>x.name&&x.lat!=null&&x.lon!=null);
+    }catch(e){ continue; }
+  }
+  return null;
+}
+async function fetchLocationIQNearby(lat, lon, radiusM, liqTag, limit, env){
+  const keys=[env.LOCATIONIQ_KEY1, env.LOCATIONIQ_KEY2, env.LOCATIONIQ_KEY3].filter(Boolean);
+  for(const key of keys){
+    try{
+      const u=`https://us1.locationiq.com/v1/nearby?key=${encodeURIComponent(key)}&lat=${lat}&lon=${lon}&tag=${encodeURIComponent(liqTag)}&radius=${radiusM}&limit=${limit}&format=json`;
+      const r=await fetch(u, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(6000) });
+      // LocationIQ tra 404 + {"error":"Unable to geocode"} khi KHONG CO
+      // ket qua trong ban kinh — do khong phai loi, tra [] chu khong phai
+      // chuyen key hay bao 502. (Da test: restaurant/atm 2km -> 404,
+      // 5km -> 200 co ket qua; fuel 2km -> 200.)
+      if(r.status===404) return [];
+      if(!r.ok) continue;
+      const j=await r.json();
+      const arr=Array.isArray(j)?j:[];
+      if(!arr.length) return [];
+      return arr.map(p=>{
+        const la=parseFloat(p.lat), lo=parseFloat(p.lon);
+        const dn=String(p.display_name||'');
+        const nm=String(p.name||dn.split(',')[0]||'').trim();
+        const dKm=typeof p.distance==='number'?Math.round(p.distance/100)/10:(Number.isFinite(la)&&Number.isFinite(lo)?Math.round(nearbyDistKm(lat, lon, la, lo)*10)/10:null);
+        return { name:nm, lat:la, lon:lo, distance_km:dKm, address:dn };
+      }).filter(x=>x.name&&Number.isFinite(x.lat)&&Number.isFinite(x.lon));
+    }catch(e){ continue; }
+  }
+  return null;
+}
+async function handleNearby(p, env){
+  const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon')||p.get('lng'));
+  let radiusKm=parseFloat(p.get('radius'));
+  if(isNaN(radiusKm)||radiusKm<=0) radiusKm=2;
+  radiusKm=Math.min(5, Math.max(0.5, radiusKm));
+  const radiusM=Math.round(radiusKm*1000);
+  const limit=Math.min(50, Math.max(1, parseInt(p.get('limit'))||20));
+  const cat=String(p.get('category')||'restaurant').trim();
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180) return json({ error:'invalid lat/lon' }, 400);
+  const m=NEARBY_CAT[cat]||{ geo:cat, liq:cat };
+  const ck=`nb:${cat}:${Math.round(lat*1000)}_${Math.round(lon*1000)}:${radiusM}:${limit}`;
+  if(env.DRIVEKIT_KV){
+    try{ const c=await env.DRIVEKIT_KV.get(ck); if(c){ const arr=JSON.parse(c); if(Array.isArray(arr)) return json(arr); } }catch(e){}
+  }
+  let out=await fetchGeoapifyNearby(lat, lon, radiusM, m.geo, limit, env);
+  if(out===null) out=await fetchLocationIQNearby(lat, lon, radiusM, m.liq, limit, env);
+  if(out===null) return json({ error:'nearby upstream failed' }, 502);
+  if(out.length&&env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(ck, JSON.stringify(out), { expirationTtl:NEARBY_TTL }).catch(()=>{});
+  return json(out);
+}
+
 /* ============================================================
    SECURE STYLE PROXY - MapTiler / TrackAsia qua Worker
    Frontend KHONG bao gio thay key. Key chi nam o env (Cloudflare Secrets).
@@ -855,6 +971,9 @@ export default {
           error:'invalid coords'
         }, 400);
         return await handleGeocode(lat, lng, env);
+      }
+      if(path==='/api/nearby'){
+        return await handleNearby(p, env);
       }
       if(path.startsWith('/api/mapillary-tiles/')){
         const parts=path.split('/');
