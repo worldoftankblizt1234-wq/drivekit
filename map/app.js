@@ -10952,6 +10952,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
+    + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
@@ -11077,7 +11078,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       .trim();
     return d.length >= 2 ? d : null;
   }
-  function aiEnsureStartPoint(){
+  // Lay GPS cho AI: neu app da co vi tri (lastUserPos / startPoint) thi tra
+  // ngay, khong doi. Chua co thi hoi trinh duyet 1 lan, toi da timeoutMs.
+  // Neu user tu choi quyen GPS hoac tat GPS thi tra false — AI khong doan vi tri.
+  function aiEnsureStartPoint(timeoutMs){
+    const tmo = (typeof timeoutMs === 'number' && timeoutMs > 0) ? timeoutMs : 8000;
     return new Promise((resolve) => {
       try{
         if (typeof startPoint !== 'undefined' && startPoint && startPoint.lat) return resolve(true);
@@ -11089,7 +11094,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }
         if (!navigator.geolocation) return resolve(false);
         let done = false;
-        const timer = setTimeout(() => { if (!done){ done = true; resolve(false); } }, 8000);
+        const timer = setTimeout(() => { if (!done){ done = true; resolve(false); } }, tmo);
         navigator.geolocation.getCurrentPosition((pos) => {
           if (done) return; done = true; clearTimeout(timer);
           try{
@@ -11099,7 +11104,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             if (el) el.value = 'Vị trí của tôi (GPS)';
           }catch(e){}
           resolve(true);
-        }, () => { if (!done){ done = true; clearTimeout(timer); resolve(false); } }, { timeout: 8000 });
+        }, () => { if (!done){ done = true; clearTimeout(timer); resolve(false); } }, { timeout: tmo });
       }catch(e){ resolve(false); }
     });
   }
@@ -11180,6 +11185,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     } else {
       aiHideError();
     }
+    // AI LUON biet GPS (2026-12-01): truoc moi lan goi Worker, dam bao da co
+    // vi tri — app mo len da tu lay GPS chay ngam nen thuong co san, khong doi.
+    // Chua co thi hoi trinh duyet 1 lan, toi da 3 giay, that bai thi gui luon
+    // khong cho (AI se noi la chua co GPS, khong doan vi tri).
+    try{
+      if (!systemExtra || !/vĩ độ|vi do/i.test(systemExtra)){
+        const ok = await aiEnsureStartPoint(3000);
+        if (ok && typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
+          const locTxt = 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.';
+          systemExtra = (systemExtra ? systemExtra + '\n' : '') + locTxt;
+        }
+      }
+    }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
