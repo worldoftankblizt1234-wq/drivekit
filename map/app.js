@@ -10951,7 +10951,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'
     + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
-    + 'Bạn KHÔNG có dữ liệu vị trí thời gian thực, không xem được bản đồ, không đặt chỗ hay gọi xe — chỉ tư vấn.\n'
+    + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
+    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
 
@@ -11057,12 +11058,117 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     aiAsk(req.userText, req.action, req.systemExtra, { isRetry: true });
   }
 
+  /* --- CHI DUONG THAT TU AI (2026-12-01) ---
+     Truoc day AI chi tra loi bang chu (system prompt ghi "chi tu van"),
+     nen "chi duong toi Nha tho Duc Ba" chi ra text, khong hien tuyen.
+     Gio aiAsk bat y dinh chi duong truoc khi goi Worker: tach ten diem den,
+     tim qua apiSearch (TomTom), dat lam endPoint roi goi fetchPreview de
+     hien 3 tuyen tren ban do nhu khi bam ket qua tim kiem. */
+  function aiExtractNavDest(text){
+    const t = (text || '').trim();
+    if (!/(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|tìm đường|tim duong|đi đến|di den|đi tới|di toi)/i.test(t)) return null;
+    let d = t
+      .replace(/^(làm ơn|lam on|giúp tôi|giup toi|hãy|hay|bạn ơi|ban oi|làm sao|lam sao)\s+/i, '')
+      .replace(/^(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong)\s*/i, '')
+      .replace(/^(tới|toi|đến|den|đi|di|cho tôi|cho toi)\s+/i, '')
+      .replace(/^(tới|toi|đến|den)\s+/i, '')
+      .replace(/\s*(nhé|nha|đi|nào|nhe|nhé!|nha!)\s*[!.?]*$/i, '')
+      .replace(/[!.?]+$/, '')
+      .trim();
+    return d.length >= 2 ? d : null;
+  }
+  function aiEnsureStartPoint(){
+    return new Promise((resolve) => {
+      try{
+        if (typeof startPoint !== 'undefined' && startPoint && startPoint.lat) return resolve(true);
+        if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
+          startPoint = { lat: lastUserPos.lat, lng: lastUserPos.lng, name: 'Vị trí của tôi' };
+          const el = document.getElementById('dirInputStart');
+          if (el) el.value = 'Vị trí của tôi (GPS)';
+          return resolve(true);
+        }
+        if (!navigator.geolocation) return resolve(false);
+        let done = false;
+        const timer = setTimeout(() => { if (!done){ done = true; resolve(false); } }, 8000);
+        navigator.geolocation.getCurrentPosition((pos) => {
+          if (done) return; done = true; clearTimeout(timer);
+          try{
+            lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+            startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
+            const el = document.getElementById('dirInputStart');
+            if (el) el.value = 'Vị trí của tôi (GPS)';
+          }catch(e){}
+          resolve(true);
+        }, () => { if (!done){ done = true; clearTimeout(timer); resolve(false); } }, { timeout: 8000 });
+      }catch(e){ resolve(false); }
+    });
+  }
+  async function aiDoNavigate(destName){
+    let lat = null, lng = null;
+    try{
+      if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){ lat = lastUserPos.lat; lng = lastUserPos.lng; }
+    }catch(e){}
+    let results = [];
+    try{
+      const r = await apiSearch(destName, lat, lng);
+      results = (r && r.results) || [];
+    }catch(e){}
+    const hit = results.find(x => x && x.lat && x.lng);
+    if (!hit) return 'Không tìm thấy "' + destName + '" trên bản đồ. Thử gõ tên khác, ví dụ "Nhà thờ Đức Bà" hoặc "Chợ Bến Thành".';
+    try{
+      endPoint = { lat: hit.lat, lng: hit.lng, name: hit.name };
+      const e1 = document.getElementById('dirInputEnd'); if (e1) e1.value = hit.name;
+      const e2 = document.getElementById('topSearchInput'); if (e2) e2.value = hit.name;
+      const e3 = document.getElementById('btnClearEnd'); if (e3) e3.classList.remove('hidden');
+    }catch(e){}
+    const hasStart = await aiEnsureStartPoint();
+    if (!hasStart) return 'Đã tìm thấy ' + hit.name + ', nhưng chưa lấy được vị trí của bạn để bắt đầu. Bật GPS rồi nói lại "chỉ đường tới ' + hit.name + '", hoặc chọn điểm đi trong ô Điểm đi.';
+    try{ if (typeof openDirections === 'function') openDirections(); }catch(e){}
+    try{ closeAiSheet(); }catch(e){}
+    try{
+      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions();
+      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
+    }catch(e){}
+    return 'Đã tìm thấy ' + hit.name + ', đang hiện tuyến đường trên bản đồ — bấm Bắt đầu để dẫn đường.';
+  }
+
   async function aiAsk(userText, action, systemExtra, opts){
     if (aiBusy) return;
     opts = opts || {};
     if (!aiCheckTc(action || 'qa')){
       aiShowError('Bạn đã hết lượt AI (TC) cho hôm nay, vui lòng thử lại sau.');
       return;
+    }
+    // Yeu cau chi duong: lam that (tim diem + hien tuyen), khong goi Worker
+    // de tra loi bang chu nua — xem aiDoNavigate.
+    if (!opts.isRetry){
+      const navDest = aiExtractNavDest(userText);
+      if (navDest){
+        aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
+        aiExclude = [];
+        aiHideError();
+        aiAddMsg('user', userText);
+        aiHistory.push({ role: 'user', content: userText });
+        if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+        aiBusy = true;
+        const sendBtn = aiEl('aiSendBtn');
+        if (sendBtn) sendBtn.disabled = true;
+        let typing = aiAddTyping();
+        try{
+          const reply = await aiDoNavigate(navDest);
+          if (typing) typing.remove();
+          aiAddMsg('ai', reply, 'Đường Việt');
+          aiHistory.push({ role: 'assistant', content: reply });
+          if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+        }catch(e){
+          if (typing) typing.remove();
+          aiAddMsg('ai', 'Có lỗi khi tìm đường, thử lại sau nhé.');
+        }finally{
+          aiBusy = false;
+          if (sendBtn) sendBtn.disabled = false;
+        }
+        return;
+      }
     }
     if (!opts.isRetry){
       aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
