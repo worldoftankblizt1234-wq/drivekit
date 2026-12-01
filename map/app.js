@@ -2578,7 +2578,7 @@ function addTollStationLayer() {
         if (!coords) return;
         new maplibregl.Popup({ offset: 18 })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div>`)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div><button onclick="openTollCalculator()" style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">💰 Tra cứu phí cao tốc</button>`)
           .addTo(map);
       });
     }
@@ -2587,6 +2587,249 @@ function addTollStationLayer() {
     }
   } catch (e) { console.warn('Toll layer:', e); }
 }
+
+/* ========== GIA PHI CAO TOC TU GAS + GOOGLE SHEET (2026-12-01) ==========
+   Nguon gia: GAS exec (Sheet 'Gia', 127 dong da duyet) — KHONG hard-code gia
+   trong app.js, sua gia chi can sua Sheet, app tu doc lai (cache 24h).
+   DU LIEU CHI CO GIA TOAN TUYEN / CAP VAO-RA (vd Km6 <-> Km237), KHONG co
+   gia tung tram le. Vi vay app KHONG tu cong tien tung tram: chi hien gia
+   khi ca 2 dau cua 1 cap trong bang deu la tram tren tuyen dang chon, hoac
+   khi ten tuyen trong buoc chi duong khop ten tuyen trong bang (gia toan
+   tuyen). Khong khop thi hien "chua co gia" + nut tra cuu, khong bia gia.
+   Nhom phi 1-5 (theo tram thu phi): N1 xe con <12 cho / tai <2 tan;
+   N2 12-30 cho / tai 2-4 tan; N3 >30 cho / tai 4-10 tan;
+   N4 tai 10-18 tan / container 20ft; N5 tai >18 tan / container 40ft.
+   App chi biet so cho (xe con) / loai xe (xe buyt) — xe tai khong co khoi
+   luong trong app nen khong tu xep nhom duoc, de user chon trong bang tra cuu.
+   ===================================================================== */
+const TOLL_GAS_URL = 'https://script.google.com/macros/s/AKfycby9NHo4OXVriTIFxW3IfHbyzpiNn-q_JlmtvEV_C6QzSl7snO2l6xZQYSZ2Bvs0-EdU/exec';
+const TOLL_PRICE_CACHE_KEY = 'drivekit_toll_prices_v1';
+const TOLL_PRICE_CACHE_MS = 24 * 60 * 60 * 1000;
+let tollPricesCache = null;
+let tollPricesPromise = null;
+function tollNormalize(s){
+  try{
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }catch(e){ return String(s || '').toLowerCase(); }
+}
+async function loadTollPrices(){
+  if (tollPricesCache && tollPricesCache.length) return tollPricesCache;
+  if (tollPricesPromise) return tollPricesPromise;
+  tollPricesPromise = (async () => {
+    try{
+      const raw = localStorage.getItem(TOLL_PRICE_CACHE_KEY);
+      if (raw){
+        const saved = JSON.parse(raw);
+        if (saved && Array.isArray(saved.data) && saved.data.length && Date.now() - saved.at < TOLL_PRICE_CACHE_MS){
+          tollPricesCache = saved.data;
+          return tollPricesCache;
+        }
+      }
+    }catch(e){}
+    try{
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
+      let r;
+      try{ r = await fetch(TOLL_GAS_URL, { signal: ctrl.signal }); }
+      finally{ clearTimeout(timer); }
+      const d = await r.json();
+      if (!Array.isArray(d) || !d.length) throw new Error('empty');
+      tollPricesCache = d;
+      try{ localStorage.setItem(TOLL_PRICE_CACHE_KEY, JSON.stringify({ at: Date.now(), data: d })); }catch(e){}
+      return tollPricesCache;
+    }catch(e){
+      try{
+        const raw = localStorage.getItem(TOLL_PRICE_CACHE_KEY);
+        if (raw){
+          const saved = JSON.parse(raw);
+          if (saved && Array.isArray(saved.data) && saved.data.length){ tollPricesCache = saved.data; return tollPricesCache; }
+        }
+      }catch(e2){}
+      tollPricesCache = [];
+      return tollPricesCache;
+    }
+  })();
+  return tollPricesPromise;
+}
+function tollGroupForCurrentVehicle(){
+  try{
+    const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
+    if (mode === 'motorcycle' || mode === 'walking' || mode === 'bicycle') return { group: 0, label: 'Xe máy / đi bộ / xe đạp — không mất phí cao tốc' };
+    if (mode === 'bus') return { group: 3, label: 'Xe buýt — Nhóm 3' };
+    if (mode === 'truck') return { group: null, label: 'Xe tải — chưa rõ nhóm (app không có khối lượng xe)' };
+    const seats = (typeof currentCarSeats !== 'undefined' && currentCarSeats) || (typeof userVehicleSpecs !== 'undefined' && userVehicleSpecs.seats) || 5;
+    if (seats >= 30) return { group: 3, label: 'Ô tô ' + seats + ' chỗ — Nhóm 3' };
+    if (seats >= 12) return { group: 2, label: 'Ô tô ' + seats + ' chỗ — Nhóm 2' };
+    return { group: 1, label: 'Ô tô ' + seats + ' chỗ — Nhóm 1' };
+  }catch(e){ return { group: 1, label: 'Nhóm 1' }; }
+}
+function tollPriceFor(item, group){
+  if (!item || !group) return null;
+  const p = item.prices ? item.prices[group - 1] : (item.price !== undefined ? item.price : null);
+  return (typeof p === 'number' && isFinite(p)) ? p : null;
+}
+function tollFormatVND(n){ try{ return Number(n).toLocaleString('vi-VN') + 'đ'; }catch(e){ return String(n) + 'đ'; } }
+function tollStationsNearCoords(coordsLatLng, radiusM){
+  const out = [];
+  try{
+    if (!coordsLatLng || coordsLatLng.length < 2 || !allTollStations.length) return out;
+    const radius = radiusM || 300;
+    const stride = Math.max(1, Math.floor(coordsLatLng.length / 300));
+    const pts = [];
+    for (let i = 0; i < coordsLatLng.length; i += stride) pts.push(coordsLatLng[i]);
+    for (const st of allTollStations){
+      for (const p of pts){
+        if (calcDist(st.lat, st.lng, p[0], p[1]) <= radius){ out.push(st); break; }
+      }
+    }
+  }catch(e){}
+  return out;
+}
+// Tra gia cho 1 tuyen: coords [lat,lng], routeText = ten diem + buoc chi duong.
+// pairs: ca 2 dau cap deu la tram tren tuyen. fullRoutes: ten tuyen khop het
+// cac dia danh trong ten tuyen (chi lay dong toan tuyen dau tien cua tuyen do).
+async function tollMatchPrices(coordsLatLng, routeText, group){
+  const prices = await loadTollPrices();
+  const result = { pairs: [], fullRoutes: [], stations: [], total: 0 };
+  if (!prices.length || !group) return result;
+  if (!allTollStations.length && typeof loadTollStations === 'function'){
+    try{ await Promise.race([loadTollStations(), new Promise(r => setTimeout(r, 3000))]); }catch(e){}
+  }
+  const stations = tollStationsNearCoords(coordsLatLng, 300);
+  result.stations = stations;
+  const stationText = stations.map(s => tollNormalize(s.name)).join(' | ');
+  const seenRoute = {};
+  for (const item of prices){
+    if (seenRoute[item.route] && !item.pair) continue;
+    const price = tollPriceFor(item, group);
+    if (price === null) continue;
+    const ends = String(item.pair || '').split('↔').map(x => tollNormalize(x)).filter(Boolean);
+    if (ends.length === 2){
+      const hit = ends.filter(en => en.length >= 3 && stationText.indexOf(en) !== -1);
+      if (hit.length === 2){ result.pairs.push({ item, price }); seenRoute[item.route] = true; continue; }
+    }
+    if (!seenRoute[item.route]){
+      const places = String(item.route || '').split('(')[0].split(/–|-/).map(x => tollNormalize(x)).filter(x => x.length >= 3);
+      const text = tollNormalize(routeText || '');
+      if (places.length >= 2 && places.every(pl => text.indexOf(pl) !== -1)){
+        result.fullRoutes.push({ item, price });
+        seenRoute[item.route] = true;
+      }
+    }
+  }
+  result.total = result.pairs.reduce((s, x) => s + x.price, 0) + result.fullRoutes.reduce((s, x) => s + x.price, 0);
+  return result;
+}
+function tollRouteTextFor(coordsRoute){
+  try{
+    const parts = [];
+    if (typeof startPoint !== 'undefined' && startPoint && startPoint.name) parts.push(startPoint.name);
+    if (typeof endPoint !== 'undefined' && endPoint && endPoint.name) parts.push(endPoint.name);
+    const r = coordsRoute && coordsRoute.route;
+    const steps = (r && r.legs && r.legs[0] && r.legs[0].steps) || [];
+    steps.forEach(s => { const ins = (s.maneuver && s.maneuver.instruction) || s.instruction || ''; if (ins) parts.push(ins); });
+    return parts.join(' ');
+  }catch(e){ return ''; }
+}
+/* --- Dong phi trong sheet xem truoc tuyen --- */
+let tollPreviewToken = 0;
+async function renderPreviewToll(route){
+  const el = document.getElementById('rpToll');
+  if (!el || !route) return;
+  const token = ++tollPreviewToken;
+  const g = tollGroupForCurrentVehicle();
+  el.style.display = '';
+  if (g.group === 0){
+    el.innerHTML = '<span class="rp-toll-free">🛵 Không mất phí cao tốc</span>';
+    return;
+  }
+  if (g.group === null){
+    el.innerHTML = '<span class="rp-toll-none">💰 Xe tải: app không có khối lượng xe nên chưa xếp được nhóm phí</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Chọn nhóm 1–5 để tra cứu</button>';
+    return;
+  }
+  el.innerHTML = '<span class="rp-toll-loading">💰 Đang tải giá phí…</span>';
+  try{
+    // geometry trong app nay la [lat, lng] (drawPreviewRoutes phai dao lai
+    // thanh [lng, lat] moi ve duoc len MapLibre) — giu nguyen, khong dao.
+    const coords = (route.geometry && route.geometry.coordinates ? route.geometry.coordinates.slice() : []);
+    const match = await tollMatchPrices(coords, tollRouteTextFor({ route }), g.group);
+    if (token !== tollPreviewToken) return; // user da chon tuyen khac
+    if (!match.pairs.length && !match.fullRoutes.length){
+      el.innerHTML = '<span class="rp-toll-none">💰 Chưa có giá phí cho tuyến này trong bảng (127 dòng)</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+      return;
+    }
+    const lines = [];
+    match.pairs.forEach(x => lines.push(escapeHtml(x.item.route) + ' · ' + escapeHtml(x.item.pair) + ': <b>' + tollFormatVND(x.price) + '</b>'));
+    match.fullRoutes.forEach(x => lines.push(escapeHtml(x.item.route) + ' · toàn tuyến: <b>' + tollFormatVND(x.price) + '</b>'));
+    const totalTxt = match.total ? ' — Tổng: <b>' + tollFormatVND(match.total) + '</b>' : '';
+    el.innerHTML = '<span class="rp-toll-price">💰 Phí cao tốc (' + escapeHtml(g.label) + ')' + totalTxt + '</span><div class="rp-toll-detail">' + lines.join('<br>') + '</div><div class="rp-toll-note">Giá toàn tuyến / cặp vào–ra từ bảng GAS, không phải tổng phí cộng từng trạm.</div> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+  }catch(e){
+    if (token !== tollPreviewToken) return;
+    el.innerHTML = '<span class="rp-toll-none">💰 Không tải được bảng giá phí lúc này</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+  }
+}
+/* --- Bang tra cuu phi cao toc --- */
+function ensureTollCalcSheet(){
+  let sheet = document.getElementById('tollCalcSheet');
+  if (sheet) return sheet;
+  sheet = document.createElement('div');
+  sheet.id = 'tollCalcSheet';
+  sheet.className = 'toll-calc-sheet';
+  sheet.innerHTML = `
+    <div class="toll-calc-handle"></div>
+    <div class="toll-calc-head"><h3>💰 Tra cứu phí cao tốc</h3><button type="button" class="toll-calc-close" id="tollCalcClose">✕</button></div>
+    <label class="toll-calc-label">Tuyến cao tốc</label>
+    <select id="tollCalcRoute" class="toll-calc-select"></select>
+    <label class="toll-calc-label">Nhóm xe</label>
+    <select id="tollCalcGroup" class="toll-calc-select">
+      <option value="1">Nhóm 1 — xe con &lt;12 chỗ / tải &lt;2 tấn</option>
+      <option value="2">Nhóm 2 — 12–30 chỗ / tải 2–4 tấn</option>
+      <option value="3">Nhóm 3 — &gt;30 chỗ / tải 4–10 tấn</option>
+      <option value="4">Nhóm 4 — tải 10–18 tấn / container 20ft</option>
+      <option value="5">Nhóm 5 — tải &gt;18 tấn / container 40ft</option>
+    </select>
+    <div class="toll-calc-result" id="tollCalcResult">Đang tải bảng giá…</div>
+    <div class="toll-calc-note">Giá lấy trực tiếp từ Google Sheet qua GAS (127 dòng đã duyệt). Giá là toàn tuyến / cặp vào–ra, sửa giá chỉ cần sửa Sheet.</div>
+  `;
+  document.body.appendChild(sheet);
+  sheet.querySelector('#tollCalcClose').addEventListener('click', () => sheet.classList.remove('open'));
+  const update = () => {
+    try{
+      const sel = sheet.querySelector('#tollCalcRoute');
+      const gsel = sheet.querySelector('#tollCalcGroup');
+      const res = sheet.querySelector('#tollCalcResult');
+      const item = tollPricesCache && tollPricesCache[parseInt(sel.value, 10)];
+      const group = parseInt(gsel.value, 10);
+      if (!item){ res.textContent = 'Chưa tải được bảng giá, thử lại sau.'; return; }
+      const price = tollPriceFor(item, group);
+      res.innerHTML = '<div><b>' + escapeHtml(item.route) + '</b></div><div>' + escapeHtml(item.pair) + '</div><div class="toll-calc-price">' + (price === null ? 'Chưa có giá nhóm này' : tollFormatVND(price) + ' · Nhóm ' + group) + '</div>' + (item.note ? '<div class="toll-calc-note2">' + escapeHtml(item.note) + '</div>' : '');
+    }catch(e){}
+  };
+  sheet.querySelector('#tollCalcRoute').addEventListener('change', update);
+  sheet.querySelector('#tollCalcGroup').addEventListener('change', update);
+  sheet._tollUpdate = update;
+  return sheet;
+}
+async function openTollCalculator(){
+  const sheet = ensureTollCalcSheet();
+  const sel = sheet.querySelector('#tollCalcRoute');
+  const gsel = sheet.querySelector('#tollCalcGroup');
+  const res = sheet.querySelector('#tollCalcResult');
+  const g = tollGroupForCurrentVehicle();
+  if (g.group) gsel.value = String(g.group);
+  sheet.classList.add('open');
+  try{
+    const prices = await loadTollPrices();
+    if (!prices.length){ res.textContent = 'Không tải được bảng giá phí lúc này, kiểm tra mạng rồi thử lại.'; return; }
+    const cur = sel.value;
+    sel.innerHTML = prices.map((it, i) => '<option value="' + i + '">' + escapeHtml(it.route + ' · ' + it.pair) + '</option>').join('');
+    if (cur !== '' && prices[parseInt(cur, 10)]) sel.value = cur;
+    if (sheet._tollUpdate) sheet._tollUpdate();
+  }catch(e){
+    res.textContent = 'Không tải được bảng giá phí lúc này, kiểm tra mạng rồi thử lại.';
+  }
+}
+window.openTollCalculator = openTollCalculator;
 function renderCommunityPoisOnMap() {
   communityPoiMarkers.forEach(m => m.remove());
   communityPoiMarkers = [];
@@ -7937,6 +8180,7 @@ try{
       </div>
       <div class="rp-dest-wx" id="rpDestWx" style="display:none"></div>
       <div class="rp-chips" id="rpChips"></div>
+      <div class="rp-toll" id="rpToll" style="display:none"></div>
       <div class="rp-actions">
         <button type="button" class="rp-start-btn" id="rpStartBtn">▶&nbsp;Bắt đầu</button>
         <button type="button" class="rp-action-btn" id="rpExitBtn">✕&nbsp;Thoát</button>
@@ -8124,6 +8368,7 @@ try{
         });
       }
       try{ if(typeof window.wxRefreshPreview==='function') window.wxRefreshPreview(previewRoutes, previewSelected); }catch(e){}
+      try{ if (typeof renderPreviewToll === 'function') renderPreviewToll(r); }catch(e){}
       openSheet();
     }catch(e){}
   }
@@ -10933,7 +11178,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }
       }
       if (!found.length) return '- Trạm thu phí trên tuyến: không có trạm nào trong bán kính 300 m.\n';
-      return '- Trạm thu phí trên tuyến (' + found.length + '): ' + found.slice(0, 8).join('; ') + (found.length > 8 ? '...' : '') + '.\n  (Chưa có dữ liệu giá phí — đừng tự bịa giá.)\n';
+      let priceTxt = '';
+      try{
+        const g = (typeof tollGroupForCurrentVehicle === 'function') ? tollGroupForCurrentVehicle() : { group: 1 };
+        if (g.group === 0){
+          priceTxt = '  Xe này không mất phí cao tốc.\n';
+        } else if (g.group && typeof tollMatchPrices === 'function'){
+          const m = await tollMatchPrices(currentRouteCoords, (typeof tollRouteTextFor === 'function' ? tollRouteTextFor({ route: (typeof currentRouteData !== 'undefined' ? currentRouteData : null) }) : ''), g.group);
+          const lines = [];
+          m.pairs.forEach(x => lines.push(x.item.route + ' · ' + x.item.pair + ': ' + tollFormatVND(x.price)));
+          m.fullRoutes.forEach(x => lines.push(x.item.route + ' · toàn tuyến: ' + tollFormatVND(x.price)));
+          if (lines.length) priceTxt = '  Giá phí (' + g.label + ', từ bảng GAS): ' + lines.join('; ') + '. Đây là giá toàn tuyến / cặp vào–ra, không phải tổng phí cộng từng trạm.\n';
+          else priceTxt = '  Chưa có giá phí cho tuyến này trong bảng GAS (127 dòng) — đừng tự bịa giá.\n';
+        }
+      }catch(e){}
+      return '- Trạm thu phí trên tuyến (' + found.length + '): ' + found.slice(0, 8).join('; ') + (found.length > 8 ? '...' : '') + '.\n' + priceTxt;
     }catch(e){ return ''; }
   }
   function aiWeatherText(){

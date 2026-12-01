@@ -849,6 +849,41 @@ html body #routePreviewSheet .rp-action-btn{
   font-size:13.5px !important; font-weight:700 !important; cursor:pointer !important; white-space:nowrap !important;
 }
 html body #routePreviewSheet .rp-action-btn:active{ transform:scale(.96) !important; }
+/* --- Phi cao toc tu GAS (2026-12-01) --- */
+html body #routePreviewSheet .rp-toll{
+  background:rgba(245,158,11,.12) !important; border:1px solid rgba(245,158,11,.4) !important;
+  border-radius:12px !important; padding:10px 12px !important; margin:2px 0 8px !important;
+  font-size:13px !important; line-height:1.5 !important; color:var(--text) !important;
+}
+html body #routePreviewSheet .rp-toll-detail{ font-size:12.5px !important; margin-top:4px !important; }
+html body #routePreviewSheet .rp-toll-note{ font-size:11.5px !important; color:var(--text-muted) !important; margin-top:4px !important; }
+html body #routePreviewSheet .rp-toll-btn{
+  margin-top:8px !important; padding:8px 14px !important; border:none !important; border-radius:999px !important;
+  background:#f59e0b !important; color:#fff !important; font-size:13px !important; font-weight:800 !important; cursor:pointer !important;
+}
+html body #routePreviewSheet .rp-toll-btn:active{ transform:scale(.96) !important; }
+/* --- Bang tra cuu phi cao toc --- */
+.toll-calc-sheet{
+  position:fixed !important; left:0 !important; right:0 !important; bottom:0 !important; z-index:2950 !important;
+  background:var(--card, #fff) !important; border-radius:20px 20px 0 0 !important;
+  box-shadow:0 -10px 40px rgba(0,0,0,.30) !important; border-top:1px solid var(--border, #e2e8f0) !important;
+  transform:translateY(100%) !important; transition:transform .30s cubic-bezier(.4,0,.2,1) !important;
+  padding:0 16px calc(16px + env(safe-area-inset-bottom)) !important; max-height:72dvh !important; overflow-y:auto !important;
+}
+.toll-calc-sheet.open{ transform:translateY(0) !important; }
+.toll-calc-handle{ width:40px !important; height:5px !important; border-radius:99px !important; background:var(--border, #e2e8f0) !important; margin:10px auto 6px !important; }
+.toll-calc-head{ display:flex !important; align-items:center !important; justify-content:space-between !important; margin-bottom:10px !important; }
+.toll-calc-head h3{ margin:0 !important; font-size:17px !important; font-weight:900 !important; color:var(--text, #0f172a) !important; }
+.toll-calc-close{ width:32px !important; height:32px !important; border-radius:99px !important; background:var(--bg-2, #f1f5f9) !important; border:none !important; color:var(--text, #0f172a) !important; font-size:14px !important; cursor:pointer !important; }
+.toll-calc-label{ display:block !important; font-size:13px !important; font-weight:800 !important; color:var(--text, #0f172a) !important; margin:10px 0 6px !important; }
+.toll-calc-select{
+  width:100% !important; padding:12px !important; border-radius:12px !important;
+  border:1px solid var(--border, #e2e8f0) !important; background:var(--bg-2, #f8fafc) !important;
+  color:var(--text, #0f172a) !important; font-size:14px !important; font-weight:700 !important;
+}
+.toll-calc-result{ margin-top:14px !important; padding:14px !important; border-radius:12px !important; background:rgba(245,158,11,.12) !important; border:1px solid rgba(245,158,11,.4) !important; font-size:14px !important; line-height:1.5 !important; color:var(--text, #0f172a) !important; }
+.toll-calc-price{ font-size:20px !important; font-weight:900 !important; color:#92400e !important; margin-top:6px !important; }
+.toll-calc-note, .toll-calc-note2{ font-size:12px !important; color:var(--text-muted, #64748b) !important; margin-top:8px !important; line-height:1.5 !important; }
 /* Khi preview mo: an sheet Tinh nang nhanh de khong chong 2 sheet */
 html body.rp-preview-open #homeBottomSheet{ transform:translateY(120%) !important; pointer-events:none !important; }
 html body.rp-preview-open #fabClusterLeft,
