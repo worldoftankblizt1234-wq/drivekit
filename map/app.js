@@ -1136,7 +1136,7 @@ const POI_TAG_CONFIG = {
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 13, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2357,22 +2357,15 @@ function initMap() {
     showLocationPopup(e.lngLat);
   });
   map.on('moveend', () => {
+    scheduleMarkerRerender();
     if (map.getZoom() < 13) { staticWarningMarkers.forEach(m => m.remove()); staticWarningMarkers = []; return; }
     if (staticWarningsTimer) clearTimeout(staticWarningsTimer);
     staticWarningsTimer = setTimeout(loadStaticWarnings, 600);
   });
-  let zoomRenderTimer = null;
   map.on('zoomend', () => {
-    if (zoomRenderTimer) clearTimeout(zoomRenderTimer);
-    zoomRenderTimer = setTimeout(() => {
-      renderCommunityPoisOnMap();
-      renderRestStopMarkers();
-      renderSavedPlacesOnMap();
-      renderReportsOnMap();
-      renderAvoidZonesOnMap();
-      const z = map.getZoom();
-      if (z < Math.min(ZOOM_CONFIG.communityPoi, ZOOM_CONFIG.savedPlace, ZOOM_CONFIG.report)) showZoomHint();
-    }, 150);
+    scheduleMarkerRerender();
+    const z = map.getZoom();
+    if (z < Math.min(ZOOM_CONFIG.communityPoi, ZOOM_CONFIG.savedPlace, ZOOM_CONFIG.report)) showZoomHint();
   });
 }
 
@@ -2463,6 +2456,30 @@ function createSavedPlacePin(place) {
   });
   return wrapper;
 }
+// Chi ve marker DOM cho diem DANG TRONG khung hinh (2026-12-01): truoc day
+// moi lan zoom lai xoa + tao lai marker cho TOAN BO POI/bai bao ca nuoc
+// (ca tram km ngoai khung hinh) nen zoom ra xa la lag tren dien thoai.
+// Gio chi tao marker cho diem trong bounds (+ le 0.05 do), va re-render
+// (debounce) khi pan/zoom xong de hien diem moi vao khung hinh.
+function isInViewport(lat, lng){
+  try{
+    if (!map || typeof lat !== 'number' || typeof lng !== 'number') return false;
+    const b = map.getBounds();
+    const m = 0.05;
+    return lat >= b.getSouth() - m && lat <= b.getNorth() + m && lng >= b.getWest() - m && lng <= b.getEast() + m;
+  }catch(e){ return true; }
+}
+let markerRerenderTimer = null;
+function scheduleMarkerRerender(){
+  if (markerRerenderTimer) clearTimeout(markerRerenderTimer);
+  markerRerenderTimer = setTimeout(() => {
+    try{ renderCommunityPoisOnMap(); }catch(e){}
+    try{ renderRestStopMarkers(); }catch(e){}
+    try{ renderSavedPlacesOnMap(); }catch(e){}
+    try{ renderReportsOnMap(); }catch(e){}
+    try{ renderAvoidZonesOnMap(); }catch(e){}
+  }, 200);
+}
 function renderSavedPlacesOnMap() {
   savedPlacesMarkers.forEach(m => m.remove());
   savedPlacesMarkers = [];
@@ -2471,6 +2488,7 @@ function renderSavedPlacesOnMap() {
     const place = allSavedPlaces[key];
     const alwaysShow = ZOOM_CONFIG.savedPlaceAlwaysShow.includes(place.type);
     if (!alwaysShow && currentZoom < ZOOM_CONFIG.savedPlace) continue;
+    if (!isInViewport(place.lat, place.lng)) continue;
     const el = createSavedPlacePin(place);
     const popup = new maplibregl.Popup({ offset: 25 }).setHTML(`<b>${escapeHtml((place.address || '').split(',')[0])}</b>`);
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([place.lng, place.lat]).setPopup(popup).addTo(map);
@@ -2511,6 +2529,7 @@ function renderRestStopMarkers() {
   const z = map ? map.getZoom() : 17;
   if (z < ZOOM_CONFIG.restStop) return;
   allRestStops.forEach(poi => {
+    if (!isInViewport(poi.lat, poi.lng)) return;
     if (restStopFilterActive && poi.tag !== 'rest_stop' && poi.tag !== 'gas_station') return;
     const el = document.createElement('div');
     el.style.width = '40px'; el.style.height = '40px';
@@ -2837,6 +2856,7 @@ function renderCommunityPoisOnMap() {
   const currentZoom = map ? map.getZoom() : 17;
   if (currentZoom < ZOOM_CONFIG.communityPoi) return;
   allCommunityPois.forEach(poi => {
+    if (!isInViewport(poi.lat, poi.lng)) return;
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const el = document.createElement('div');
     el.style.width = '32px'; el.style.height = '32px';
@@ -2855,6 +2875,7 @@ function renderReportsOnMap() {
   for (const key in allReports) {
     const rep = allReports[key];
     if (now > rep.expiresAt) continue;
+    if (!isInViewport(rep.lat, rep.lng)) continue;
     if (rep.type === 'speed_limit' || rep.type === 'speed_camera' || rep.type === 'penalty_camera') continue;
     const icons = {
       police: '<div style="background:#3b82f6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-shield-alt"></i></div>',
