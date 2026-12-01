@@ -11076,6 +11076,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     let d = t
       .replace(/^(làm ơn|lam on|giúp tôi|giup toi|hãy|hay|bạn ơi|ban oi|làm sao|lam sao)\s+/i, '')
       .replace(/^(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong)\s*/i, '')
+      // "tu X toi/den Y" -> lay Y lam diem den (vd "tu cho toi toi kinh
+      // thanh hue" -> "kinh thanh hue"). Truoc day thieu buoc nay nen ca
+      // cum "tu cho toi toi ..." bi dua lam ten diem den, tim khong ra.
+      .replace(/^từ\s+.*?\s+(tới|toi|đến|den)\s+/i, '')
       .replace(/^(tới|toi|đến|den|đi|di|cho tôi|cho toi)\s+/i, '')
       .replace(/^(tới|toi|đến|den)\s+/i, '')
       .replace(/\s*(nhé|nha|đi|nào|nhe|nhé!|nha!)\s*[!.?]*$/i, '')
@@ -11117,6 +11121,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
     catch(e){ return String(s || '').toLowerCase(); }
   }
+  // Ten goi khac (alias) ma TomTom khong co: "Kinh thanh Hue" chi luu
+  // duoi ten "Dai Noi", nen tim thang ten that. Them alias moi vao day.
+  const AI_DEST_ALIASES = {
+    'kinh thanh hue': 'Đại Nội',
+    'kinh thanh': 'Đại Nội',
+    'dai noi hue': 'Đại Nội',
+    'hoang thanh hue': 'Đại Nội',
+  };
   async function aiDoNavigate(destName){
     let lat = null, lng = null;
     try{
@@ -11126,6 +11138,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // hue(Dai noi)" — TomTom khong co "Kinh thanh Hue" nhung co "Dai Noi"),
     // nen thu ten trong ngoac truoc, roi moi thu ca cum, roi thu cum bo ngoac.
     const candidates = [];
+    try{
+      const aliasTarget = AI_DEST_ALIASES[aiNormName(destName)];
+      if (aliasTarget) candidates.push(aliasTarget);
+    }catch(e){}
     try{
       const m = destName.match(/\(([^)]+)\)/);
       if (m && m[1].trim().length >= 2) candidates.push(m[1].trim());
