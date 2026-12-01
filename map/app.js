@@ -11456,6 +11456,43 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return null;
   }
 
+  // Hieu y dinh bang AI (2026-12-01): thay cho ghep mau regex cung
+  // (aiExtractNavDest) — AI tu doc tin nhan va quyet: muon CHI DUONG toi 1
+  // dia diem (tra intent 'nav' + ten dia diem) hay dang HOI/tro chuyen
+  // (tra intent 'qa'). Khong can them mau cau tay. Tra null neu AI khong
+  // tra loi duoc (khi do dung lai regex cu lam du phong). Test live 2026-12-01:
+  // 5/6 dung (1 loi mang), tra JSON tho khong boc code block.
+  async function aiUnderstandMsg(userText){
+    const messages = [
+      { role: 'system', content: 'Bạn phân tích tin nhắn người dùng trong app bản đồ. Chỉ trả đúng 1 dòng JSON thô, không bọc code block, không giải thích. Nếu người dùng muốn CHỈ ĐƯỜNG tới một địa điểm thì intent là "nav" và dest là tên địa điểm đó (chỉ tên chỗ, bỏ hết chữ thừa). Nếu người dùng đang HỎI một câu hỏi hoặc trò chuyện thì intent là "qa" và dest để trống. Ví dụ: "chỉ đường tới Đại Nội" -> {"intent":"nav","dest":"Đại Nội"}. "Nếu tôi đi tới Huế thì phải đi qua bao nhiêu trạm thu phí" -> {"intent":"qa","dest":""}. "thế cho tôi đến phố đi bộ Nguyễn Huệ" -> {"intent":"nav","dest":"Phố đi bộ Nguyễn Huệ"}. "Phố đi bộ Nguyễn Huệ có gì không vui không" -> {"intent":"qa","dest":""}.' },
+      { role: 'user', content: userText }
+    ];
+    const read = (reply) => {
+      try{
+        const m = String(reply || '').match(/\{[^}]*\}/);
+        if (!m) return null;
+        const j = JSON.parse(m[0]);
+        if (!j || (j.intent !== 'nav' && j.intent !== 'qa')) return null;
+        const d = (j.dest || '').toString().trim();
+        if (j.intent === 'nav' && d.length >= 2 && d.length <= 50) return { intent: 'nav', dest: d };
+        return { intent: 'qa', dest: '' };
+      }catch(e){ return null; }
+    };
+    try{
+      // Lan 1: bo 100milionseek (cham nhat) — Gemini/Groq tra loi nhanh.
+      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 100, temperature: 0 });
+      const v1 = read(r1 && r1.reply);
+      if (v1) return v1;
+    }catch(e){}
+    try{
+      // Lan 2 (chi khi lan 1 loi het): 100milionseek o cuoi — chi goi minh no.
+      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 100, temperature: 0 });
+      const v2 = read(r2 && r2.reply);
+      if (v2) return v2;
+    }catch(e){}
+    return null;
+  }
+
   // Phan biet diem den CU THE / CHUNG CHUNG bang AI (2026-12-01):
   // - toa do trong cau -> cu the
   // - AI tu phan loai (aiClassifyDest): 'vague' -> chung chung, 'specific' -> cu the
@@ -11861,10 +11898,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (handled) return;
       aiPendingNav = null; // khong phai cau tra loi -> huy luong cu, xu ly nhu cau moi
     }
-    // Yeu cau chi duong: lam that (tim diem + hoi xe + hien tuyen), khong goi
-    // Worker de tra loi bang chu nua — xem aiHandleNavRequest.
+    // Yeu cau chi duong: AI tu hieu y dinh (aiUnderstandMsg) thay cho ghep
+    // mau regex cung — neu la 'nav' thi lam that (tim diem + hoi xe + hien
+    // tuyen); neu la 'qa' (cau hoi) thi xuong duoi tra loi bang chu. Neu AI
+    // khong tra loi duoc thi dung lai regex cu lam du phong (chan cau hoi +
+    // ten dia diem qua dai > 50 ky tu thi khong phai ten cho that).
     if (!opts.isRetry){
-      const navDest = aiExtractNavDest(userText);
+      let navDest = null;
+      try{
+        const u = await aiUnderstandMsg(userText);
+        if (u && u.intent === 'nav') navDest = u.dest;
+      }catch(e){}
+      if (!navDest && !aiIsQuestion(userText)){
+        const d = aiExtractNavDest(userText);
+        if (d && d.length <= 50) navDest = d;
+      }
       if (navDest){
         aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
         aiExclude = [];
