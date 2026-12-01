@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Chọn khách sạn — Đường Việt</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh}
+  header{position:sticky;top:0;z-index:10;background:#1e293b;border-bottom:1px solid #334155;padding:10px 12px}
+  header .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  header h1{font-size:17px}
+  header p{font-size:12px;color:#94a3b8;margin-top:2px}
+  .close-x{border:none;background:#ef4444;color:#fff;width:38px;height:38px;border-radius:10px;font-size:16px;font-weight:900;cursor:pointer;flex:none}
+  .search{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .search .full{grid-column:1/-1}
+  label{font-size:12px;color:#94a3b8;display:block;margin-bottom:3px}
+  input,select{width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#020617;color:#f1f5f9;font-size:15px}
+  .btn{grid-column:1/-1;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.6}
+  #status{padding:0 12px 8px;color:#94a3b8;font-size:13px}
+  #list{padding:4px 12px 120px;display:flex;flex-direction:column;gap:12px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;overflow:hidden;cursor:pointer}
+  .card img{width:100%;height:180px;object-fit:cover;display:block;background:#334155}
+  .card .body{padding:12px}
+  .card h2{font-size:16px;line-height:1.3}
+  .meta{font-size:13px;color:#94a3b8;margin-top:4px}
+  .stars{color:#fbbf24}
+  .price{margin-top:8px;display:flex;justify-content:space-between;align-items:baseline}
+  .price b{color:#4ade80;font-size:17px}
+  .price span{font-size:12px;color:#94a3b8}
+  .detail{background:#1e293b;border:1px solid #334155;border-radius:14px;overflow:hidden}
+  .detail .gallery{display:flex;overflow-x:auto;gap:6px;padding:8px}
+  .detail .gallery img{width:220px;height:140px;object-fit:cover;border-radius:10px;flex:none}
+  .detail .body{padding:12px}
+  .detail h2{font-size:17px}
+  .detail p.desc{font-size:13px;color:#cbd5e1;line-height:1.5;margin-top:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:20px;padding:4px 9px;color:#cbd5e1}
+  .room{border-top:1px solid #334155;padding:10px 0}
+  .room .rname{font-weight:700;font-size:15px}
+  .room .rmeta{font-size:13px;color:#94a3b8;margin-top:3px}
+  .room .rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+  .room .rprice{color:#4ade80;font-weight:800;font-size:16px}
+  .room .rprice small{display:block;color:#94a3b8;font-weight:400;font-size:12px}
+  .pick{border:none;background:#16a34a;color:#fff;padding:9px 14px;border-radius:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .pick.sel{background:#eab308;color:#111827}
+  .bookrow{display:flex;gap:8px;margin-top:12px}
+  .book{flex:1;text-align:center;padding:11px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px}
+  .book.agoda{background:#fff;color:#111827}
+  .book.traveloka{background:#0ea5e9;color:#fff}
+  #bar{position:fixed;left:0;right:0;bottom:0;background:#1e293b;border-top:1px solid #334155;padding:10px 12px;display:none;z-index:20}
+  #bar .sel{font-size:14px;line-height:1.4}
+  #bar .sel b{color:#4ade80}
+  #bar button{width:100%;margin-top:8px;padding:13px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+  #bar button:disabled{opacity:.6}
+  #done{display:none;text-align:center;padding:40px 20px}
+  #done .ok{font-size:48px}
+  #done h2{margin:10px 0;color:#4ade80}
+  #done p{color:#94a3b8;font-size:14px;line-height:1.5}
+  .back{border:1px solid #334155;background:transparent;color:#f1f5f9;padding:8px 12px;border-radius:10px;cursor:pointer;margin-bottom:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div><h1>🏨 Chọn khách sạn</h1><p>Giá theo LiteAPI · chỉ hiện khách sạn Việt Nam</p></div>
+    <button class="close-x" onclick="closePage()" title="Đóng">✕</button>
+  </div>
+</header>
+
+<div id="main">
+  <div class="search">
+    <div class="full"><label>Thành phố</label><input id="city" value="Da Lat" placeholder="VD: Da Lat, Vung Tau, Ha Noi"></div>
+    <div><label>Nhận phòng</label><input id="checkin" type="date"></div>
+    <div><label>Trả phòng</label><input id="checkout" type="date"></div>
+    <div><label>Số người</label><select id="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    <div><label>Số khách sạn hiện</label><select id="limit"><option selected>10</option><option>5</option><option>20</option></select></div>
+    <button class="btn" id="searchBtn" onclick="doSearch()">🔍 Tìm khách sạn</button>
+  </div>
+  <div id="status"></div>
+  <div id="list"></div>
+</div>
+
+<div id="done">
+  <div class="ok">✅</div>
+  <h2>Đã chọn xong!</h2>
+  <p id="doneText"></p>
+  <p>Đã đưa kết quả về cho Trợ lý AI, AI sẽ phân tích tiếp lịch trình với khách sạn này làm chỗ ở.</p>
+</div>
+
+<div id="bar">
+  <div class="sel" id="barText"></div>
+  <button id="confirmBtn" onclick="confirmSelect()">✓ Xác nhận chọn khách sạn này</button>
+</div>
+
+<script>
+const WORKER = 'https://map-birthday.anhminhadof123.workers.dev';
+const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let hotels = [], selected = null, currentCity = '', currentNights = 0;
+
+function dstr(d){ return d.toISOString().slice(0,10); }
+function initDates(){
+  const t = new Date();
+  const ci = new Date(t); ci.setDate(ci.getDate()+7);
+  const co = new Date(t); co.setDate(co.getDate()+9);
+  $('checkin').value = params.get('checkin') || dstr(ci);
+  $('checkout').value = params.get('checkout') || dstr(co);
+  $('city').value = params.get('city') || 'Da Lat';
+  $('adults').value = params.get('adults') || '2';
+}
+function closePage(){
+  try{ window.parent.postMessage({type:'hotel-cancelled'}, '*'); }catch(e){}
+  if(window.parent !== window){ /* app chinh se dong khung */ }
+  else { history.back(); }
+}
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function doSearch(){
+  const city = $('city').value.trim();
+  const checkin = $('checkin').value, checkout = $('checkout').value;
+  const adults = $('adults').value, limit = $('limit').value;
+  if(!city){ $('status').textContent = 'Nhập tên thành phố đã nhé.'; return; }
+  if(!checkin || !checkout || checkout <= checkin){ $('status').textContent = 'Chọn ngày nhận / trả phòng hợp lệ (trả sau nhận).'; return; }
+  $('searchBtn').disabled = true;
+  $('status').textContent = 'Đang tìm khách sạn ở ' + city + '...';
+  $('list').innerHTML = '';
+  selected = null; $('bar').style.display = 'none';
+  currentCity = city;
+  try{
+    const url = WORKER + '/api/hotels?city=' + encodeURIComponent(city)
+      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&limit=' + limit;
+    const r = await fetch(url);
+    const data = await r.json();
+    if(!r.ok){ $('status').textContent = 'Lỗi: ' + (data.error || ('HTTP ' + r.status)); return; }
+    hotels = data;
+    currentNights = (data[0] && data[0].nights) || 0;
+    if(!hotels.length){ $('status').textContent = 'Không tìm thấy khách sạn nào ở ' + city + '.'; return; }
+    $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + city + ' · ' + currentNights + ' đêm · ' + adults + ' người. Bấm vô 1 khách sạn để xem từng loại phòng.';
+    renderList();
+  }catch(e){
+    $('status').textContent = 'Không tải được, kiểm tra mạng rồi thử lại.';
+  }finally{
+    $('searchBtn').disabled = false;
+  }
+}
+function stars(n){ return n ? '★'.repeat(Math.round(n)) + '☆'.repeat(Math.max(0, 5 - Math.round(n))) : ''; }
+function renderList(){
+  $('list').innerHTML = hotels.map((h,i) => `
+    <div class="card" onclick="showDetail('${esc(h.id)}')">
+      ${h.photo ? `<img src="${esc(h.photo)}" alt="" loading="lazy">` : ''}
+      <div class="body">
+        <h2>${esc(h.name)}</h2>
+        <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? '· ' + h.rating + '/10' + (h.reviewCount ? ' (' + h.reviewCount + ' đánh giá)' : '') : ''}</div>
+        <div class="meta">📍 ${esc(h.address || h.city || '')}</div>
+        <div class="price">
+          <span>${h.rooms && h.rooms.length ? 'Còn phòng · ' + h.rooms.length + ' loại phòng' : 'Hết phòng ngày này'}</span>
+          ${h.cheapest_total ? `<b>từ ${fmt(h.cheapest_total)}</b>` : ''}
+        </div>
+        ${h.cheapest_per_night ? `<div class="meta">${fmt(h.cheapest_per_night)}/đêm · ${currentNights} đêm</div>` : ''}
+      </div>
+    </div>`).join('');
+}
+async function showDetail(id){
+  const h = hotels.find(x => x.id === id);
+  if(!h) return;
+  $('status').textContent = 'Đang tải chi tiết ' + h.name + '...';
+  let d = null;
+  try{
+    const r = await fetch(WORKER + '/api/hotel?id=' + encodeURIComponent(id));
+    if(r.ok) d = await r.json();
+  }catch(e){}
+  const rooms = h.rooms || [];
+  $('list').innerHTML = `
+    <button class="back" onclick="renderList()">← Quay lại danh sách</button>
+    <div class="detail">
+      ${d && d.photos && d.photos.length ? `<div class="gallery">${d.photos.map(p => `<img src="${esc(p)}" loading="lazy">`).join('')}</div>` : (h.photo ? `<div class="gallery"><img src="${esc(h.photo)}"></div>` : '')}
+      <div class="body">
+        <h2>${esc(h.name)}</h2>
+        <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? '· ' + h.rating + '/10' + (h.reviewCount ? ' (' + h.reviewCount + ' đánh giá)' : '') : ''}</div>
+        <div class="meta">📍 ${esc(h.address || '')}</div>
+        ${d ? `<div class="meta">🕑 Nhận phòng ${esc(d.checkin || '')} · Trả phòng ${esc(d.checkout || '')}</div>` : ''}
+        ${d && d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}
+        ${d && d.facilities && d.facilities.length ? `<div class="chips">${d.facilities.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>` : ''}
+        <h3 style="margin-top:14px">Loại phòng (${rooms.length})</h3>
+        ${rooms.length ? rooms.map((rm, i) => `
+          <div class="room">
+            <div class="rname">${esc(rm.name)}</div>
+            <div class="rmeta">${rm.breakfast ? '🍳 Có ăn sáng' : 'Không ăn sáng'} · ${esc(rm.board || '')}${rm.maxOccupancy ? ' · tối đa ' + rm.maxOccupancy + ' người' : ''}</div>
+            <div class="rrow">
+              <div class="rprice">${fmt(rm.price_total)}<small>${fmt(rm.price_per_night)}/đêm · ${currentNights} đêm</small></div>
+              <button class="pick" id="pick-${i}" onclick="pickRoom('${esc(h.id)}', ${i}, this)">Chọn phòng này</button>
+            </div>
+          </div>`).join('') : '<p class="meta" style="margin-top:8px">Hết phòng cho ngày đã chọn, thử đổi ngày khác.</p>'}
+        <div class="bookrow">
+          <a class="book agoda" target="_blank" rel="noopener" href="https://www.agoda.com/search?checkIn=${$('checkin').value}&checkOut=${$('checkout').value}&rooms=1&adults=${$('adults').value}&text=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Agoda</a>
+          <a class="book traveloka" target="_blank" rel="noopener" href="https://www.traveloka.com/vi-vn/hotel/search?query=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Traveloka</a>
+        </div>
+      </div>
+    </div>`;
+  $('status').textContent = '';
+  window.scrollTo({top:0});
+}
+function pickRoom(hotelId, roomIdx, btn){
+  const h = hotels.find(x => x.id === hotelId);
+  if(!h || !h.rooms[roomIdx]) return;
+  const rm = h.rooms[roomIdx];
+  selected = {
+    id: h.id, name: h.name, stars: h.stars, rating: h.rating, reviewCount: h.reviewCount,
+    address: h.address, city: currentCity, lat: h.lat, lng: h.lng, photo: h.photo,
+    checkin: $('checkin').value, checkout: $('checkout').value, nights: currentNights,
+    adults: parseInt($('adults').value)||2,
+    cheapest_total: h.cheapest_total,
+    room: { name: rm.name, price_total: rm.price_total, price_per_night: rm.price_per_night, breakfast: rm.breakfast, board: rm.board, maxOccupancy: rm.maxOccupancy }
+  };
+  document.querySelectorAll('.pick').forEach(b => { b.classList.remove('sel'); b.textContent = 'Chọn phòng này'; });
+  btn.classList.add('sel'); btn.textContent = '✓ Đã chọn';
+  $('barText').innerHTML = 'Đã chọn: <b>' + esc(h.name) + '</b> · ' + esc(rm.name) + ' · <b>' + fmt(rm.price_total) + '</b> (' + currentNights + ' đêm)' + (rm.breakfast ? ' · có ăn sáng' : '');
+  $('bar').style.display = 'block';
+}
+function confirmSelect(){
+  if(!selected) return;
+  $('confirmBtn').disabled = true;
+  try{ localStorage.setItem('drivekit_selected_hotel', JSON.stringify(selected)); }catch(e){}
+  try{ window.parent.postMessage({type:'hotel-selected', hotel:selected}, '*'); }catch(e){}
+  $('main').style.display = 'none';
+  $('bar').style.display = 'none';
+  $('doneText').textContent = selected.name + ' · ' + selected.room.name + ' · ' + fmt(selected.room.price_total) + ' (' + selected.nights + ' đêm, ' + selected.adults + ' người).';
+  $('done').style.display = 'block';
+}
+initDates();
+doSearch();
+</script>
+</body>
+</html>

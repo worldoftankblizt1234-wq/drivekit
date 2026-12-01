@@ -450,7 +450,14 @@
   </div>
 </div>
 
+<!-- Khung chon khach san (hotelAI.html): mo de len giong Live Room; chon xong iframe gui postMessage 'hotel-selected' ve app chinh, AI phan tich tiep -->
+<div id="hotelFrameWrap" style="display:none; position:fixed; inset:0; z-index:2000; background:rgba(2,6,23,.6);">
+  <div style="position:absolute; inset:0; display:flex; flex-direction:column; background:#0f172a;">
+    <iframe id="hotelFrame" src="" title="Chọn khách sạn" style="flex:1; width:100%; border:0; background:#0f172a;"></iframe>
+  </div>
+</div>
+
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261201v110"></script>
+<script type="module" src="app.js?v=20261201v111"></script>
 </body>
 </html>

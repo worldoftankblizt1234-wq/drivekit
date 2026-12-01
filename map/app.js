@@ -4086,6 +4086,44 @@ window.closeLiveRoomFrame = async function() {
   if (frame) frame.src = 'about:blank'; // unload iframe -> dung session Live Room trong iframe
   try { await stopLiveSession(); } catch (e) {} // tat ca session Live Room o app chinh
 };
+
+/* [Hotel AI 2026-12-01] Mo hotelAI.html de len giong Live Room.
+   hotelAI.html goi Worker /api/hotels, user chon phong xong gui postMessage
+   {type:'hotel-selected', hotel:{...}} ve day -> dong khung, dua khach san
+   vao AI de phan tich tiep lich trinh (lay khach san lam cho o).
+   Mo rieng ngoai trinh duyet thi khong tra ve duoc (chi luu localStorage). */
+window.openHotelFrame = function(opts) {
+  opts = opts || {};
+  const wrap = document.getElementById('hotelFrameWrap');
+  const frame = document.getElementById('hotelFrame');
+  if (!wrap || !frame) return;
+  const q = new URLSearchParams();
+  if (opts.city) q.set('city', opts.city);
+  if (opts.checkin) q.set('checkin', opts.checkin);
+  if (opts.checkout) q.set('checkout', opts.checkout);
+  if (opts.adults) q.set('adults', String(opts.adults));
+  frame.src = 'hotelAI.html' + (q.toString() ? '?' + q.toString() : '');
+  wrap.style.display = 'block';
+};
+window.closeHotelFrame = function() {
+  const wrap = document.getElementById('hotelFrameWrap');
+  const frame = document.getElementById('hotelFrame');
+  if (wrap) wrap.style.display = 'none';
+  if (frame) frame.src = 'about:blank';
+};
+window.addEventListener('message', function(ev) {
+  const d = ev && ev.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'hotel-cancelled') { window.closeHotelFrame(); return; }
+  if (d.type === 'hotel-selected' && d.hotel) {
+    const h = d.hotel;
+    try { localStorage.setItem('drivekit_selected_hotel', JSON.stringify(h)); } catch (e) {}
+    window.closeHotelFrame();
+    const money = (n) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
+    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày.';
+    try { aiAsk(msg, 'plan', ''); } catch (e) {}
+  }
+});
 window.toggleLiveRoom = window.openLiveRoomFrame;
 
 async function startLiveSession() {
