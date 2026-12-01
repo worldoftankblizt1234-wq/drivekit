@@ -6,79 +6,102 @@
 <title>Chọn khách sạn — Đường Việt</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh}
-  header{position:sticky;top:0;z-index:10;background:#1e293b;border-bottom:1px solid #334155;padding:10px 12px}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f0f2f5;color:#1f2430;min-height:100vh}
+  header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid #e3e6ea;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
   header .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  header h1{font-size:17px}
-  header p{font-size:12px;color:#94a3b8;margin-top:2px}
-  .close-x{border:none;background:#ef4444;color:#fff;width:38px;height:38px;border-radius:10px;font-size:16px;font-weight:900;cursor:pointer;flex:none}
-  .search{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  header h1{font-size:18px;color:#0b5ed7}
+  header p{font-size:12px;color:#6b7280;margin-top:2px}
+  .close-x{border:none;background:#f1f3f5;color:#1f2430;width:38px;height:38px;border-radius:50%;font-size:16px;font-weight:900;cursor:pointer;flex:none}
+  .wrap{max-width:860px;margin:0 auto;padding:12px 12px 130px}
+  .search{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .search .full{grid-column:1/-1}
-  label{font-size:12px;color:#94a3b8;display:block;margin-bottom:3px}
-  input,select{width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#020617;color:#f1f5f9;font-size:15px}
-  .btn{grid-column:1/-1;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  label{font-size:12px;color:#6b7280;display:block;margin-bottom:4px;font-weight:600}
+  input,select{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#1f2430;font-size:15px}
+  input:focus,select:focus{outline:2px solid #0b5ed7;border-color:#0b5ed7}
+  .btn{grid-column:1/-1;padding:12px;border:none;border-radius:10px;background:#0b5ed7;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
   .btn:disabled{opacity:.6}
-  #status{padding:0 12px 8px;color:#94a3b8;font-size:13px}
-  #list{padding:4px 12px 120px;display:flex;flex-direction:column;gap:12px}
-  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;overflow:hidden;cursor:pointer}
-  .card img{width:100%;height:180px;object-fit:cover;display:block;background:#334155}
-  .card .body{padding:12px}
-  .card h2{font-size:16px;line-height:1.3}
-  .meta{font-size:13px;color:#94a3b8;margin-top:4px}
-  .stars{color:#fbbf24}
-  .price{margin-top:8px;display:flex;justify-content:space-between;align-items:baseline}
-  .price b{color:#4ade80;font-size:17px}
-  .price span{font-size:12px;color:#94a3b8}
-  .detail{background:#1e293b;border:1px solid #334155;border-radius:14px;overflow:hidden}
-  .detail .gallery{display:flex;overflow-x:auto;gap:6px;padding:8px}
-  .detail .gallery img{width:220px;height:140px;object-fit:cover;border-radius:10px;flex:none}
-  .detail .body{padding:12px}
-  .detail h2{font-size:17px}
-  .detail p.desc{font-size:13px;color:#cbd5e1;line-height:1.5;margin-top:8px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .chip{font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:20px;padding:4px 9px;color:#cbd5e1}
-  .room{border-top:1px solid #334155;padding:10px 0}
+  .hint{font-size:12px;color:#6b7280}
+  #status{padding:12px 2px 4px;color:#6b7280;font-size:13px;line-height:1.5}
+  .sortrow{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
+  .sortchip{border:1px solid #d1d5db;background:#fff;border-radius:20px;padding:7px 13px;font-size:13px;cursor:pointer;color:#1f2430}
+  .sortchip.on{background:#0b5ed7;border-color:#0b5ed7;color:#fff;font-weight:700}
+  #list{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden;cursor:pointer;display:flex}
+  .card img{width:170px;min-height:150px;object-fit:cover;flex:none;background:#e3e6ea}
+  .card .body{flex:1;padding:12px 14px;min-width:0}
+  .card h2{font-size:16px;line-height:1.3;color:#1f2430}
+  .meta{font-size:13px;color:#6b7280;margin-top:4px}
+  .stars{color:#f59e0b;letter-spacing:1px}
+  .score{display:inline-block;background:#0b5ed7;color:#fff;font-weight:800;border-radius:6px;padding:2px 7px;font-size:13px;margin-right:4px}
+  .pricebox{flex:none;width:150px;padding:12px 14px 12px 0;text-align:right;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}
+  .pricebox .from{font-size:12px;color:#6b7280}
+  .pricebox .pr{color:#d32f2f;font-weight:800;font-size:19px;line-height:1.1}
+  .pricebox .per{font-size:12px;color:#6b7280}
+  .pricebox .avail{font-size:12px;font-weight:700;color:#15803d}
+  .pricebox .noavail{font-size:12px;font-weight:700;color:#6b7280}
+  .viewbtn{margin-top:6px;border:none;background:#0b5ed7;color:#fff;padding:8px 14px;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px}
+  .detail{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+  .detail .gallery{display:flex;overflow-x:auto;gap:6px;padding:10px}
+  .detail .gallery img{width:240px;height:150px;object-fit:cover;border-radius:10px;flex:none}
+  .detail .body{padding:14px}
+  .detail h2{font-size:18px}
+  .detail p.desc{font-size:14px;color:#4b5563;line-height:1.55;margin-top:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{font-size:12px;background:#f0f2f5;border:1px solid #e3e6ea;border-radius:20px;padding:4px 10px;color:#4b5563}
+  .room{border-top:1px solid #e3e6ea;padding:12px 0}
   .room .rname{font-weight:700;font-size:15px}
-  .room .rmeta{font-size:13px;color:#94a3b8;margin-top:3px}
-  .room .rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
-  .room .rprice{color:#4ade80;font-weight:800;font-size:16px}
-  .room .rprice small{display:block;color:#94a3b8;font-weight:400;font-size:12px}
-  .pick{border:none;background:#16a34a;color:#fff;padding:9px 14px;border-radius:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .room .rmeta{font-size:13px;color:#6b7280;margin-top:3px}
+  .room .rrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+  .room .rprice{color:#d32f2f;font-weight:800;font-size:17px}
+  .room .rprice small{display:block;color:#6b7280;font-weight:400;font-size:12px}
+  .pick{border:none;background:#15803d;color:#fff;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:14px}
   .pick.sel{background:#eab308;color:#111827}
-  .bookrow{display:flex;gap:8px;margin-top:12px}
-  .book{flex:1;text-align:center;padding:11px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px}
-  .book.agoda{background:#fff;color:#111827}
+  .bookrow{display:flex;gap:8px;margin-top:14px}
+  .book{flex:1;text-align:center;padding:12px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px}
+  .book.agoda{background:#1f2430;color:#fff}
   .book.traveloka{background:#0ea5e9;color:#fff}
-  #bar{position:fixed;left:0;right:0;bottom:0;background:#1e293b;border-top:1px solid #334155;padding:10px 12px;display:none;z-index:20}
-  #bar .sel{font-size:14px;line-height:1.4}
-  #bar .sel b{color:#4ade80}
-  #bar button{width:100%;margin-top:8px;padding:13px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+  #bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6ea;box-shadow:0 -2px 10px rgba(0,0,0,.1);padding:12px 14px;display:none;z-index:20}
+  #bar .inner{max-width:860px;margin:0 auto}
+  #bar .sel{font-size:14px;line-height:1.45;color:#1f2430}
+  #bar .sel b{color:#15803d}
+  #bar button{width:100%;margin-top:8px;padding:13px;border:none;border-radius:10px;background:#15803d;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
   #bar button:disabled{opacity:.6}
-  #done{display:none;text-align:center;padding:40px 20px}
+  #done{display:none;text-align:center;padding:50px 20px;background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-top:12px}
   #done .ok{font-size:48px}
-  #done h2{margin:10px 0;color:#4ade80}
-  #done p{color:#94a3b8;font-size:14px;line-height:1.5}
-  .back{border:1px solid #334155;background:transparent;color:#f1f5f9;padding:8px 12px;border-radius:10px;cursor:pointer;margin-bottom:10px}
+  #done h2{margin:10px 0;color:#15803d}
+  #done p{color:#6b7280;font-size:14px;line-height:1.55}
+  .back{border:1px solid #d1d5db;background:#fff;color:#1f2430;padding:9px 14px;border-radius:8px;cursor:pointer;margin-bottom:10px;font-size:14px}
+  @media (max-width:640px){
+    .card{flex-direction:column}
+    .card img{width:100%;height:180px;min-height:0}
+    .pricebox{width:auto;padding:0 14px 14px;text-align:left;align-items:flex-start}
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="row">
-    <div><h1>🏨 Chọn khách sạn</h1><p>Giá theo LiteAPI · chỉ hiện khách sạn Việt Nam</p></div>
+    <div><h1>🏨 Chọn khách sạn</h1><p>Tìm theo thành phố · giá thật theo LiteAPI · chỉ khách sạn Việt Nam</p></div>
     <button class="close-x" onclick="closePage()" title="Đóng">✕</button>
   </div>
 </header>
 
+<div class="wrap">
 <div id="main">
   <div class="search">
     <div class="full"><label>Thành phố</label><input id="city" value="Da Lat" placeholder="VD: Da Lat, Vung Tau, Ha Noi"></div>
     <div><label>Nhận phòng</label><input id="checkin" type="date"></div>
     <div><label>Trả phòng</label><input id="checkout" type="date"></div>
-    <div><label>Số người</label><select id="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
-    <div><label>Số khách sạn hiện</label><select id="limit"><option selected>10</option><option>5</option><option>20</option></select></div>
+    <div><label>Số người (tối đa 30)</label><input id="adults" type="number" min="1" max="30" value="2" onchange="autoRooms()"></div>
+    <div><label>Số phòng</label><input id="rooms" type="number" min="1" max="10" value="1"><div class="hint">Tự chia tối đa 3 người/phòng</div></div>
     <button class="btn" id="searchBtn" onclick="doSearch()">🔍 Tìm khách sạn</button>
   </div>
   <div id="status"></div>
+  <div class="sortrow" id="sortRow" style="display:none">
+    <button class="sortchip on" data-sort="cheap" onclick="setSort('cheap',this)">Giá rẻ nhất</button>
+    <button class="sortchip" data-sort="rating" onclick="setSort('rating',this)">Đánh giá cao nhất</button>
+    <button class="sortchip" data-sort="stars" onclick="setSort('stars',this)">Nhiều sao nhất</button>
+  </div>
   <div id="list"></div>
 </div>
 
@@ -88,10 +111,13 @@
   <p id="doneText"></p>
   <p>Đã đưa kết quả về cho Trợ lý AI, AI sẽ phân tích tiếp lịch trình với khách sạn này làm chỗ ở.</p>
 </div>
+</div>
 
 <div id="bar">
-  <div class="sel" id="barText"></div>
-  <button id="confirmBtn" onclick="confirmSelect()">✓ Xác nhận chọn khách sạn này</button>
+  <div class="inner">
+    <div class="sel" id="barText"></div>
+    <button id="confirmBtn" onclick="confirmSelect()">✓ Xác nhận chọn khách sạn này</button>
+  </div>
 </div>
 
 <script>
@@ -99,7 +125,7 @@ const WORKER = 'https://map-birthday.anhminhadof123.workers.dev';
 const fmt = n => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let hotels = [], selected = null, currentCity = '', currentNights = 0;
+let hotels = [], selected = null, currentCity = '', currentNights = 0, currentRooms = 1, sortBy = 'cheap';
 
 function dstr(d){ return d.toISOString().slice(0,10); }
 function initDates(){
@@ -110,35 +136,45 @@ function initDates(){
   $('checkout').value = params.get('checkout') || dstr(co);
   $('city').value = params.get('city') || 'Da Lat';
   $('adults').value = params.get('adults') || '2';
+  autoRooms();
+}
+function autoRooms(){
+  const a = Math.min(30, Math.max(1, parseInt($('adults').value)||2));
+  $('rooms').value = Math.ceil(a/2);
 }
 function closePage(){
   try{ window.parent.postMessage({type:'hotel-cancelled'}, '*'); }catch(e){}
-  if(window.parent !== window){ /* app chinh se dong khung */ }
-  else { history.back(); }
+  if(window.parent === window){ history.back(); }
 }
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 async function doSearch(){
   const city = $('city').value.trim();
   const checkin = $('checkin').value, checkout = $('checkout').value;
-  const adults = $('adults').value, limit = $('limit').value;
+  let adults = Math.min(30, Math.max(1, parseInt($('adults').value)||2));
+  let rooms = Math.min(10, Math.max(1, parseInt($('rooms').value)||Math.ceil(adults/2)));
+  if(rooms * 3 < adults) rooms = Math.min(10, Math.ceil(adults/3));
+  $('adults').value = adults; $('rooms').value = rooms;
   if(!city){ $('status').textContent = 'Nhập tên thành phố đã nhé.'; return; }
   if(!checkin || !checkout || checkout <= checkin){ $('status').textContent = 'Chọn ngày nhận / trả phòng hợp lệ (trả sau nhận).'; return; }
   $('searchBtn').disabled = true;
   $('status').textContent = 'Đang tìm khách sạn ở ' + city + '...';
   $('list').innerHTML = '';
   selected = null; $('bar').style.display = 'none';
-  currentCity = city;
+  currentCity = city; currentRooms = rooms;
   try{
     const url = WORKER + '/api/hotels?city=' + encodeURIComponent(city)
-      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&limit=' + limit;
+      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&rooms=' + rooms + '&limit=' + 10;
     const r = await fetch(url);
     const data = await r.json();
     if(!r.ok){ $('status').textContent = 'Lỗi: ' + (data.error || ('HTTP ' + r.status)); return; }
     hotels = data;
     currentNights = (data[0] && data[0].nights) || 0;
     if(!hotels.length){ $('status').textContent = 'Không tìm thấy khách sạn nào ở ' + city + '.'; return; }
-    $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + city + ' · ' + currentNights + ' đêm · ' + adults + ' người. Bấm vô 1 khách sạn để xem từng loại phòng.';
+    const priced = hotels.filter(h => h.cheapest_total != null).length;
+    $('status').textContent = 'Tìm thấy ' + hotels.length + ' khách sạn ở ' + city + ' · ' + currentNights + ' đêm · ' + adults + ' người · ' + rooms + ' phòng. '
+      + (priced < hotels.length ? (hotels.length - priced) + ' khách sạn không hiện giá vì hết phòng hoặc không có giá cho ngày và số người này — thử đổi ngày khác.' : '');
+    $('sortRow').style.display = 'flex';
     renderList();
   }catch(e){
     $('status').textContent = 'Không tải được, kiểm tra mạng rồi thử lại.';
@@ -146,22 +182,46 @@ async function doSearch(){
     $('searchBtn').disabled = false;
   }
 }
+function setSort(k, btn){
+  sortBy = k;
+  document.querySelectorAll('.sortchip').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  renderList();
+}
+function sortedHotels(){
+  const arr = hotels.slice();
+  if(sortBy === 'rating') arr.sort((a,b) => (b.rating||0) - (a.rating||0));
+  else if(sortBy === 'stars') arr.sort((a,b) => (b.stars||0) - (a.stars||0));
+  else arr.sort((a,b) => ((a.cheapest_total==null)-(b.cheapest_total==null)) || ((a.cheapest_total||Infinity)-(b.cheapest_total||Infinity)));
+  return arr;
+}
 function stars(n){ return n ? '★'.repeat(Math.round(n)) + '☆'.repeat(Math.max(0, 5 - Math.round(n))) : ''; }
 function renderList(){
-  $('list').innerHTML = hotels.map((h,i) => `
+  $('list').innerHTML = sortedHotels().map(h => {
+    const hasPrice = h.cheapest_total != null;
+    const rc = h.roomCount || currentRooms || 1;
+    return `
     <div class="card" onclick="showDetail('${esc(h.id)}')">
       ${h.photo ? `<img src="${esc(h.photo)}" alt="" loading="lazy">` : ''}
       <div class="body">
         <h2>${esc(h.name)}</h2>
-        <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? '· ' + h.rating + '/10' + (h.reviewCount ? ' (' + h.reviewCount + ' đánh giá)' : '') : ''}</div>
+        <div class="meta"><span class="stars">${stars(h.stars)}</span></div>
+        <div class="meta">${h.rating ? `<span class="score">${h.rating}</span> ${h.rating >= 9 ? 'Tuyệt vời' : h.rating >= 8 ? 'Rất tốt' : h.rating >= 7 ? 'Tốt' : ''}${h.reviewCount ? ' · ' + h.reviewCount + ' đánh giá' : ''}` : ''}</div>
         <div class="meta">📍 ${esc(h.address || h.city || '')}</div>
-        <div class="price">
-          <span>${h.rooms && h.rooms.length ? 'Còn phòng · ' + h.rooms.length + ' loại phòng' : 'Hết phòng ngày này'}</span>
-          ${h.cheapest_total ? `<b>từ ${fmt(h.cheapest_total)}</b>` : ''}
-        </div>
-        ${h.cheapest_per_night ? `<div class="meta">${fmt(h.cheapest_per_night)}/đêm · ${currentNights} đêm</div>` : ''}
+        <div class="meta">${hasPrice ? '🟢 Còn phòng · ' + (h.rooms ? h.rooms.length : 0) + ' loại phòng' : '⚪ Hết phòng ngày này'}</div>
       </div>
-    </div>`).join('');
+      <div class="pricebox">
+        ${hasPrice ? `
+          <span class="from">Giá từ</span>
+          <span class="pr">${fmt(h.cheapest_total)}${rc > 1 ? '/phòng' : ''}</span>
+          <span class="per">${fmt(h.cheapest_per_night)}/đêm${rc > 1 ? ' · Tổng ~' + fmt(h.cheapest_total * rc) + ' cho ' + rc + ' phòng' : ''} · ${currentNights} đêm</span>
+          <span class="avail">Còn phòng</span>` : `
+          <span class="pr" style="color:#9ca3af;font-size:15px">Không có giá</span>
+          <span class="noavail">Hết phòng ngày này</span>`}
+        <button class="viewbtn" onclick="event.stopPropagation();showDetail('${esc(h.id)}')">Xem phòng</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 async function showDetail(id){
   const h = hotels.find(x => x.id === id);
@@ -173,13 +233,14 @@ async function showDetail(id){
     if(r.ok) d = await r.json();
   }catch(e){}
   const rooms = h.rooms || [];
+  const rc = h.roomCount || currentRooms || 1;
   $('list').innerHTML = `
     <button class="back" onclick="renderList()">← Quay lại danh sách</button>
     <div class="detail">
       ${d && d.photos && d.photos.length ? `<div class="gallery">${d.photos.map(p => `<img src="${esc(p)}" loading="lazy">`).join('')}</div>` : (h.photo ? `<div class="gallery"><img src="${esc(h.photo)}"></div>` : '')}
       <div class="body">
         <h2>${esc(h.name)}</h2>
-        <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? '· ' + h.rating + '/10' + (h.reviewCount ? ' (' + h.reviewCount + ' đánh giá)' : '') : ''}</div>
+        <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? `<span class="score">${h.rating}</span> ${h.reviewCount ? '· ' + h.reviewCount + ' đánh giá' : ''}` : ''}</div>
         <div class="meta">📍 ${esc(h.address || '')}</div>
         ${d ? `<div class="meta">🕑 Nhận phòng ${esc(d.checkin || '')} · Trả phòng ${esc(d.checkout || '')}</div>` : ''}
         ${d && d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}
@@ -190,12 +251,12 @@ async function showDetail(id){
             <div class="rname">${esc(rm.name)}</div>
             <div class="rmeta">${rm.breakfast ? '🍳 Có ăn sáng' : 'Không ăn sáng'} · ${esc(rm.board || '')}${rm.maxOccupancy ? ' · tối đa ' + rm.maxOccupancy + ' người' : ''}</div>
             <div class="rrow">
-              <div class="rprice">${fmt(rm.price_total)}<small>${fmt(rm.price_per_night)}/đêm · ${currentNights} đêm</small></div>
+              <div class="rprice">${fmt(rm.price_total)}${rc > 1 ? '/phòng' : ''}<small>${fmt(rm.price_per_night)}/đêm · ${currentNights} đêm${rc > 1 ? ' · Tổng ~' + fmt(rm.price_total * rc) + ' cho ' + rc + ' phòng' : ''}</small></div>
               <button class="pick" id="pick-${i}" onclick="pickRoom('${esc(h.id)}', ${i}, this)">Chọn phòng này</button>
             </div>
           </div>`).join('') : '<p class="meta" style="margin-top:8px">Hết phòng cho ngày đã chọn, thử đổi ngày khác.</p>'}
         <div class="bookrow">
-          <a class="book agoda" target="_blank" rel="noopener" href="https://www.agoda.com/search?checkIn=${$('checkin').value}&checkOut=${$('checkout').value}&rooms=1&adults=${$('adults').value}&text=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Agoda</a>
+          <a class="book agoda" target="_blank" rel="noopener" href="https://www.agoda.com/search?checkIn=${$('checkin').value}&checkOut=${$('checkout').value}&rooms=${rc}&adults=${$('adults').value}&text=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Agoda</a>
           <a class="book traveloka" target="_blank" rel="noopener" href="https://www.traveloka.com/vi-vn/hotel/search?query=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Traveloka</a>
         </div>
       </div>
@@ -207,17 +268,19 @@ function pickRoom(hotelId, roomIdx, btn){
   const h = hotels.find(x => x.id === hotelId);
   if(!h || !h.rooms[roomIdx]) return;
   const rm = h.rooms[roomIdx];
+  const rc = h.roomCount || currentRooms || 1;
+  const total = rm.price_total * rc;
   selected = {
     id: h.id, name: h.name, stars: h.stars, rating: h.rating, reviewCount: h.reviewCount,
     address: h.address, city: currentCity, lat: h.lat, lng: h.lng, photo: h.photo,
     checkin: $('checkin').value, checkout: $('checkout').value, nights: currentNights,
-    adults: parseInt($('adults').value)||2,
+    adults: parseInt($('adults').value)||2, rooms: rc,
     cheapest_total: h.cheapest_total,
     room: { name: rm.name, price_total: rm.price_total, price_per_night: rm.price_per_night, breakfast: rm.breakfast, board: rm.board, maxOccupancy: rm.maxOccupancy }
   };
   document.querySelectorAll('.pick').forEach(b => { b.classList.remove('sel'); b.textContent = 'Chọn phòng này'; });
   btn.classList.add('sel'); btn.textContent = '✓ Đã chọn';
-  $('barText').innerHTML = 'Đã chọn: <b>' + esc(h.name) + '</b> · ' + esc(rm.name) + ' · <b>' + fmt(rm.price_total) + '</b> (' + currentNights + ' đêm)' + (rm.breakfast ? ' · có ăn sáng' : '');
+  $('barText').innerHTML = 'Đã chọn: <b>' + esc(h.name) + '</b> · ' + esc(rm.name) + ' · <b>' + fmt(total) + '</b> (' + currentNights + ' đêm' + (rc > 1 ? ' · ' + fmt(rm.price_total) + '/phòng × ' + rc + ' phòng' : '') + ')' + (rm.breakfast ? ' · có ăn sáng' : '');
   $('bar').style.display = 'block';
 }
 function confirmSelect(){
@@ -227,7 +290,8 @@ function confirmSelect(){
   try{ window.parent.postMessage({type:'hotel-selected', hotel:selected}, '*'); }catch(e){}
   $('main').style.display = 'none';
   $('bar').style.display = 'none';
-  $('doneText').textContent = selected.name + ' · ' + selected.room.name + ' · ' + fmt(selected.room.price_total) + ' (' + selected.nights + ' đêm, ' + selected.adults + ' người).';
+  const rc = selected.rooms || 1;
+  $('doneText').textContent = selected.name + ' · ' + selected.room.name + ' · ' + fmt(selected.room.price_total * rc) + ' (' + selected.nights + ' đêm, ' + selected.adults + ' người, ' + rc + ' phòng).';
   $('done').style.display = 'block';
 }
 initDates();

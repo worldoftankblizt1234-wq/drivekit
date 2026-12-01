@@ -4125,7 +4125,9 @@ window.addEventListener('message', function(ev) {
     try { localStorage.setItem('drivekit_selected_hotel', JSON.stringify(h)); } catch (e) {}
     window.closeHotelFrame();
     const money = (n) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
-    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày.';
+    const hRooms = h.rooms || 1;
+    const hTotal = (h.room && h.room.price_total ? h.room.price_total : 0) * hRooms;
+    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + '/phòng' + (hRooms > 1 ? ' × ' + hRooms + ' phòng = tổng ' + money(hTotal) : '') + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người, ' + hRooms + ' phòng)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày.';
     try { aiAsk(msg, 'plan', ''); } catch (e) {}
   }
 });

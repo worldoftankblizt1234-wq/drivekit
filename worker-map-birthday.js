@@ -861,12 +861,16 @@ async function handleNearby(p, env){
 
 /* ============================================================
    HOTELS - LiteAPI (Nuitée) qua Worker, key chi o env (LITEAPI_KEY)
-   - GET /api/hotels?city=Da Lat&checkin=YYYY-MM-DD&checkout=YYYY-MM-DD&adults=2&limit=10
+   - GET /api/hotels?city=Da Lat&checkin=YYYY-MM-DD&checkout=YYYY-MM-DD&adults=2&rooms=1&limit=10
      tra [{id,name,stars,rating,reviewCount,address,city,lat,lng,photo,
-           cheapest_total,cheapest_per_night,nights,
+           cheapest_total,cheapest_per_night,nights,adults,roomCount,
            rooms:[{name,price_total,price_per_night,breakfast,board,maxOccupancy}]}]
      Khong co checkin/checkout thi chi tra danh sach khach san (khong gia).
      Gia la gia RE THAP NHAT cua tung loai phong (VND, da gom thue/phi neu API tra).
+     So nguoi 1-30: chia thanh nhieu phong, toi da 3 nguoi/phong (LiteAPI bao
+     "no availability" neu 1 phong nhet 4-6 nguoi). Gia tra ve la gia 1 PHONG —
+     tong ca doan = gia phong x roomCount. Sap xep: co gia len truoc, khong co
+     gia (het phong / khong co gia cho ngay + so nguoi nay) xuong cuoi.
      LiteAPI KHONG tra so phong con lai chinh xac — chi biet con/hết phong
      (co rate = con phong), nen khong hien "con X phong".
    - GET /api/hotel?id=lp... tra chi tiet: anh (toi da 10), mo ta, tien nghi,
@@ -899,12 +903,12 @@ async function liteFetchHotels(env, city, limit){
   const j = await r.json();
   return { hotels: Array.isArray(j.data) ? j.data : [] };
 }
-async function liteFetchRates(env, ids, checkin, checkout, adults, currency){
+async function liteFetchRates(env, ids, checkin, checkout, occupancies, currency){
   const key = env.LITEAPI_KEY;
   const r = await fetch('https://api.liteapi.travel/v3.0/hotels/rates', {
     method:'POST',
     headers:{ 'X-API-Key': key, 'Content-Type':'application/json', 'Accept':'application/json' },
-    body: JSON.stringify({ hotelIds: ids, checkin, checkout, currency, guestNationality:'VN', occupancies:[{ adults }] }),
+    body: JSON.stringify({ hotelIds: ids, checkin, checkout, currency, guestNationality:'VN', occupancies }),
     signal: AbortSignal.timeout(15000)
   });
   if(!r.ok) return { error:'liteapi rates failed', status:r.status };
@@ -937,7 +941,16 @@ async function handleHotels(p, env){
   if(!city) return json({ error:'missing city, vd ?city=Da Lat' }, 400);
   if(!env.LITEAPI_KEY) return json({ error:'missing liteapi key in Worker env' }, 500);
   const checkin = String(p.get('checkin')||''), checkout = String(p.get('checkout')||'');
-  const adults = Math.min(6, Math.max(1, parseInt(p.get('adults'))||2));
+  // So nguoi 1-30, chia thanh nhieu phong (toi da 3 nguoi/phong — LiteAPI
+  // tra loi 2001 "no availability" neu 1 phong nhet 4-6 nguoi; 2 nguoi/phong
+  // thi co gia. Mac dinh rooms = ceil(adults/2). Gia tra ve la gia 1 PHONG,
+  // tong cho ca doan = gia phong x so phong (xem hotelAI.html + app.js).
+  const adults = Math.min(30, Math.max(1, parseInt(p.get('adults'))||2));
+  let rooms = Math.min(10, Math.max(1, parseInt(p.get('rooms'))||Math.ceil(adults/2)));
+  if (rooms * 3 < adults) rooms = Math.min(10, Math.ceil(adults/3));
+  const occupancies = [];
+  { let rem = adults;
+    for (let i = 0; i < rooms; i++){ const left = rooms - i; const n = Math.min(3, Math.ceil(rem / left)); occupancies.push({ adults: n }); rem -= n; } }
   const limit = Math.min(20, Math.max(1, parseInt(p.get('limit'))||10));
   const currency = 'VND';
   let nights = 0;
@@ -947,7 +960,7 @@ async function handleHotels(p, env){
     nights = Math.round((d2-d1)/86400000);
     if(nights>30) return json({ error:'toi da 30 dem' }, 400);
   }
-  const ck = `ht:${city.toLowerCase()}:${checkin}:${checkout}:${adults}:${limit}`;
+  const ck = `ht:${city.toLowerCase()}:${checkin}:${checkout}:${adults}:${rooms}:${limit}`;
   if(env.DRIVEKIT_KV){
     try{ const c=await env.DRIVEKIT_KV.get(ck); if(c){ const arr=JSON.parse(c); if(Array.isArray(arr)) return json(arr); } }catch(e){}
   }
@@ -957,15 +970,18 @@ async function handleHotels(p, env){
     id:h.id, name:h.name||'', stars:h.stars||null, rating:typeof h.rating==='number'?h.rating:null,
     reviewCount:h.reviewCount||null, address:h.address||'', city:h.city||city,
     lat:typeof h.latitude==='number'?h.latitude:null, lng:typeof h.longitude==='number'?h.longitude:null,
-    photo:h.main_photo||h.thumbnail||null, cheapest_total:null, cheapest_per_night:null, nights, rooms:[]
+    photo:h.main_photo||h.thumbnail||null, cheapest_total:null, cheapest_per_night:null, nights, adults, roomCount:rooms, rooms:[]
   })).filter(x=>x.id&&x.name);
   if(nights>0 && list.length){
-    const rres = await liteFetchRates(env, list.map(x=>x.id), checkin, checkout, adults, currency);
+    const rres = await liteFetchRates(env, list.map(x=>x.id), checkin, checkout, occupancies, currency);
     if(!rres.error){
       const byId = new Map(rres.data.map(d=>[d.hotelId, d]));
       list = list.map(h=>hotelMergeRates(h, byId.get(h.id), nights, currency));
     }
   }
+  // Co gia len truoc, khong co gia (het phong / khong co gia cho ngay + so
+  // nguoi nay) xuong cuoi — de user khong tuong la loi hien thi.
+  list.sort((a,b)=>((a.cheapest_total==null)-(b.cheapest_total==null)) || ((a.cheapest_total||Infinity)-(b.cheapest_total||Infinity)));
   if(env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(ck, JSON.stringify(list), { expirationTtl: HOTEL_RATES_TTL }).catch(()=>{});
   return json(list);
 }
