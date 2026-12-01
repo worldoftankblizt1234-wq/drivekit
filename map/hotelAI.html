@@ -56,10 +56,6 @@
   .room .rprice small{display:block;color:#6b7280;font-weight:400;font-size:12px}
   .pick{border:none;background:#15803d;color:#fff;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:14px}
   .pick.sel{background:#eab308;color:#111827}
-  .bookrow{display:flex;gap:8px;margin-top:14px}
-  .book{flex:1;text-align:center;padding:12px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px}
-  .book.agoda{background:#1f2430;color:#fff}
-  .book.traveloka{background:#0ea5e9;color:#fff}
   #bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6ea;box-shadow:0 -2px 10px rgba(0,0,0,.1);padding:12px 14px;display:none;z-index:20}
   #bar .inner{max-width:860px;margin:0 auto}
   #bar .sel{font-size:14px;line-height:1.45;color:#1f2430}
@@ -127,6 +123,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 let hotels = [], selected = null, currentCity = '', currentNights = 0, currentRooms = 1, sortBy = 'cheap';
 
+
 function dstr(d){ return d.toISOString().slice(0,10); }
 function initDates(){
   const t = new Date();
@@ -147,6 +144,79 @@ function closePage(){
   if(window.parent === window){ history.back(); }
 }
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Dich cac chu tieng Anh LiteAPI tra ve sang tieng Viet. Ten khach san la
+   ten rieng nen giu nguyen de user copy tim tren app dat phong. */
+const VI_BOARD = {
+  'breakfast included':'Có ăn sáng', 'bi':'Có ăn sáng', 'bed and breakfast':'Có ăn sáng',
+  'room only':'Chỉ phòng, không ăn sáng', 'ro':'Chỉ phòng, không ăn sáng',
+  'half board':'Nửa bữa (ăn sáng + ăn tối)', 'full board':'Trọn bữa (3 bữa)',
+  'all inclusive':'Trọn gói'
+};
+function viBoard(b){ const k = String(b||'').toLowerCase().trim(); return VI_BOARD[k] || b || ''; }
+const VI_FACILITY = {
+  'free wifi':'WiFi miễn phí', 'wifi':'WiFi', 'swimming pool':'Hồ bơi',
+  'outdoor swimming pool':'Hồ bơi ngoài trời', 'indoor swimming pool':'Hồ bơi trong nhà',
+  'restaurant':'Nhà hàng', 'bar':'Quầy bar', 'fitness center':'Phòng gym',
+  'gym':'Phòng gym', 'spa':'Spa', 'sauna':'Phòng xông hơi',
+  'free parking':'Đỗ xe miễn phí', 'parking':'Bãi đỗ xe',
+  'airport shuttle':'Xe đưa đón sân bay', 'shuttle service':'Xe đưa đón',
+  'room service':'Phục vụ phòng', 'front desk':'Lễ tân', '24-hour front desk':'Lễ tân 24/7',
+  'non-smoking rooms':'Phòng không hút thuốc', 'family rooms':'Phòng gia đình',
+  'air conditioning':'Điều hòa', 'flat-screen tv':'TV màn hình phẳng', 'tv':'TV',
+  'minibar':'Minibar', 'electric kettle':'Ấm đun nước', 'coffee/tea maker':'Máy pha cà phê/trà',
+  'private bathroom':'Phòng tắm riêng', 'bathtub':'Bồn tắm', 'shower':'Vòi sen',
+  'hairdryer':'Máy sấy tóc', 'safe':'Két an toàn', 'balcony':'Ban công',
+  'sea view':'View biển', 'garden':'Vườn', 'terrace':'Sân thượng',
+  'laundry':'Giặt ủi', 'luggage storage':'Giữ hành lý',
+  'daily housekeeping':'Dọn phòng hằng ngày', 'breakfast':'Ăn sáng',
+  'buffet breakfast':'Ăn sáng buffet', 'barbecue':'Tiệc nướng BBQ',
+  "children's playground":'Khu vui chơi trẻ em', 'kids club':'Câu lạc bộ trẻ em',
+  'business center':'Trung tâm thương mại', 'meeting rooms':'Phòng họp',
+  'wheelchair accessible':'Có lối cho xe lăn', 'pets allowed':'Cho mang thú cưng',
+  'beach access':'Ra bãi biển', 'private beach':'Bãi biển riêng',
+  'hot tub':'Bồn nước nóng', 'massage':'Mát-xa', 'cafe':'Quán cà phê',
+  'coffee shop':'Quán cà phê', 'lobby':'Sảnh', 'elevator':'Thang máy'
+};
+function viFacility(f){ const k = String(f||'').toLowerCase().trim(); return VI_FACILITY[k] || f; }
+function viRoomName(name){
+  let n = String(name||'');
+  const orig = n;
+  let m = n.match(/^(.*)\s+Room$/i); if(m) n = 'Phòng ' + m[1];
+  else { m = n.match(/^(.*)\s+Suite$/i); if(m) n = 'Phòng Suite ' + m[1]; }
+  const WORDS = [
+    [/superior/ig,'Cao cấp'], [/standard/ig,'Tiêu chuẩn'], [/family/ig,'Gia đình'],
+    [/twin/ig,'2 giường đơn'], [/double/ig,'Giường đôi'], [/king/ig,'Giường King'],
+    [/queen/ig,'Giường Queen'], [/single/ig,'1 giường đơn'], [/studio/ig,'Studio'],
+    [/villa/ig,'Biệt thự'], [/bungalow/ig,'Bungalow'], [/apartment/ig,'Căn hộ'],
+    [/sea view/ig,'View biển'], [/ocean view/ig,'View biển'], [/city view/ig,'View thành phố'],
+    [/garden view/ig,'View vườn'], [/mountain view/ig,'View núi'], [/pool view/ig,'View hồ bơi'],
+    [/with balcony/ig,'Có ban công'], [/with bathtub/ig,'Có bồn tắm'],
+    [/with breakfast/ig,'Có ăn sáng'], [/executive/ig,'Hạng sang'], [/premium/ig,'Cao cấp'],
+    [/classic/ig,'Cổ điển'], [/grand/ig,'Lớn'], [/residence/ig,'Căn hộ cao cấp'],
+    [/cottage/ig,'Nhà gỗ'], [/chalet/ig,'Nhà gỗ'], [/deluxe/ig,'Deluxe']
+  ];
+  for(const [re, rep] of WORDS) n = n.replace(re, rep);
+  return { vi: n.trim(), orig };
+}
+/* Dich mo ta khach san (tieng Anh) sang tieng Viet bang AI Router cua app.
+   Dich xong thi doi chu trong trang; dich loi thi giu ban tieng Anh. */
+async function translateDesc(text){
+  const el = document.getElementById('hotelDesc');
+  if(!el || !text) return;
+  try{
+    const r = await fetch('https://ai.adofminh123.workers.dev/', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({messages:[
+        {role:'system', content:'Dịch đoạn mô tả khách sạn sau sang tiếng Việt tự nhiên, ngắn gọn. Chỉ trả bản dịch, không giải thích, không thêm gì khác.'},
+        {role:'user', content: text}
+      ]}),
+      signal: AbortSignal.timeout(30000)
+    });
+    const j = await r.json();
+    if(j && j.reply) el.textContent = j.reply.trim();
+  }catch(e){}
+}
 
 async function doSearch(){
   const city = $('city').value.trim();
@@ -243,25 +313,23 @@ async function showDetail(id){
         <div class="meta"><span class="stars">${stars(h.stars)}</span> ${h.rating ? `<span class="score">${h.rating}</span> ${h.reviewCount ? '· ' + h.reviewCount + ' đánh giá' : ''}` : ''}</div>
         <div class="meta">📍 ${esc(h.address || '')}</div>
         ${d ? `<div class="meta">🕑 Nhận phòng ${esc(d.checkin || '')} · Trả phòng ${esc(d.checkout || '')}</div>` : ''}
-        ${d && d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}
-        ${d && d.facilities && d.facilities.length ? `<div class="chips">${d.facilities.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>` : ''}
+        ${d && d.description ? `<p class="desc" id="hotelDesc">${esc(d.description)}</p>` : ''}
+        ${d && d.facilities && d.facilities.length ? `<div class="chips">${d.facilities.map(f => `<span class="chip">${esc(viFacility(f))}</span>`).join('')}</div>` : ''}
         <h3 style="margin-top:14px">Loại phòng (${rooms.length})</h3>
-        ${rooms.length ? rooms.map((rm, i) => `
+        ${rooms.length ? rooms.map((rm, i) => { const rn = viRoomName(rm.name); return `
           <div class="room">
-            <div class="rname">${esc(rm.name)}</div>
-            <div class="rmeta">${rm.breakfast ? '🍳 Có ăn sáng' : 'Không ăn sáng'} · ${esc(rm.board || '')}${rm.maxOccupancy ? ' · tối đa ' + rm.maxOccupancy + ' người' : ''}</div>
+            <div class="rname">${esc(rn.vi)}${rn.orig && rn.orig.toLowerCase() !== rn.vi.toLowerCase() ? ` <span style="color:#9ca3af;font-weight:400;font-size:12px">(${esc(rn.orig)})</span>` : ''}</div>
+            <div class="rmeta">${rm.breakfast ? '🍳 Có ăn sáng' : 'Không ăn sáng'}${rm.board ? ' · ' + esc(viBoard(rm.board)) : ''}${rm.maxOccupancy ? ' · tối đa ' + rm.maxOccupancy + ' người' : ''}</div>
             <div class="rrow">
               <div class="rprice">${fmt(rm.price_total)}${rc > 1 ? '/phòng' : ''}<small>${fmt(rm.price_per_night)}/đêm · ${currentNights} đêm${rc > 1 ? ' · Tổng ~' + fmt(rm.price_total * rc) + ' cho ' + rc + ' phòng' : ''}</small></div>
               <button class="pick" id="pick-${i}" onclick="pickRoom('${esc(h.id)}', ${i}, this)">Chọn phòng này</button>
             </div>
-          </div>`).join('') : '<p class="meta" style="margin-top:8px">Hết phòng cho ngày đã chọn, thử đổi ngày khác.</p>'}
-        <div class="bookrow">
-          <a class="book agoda" target="_blank" rel="noopener" href="https://www.agoda.com/search?checkIn=${$('checkin').value}&checkOut=${$('checkout').value}&rooms=${rc}&adults=${$('adults').value}&text=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Agoda</a>
-          <a class="book traveloka" target="_blank" rel="noopener" href="https://www.traveloka.com/vi-vn/hotel/search?query=${encodeURIComponent(h.name + ' ' + currentCity)}">Đặt qua Traveloka</a>
-        </div>
+          </div>`; }).join('') : '<p class="meta" style="margin-top:8px">Hết phòng cho ngày đã chọn, thử đổi ngày khác.</p>'}
+        <div style="margin-top:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;font-size:14px;line-height:1.55">💡 Bạn có thể đặt khách sạn <b>${esc(h.name)}</b> ở Traveloka, Agoda hoặc các dịch vụ đặt khách sạn khác.</div>
       </div>
     </div>`;
   $('status').textContent = '';
+  if (d && d.description) translateDesc(d.description);
   window.scrollTo({top:0});
 }
 function pickRoom(hotelId, roomIdx, btn){

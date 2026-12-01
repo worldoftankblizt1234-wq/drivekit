@@ -4102,13 +4102,8 @@ window.openHotelFrame = function(opts) {
   if (opts.checkin) q.set('checkin', opts.checkin);
   if (opts.checkout) q.set('checkout', opts.checkout);
   if (opts.adults) q.set('adults', String(opts.adults));
-  frame.src = 'hotelAI.html' + (q.toString() ? '?' + q.toString() : '');
+  frame.src = 'hotelAI.html?v=20261201v115' + (q.toString() ? '&' + q.toString() : '');
   wrap.style.display = 'block';
-};
-/* Nut "Tim khach san" trong menu dau ba gach: dong menu roi mo khung hotelAI.html */
-window.openHotelFrameFromMenu = function() {
-  try { closeMenu(); } catch (e) {}
-  window.openHotelFrame();
 };
 window.closeHotelFrame = function() {
   const wrap = document.getElementById('hotelFrameWrap');
@@ -4127,7 +4122,7 @@ window.addEventListener('message', function(ev) {
     const money = (n) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
     const hRooms = h.rooms || 1;
     const hTotal = (h.room && h.room.price_total ? h.room.price_total : 0) * hRooms;
-    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + '/phòng' + (hRooms > 1 ? ' × ' + hRooms + ' phòng = tổng ' + money(hTotal) : '') + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người, ' + hRooms + ' phòng)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày.';
+    const msg = 'Tôi đã chọn khách sạn ' + h.name + ' ở ' + (h.city || '') + ', phòng ' + (h.room && h.room.name) + ', giá ' + money(h.room.price_total) + '/phòng' + (hRooms > 1 ? ' × ' + hRooms + ' phòng = tổng ' + money(hTotal) : '') + ' cho ' + h.nights + ' đêm (' + h.checkin + ' đến ' + h.checkout + ', ' + h.adults + ' người, ' + hRooms + ' phòng)' + (h.room.breakfast ? ', có ăn sáng' : ', không ăn sáng') + '. Hãy lấy khách sạn này làm chỗ ở và phân tích tiếp lịch trình: tính tổng chi phí chuyến đi, đường đi từ khách sạn tới các điểm chơi, và gợi ý lịch trình mỗi ngày. Trong câu trả lời, viết tên khách sạn “' + h.name + '” ở một dòng riêng để tôi copy được, và nhắc tôi có thể tìm tên này trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.';
     try { aiAsk(msg, 'plan', ''); } catch (e) {}
   }
 });
@@ -11130,7 +11125,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
-    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn.\n'
+    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn ở một dòng riêng để họ copy được, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
 
