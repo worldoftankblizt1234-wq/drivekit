@@ -11136,6 +11136,73 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
 
   let aiHistory = []; // [{role, content}] — chi giu toi da AI_HISTORY_MAX tin
+  /* [Chat history D1 2026-12-01] Lich su chat AI dong bo qua cac may: luu vao
+     D1 'historyai' qua Worker AI (/chat-history), theo Firebase UID. Chi luu
+     tin user + tra loi AI (khong luu loi he thong / hoi xe noi bo). */
+  let aiChatLog = []; // [{role, content, provider, ts}] — log phien nay, de luu D1
+  let aiChatLogSaved = 0;
+  let aiHistoryLoaded = false;
+  let aiHistorySaveTimer = null;
+  function aiChatUid(){ try{ return (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) || ''; }catch(e){ return ''; } }
+  function aiLogChat(role, content, provider){
+    try{
+      aiChatLog.push({ role, content: String(content || '').slice(0, 8000), provider: provider || '', ts: Date.now() });
+      if (aiChatLog.length > 100){ const drop = aiChatLog.length - 100; aiChatLog = aiChatLog.slice(-100); aiChatLogSaved = Math.max(0, aiChatLogSaved - drop); }
+      aiSaveHistorySoon();
+    }catch(e){}
+  }
+  function aiSaveHistorySoon(){
+    if (aiHistorySaveTimer) return;
+    aiHistorySaveTimer = setTimeout(() => { aiHistorySaveTimer = null; aiSaveHistory(); }, 2000);
+  }
+  async function aiSaveHistory(){
+    const uid = aiChatUid();
+    if (!uid) return;
+    const unsaved = aiChatLog.slice(aiChatLogSaved);
+    if (!unsaved.length) return;
+    try{
+      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, messages: unsaved }), signal: AbortSignal.timeout(10000) });
+      if (r.ok) aiChatLogSaved = aiChatLog.length;
+    }catch(e){}
+  }
+  async function aiLoadHistory(){
+    if (aiHistoryLoaded) return false;
+    aiHistoryLoaded = true;
+    const uid = aiChatUid();
+    if (!uid) return false;
+    try{
+      const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return false;
+      const j = await r.json();
+      const msgs = Array.isArray(j.messages) ? j.messages : [];
+      if (!msgs.length) return false;
+      const list = aiEl('aiChatList');
+      if (list) list.innerHTML = '';
+      aiHistory = msgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
+      aiChatLog = msgs.map(m => ({ role: m.role, content: m.content, provider: m.provider || '', ts: m.ts || Date.now() }));
+      aiChatLogSaved = aiChatLog.length;
+      for (const m of msgs) aiAddMsg(m.role, m.content, m.provider || '');
+      return true;
+    }catch(e){ return false; }
+  }
+  async function aiClearHistory(){
+    if (!confirm('Xóa toàn bộ lịch sử trò chuyện với AI trên mọi máy?')) return;
+    const uid = aiChatUid();
+    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+    aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
+    const list = aiEl('aiChatList');
+    if (list) list.innerHTML = '';
+    aiAddMsg('ai', 'Đã xóa lịch sử trò chuyện. Bạn cần giúp gì?');
+  }
+  window.aiClearHistory = aiClearHistory;
+  // Luu vet truoc khi roi trang (app dong / chuyen tab).
+  window.addEventListener('pagehide', () => {
+    try{
+      const uid = aiChatUid();
+      const unsaved = aiChatLog.slice(aiChatLogSaved);
+      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + '/chat-history', new Blob([JSON.stringify({ uid, messages: unsaved })], { type: 'application/json' }));
+    }catch(e){}
+  });
   let aiBusy = false;
   let aiWelcomed = false;
   // Qua 2 phut khong co reply -> tu dong doi sang nha cung cap khac (xem aiAsk).
@@ -12317,6 +12384,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         aiHideError();
         aiAddMsg('user', userText);
         aiHistory.push({ role: 'user', content: userText });
+        try{ aiLogChat('user', userText); }catch(e){}
         if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
         aiBusy = true;
         const sendBtn = aiEl('aiSendBtn');
@@ -12340,6 +12408,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiHideError();
       aiAddMsg('user', userText);
       aiHistory.push({ role: 'user', content: userText });
+      try{ aiLogChat('user', userText); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
     } else {
       aiHideError();
@@ -12422,6 +12491,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiHideError();
       aiAddMsg('ai', res.reply, res.provider || '');
       aiHistory.push({ role: 'assistant', content: res.reply });
+      try{ aiLogChat('assistant', res.reply, res.provider || ''); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
       // TODO(TC): tru TC o day sau khi co reply thanh cong — aiTcCost(action).
       // LAP KE HOACH -> TU NOI CHI DUONG (2026-12-01): neu cau hoi la lap
@@ -12434,6 +12504,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             const navReply = await aiDoNavigate(planDest);
             aiAddMsg('ai', navReply, 'Đường Việt');
             aiHistory.push({ role: 'assistant', content: navReply });
+            try{ aiLogChat('assistant', navReply, 'Đường Việt'); }catch(e){}
             if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
           }
         }catch(e){}
@@ -12584,7 +12655,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
 
   /* --- Mo / dong sheet --- */
-  function openAiSheet(){
+  async function openAiSheet(){
     const sheet = aiEl('aiSheet');
     if (!sheet) return;
     if (sheet.classList.contains('open')){ closeAiSheet(); return; }
@@ -12592,7 +12663,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ aiUpdateGpsLine(); }catch(e){}
     if (!aiWelcomed){
       aiWelcomed = true;
-      aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cần giúp gì?');
+      let hadHistory = false;
+      try{ hadHistory = await aiLoadHistory(); }catch(e){}
+      if (!hadHistory) aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cần giúp gì?');
     }
     const input = aiEl('aiInput');
     if (input) setTimeout(() => { try{ input.focus(); }catch(e){} }, 350);

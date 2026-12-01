@@ -1,6 +1,10 @@
 // DriveKit AI router — tries providers in order, falls back on failure.
 // Order: 100milionseek -> Gemini -> Groq -> GitHub Models -> Cloudflare Workers AI
 // Secrets are bound in Worker settings (never in code).
+// Chat history (D1 'historyai', binding CHAT_D1, acc adofminh123):
+//   GET  /chat-history?uid=...&limit=50 -> {messages:[{role, content, provider, ts}]}
+//   POST /chat-history {uid, messages:[...]} -> luu batch, giu 100 tin moi nhat/uid
+//   DELETE /chat-history?uid=... -> xoa het lich su cua uid
 // POST {messages, max_tokens?, temperature?, exclude?: ['100milionseek', ...]}
 // exclude = skip those providers (frontend sends this when a provider is too
 // slow: after 2 min without a reply it retries without the first provider).
@@ -17,7 +21,7 @@
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
@@ -101,10 +105,60 @@ async function callProvider(provider, keyName, key, env, messages, maxTokens, te
   }
 }
 
+/* [Chat history D1 2026-12-01] Lich su chat AI dong bo qua cac may, luu theo
+   Firebase UID (chuoi ngau nhien, khong doan duoc). Chi luu role/content/
+   provider/ts, khong luu email hay ID tai khoan khac. */
+let chatTableReady = false;
+async function ensureChatTable(env) {
+  if (chatTableReady) return true;
+  await env.CHAT_D1.prepare(`CREATE TABLE IF NOT EXISTS ai_chat_history (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, provider TEXT, ts INTEGER NOT NULL)`).run();
+  await env.CHAT_D1.prepare(`CREATE INDEX IF NOT EXISTS idx_ai_chat_uid_ts ON ai_chat_history (uid, ts)`).run();
+  chatTableReady = true;
+  return true;
+}
+function chatJson(obj, status) {
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+async function handleChatHistory(request, env) {
+  if (!env.CHAT_D1) return chatJson({ error: 'chat history not configured' }, 500);
+  const url = new URL(request.url);
+  try { await ensureChatTable(env); } catch (e) { return chatJson({ error: 'db init failed' }, 500); }
+  if (request.method === 'GET') {
+    const uid = url.searchParams.get('uid') || '';
+    const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit')) || 50));
+    if (!uid || uid.length > 128) return chatJson({ error: 'missing uid' }, 400);
+    const res = await env.CHAT_D1.prepare(`SELECT role, content, provider, ts FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT ?2`).bind(uid, limit).all();
+    return chatJson({ messages: (res.results || []).reverse() });
+  }
+  if (request.method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch (e) { return chatJson({ error: 'invalid JSON' }, 400); }
+    const uid = String(body.uid || '');
+    const msgs = Array.isArray(body.messages) ? body.messages : [];
+    if (!uid || uid.length > 128 || !msgs.length || msgs.length > 100) return chatJson({ error: 'missing uid/messages' }, 400);
+    const stmts = msgs
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0 && m.content.length <= 8000)
+      .map(m => env.CHAT_D1.prepare(`INSERT INTO ai_chat_history (uid, role, content, provider, ts) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(uid, m.role, m.content, (typeof m.provider === 'string' ? m.provider.slice(0, 64) : null), Number(m.ts) || Date.now()));
+    if (stmts.length) await env.CHAT_D1.batch(stmts);
+    await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND id NOT IN (SELECT id FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT 100)`).bind(uid).run();
+    return chatJson({ ok: true, saved: stmts.length });
+  }
+  if (request.method === 'DELETE') {
+    const uid = url.searchParams.get('uid') || '';
+    if (!uid || uid.length > 128) return chatJson({ error: 'missing uid' }, 400);
+    await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1`).bind(uid).run();
+    return chatJson({ ok: true });
+  }
+  return chatJson({ error: 'use GET, POST or DELETE' }, 405);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
+    }
+    if (new URL(request.url).pathname === '/chat-history') {
+      return handleChatHistory(request, env);
     }
     if (request.method === 'GET') {
       return new Response(JSON.stringify({ ok: true, service: 'drivekit-ai-router', providers: PROVIDERS.map(p => p.name + ':' + p.keys.length + ' keys') }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
