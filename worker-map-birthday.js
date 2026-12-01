@@ -860,6 +860,146 @@ async function handleNearby(p, env){
 }
 
 /* ============================================================
+   HOTELS - LiteAPI (Nuitée) qua Worker, key chi o env (LITEAPI_KEY)
+   - GET /api/hotels?city=Da Lat&checkin=YYYY-MM-DD&checkout=YYYY-MM-DD&adults=2&limit=10
+     tra [{id,name,stars,rating,reviewCount,address,city,lat,lng,photo,
+           cheapest_total,cheapest_per_night,nights,
+           rooms:[{name,price_total,price_per_night,breakfast,board,maxOccupancy}]}]
+     Khong co checkin/checkout thi chi tra danh sach khach san (khong gia).
+     Gia la gia RE THAP NHAT cua tung loai phong (VND, da gom thue/phi neu API tra).
+     LiteAPI KHONG tra so phong con lai chinh xac — chi biet con/hết phong
+     (co rate = con phong), nen khong hien "con X phong".
+   - GET /api/hotel?id=lp... tra chi tiet: anh (toi da 10), mo ta, tien nghi,
+     gio checkin/checkout, loai phong tinh (dien tich, so nguoi toi da).
+   Cache KV: gia 10 phut (gia live doi nhanh), thong tin tinh 24h.
+   ============================================================ */
+const HOTEL_RATES_TTL = 600, HOTEL_STATIC_TTL = 24*3600;
+function hotelStripHtml(s){
+  return String(s||'').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function hotelTotal(arr, currency){
+  if(!Array.isArray(arr)) return null;
+  const hit = arr.find(x=>x && x.currency===currency) || arr[0];
+  return hit && typeof hit.amount==='number' ? hit.amount : null;
+}
+function hotelBoard(boardType, boardName){
+  const t = String(boardType||'').toUpperCase();
+  if(t==='BI'||t==='BB'||t==='BEDANDBREAKFAST') return { breakfast:true, board: boardName||'Có ăn sáng' };
+  if(t==='HB'||t==='HALFBOARD') return { breakfast:true, board: boardName||'Nửa bữa (sáng + 1 bữa)' };
+  if(t==='FB'||t==='FULLBOARD') return { breakfast:true, board: boardName||'Trọn bữa' };
+  if(t==='AI'||t==='ALLINCLUSIVE') return { breakfast:true, board: boardName||'Trọn gói' };
+  return { breakfast:false, board: boardName||'Không ăn sáng' };
+}
+async function liteFetchHotels(env, city, limit){
+  const key = env.LITEAPI_KEY;
+  if(!key) return { error:'missing liteapi key in Worker env' };
+  const u = `https://api.liteapi.travel/v3.0/data/hotels?countryCode=VN&cityName=${encodeURIComponent(city)}&limit=${limit}`;
+  const r = await fetch(u, { headers:{ 'X-API-Key': key, 'Accept':'application/json' }, signal:AbortSignal.timeout(10000) });
+  if(!r.ok) return { error:'liteapi hotels failed', status:r.status };
+  const j = await r.json();
+  return { hotels: Array.isArray(j.data) ? j.data : [] };
+}
+async function liteFetchRates(env, ids, checkin, checkout, adults, currency){
+  const key = env.LITEAPI_KEY;
+  const r = await fetch('https://api.liteapi.travel/v3.0/hotels/rates', {
+    method:'POST',
+    headers:{ 'X-API-Key': key, 'Content-Type':'application/json', 'Accept':'application/json' },
+    body: JSON.stringify({ hotelIds: ids, checkin, checkout, currency, guestNationality:'VN', occupancies:[{ adults }] }),
+    signal: AbortSignal.timeout(15000)
+  });
+  if(!r.ok) return { error:'liteapi rates failed', status:r.status };
+  const j = await r.json();
+  return { data: Array.isArray(j.data) ? j.data : [] };
+}
+function hotelMergeRates(hotel, rateEntry, nights, currency){
+  const out = { ...hotel };
+  const rts = (rateEntry && Array.isArray(rateEntry.roomTypes)) ? rateEntry.roomTypes : [];
+  const byName = new Map();
+  for(const rt of rts){
+    const rates = Array.isArray(rt.rates) ? rt.rates : [];
+    for(const rate of rates){
+      const total = hotelTotal(rate.retailRate && rate.retailRate.total, currency);
+      if(total==null) continue;
+      const name = String(rate.name||'Phòng').trim();
+      const b = hotelBoard(rate.boardType, rate.boardName);
+      const cand = { name, price_total: total, price_per_night: Math.round(total/nights), breakfast: b.breakfast, board: b.board, maxOccupancy: rate.maxOccupancy||null };
+      const prev = byName.get(name);
+      if(!prev || cand.price_total < prev.price_total) byName.set(name, cand);
+    }
+  }
+  out.rooms = [...byName.values()].sort((a,b)=>a.price_total-b.price_total);
+  out.cheapest_total = out.rooms.length ? out.rooms[0].price_total : null;
+  out.cheapest_per_night = out.rooms.length ? out.rooms[0].price_per_night : null;
+  return out;
+}
+async function handleHotels(p, env){
+  const city = String(p.get('city')||'').trim();
+  if(!city) return json({ error:'missing city, vd ?city=Da Lat' }, 400);
+  if(!env.LITEAPI_KEY) return json({ error:'missing liteapi key in Worker env' }, 500);
+  const checkin = String(p.get('checkin')||''), checkout = String(p.get('checkout')||'');
+  const adults = Math.min(6, Math.max(1, parseInt(p.get('adults'))||2));
+  const limit = Math.min(20, Math.max(1, parseInt(p.get('limit'))||10));
+  const currency = 'VND';
+  let nights = 0;
+  if(checkin && checkout){
+    const d1 = new Date(checkin+'T00:00:00Z'), d2 = new Date(checkout+'T00:00:00Z');
+    if(isNaN(d1)||isNaN(d2)||d2<=d1) return json({ error:'invalid checkin/checkout' }, 400);
+    nights = Math.round((d2-d1)/86400000);
+    if(nights>30) return json({ error:'toi da 30 dem' }, 400);
+  }
+  const ck = `ht:${city.toLowerCase()}:${checkin}:${checkout}:${adults}:${limit}`;
+  if(env.DRIVEKIT_KV){
+    try{ const c=await env.DRIVEKIT_KV.get(ck); if(c){ const arr=JSON.parse(c); if(Array.isArray(arr)) return json(arr); } }catch(e){}
+  }
+  const hres = await liteFetchHotels(env, city, limit);
+  if(hres.error) return json({ error:hres.error }, hres.status||502);
+  let list = hres.hotels.map(h=>({
+    id:h.id, name:h.name||'', stars:h.stars||null, rating:typeof h.rating==='number'?h.rating:null,
+    reviewCount:h.reviewCount||null, address:h.address||'', city:h.city||city,
+    lat:typeof h.latitude==='number'?h.latitude:null, lng:typeof h.longitude==='number'?h.longitude:null,
+    photo:h.main_photo||h.thumbnail||null, cheapest_total:null, cheapest_per_night:null, nights, rooms:[]
+  })).filter(x=>x.id&&x.name);
+  if(nights>0 && list.length){
+    const rres = await liteFetchRates(env, list.map(x=>x.id), checkin, checkout, adults, currency);
+    if(!rres.error){
+      const byId = new Map(rres.data.map(d=>[d.hotelId, d]));
+      list = list.map(h=>hotelMergeRates(h, byId.get(h.id), nights, currency));
+    }
+  }
+  if(env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(ck, JSON.stringify(list), { expirationTtl: HOTEL_RATES_TTL }).catch(()=>{});
+  return json(list);
+}
+async function handleHotelDetail(p, env){
+  const id = String(p.get('id')||'').trim();
+  if(!id) return json({ error:'missing id, vd ?id=lp4f7ed' }, 400);
+  if(!env.LITEAPI_KEY) return json({ error:'missing liteapi key in Worker env' }, 500);
+  const ck = `hd:${id}`;
+  if(env.DRIVEKIT_KV){
+    try{ const c=await env.DRIVEKIT_KV.get(ck); if(c) return json(JSON.parse(c)); }catch(e){}
+  }
+  const r = await fetch(`https://api.liteapi.travel/v3.0/data/hotel?hotelId=${encodeURIComponent(id)}`, {
+    headers:{ 'X-API-Key': env.LITEAPI_KEY, 'Accept':'application/json' }, signal:AbortSignal.timeout(10000)
+  });
+  if(!r.ok) return json({ error:'liteapi hotel failed', status:r.status }, r.status===404?404:502);
+  const j = await r.json();
+  const d = j.data||{};
+  const out = {
+    id:d.id||id, name:d.name||'', stars:d.starRating||null, address:d.address||'', city:d.city||'',
+    lat:(d.location&&typeof d.location.latitude==='number')?d.location.latitude:null,
+    lng:(d.location&&typeof d.location.longitude==='number')?d.location.longitude:null,
+    photo:d.main_photo||d.thumbnail||null,
+    photos:((d.hotelImages||[]).map(x=>x.url||x.urlHd).filter(Boolean)).slice(0,10),
+    description:hotelStripHtml(d.hotelDescription||'').slice(0,800),
+    facilities:((d.facilities||[]).map(x=>x.name).filter(Boolean)).slice(0,20),
+    checkin:(d.checkinCheckoutTimes&&d.checkinCheckoutTimes.checkin_start)||'',
+    checkout:(d.checkinCheckoutTimes&&d.checkinCheckoutTimes.checkout)||'',
+    rooms:((d.rooms||[]).map(x=>({ name:x.name||'', size:x.roomSizeSquare||null, maxOccupancy:x.maxOccupancy||null }))).slice(0,20)
+  };
+  if(env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(ck, JSON.stringify(out), { expirationTtl: HOTEL_STATIC_TTL }).catch(()=>{});
+  return json(out);
+}
+
+/* ============================================================
    SECURE STYLE PROXY - MapTiler / TrackAsia qua Worker
    Frontend KHONG bao gio thay key. Key chi nam o env (Cloudflare Secrets).
    - GET /api/style?provider=maptiler|trackasia|satellite -> tra style.json da rewrite ve Worker
@@ -974,6 +1114,12 @@ export default {
       }
       if(path==='/api/nearby'){
         return await handleNearby(p, env);
+      }
+      if(path==='/api/hotels'){
+        return await handleHotels(p, env);
+      }
+      if(path==='/api/hotel'){
+        return await handleHotelDetail(p, env);
       }
       if(path.startsWith('/api/mapillary-tiles/')){
         const parts=path.split('/');
