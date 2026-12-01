@@ -10953,6 +10953,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
+    + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
@@ -11067,7 +11068,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
      hien 3 tuyen tren ban do nhu khi bam ket qua tim kiem. */
   function aiExtractNavDest(text){
     const t = (text || '').trim();
-    if (!/(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|tìm đường|tim duong|đi đến|di den|đi tới|di toi)/i.test(t)) return null;
+    // Y dinh chi duong: "chi duong toi X", "dan duong toi X", "di den X",
+    // "tim duong toi X" VA ca cau ngan bat dau bang "Den X" / "Toi X"
+    // (vd "Den kinh thanh hue(Dai noi)") — truoc day thieu truong hop nay
+    // nen cau do roi xuong Worker, AI chi noi mieng ma khong hien tuyen.
+    if (!/(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|tìm đường|tim duong|đi đến|di den|đi tới|di toi)/i.test(t) && !/^(đến|den|tới|toi)\s+/i.test(t)) return null;
     let d = t
       .replace(/^(làm ơn|lam on|giúp tôi|giup toi|hãy|hay|bạn ơi|ban oi|làm sao|lam sao)\s+/i, '')
       .replace(/^(chỉ đường|chi duong|dẫn đường|dan duong|dẫn tôi|dan toi|tìm đường|tim duong)\s*/i, '')
@@ -11108,17 +11113,59 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }catch(e){ resolve(false); }
     });
   }
+  function aiNormName(s){
+    try{ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    catch(e){ return String(s || '').toLowerCase(); }
+  }
   async function aiDoNavigate(destName){
     let lat = null, lng = null;
     try{
       if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){ lat = lastUserPos.lat; lng = lastUserPos.lng; }
     }catch(e){}
-    let results = [];
+    // Ten trong ngoac thuong moi la ten that cua dia diem (vd "kinh thanh
+    // hue(Dai noi)" — TomTom khong co "Kinh thanh Hue" nhung co "Dai Noi"),
+    // nen thu ten trong ngoac truoc, roi moi thu ca cum, roi thu cum bo ngoac.
+    const candidates = [];
     try{
-      const r = await apiSearch(destName, lat, lng);
-      results = (r && r.results) || [];
+      const m = destName.match(/\(([^)]+)\)/);
+      if (m && m[1].trim().length >= 2) candidates.push(m[1].trim());
     }catch(e){}
-    const hit = results.find(x => x && x.lat && x.lng);
+    candidates.push(destName);
+    const noParen = destName.replace(/\([^)]*\)/g, '').trim();
+    if (noParen && noParen !== destName) candidates.push(noParen);
+    // CHON DUNG DIA DIEM, KHONG LAY BUAC KET QUA DAU TIEN:
+    // Tim KHONG bias GPS truoc, cham diem ten khop — ten khop chinh xac
+    // thang (vd "Dai Noi" -> Dai Noi o Hue, khong phai quan "Bun Bo Hue
+    // Dai Noi" o Sai Gon ma bias GPS day len dau). Chi khi khong co ten
+    // khop moi dung bias GPS lay ket qua dau tien.
+    let hit = null, bestScore = -1;
+    const scoreHit = (h, candNorm) => {
+      const n = aiNormName(h.name);
+      if (n === candNorm) return 100;
+      if (n.indexOf(candNorm) === 0) return 80;
+      if (n.indexOf(candNorm) !== -1) return 60;
+      return 10;
+    };
+    for (const cand of [...new Set(candidates)]){
+      try{
+        const r = await apiSearch(cand);
+        const results = (r && r.results) || [];
+        const cn = aiNormName(cand);
+        for (const h of results){
+          if (!h || !h.lat || !h.lng) continue;
+          const s = scoreHit(h, cn);
+          if (s > bestScore){ bestScore = s; hit = h; }
+        }
+        if (bestScore >= 80) break;
+      }catch(e){}
+    }
+    if (!hit){
+      try{
+        const r = await apiSearch(destName, lat, lng);
+        const results = (r && r.results) || [];
+        hit = results.find(x => x && x.lat && x.lng) || null;
+      }catch(e){}
+    }
     if (!hit) return 'Không tìm thấy "' + destName + '" trên bản đồ. Thử gõ tên khác, ví dụ "Nhà thờ Đức Bà" hoặc "Chợ Bến Thành".';
     try{
       endPoint = { lat: hit.lat, lng: hit.lng, name: hit.name };
@@ -11135,6 +11182,84 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
     }catch(e){}
     return 'Đã tìm thấy ' + hit.name + ', đang hiện tuyến đường trên bản đồ — bấm Bắt đầu để dẫn đường.';
+  }
+
+  /* --- AI TRUY CAP TOAN BO DU LIEU APP (2026-12-01) ---
+     Moi lan hoi AI, gui kem 1 ban tom tat gon du lieu app (cap ~3500 ky tu):
+     xe, vi tri, diem da luu, tuyen da luu, lich su gan day, POI cong dong /
+     tram dung nghi / bao cao GAN VI TRI (5 km), vung tranh, tuyen hien tai.
+     KHONG gui email, UID, toan bo 515 tram thu phi hay toan bo lich su —
+     vua nang (AI cham, ton token) vua lo du lieu rieng tu ra nha cung cap
+     AI ben thu 3 (100milionseek/Gemini/Groq/GitHub/Cloudflare). */
+  function aiBuildAppContext(action){
+    const lines = [];
+    try{
+      if (typeof currentUser !== 'undefined' && currentUser && currentUser.displayName) lines.push('- Người dùng: ' + currentUser.displayName);
+      try{
+        const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
+        const vlabel = (typeof VEHICLE_LABELS !== 'undefined' && VEHICLE_LABELS[mode]) || mode;
+        let vspec = '';
+        if (mode === 'truck' && typeof currentTruckAxles !== 'undefined') vspec = ', ' + currentTruckAxles + ' trục';
+        if ((mode === 'driving' || mode === 'driving-traffic') && typeof currentCarSeats !== 'undefined') vspec = ', ' + currentCarSeats + ' chỗ';
+        if (mode === 'bus' && typeof currentBusType !== 'undefined') vspec = ', loại ' + currentBusType;
+        lines.push('- Phương tiện đang dùng: ' + vlabel + vspec);
+      }catch(e){}
+      const hasPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat);
+      const center = hasPos ? lastUserPos : null;
+      const near = (arr, maxKm, maxN) => {
+        if (!center || !Array.isArray(arr)) return [];
+        return arr
+          .map(p => ({ p, d: (typeof calcDist === 'function') ? calcDist(center.lat, center.lng, p.lat, p.lng) : 999999 }))
+          .filter(x => x.d <= maxKm * 1000 && x.p && x.p.lat)
+          .sort((a, b) => a.d - b.d)
+          .slice(0, maxN);
+      };
+      try{
+        const saved = Object.values((typeof allSavedPlaces !== 'undefined' && allSavedPlaces) || {});
+        if (saved.length) lines.push('- Địa điểm đã lưu (' + saved.length + '): ' + saved.slice(0, 10).map(p => (p.address || p.name || 'Địa điểm') + (p.type ? ' [' + p.type + ']' : '')).join('; '));
+      }catch(e){}
+      try{
+        const routes = (typeof allSavedRoutes !== 'undefined' && allSavedRoutes) || [];
+        if (routes.length) lines.push('- Tuyến đã lưu (' + routes.length + '): ' + routes.slice(0, 5).map(r => (r.name || ((r.fromName || '?') + ' → ' + (r.toName || '?')))).join('; '));
+      }catch(e){}
+      try{
+        const hist = (typeof allHistory !== 'undefined' && allHistory) || [];
+        if (hist.length) lines.push('- Chuyến đi gần đây (' + hist.length + '): ' + hist.slice(0, 3).map(h => ((h.fromName || h.from || '?') + ' → ' + (h.toName || h.to || '?'))).join('; '));
+      }catch(e){}
+      try{
+        const pois = near((typeof allCommunityPois !== 'undefined' && allCommunityPois) || [], 5, 8);
+        if (pois.length) lines.push('- Địa điểm cộng đồng gần bạn (≤5 km): ' + pois.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+        else if (center) lines.push('- Địa điểm cộng đồng gần bạn (≤5 km): không có.');
+      }catch(e){}
+      try{
+        const stops = near((typeof allRestStops !== 'undefined' && allRestStops) || [], 5, 5);
+        if (stops.length) lines.push('- Trạm dừng nghỉ gần bạn (≤5 km): ' + stops.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+      }catch(e){}
+      try{
+        const now = Date.now();
+        const reps = Object.values((typeof allReports !== 'undefined' && allReports) || {})
+          .filter(r => r && r.lat && (!r.expiresAt || r.expiresAt > now));
+        const nearReps = near(reps, 5, 5);
+        if (nearReps.length) lines.push('- Báo cáo giao thông gần bạn (≤5 km): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+      }catch(e){}
+      try{
+        const zones = (typeof allAvoidZones !== 'undefined' && allAvoidZones) || [];
+        if (zones.length) lines.push('- Vùng tránh của bạn: ' + zones.length + ' vùng (' + zones.slice(0, 5).map(z => (z.name || 'vùng')).join(', ') + ').');
+      }catch(e){}
+      if (action !== 'route' && action !== 'advanced'){
+        try{
+          if (typeof currentRouteData !== 'undefined' && currentRouteData){
+            const from = (typeof startPoint !== 'undefined' && startPoint && startPoint.name) || '?';
+            const to = (typeof endPoint !== 'undefined' && endPoint && endPoint.name) || '?';
+            lines.push('- Tuyến đường hiện tại: ' + from + ' → ' + to + ', ' + ((currentRouteData.distance || 0) / 1000).toFixed(1) + ' km, ' + Math.round((currentRouteData.duration || 0) / 60) + ' phút.');
+          }
+        }catch(e){}
+      }
+    }catch(e){}
+    if (!lines.length) return '';
+    let txt = 'DỮ LIỆU CỦA ỨNG DỤNG (chỉ dùng để trả lời, không bịa thêm):\n' + lines.join('\n');
+    if (txt.length > 3500) txt = txt.slice(0, 3500) + '…';
+    return txt;
   }
 
   async function aiAsk(userText, action, systemExtra, opts){
@@ -11197,6 +11322,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           systemExtra = (systemExtra ? systemExtra + '\n' : '') + locTxt;
         }
       }
+    }catch(e){}
+    // Gui kem toan bo du lieu app (tom tat gon) cho moi cau hoi — xem aiBuildAppContext.
+    try{
+      const appCtx = aiBuildAppContext(action || 'qa');
+      if (appCtx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + appCtx;
     }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
