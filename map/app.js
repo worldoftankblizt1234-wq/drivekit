@@ -1133,7 +1133,8 @@ const POI_TAG_CONFIG = {
   wc: { icon: 'fa-restroom', label: 'Nhà vệ sinh', color: '#14b8a6' },
   car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
-  eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' }
+  eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
+  other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
 const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 13, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
 

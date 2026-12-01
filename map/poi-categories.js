@@ -49,7 +49,8 @@ export const POI_CATEGORY_CODES = {
   community_and_government: { overture: 'community_and_government', tomtom: null, tomtomId: null, here: null },
   police_station: { overture: null, tomtom: 'POLICE_STATION', tomtomId: 7322, here: null },
   fire_station: { overture: null, tomtom: 'FIRE_STATION', tomtomId: 7392, here: null },
-  post_office: { overture: null, tomtom: 'POST_OFFICE', tomtomId: 7324, here: null }
+  post_office: { overture: null, tomtom: 'POST_OFFICE', tomtomId: 7324, here: null },
+  other: { overture: null, tomtom: null, tomtomId: null, here: null } // Địa điểm khác: không thuộc nhóm nào, không có mã bên ngoài
 };
 // Alias: tên khác cùng ý nghĩa -> cùng 1 nhóm mã, giữ cả 2 key cũ.
 POI_CATEGORY_CODES.superstore = POI_CATEGORY_CODES.supermarket;

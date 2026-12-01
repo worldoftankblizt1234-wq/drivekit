@@ -73,6 +73,7 @@ const POI_TAG_CONFIG = {
   car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
+  other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' },
 };
 const REPORT_ICONS = {
   police: ['#3b82f6', 'fa-shield-alt', 'CSGT'],
