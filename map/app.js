@@ -10681,6 +10681,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
    Chat + goi y dia diem + lap ke hoach + phan tich tuyen duong.
    Moi lan goi AI deu qua Cloudflare Worker 'ai' (endpoint o AI_WORKER_URL
    ben duoi — KHONG co API key trong frontend, key nam o phia Worker).
+   Qua 2 phut (AI_TIMEOUT_MS) khong co reply: tu dong goi lai 1 lan, bo nha
+   cung cap dau tien (100milionseek) de Worker chuyen sang Gemini/Groq.
+   Neu van loi, o loi hien nut "Thử lại với nhà cung cấp khác"
+   (aiRetryWithNextProvider) — moi lan bam bo them 1 nha cung cap nua.
    ---------------------------------------------------------------------
    TC (Time Credit) — DE XUAT, CHUA CHOT, CHUA AP DUNG:
      Hoi dap: 1 TC · Tim dia diem: 1 TC · Lap ke hoach: 2 TC
@@ -10708,6 +10712,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   let aiHistory = []; // [{role, content}] — chi giu toi da AI_HISTORY_MAX tin
   let aiBusy = false;
   let aiWelcomed = false;
+  // Qua 2 phut khong co reply -> tu dong doi sang nha cung cap khac (xem aiAsk).
+  // Nut reload trong o loi goi aiRetryWithNextProvider() de thu lai, moi lan
+  // bo them 1 nha cung cap nua (100milionseek -> gemini -> groq -> github -> cloudflare).
+  const AI_PROVIDER_ORDER = ['100milionseek', 'gemini', 'groq', 'github', 'cloudflare'];
+  let aiExclude = []; // nha cung cap dang bi bo qua o lan goi hien tai
+  let aiLastRequest = null; // {userText, action, systemExtra} — de nut reload goi lai
 
   /* --- TC hook (xem ghi chu TC o dau khoi nay) --- */
   function aiCheckTc(action){
@@ -10720,10 +10730,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
 
   function aiEl(id){ return document.getElementById(id); }
-  function aiShowError(msg){
+  function aiShowError(msg, showRetry){
     const el = aiEl('aiError');
     if (!el) return;
-    el.textContent = msg;
+    el.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (showRetry && aiLastRequest){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ai-retry-btn';
+      btn.textContent = '↻ Thử lại với nhà cung cấp khác';
+      btn.addEventListener('click', () => { try{ aiRetryWithNextProvider(); }catch(e){} });
+      el.appendChild(btn);
+    }
     el.classList.remove('hidden');
   }
   function aiHideError(){
@@ -10756,21 +10777,23 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return div;
   }
 
-  async function aiCallWorker(messages){
+  async function aiCallWorker(messages, exclude){
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
     try{
+      const body = { messages, max_tokens: 1000, temperature: 0.7 };
+      if (exclude && exclude.length) body.exclude = exclude;
       const r = await fetch(AI_WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, max_tokens: 1000, temperature: 0.7 }),
+        body: JSON.stringify(body),
         signal: ctrl.signal,
       });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.reply) throw new Error('WORKER_ERROR');
       return j;
     }catch(e){
-      if (e && e.name === 'AbortError') throw new Error('AI phản hồi quá lâu (hơn 2 phút), vui lòng thử lại.');
+      if (e && e.name === 'AbortError') throw new Error('AI_TIMEOUT');
       if (e && e.message === 'WORKER_ERROR') throw new Error('AI hiện không trả lời được, vui lòng thử lại sau.');
       throw new Error('Không kết nối được tới AI, kiểm tra mạng rồi thử lại.');
     }finally{
@@ -10778,33 +10801,76 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
   }
 
-  async function aiAsk(userText, action, systemExtra){
+  // Nut reload trong o loi: thu lai cau hoi cu, bo them 1 nha cung cap nua.
+  function aiRetryWithNextProvider(){
+    if (aiBusy || !aiLastRequest) return;
+    const next = AI_PROVIDER_ORDER.find(p => !aiExclude.includes(p));
+    if (next) aiExclude = aiExclude.concat([next]);
+    else aiExclude = []; // da thu het thi quay lai tu dau
+    const req = aiLastRequest;
+    aiAsk(req.userText, req.action, req.systemExtra, { isRetry: true });
+  }
+
+  async function aiAsk(userText, action, systemExtra, opts){
     if (aiBusy) return;
+    opts = opts || {};
     if (!aiCheckTc(action || 'qa')){
       aiShowError('Bạn đã hết lượt AI (TC) cho hôm nay, vui lòng thử lại sau.');
       return;
     }
-    aiHideError();
-    aiAddMsg('user', userText);
-    aiHistory.push({ role: 'user', content: userText });
-    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    if (!opts.isRetry){
+      aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
+      aiExclude = []; // cau hoi moi: thu lai tu nha cung cap dau tien
+      aiHideError();
+      aiAddMsg('user', userText);
+      aiHistory.push({ role: 'user', content: userText });
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    } else {
+      aiHideError();
+    }
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
     const sendBtn = aiEl('aiSendBtn');
     if (sendBtn) sendBtn.disabled = true;
-    const typing = aiAddTyping();
+    let typing = aiAddTyping();
     try{
-      const res = await aiCallWorker(messages);
+      let res = null;
+      let exclude = aiExclude.slice();
+      // Lan 1: goi nhu binh thuong. Neu qua 2 phut khong co reply thi TU DONG
+      // goi lai lan 2, bo nha cung cap dau tien (100milionseek — thuong cham nhat)
+      // de Worker chuyen sang Gemini/Groq ngay, khong doi nua.
+      for (let attempt = 0; attempt < 2; attempt++){
+        try{
+          res = await aiCallWorker(messages, exclude);
+          break;
+        }catch(e){
+          const isTimeout = e && e.message === 'AI_TIMEOUT';
+          if (isTimeout && attempt === 0 && !exclude.includes('100milionseek')){
+            exclude = exclude.concat(['100milionseek']);
+            aiExclude = exclude.slice();
+            if (typing) typing.remove();
+            aiShowError('AI phản hồi quá 2 phút, đang thử nhà cung cấp khác…');
+            typing = aiAddTyping();
+            continue;
+          }
+          throw e;
+        }
+      }
       if (typing) typing.remove();
+      aiHideError();
       aiAddMsg('ai', res.reply, res.provider || '');
       aiHistory.push({ role: 'assistant', content: res.reply });
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
       // TODO(TC): tru TC o day sau khi co reply thanh cong — aiTcCost(action).
     }catch(e){
       if (typing) typing.remove();
-      aiShowError(e && e.message ? e.message : 'AI hiện không trả lời được, vui lòng thử lại sau.');
-      aiHistory.pop(); // tin loi khong dua vao lich su de lan sau goi lai sach
+      const isTimeout = e && e.message === 'AI_TIMEOUT';
+      aiShowError(isTimeout
+        ? 'AI phản hồi quá lâu (hơn 2 phút). Bấm nút dưới để thử lại với nhà cung cấp khác.'
+        : (e && e.message ? e.message : 'AI hiện không trả lời được, vui lòng thử lại sau.'), true);
+      // KHONG pop() tin user khoi lich su: nut reload can cau hoi nay de goi lai.
+      // Neu user bo qua va hoi cau moi, cau cu chi con la ngu canh, khong anh huong.
     }finally{
       aiBusy = false;
       if (sendBtn) sendBtn.disabled = false;
@@ -10950,6 +11016,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   window.aiQuickAction = aiQuickAction;
   window.aiSendFromInput = aiSendFromInput;
   window.aiAsk = aiAsk;
+  window.aiRetryWithNextProvider = aiRetryWithNextProvider;
 
   function aiBindInput(){
     const input = aiEl('aiInput');
