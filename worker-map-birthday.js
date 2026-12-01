@@ -1,0 +1,947 @@
+/* DriveKit Worker — FINAL SECURE: token chi o Worker, frontend goi Worker tiles, Worker gui header trinh duyet de qua chan Facebook, khong lo token o frontend */
+/* DriveKit Worker — SECURE: token chi o Worker, frontend goi /api/signs (Graph API), khong dung VTP tiles bi Facebook chan, khong lo token o frontend */
+/* DriveKit Worker — FIXED Mapillary tiles (z>14 = 204 d? MapLibre overzoom, không tr? tile cha d?i l?t tile con) */
+const SEARCH_TTL =7*24*3600, ROUTE_TTL =24*3600, ROUTE_TTL_TRAFFIC =2*3600;
+const GEOCODE_TTL =30*24*3600, WARNING_TTL =30*24*3600, MAPILLARY_TTL =24*3600;
+const DEFAULT_VALHALLA_URL ='https://animated-trout-7797pr9v5779fgxx-8002.app.github.dev';
+const MAPILLARY_ICON_BASE ='https://drive-kit.pages.dev/map/mapillary_sign';
+const CORS ={
+  'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers':'Content-Type'
+};
+function json(d, s=200){
+  return new Response(JSON.stringify(d), {
+    status:s, headers:{
+      ...CORS, 'Content-Type':'application/json'
+    }
+  });
+}
+function sanitizeKey(s){
+  return String(s||'').toLowerCase().trim().replace(/\s+/g, '_').replace(/[^a-z0-9_\-]/g, '');
+}
+function makeRouteKey(a, b, m, specs=null){
+  const r=n=>Math.round(n*10000)/10000;
+  let k=`${r(a.lat)}_${r(a.lng)}__${r(b.lat)}_${r(b.lng)}__${m}`;
+  if(specs){
+    if(specs.seats) k+=`_s${specs.seats}`;
+    if(specs.axles) k+=`_a${specs.axles}`;
+    if(specs.bus_type) k+=`_b${sanitizeKey(specs.bus_type)}`;
+  }
+  return k;
+}
+function haversine(lat1, lng1, lat2, lng2){
+  const R=6371000, p1=lat1*Math.PI/180, p2=lat2*Math.PI/180, dp=(lat2-lat1)*Math.PI/180, dl=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function translateInstruction(t){
+  if(!t) return '';
+  let vi=t;
+  // DIEM DEN PHAI DICH TRUOC 'on' -> 'tren', neu khong se ra 'Your destinati tren is tren the right'
+  vi=vi.replace(/Your destination is on the right side/gi, 'Ði?m d?n c?a b?n ? bên ph?i');
+  vi=vi.replace(/Your destination is on the left side/gi, 'Ði?m d?n c?a b?n ? bên trái');
+  vi=vi.replace(/Your destination is on the right/gi, 'Ði?m d?n c?a b?n ? bên ph?i');
+  vi=vi.replace(/Your destination is on the left/gi, 'Ði?m d?n c?a b?n ? bên trái');
+  vi=vi.replace(/Your destination is ahead/gi, 'Ði?m d?n c?a b?n ? phía tru?c');
+  vi=vi.replace(/Destination is on the right/gi, 'Ði?m d?n ? bên ph?i');
+  vi=vi.replace(/Destination is on the left/gi, 'Ði?m d?n ? bên trái');
+  vi=vi.replace(/You have arrived at your destination/gi, 'B?n dã d?n noi');
+  vi=vi.replace(/You have arrived/gi, 'B?n dã d?n noi');
+  vi=vi.replace(/Arrive at your destination/gi, 'Ð?n noi');
+  vi=vi.replace(/Drive (north|south|east|west)/gi, (m, d)=>{
+    const dd={ north:'B?c', south:'Nam', east:'Ðông', west:'Tây' };
+    return `Ði v? hu?ng ${dd[d.toLowerCase()]}`;
+  });
+  vi=vi.replace(/Head northeast/gi, 'Ði v? hu?ng dông b?c');
+  vi=vi.replace(/Head northwest/gi, 'Ði v? hu?ng tây b?c');
+  vi=vi.replace(/Head southeast/gi, 'Ði v? hu?ng dông nam');
+  vi=vi.replace(/Head southwest/gi, 'Ði v? hu?ng tây nam');
+  vi=vi.replace(/Head (north|south|east|west)/gi, (m, d)=>{
+    const dd={ north:'B?c', south:'Nam', east:'Ðông', west:'Tây' };
+    return `Ði v? hu?ng ${dd[d.toLowerCase()]}`;
+  });
+  vi=vi.replace(/Make a U-turn/gi, 'Quay d?u');
+  vi=vi.replace(/Turn sharp left/gi, 'R? ngo?t sang trái');
+  vi=vi.replace(/Turn sharp right/gi, 'R? ngo?t sang ph?i');
+  vi=vi.replace(/Turn slight left/gi, 'Ch?ch sang trái');
+  vi=vi.replace(/Turn slight right/gi, 'Ch?ch sang ph?i');
+  vi=vi.replace(/Bear left/gi, 'Ch?ch sang trái');
+  vi=vi.replace(/Bear right/gi, 'Ch?ch sang ph?i');
+  vi=vi.replace(/Turn left/gi, 'R? trái');
+  vi=vi.replace(/Turn right/gi, 'R? ph?i');
+  vi=vi.replace(/Keep left/gi, 'Bám bên trái');
+  vi=vi.replace(/Keep right/gi, 'Bám bên ph?i');
+  vi=vi.replace(/Continue/gi, 'Ti?p t?c');
+  vi=vi.replace(/Merge/gi, 'Nh?p làn');
+  vi=vi.replace(/At the roundabout, take the (\d+)/gi, 'T?i vòng xuy?n, di l?i ra th? $1');
+  vi=vi.replace(/Take the roundabout/gi, 'Vào vòng xuy?n');
+  vi=vi.replace(/Exit the roundabout/gi, 'Ra kh?i vòng xuy?n');
+  vi=vi.replace(/ onto /gi, ' vào ');
+  // 'on' chi thay khi la tu rieng (\b), khong an vao 'destination'
+  vi=vi.replace(/\bon\b(?=\s+(?!the\s+(right|left)))/gi, 'trên');
+  vi=vi.replace(/Start/gi, 'B?t d?u');
+  vi=vi.replace(/Depart/gi, 'Kh?i hành');
+  return vi;
+}
+function decodePolyline6(str){
+  if(!str) return [];
+  const coords=[];
+  let index=0, lat=0, lng=0;
+  while(index<str.length){
+    let b, shift=0, result=0;
+    do{
+      b=str.charCodeAt(index++)-63;
+      result|=(b&0x1f)<<shift;
+      shift+=5;
+    }
+    while(b>=0x20);
+    const dlat=(result&1)?~(result>>1):(result>>1);
+    lat+=dlat;
+    shift=0;
+    result=0;
+    do{
+      b=str.charCodeAt(index++)-63;
+      result|=(b&0x1f)<<shift;
+      shift+=5;
+    }
+    while(b>=0x20);
+    const dlng=(result&1)?~(result>>1):(result>>1);
+    lng+=dlng;
+    coords.push([lat/1e6, lng/1e6]);
+  }
+  return coords;
+}
+function mapValhallaManeuver(type){
+  const map={
+    1:{
+      type:'depart', modifier:''
+    }, 2:{
+      type:'turn', modifier:'right'
+    }, 3:{
+      type:'turn', modifier:'left'
+    }, 4:{
+      type:'arrive', modifier:''
+    }, 5:{
+      type:'turn', modifier:'right'
+    }, 6:{
+      type:'turn', modifier:'left'
+    }, 7:{
+      type:'continue', modifier:''
+    }, 8:{
+      type:'continue', modifier:''
+    }, 9:{
+      type:'turn', modifier:'slight right'
+    }, 10:{
+      type:'turn', modifier:'right'
+    }, 11:{
+      type:'turn', modifier:'sharp right'
+    }, 12:{
+      type:'turn', modifier:'uturn right'
+    }, 13:{
+      type:'turn', modifier:'uturn left'
+    }, 14:{
+      type:'turn', modifier:'sharp left'
+    }, 15:{
+      type:'turn', modifier:'left'
+    }, 16:{
+      type:'turn', modifier:'slight left'
+    }, 17:{
+      type:'continue', modifier:'straight'
+    }, 18:{
+      type:'turn', modifier:'slight right'
+    }, 19:{
+      type:'turn', modifier:'slight left'
+    }, 20:{
+      type:'turn', modifier:'slight right'
+    }, 21:{
+      type:'turn', modifier:'slight left'
+    }, 22:{
+      type:'continue', modifier:'straight'
+    }, 23:{
+      type:'turn', modifier:'slight right'
+    }, 24:{
+      type:'turn', modifier:'slight left'
+    }, 25:{
+      type:'merge', modifier:''
+    }, 26:{
+      type:'roundabout', modifier:''
+    }, 27:{
+      type:'roundabout', modifier:''
+    }, 28:{
+      type:'continue', modifier:''
+    }, 29:{
+      type:'continue', modifier:''
+    }, 30:{
+      type:'continue', modifier:''
+    }
+  };
+  return map[type]||{
+    type:'continue', modifier:''
+  };
+}
+function buildCostingAndOptions(mode, specs={
+}){
+  const modeMap={
+    'driving':'auto', 'driving-traffic':'auto', 'hd':'motor_scooter', 'motorcycle':'motor_scooter', 'truck':'truck', 'bus':'bus', 'walking':'pedestrian', 'bicycle':'bicycle'
+  };
+  let costing=modeMap[mode]||'auto';
+  const costingOptions={
+  };
+  if(mode==='truck'){
+    costing='truck';
+    costingOptions.truck={
+      axle_count:parseInt(specs.axles)||2
+    };
+  }
+  if(mode==='bus'){
+    if(specs.bus_type==='sleeper'){
+      costing='truck';
+      costingOptions.truck={
+        axle_count:parseInt(specs.axles)||2, height:4.0, width:2.5, length:12.0, weight:20.0, use_highways:1.0, use_tolls:1.0
+      };
+    } else costing='bus';
+  }
+  return {
+    costing, costing_options:costingOptions
+  };
+}
+async function fetchValhallaRoute(from, to, mode, env, alternatives=2, specs=null){
+  const baseUrl=(env.VALHALLA_URL||DEFAULT_VALHALLA_URL).replace(/\/$/, '');
+  const {
+    costing, costing_options
+  }
+  =buildCostingAndOptions(mode, specs||{
+  });
+  const body={
+    locations:[{
+      lat:from.lat, lon:from.lng
+    }, {
+      lat:to.lat, lon:to.lng
+    }], costing, alternates:alternatives, units:'kilometers', directions_options:{
+      units:'kilometers', language:'vi-VN'
+    }
+  };
+  if(costing_options&&Object.keys(costing_options).length>0) body.costing_options=costing_options;
+  const controller=new AbortController();
+  const timeoutId=setTimeout(()=>controller.abort(), 12000);
+  try{
+    const res=await fetch(`${baseUrl}/route`, {
+      method:'POST', headers:{
+        'Content-Type':'application/json'
+      }, body:JSON.stringify(body), signal:controller.signal
+    });
+    clearTimeout(timeoutId);
+    if(!res.ok){
+      const errText=await res.text().catch(()=>'');
+      throw new Error(`Valhalla HTTP ${res.status}: ${errText.slice(0,100)}`);
+    }
+    let data;
+    try{
+      data=await res.json();
+    } catch(e){
+      throw new Error('Valhalla không tr? v? JSON. Server có th? dang ng?.');
+    }
+    if(!data.trip) throw new Error('Valhalla: Không tìm th?y tuy?n du?ng');
+    const trips=[data.trip];
+    if(data.alternates&&Array.isArray(data.alternates)) data.alternates.forEach(alt=>{
+      if(alt.trip) trips.push(alt.trip);
+    });
+    return trips.map(trip=>{
+      const leg=trip.legs?.[0]||{
+      };
+      const coords=decodePolyline6(leg.shape||'');
+      const steps=(leg.maneuvers||[]).map(man=>{
+        const loc=coords[man.begin_shape_index||0]||[from.lat, from.lng];
+        const mapped=mapValhallaManeuver(man.type);
+        return {
+          maneuver:{
+            location:[loc[1], loc[0]], type:mapped.type, modifier:mapped.modifier, instruction:translateInstruction(man.instruction||'')
+          }
+        };
+      });
+      return {
+        geometry:{
+          coordinates:coords
+        }, distance:Math.round((trip.summary?.length||0)*1000), duration:trip.summary?.time||0, legs:[{
+          steps
+        }], provider:'Valhalla', mode
+      };
+    });
+  } catch(err){
+    clearTimeout(timeoutId);
+    if(err.name==='AbortError') throw new Error('Valhalla timeout sau 12s. Server có th? b? treo.');
+    throw err;
+  }
+}
+/* ========== TOMTOM FALLBACK cho /api/route (Valhalla loi -> TomTom) ========== */
+/* Chi goi khi Valhalla loi/timeout/tra ve rong. Ket qua TomTom duoc chuyen
+   ve DUNG dinh dang web dang dung (giong fetchValhallaRoute), ke ca buoc re
+   de doc giong noi. Khong dong vao logic cache: ket qua fallback cung duoc
+   cache nhu tuyen Valhalla. Luu y: tham so xe tai (seats/axles/bus_type)
+   khong map sang duoc thong so kich thuoc/tai trong cua TomTom, nen tuyen
+   fallback cho xe tai co the bo qua mot so gioi han cau duong theo tai trong. */
+function tomtomTravelMode(mode){
+  const m=String(mode||'driving').toLowerCase();
+  if(m==='walking'||m==='pedestrian') return 'pedestrian';
+  if(m==='bicycle'||m==='bike') return 'bicycle';
+  if(m==='motorcycle'||m==='motor_scooter'||m==='hd') return 'motorcycle';
+  if(m==='truck'||m==='bus') return m;
+  return 'car';
+}
+function mapTomTomManeuver(code){
+  const c=String(code||'').toUpperCase();
+  if(c.includes('LEFT')) return {type:'turn', modifier:'left'};
+  if(c.includes('RIGHT')) return {type:'turn', modifier:'right'};
+  if(c.includes('UTURN')||c.includes('U_TURN')) return {type:'turn', modifier:'uturn'};
+  if(c.includes('ROUNDABOUT')) return {type:'roundabout', modifier:''};
+  if(c.includes('ARRIVE')||c.includes('DESTINATION')) return {type:'arrive', modifier:''};
+  if(c.includes('DEPART')) return {type:'depart', modifier:''};
+  if(c.includes('MERGE')) return {type:'merge', modifier:''};
+  return {type:'continue', modifier:''};
+}
+async function fetchTomTomRoute(from, to, mode, env){
+  const key=env.TOMTOM_KEY;
+  if(!key) throw new Error('Missing TOMTOM_KEY secret');
+  // TomTom dung thu tu lat,lon trong URL (nguoc voi GeoJSON).
+  const loc=`${from.lat},${from.lng}:${to.lat},${to.lng}`;
+  const u=new URL(`https://api.tomtom.com/routing/1/calculateRoute/${loc}/json`);
+  u.searchParams.set('key', key);
+  u.searchParams.set('travelMode', tomtomTravelMode(mode));
+  u.searchParams.set('routeType', 'fastest');
+  u.searchParams.set('traffic', 'true');
+  // language=en-US co dinh: message tieng Anh roi dich qua translateInstruction()
+  // (giong duong Valhalla), tranh truong hop TomTom khong ho tro vi-VN.
+  u.searchParams.set('instructionsType', 'text');
+  u.searchParams.set('language', 'en-US');
+  u.searchParams.set('maxAlternatives', '2');
+  const res=await fetch(u.toString(), {signal:AbortSignal.timeout(8000)});
+  if(!res.ok) throw new Error(`TomTom HTTP ${res.status}`);
+  const j=await res.json();
+  if(!Array.isArray(j.routes)||j.routes.length===0) throw new Error('TomTom returned no routes');
+  return j;
+}
+function tomtomToWebRoutes(ttJson, mode){
+  const out=[];
+  for(const r of (ttJson.routes||[])){
+    const s=r.summary||{};
+    const legs=Array.isArray(r.legs)?r.legs:[];
+    const pts=[];
+    for(const leg of legs){
+      const lp=Array.isArray(leg.points)?leg.points:[];
+      for(const p of lp){
+        const last=pts[pts.length-1];
+        if(!last||last.latitude!==p.latitude||last.longitude!==p.longitude) pts.push(p);
+      }
+    }
+    // Thu tu [lat, lng] — giong decodePolyline6 cua Valhalla, web dao lai khi ve.
+    const coords=pts.map(p=>[p.latitude, p.longitude]);
+    if(coords.length<2) continue;
+    const raw=(((r.guidance||{}).instructions)||[]).slice();
+    raw.sort((a,b)=>(a.routeOffsetInMeters||0)-(b.routeOffsetInMeters||0));
+    const steps=[];
+    for(let i=0;i<raw.length;i++){
+      const ins=raw[i];
+      let pt=ins.point;
+      if(!pt&&Number.isInteger(ins.pointIndex)&&pts[ins.pointIndex]) pt=pts[ins.pointIndex];
+      if(!pt||typeof pt.latitude!=='number'||typeof pt.longitude!=='number') continue;
+      const mapped=mapTomTomManeuver(ins.maneuver||ins.instructionType||'');
+      const nextOff=i+1<raw.length?(raw[i+1].routeOffsetInMeters||0):(s.lengthInMeters||0);
+      steps.push({
+        maneuver:{
+          location:[pt.longitude, pt.latitude],
+          type:mapped.type, modifier:mapped.modifier,
+          instruction:translateInstruction(ins.message||'')
+        },
+        distance:Math.max(0, nextOff-(ins.routeOffsetInMeters||0)),
+        duration:ins.travelTimeInSeconds||0
+      });
+    }
+    out.push({
+      geometry:{coordinates:coords},
+      distance:Math.round(s.lengthInMeters||0),
+      duration:s.travelTimeInSeconds||0,
+      legs:[{steps}],
+      provider:'TomTom',
+      mode
+    });
+  }
+  return out.filter(r=>r.distance>0&&r.geometry.coordinates.length>=2);
+}
+async function fetchTomTomSearch(q, key, lat, lng, radius){
+  let url=`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${key}&countrySet=VN&language=vi-VN&limit=50&idxSet=POI&typeahead=true`;
+  if(lat&&lng) url+=`&lat=${lat}&lon=${lng}&radius=${radius||15000}`;
+  const res=await fetch(url);
+  if(!res.ok) throw new Error(`TomTom ${res.status}`);
+  const data=await res.json();
+  return (data.results||[]).map(r=>({
+    name:(r.poi?.name||r.address?.freeformAddress||''), lat:r.position.lat, lng:r.position.lon, type:(r.type||'').toLowerCase()
+  }));
+}
+async function fetchDuckDBSearch(q, lat, lng, radius, env){
+  const baseUrl=env?.DUCKDB_SEARCH_URL;
+  if(!baseUrl) return [];
+  try{
+    let url=`${baseUrl.replace(/\/$/,'')}?q=${encodeURIComponent(q)}`;
+    if(lat&&lng){
+      url+=`&lat=${lat}&lng=${lng}`;
+      if(radius) url+=`&radius=${radius}`;
+    }
+    const controller=new AbortController();
+    const timeoutId=setTimeout(()=>controller.abort(), 3000);
+    const res=await fetch(url, {
+      signal:controller.signal
+    });
+    clearTimeout(timeoutId);
+    if(!res.ok) return [];
+    const data=await res.json();
+    const results=Array.isArray(data)?data:(data.results||data.data||[]);
+    return results.map(r=>({
+      name:r.name||r.title||'', lat:r.lat??r.latitude, lng:r.lng??r.lon??r.longitude, type:r.type||'poi', category:r.category||r.tag
+    })).filter(r=>r.name&&typeof r.lat==='number'&&typeof r.lng==='number');
+  } catch(e){
+    return [];
+  }
+}
+async function fetchPhotonSearch(q, lat, lng, radius){
+  let url=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=30&lang=vi`;
+  if(lat&&lng){
+    url+=`&lat=${lat}&lon=${lng}&location_bias_scale=0.3`;
+    if(radius) url+=`&radius=${radius/1000}`;
+  }
+  const res=await fetch(url);
+  if(!res.ok) throw new Error(`Photon ${res.status}`);
+  const data=await res.json();
+  return (data.features||[]).filter(f=>{
+    const cc=f.properties?.countrycode;
+    return !cc||cc==='VN'||cc==='vn';
+  }).map(f=>{
+    const props=f.properties||{
+    };
+    const [flng, flat]=f.geometry?.coordinates||[0, 0];
+    let type='place';
+    if(props.osm_key==='amenity'||props.osm_key==='shop'||props.osm_key==='tourism') type='poi';
+    else if(props.osm_key==='highway') type='street';
+    else if(props.osm_key==='place') type='place';
+    else if(props.osm_key==='building'||props.type==='house') type='address';
+    return {
+      name:props.name||props.street||props.city||'', lat:flat, lng:flng, type, category:props.osm_value
+    };
+  }).filter(r=>r.name&&r.lat&&r.lng);
+}
+async function fetchMapTilerSearch(q, key, lat, lng){
+  let url=`https://api.maptiler.com/geocoding/${encodeURIComponent(q)}.json?key=${key}&language=vi&limit=50&autocomplete=true&boundary.country=vn&types=poi,address,place`;
+  if(lat&&lng) url+=`&proximity=${lng},${lat}`;
+  const res=await fetch(url);
+  if(!res.ok) throw new Error(`MapTiler ${res.status}`);
+  const data=await res.json();
+  return (data.features||[]).map(f=>({
+    name:(f.properties?.name||f.text||''), lat:f.center[1], lng:f.center[0], type:(f.place_type?.[0]||'')
+  }));
+}
+function mergeSearchResults(tomtom, duckdb, photon, maptiler){
+  const all=[];
+  const seenNames=new Set();
+  const sources=[{
+    data:tomtom, name:'tomtom'
+  }, {
+    data:duckdb, name:'duckdb'
+  }, {
+    data:photon, name:'photon'
+  }, {
+    data:maptiler, name:'maptiler'
+  }];
+  for(const src of sources){
+    for(const item of src.data){
+      const nameKey=(item.name||'').toLowerCase().trim().slice(0, 40);
+      if(!nameKey||seenNames.has(nameKey)) continue;
+      const tooClose=all.some(ex=>ex.lat!=null&&ex.lng!=null&&haversine(ex.lat, ex.lng, item.lat, item.lng)<25);
+      if(tooClose) continue;
+      seenNames.add(nameKey);
+      all.push({
+        ...item, _source:src.name
+      });
+    }
+  }
+  const typeScore={
+    poi:4, place:3, geography:3, address:2, 'point address':2, street:1
+  };
+  all.sort((a, b)=>(typeScore[b.type]||0)-(typeScore[a.type]||0));
+  return all.slice(0, 40);
+}
+/* ========== MAPILLARY SIGNS — FIXED ========== */
+function getMapillaryToken(env){
+  // Ch?p nh?n m?i tên secret thu?ng d?t nh?m: MAPILLARY_TOKEN / MAPILLARY_API / mapillary_api / MAPILLARY_ACCESS_TOKEN
+  return env?.mapillary_api ||env?.MAPILLARY_TOKEN ||env?.MAPILLARY_API ||env?.MAPILLARY_ACCESS_TOKEN ||'';
+}
+function emptyTile(reason){
+  // 204 nhung kèm header d? soi trong Network tab — tru?c dây tr? 204 tr?n nên không bi?t l?i ? dâu
+  return new Response(null, {
+    status:204, headers:{
+      ...CORS, 'X-Tile-Empty':reason
+    }
+  });
+}
+async function handleMapillaryTile(z, x, y, env){
+  const token =getMapillaryToken(env);
+  if (!token) return emptyTile('no-token');
+  if (!Number.isFinite(z) ||!Number.isFinite(x) ||!Number.isFinite(y)) return emptyTile('bad-xyz');
+  // Mapillary CH? có tile ? z=14. MapLibre v?i source maxzoom:14 s? t? overzoom tile z14 lên z15-18.
+  // FIX QUAN TR?NG: không du?c l?y tile z14 tr? v? nhu th? nó là tile z15/16/17/18.
+  // T?a d? trong vector tile là t?a d? tuong d?i c?a tile dó (0-4096) — tr? tile cha cho tile con
+  // s? làm toàn b? bi?n c?a ô cha b? nén vào 1 ô con, sai v? trí + nhân b?n 16 l?n ? z16.
+  // Tr? 204 ? dây là ÐÚNG — MapLibre s? dùng l?i tile z14 dã t?i.
+  if (z >14) return emptyTile('overzoom-use-z14');
+  if (z <14) return emptyTile('only-z14');
+  const url =`https://tiles.mapillary.com/maps/vtp/mly_map_feature_traffic_sign/2/14/${x}/${y}?access_token=${encodeURIComponent(token)}`;
+  try{
+    const res =await fetch(url, {
+      headers:{
+        'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept':'application/vnd.mapbox-vector-tile, application/x-protobuf, */*', 'Referer':'https://drive-kit.pages.dev/', 'Origin':'https://drive-kit.pages.dev'
+      }
+    });
+    if (!res.ok) return emptyTile('mapillary-' +res.status);
+    const buf =await res.arrayBuffer();
+    const bytes =new Uint8Array(buf);
+    if (bytes.length ===0) return emptyTile('empty-tile');
+    if (bytes[0] ===0x3C ||bytes[0] ===0x7B) return emptyTile('html-or-json-not-mvt');
+    return new Response(buf, {
+      headers:{
+        ...CORS, 'Content-Type':'application/vnd.mapbox-vector-tile', 'Cache-Control':'public, max-age=86400'
+      }
+    });
+  } catch(err){
+    return emptyTile('fetch-error');
+  }
+}
+/* ========== TOMTOM TRAFFIC FLOW TILES ========== */
+// GET /api/traffic/{z}/{x}/{y}.png -> tile TomTom Traffic Flow (absolute).
+// Key TomTom giu o Worker (env.TOMTOM_KEY), khong lo ra frontend.
+// Tile traffic thay doi nhanh nen chi cache 120s; loi tra 204 + header X-Tile-Empty
+// (giong Mapillary) de MapLibre bo qua chu khong vo anh.
+async function handleTrafficTile(z, x, y, env){
+  const key = env.TOMTOM_KEY;
+  if(!key) return emptyTile('no-tomtom-key');
+  if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return emptyTile('bad-xyz');
+  if(z < 0 || z > 22) return emptyTile('z-range');
+  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`;
+  try{
+    const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
+    if(!res.ok) return emptyTile('tomtom-' + res.status);
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if(bytes.length === 0) return emptyTile('empty-tile');
+    if(bytes[0] === 0x3C || bytes[0] === 0x7B) return emptyTile('html-or-json-not-png');
+    return new Response(buf, { headers:{ ...CORS, 'Content-Type':'image/png', 'Cache-Control':'public, max-age=120' } });
+  }catch(err){
+    return emptyTile('fetch-error');
+  }
+}
+async function handleMapillaryGraph(path, url, env){
+  const token=getMapillaryToken(env);
+  if(!token) return json({ error:'missing mapillary_api secret' }, 500);
+  const rest=path.slice('/api/mapillary-graph/'.length);
+  if(!/^(images|image_ids|[0-9]+\/tiles|[0-9]+)$/.test(rest)) return json({ error:'unknown graph path' }, 404);
+  const sp=new URLSearchParams(url.search);
+  sp.delete('access_token');
+  const qs=sp.toString();
+  const upstream='https://graph.mapillary.com/'+rest+(qs?'?'+qs:'');
+  try{
+    const res=await fetch(upstream, { headers:{ 'Accept':'application/json', 'Authorization':'OAuth '+token, 'User-Agent':'DriveKit/1.0' } });
+    const buf=await res.arrayBuffer();
+    return new Response(buf, { status:res.status, headers:{ ...CORS, 'Content-Type':'application/json' } });
+  }catch(err){ return json({ error:'graph fetch failed' }, 502); }
+}
+async function handleMapillaryCoverage(z, x, y, env){
+  const token=getMapillaryToken(env);
+  if(!token) return emptyTile('no-token');
+  if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return emptyTile('bad-xyz');
+  if(z<6||z>14) return emptyTile('coverage-z-range');
+  const url=`https://tiles.mapillary.com/maps/vtp/mly1_public/2/${z}/${x}/${y}?access_token=${encodeURIComponent(token)}`;
+  try{
+    const res=await fetch(url, { headers:{ 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' } });
+    if(!res.ok) return emptyTile('mapillary-'+res.status);
+    const buf=await res.arrayBuffer();
+    const bytes=new Uint8Array(buf);
+    if(bytes.length===0) return emptyTile('empty-tile');
+    if(bytes[0]===0x3C||bytes[0]===0x7B) return emptyTile('html-or-json-not-mvt');
+    return new Response(buf, { headers:{ ...CORS, 'Content-Type':'application/vnd.mapbox-vector-tile', 'Cache-Control':'public, max-age=86400' } });
+  }catch(err){ return emptyTile('fetch-error'); }
+}
+function splitBbox(minLng, minLat, maxLng, maxLat){
+  const boxes=[];
+  const STEP=0.09;
+  for(let lat=minLat;
+  lat<maxLat;
+  lat+=STEP){
+    for(let lng=minLng;
+    lng<maxLng;
+    lng+=STEP){
+      boxes.push([lng, lat, Math.min(lng+STEP, maxLng), Math.min(lat+STEP, maxLat)]);
+    }
+  }
+  return boxes.slice(0, 25);
+}
+async function handleMapillarySigns(p, env){
+  const token=getMapillaryToken(env);
+  if(!token) return json({
+    error:'missing mapillary_api secret'
+  }, 500);
+  const minLng=parseFloat(p.get('minLng')), minLat=parseFloat(p.get('minLat'));
+  const maxLng=parseFloat(p.get('maxLng')), maxLat=parseFloat(p.get('maxLat'));
+  if([minLng, minLat, maxLng, maxLat].some(isNaN)) return json({
+    error:'invalid bounds, can minLng,minLat,maxLng,maxLat'
+  }, 400);
+  const key=`mly:${minLng.toFixed(3)}_${minLat.toFixed(3)}_${maxLng.toFixed(3)}_${maxLat.toFixed(3)}`;
+  if(env.DRIVEKIT_KV){
+    const cached=await env.DRIVEKIT_KV.get(key);
+    if(cached) return json({
+      signs:JSON.parse(cached), source:'cache'
+    });
+  }
+  const boxes=splitBbox(minLng, minLat, maxLng, maxLat);
+  const all=new Map();
+  await Promise.all(boxes.map(async([a, b, c, d])=>{
+    const url=`https://graph.mapillary.com/map_features?access_token=${encodeURIComponent(token)}`+`&fields=id,geometry,object_value,object_type,first_seen_at,last_seen_at,aligned_direction,images{id,thumb_1024_url,captured_at}`+`&bbox=${a},${b},${c},${d}&limit=2000`;
+    const res=await fetch(url, {
+      headers:{
+        'Accept':'application/json', 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+      }
+    });
+    if(!res.ok){
+      console.log('mapillary graph fail', res.status);
+      return;
+    }
+    const data=await res.json();
+    (data.data||[]).forEach(f=>{
+      if(!all.has(f.id)) all.set(f.id, {
+        id:f.id, value:f.object_value, type:f.object_type, lng:f.geometry?.coordinates?.[0], lat:f.geometry?.coordinates?.[1], icon:`${MAPILLARY_ICON_BASE}/${f.object_value}.svg`, image:f.images?.data?.[0]?.thumb_1024_url||null, last_seen_at:f.last_seen_at
+      });
+    });
+  }));
+  const signs=[...all.values()];
+  if(signs.length&&env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(key, JSON.stringify(signs), {
+    expirationTtl:MAPILLARY_TTL
+  }).catch(()=>{
+  });
+  return json({
+    signs, source:'api', count:signs.length
+  });
+}
+async function handleSearch(q, env, lat, lng, radius){
+  if(!q||q.length<2) return json({
+    results:[]
+  });
+  const key=`s:${sanitizeKey(q)}:${lat?lat.toFixed(2)+'_'+lng.toFixed(2):''}`;
+  const isNearby=(lat&&lng);
+  if(!isNearby&&env.DRIVEKIT_KV){
+    const cached=await env.DRIVEKIT_KV.get(key);
+    if(cached) return json({
+      results:JSON.parse(cached).results, source:'cache'
+    });
+  }
+  const [tomtom, duckdb, photon, maptiler]=await Promise.all([fetchTomTomSearch(q, env.TOMTOM_KEY, lat, lng, radius).catch(()=>[]), fetchDuckDBSearch(q, lat, lng, radius, env).catch(()=>[]), fetchPhotonSearch(q, lat, lng, radius).catch(()=>[]), fetchMapTilerSearch(q, env.MAPTILER_KEY, lat, lng).catch(()=>[])]);
+  const combined=mergeSearchResults(tomtom, duckdb, photon, maptiler);
+  if(combined.length>0&&!isNearby&&env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(key, JSON.stringify({
+    results:combined
+  }), {
+    expirationTtl:SEARCH_TTL
+  }).catch(()=>{
+  });
+  return json({
+    results:combined, source:'api', counts:{
+      tomtom:tomtom.length, duckdb:duckdb.length, photon:photon.length, maptiler:maptiler.length, merged:combined.length
+    }
+  });
+}
+async function handleRoute(from, to, mode, env, nocache=false, specs=null){
+  const rk=makeRouteKey(from, to, mode, specs);
+  const key=`r:${rk}`;
+  if(!nocache&&env.DRIVEKIT_KV){
+    const cached=await env.DRIVEKIT_KV.get(key);
+    if(cached) return json({
+      routes:JSON.parse(cached).routes, source:'cache'
+    });
+  }
+  let routes;
+  let provider='Valhalla';
+  try{
+    const vRoutes=await fetchValhallaRoute(from, to, mode, env, 2, specs);
+    if(!vRoutes||!vRoutes.some(r=>r&&r.geometry&&Array.isArray(r.geometry.coordinates)&&r.geometry.coordinates.length>=2&&r.distance>0)) throw new Error('Valhalla returned no usable routes');
+    routes=vRoutes;
+  }catch(valhallaErr){
+    // Fallback TomTom: chi khi Valhalla loi. Neu ca hai deu loi thi tra loi goc cua Valhalla.
+    const tt=await fetchTomTomRoute(from, to, mode, env);
+    routes=tomtomToWebRoutes(tt, mode);
+    if(!routes||routes.length===0) throw valhallaErr;
+    provider='TomTom';
+  }
+  if(routes&&routes.length>0&&!nocache&&env.DRIVEKIT_KV){
+    const ttl=mode==='driving-traffic'?ROUTE_TTL_TRAFFIC:ROUTE_TTL;
+    env.DRIVEKIT_KV.put(key, JSON.stringify({
+      routes, mode, specs
+    }), {
+      expirationTtl:ttl
+    }).catch(()=>{
+    });
+  }
+  return json({
+    routes, source:'api', provider
+  });
+}
+async function handleGeocode(lat, lng, env){
+  const key=`g:${Math.round(lat*1000)}_${Math.round(lng*1000)}`;
+  if(env.DRIVEKIT_KV){
+    const cached=await env.DRIVEKIT_KV.get(key);
+    if(cached) return json({
+      name:cached, source:'cache'
+    });
+  }
+  // Dia chi CHINH XAC cho AI (2026-12-01): MapTiler cu chi tra ten duong +
+  // nuoc ("Duong Xuyen A AH1, Viet Nam") nen AI doan sai tinh (VD tuong
+  // Bien Hoa la Quang Ngai). Thu tu: Photon (free, khong key, chi tiet
+  // toi ten dia diem/duong/khu pho/phuong) -> Nominatim (free, khong key,
+  // dia chi day du) -> MapTiler cu. Gioi han 1 req/s moi ben, KV cache
+  // 30 ngay theo o 100m nen luong goi thuc te rat nho.
+  let name='', source='';
+  try{
+    const pr=await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=vi`, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(5000) });
+    if(pr.ok){
+      const pj=await pr.json();
+      const p=pj.features?.[0]?.properties;
+      if(p){
+        const parts=[p.name, p.street, p.locality, p.district, p.city].filter(Boolean);
+        const seen=new Set(), uniq=[];
+        for(const x of parts){ const k=String(x).toLowerCase(); if(!seen.has(k)){ seen.add(k); uniq.push(x); } }
+        name=uniq.join(', ');
+        if(name) source='photon';
+      }
+    }
+  }catch(e){}
+  if(!name){
+    try{
+      const nr=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=18&addressdetails=1`, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(5000) });
+      if(nr.ok){
+        const nj=await nr.json();
+        if(nj&&nj.display_name){ name=nj.display_name; source='nominatim'; }
+      }
+    }catch(e){}
+  }
+  if(!name){
+    try{
+      const url=`https://api.maptiler.com/geocoding/${lng},${lat}.json?key=${env.MAPTILER_KEY}&language=vi&limit=1`;
+      const res=await fetch(url);
+      const data=await res.json();
+      name=data.features?.[0]?.place_name_vi||data.features?.[0]?.place_name||'';
+      if(name) source='maptiler';
+    }catch(e){}
+  }
+  if(name&&env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(key, name, {
+    expirationTtl:GEOCODE_TTL
+  }).catch(()=>{
+  });
+  return json({
+    name, source:source||'api'
+  });
+}
+
+/* ============================================================
+   SECURE STYLE PROXY - MapTiler / TrackAsia qua Worker
+   Frontend KHONG bao gio thay key. Key chi nam o env (Cloudflare Secrets).
+   - GET /api/style?provider=maptiler|trackasia|satellite -> tra style.json da rewrite ve Worker
+   - GET /api/maptiler/*  -> proxy sang api.maptiler.com, Worker tu gan key
+   - GET /api/trackasia/* -> proxy sang maps.track-asia.com, Worker tu gan key
+   ============================================================ */
+async function handleStyle(provider, request, env){
+  const origin = new URL(request.url).origin;
+  let upstream = '';
+  let rewriteFrom = '';
+  let rewriteTo = '';
+  if(provider === 'maptiler'){
+    if(!env.MAPTILER_KEY) return json({ error:'missing maptiler key in Worker env' }, 500);
+    upstream = `https://api.maptiler.com/maps/streets-v4/style.json?key=${encodeURIComponent(env.MAPTILER_KEY)}`;
+    rewriteFrom = 'https://api.maptiler.com';
+    rewriteTo = origin + '/api/maptiler';
+  } else if(provider === 'satellite'){
+    if(!env.MAPTILER_KEY) return json({ error:'missing maptiler key in Worker env' }, 500);
+    upstream = `https://api.maptiler.com/maps/hybrid/style.json?key=${encodeURIComponent(env.MAPTILER_KEY)}`;
+    rewriteFrom = 'https://api.maptiler.com';
+    rewriteTo = origin + '/api/maptiler';
+  } else if(provider === 'trackasia'){
+    if(!env.TRACKASIA_KEY) return json({ error:'missing trackasia key in Worker env' }, 500);
+    upstream = `https://maps.track-asia.com/styles/v2/streets.json?key=${encodeURIComponent(env.TRACKASIA_KEY)}`;
+    rewriteFrom = 'https://maps.track-asia.com';
+    rewriteTo = origin + '/api/trackasia';
+  } else {
+    return json({ error:'unknown provider, use maptiler|trackasia|satellite' }, 400);
+  }
+  const res = await fetch(upstream);
+  if(!res.ok) return json({ error:'style fetch failed', status:res.status }, res.status);
+  let text = await res.text();
+  // Rewrite moi URL upstream ve Worker proxy + strip bat ky key nao con sot trong style.json
+  text = text.split(rewriteFrom).join(rewriteTo);
+  text = text.replace(/([?&])key=[^&"'\s]+/g, '$1');
+  text = text.replace(/[?&]"/g, '"').replace(/[?&]'/g, "'");
+  text = text.replace(/\?&/g, '?');
+  return new Response(text, { headers:{ ...CORS, 'Content-Type':'application/json', 'Cache-Control':'public, max-age=3600' } });
+}
+
+async function proxyUpstream(base, prefix, key, request){
+  const url = new URL(request.url);
+  const rest = url.pathname.slice(prefix.length); // giu lai /...
+  const upstream = new URL(base + rest);
+  for(const [k, v] of url.searchParams){
+    if(k.toLowerCase() !== 'key') upstream.searchParams.set(k, v);
+  }
+  upstream.searchParams.set('key', key);
+  const res = await fetch(upstream.toString(), { headers:{ 'Accept': request.headers.get('Accept') || '*/*' } });
+  const buf = await res.arrayBuffer();
+  const headers = { ...CORS, 'Cache-Control':'public, max-age=86400' };
+  const ct = res.headers.get('Content-Type');
+  if(ct) headers['Content-Type'] = ct;
+  return new Response(buf, { status:res.status, headers });
+}
+
+export default {
+  async fetch(request, env){
+    if(request.method==='OPTIONS') return new Response(null, {
+      headers:CORS
+    });
+    const url=new URL(request.url);
+    const path=url.pathname;
+    const p=url.searchParams;
+    try{
+      // Weather proxy: OpenWeatherMap, key stays server-side (env.OPENWEATHER_KEY).
+      if(path==='/api/weather/current'||path==='/api/weather/forecast'){
+        const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
+        if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180) return json({error:'invalid lat/lon'},400);
+        const key=env.OPENWEATHER_KEY;
+        if(!key) return json({error:'weather not configured'},500);
+        const kind=path.endsWith('/forecast')?'forecast':'weather';
+        const upstream='https://api.openweathermap.org/data/2.5/'+kind+'?lat='+lat+'&lon='+lon+'&appid='+encodeURIComponent(key)+'&units=metric&lang=vi';
+        try{
+          const r=await fetch(upstream);
+          const text=await r.text();
+          return new Response(text,{status:r.status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'public, max-age=600'}});
+        }catch(e){
+          return json({error:'weather upstream failed'},502);
+        }
+      }
+      if(path==='/api/search'){
+        const lat=parseFloat(p.get('lat')), lng=parseFloat(p.get('lng')), radius=parseInt(p.get('radius'));
+        return await handleSearch(p.get('q'), env, isNaN(lat)?null:lat, isNaN(lng)?null:lng, isNaN(radius)?null:radius);
+      }
+      if(path==='/api/route'){
+        const from={
+          lat:parseFloat(p.get('fromLat')), lng:parseFloat(p.get('fromLng'))
+        };
+        const to={
+          lat:parseFloat(p.get('toLat')), lng:parseFloat(p.get('toLng'))
+        };
+        const mode=p.get('mode')||'driving';
+        const nocache=p.get('nocache')==='1';
+        const seats=p.get('seats')?parseInt(p.get('seats')):null;
+        const axles=p.get('axles')?parseInt(p.get('axles')):null;
+        const bus_type=p.get('bus_type')||null;
+        const specs=(seats||axles||bus_type)?{
+          seats, axles, bus_type
+        }:null;
+        if([from.lat, from.lng, to.lat, to.lng].some(isNaN)) return json({
+          error:'invalid coords'
+        }, 400);
+        return await handleRoute(from, to, mode, env, nocache, specs);
+      }
+      if(path==='/api/geocode'){
+        const lat=parseFloat(p.get('lat')), lng=parseFloat(p.get('lng'));
+        if(isNaN(lat)||isNaN(lng)) return json({
+          error:'invalid coords'
+        }, 400);
+        return await handleGeocode(lat, lng, env);
+      }
+      if(path.startsWith('/api/mapillary-tiles/')){
+        const parts=path.split('/');
+        return await handleMapillaryTile(parseInt(parts[3]), parseInt(parts[4]), parseInt(parts[5]), env);
+      }
+      if(path.startsWith('/api/mapillary-graph/')){
+        return await handleMapillaryGraph(path, url, env);
+      }
+      if(path.startsWith('/api/mapillary-coverage/')){
+        const parts=path.split('/');
+        return await handleMapillaryCoverage(parseInt(parts[3]), parseInt(parts[4]), parseInt(parts[5]), env);
+      }
+      if(path==='/api/signs'){
+        return await handleMapillarySigns(p, env);
+      }
+      if(path==='/warnings'&&request.method==='GET'){
+        const minLat=parseFloat(p.get('minLat')), maxLat=parseFloat(p.get('maxLat'));
+        const minLng=parseFloat(p.get('minLng')), maxLng=parseFloat(p.get('maxLng'));
+        if([minLat, maxLat, minLng, maxLng].some(isNaN)) return json({
+          error:'invalid bounds'
+        }, 400);
+        const {
+          results
+        }
+        =await env.DRIVEKIT_D1.prepare(`SELECT id, type, lat, lng, speed, created_at FROM static_warnings WHERE lat BETWEEN ?1 AND ?2 AND lng BETWEEN ?3 AND ?4 AND expires_at > ?5`).bind(minLat, maxLat, minLng, maxLng, Date.now()).all();
+        return json({
+          warnings:results
+        });
+      }
+      if(path==='/warnings'&&request.method==='POST'){
+        const b=await request.json();
+        if(!['speed_limit', 'speed_camera', 'penalty_camera', 'camera'].includes(b.type)) return json({
+          error:'invalid type'
+        }, 400);
+        const now=Date.now();
+        const res=await env.DRIVEKIT_D1.prepare(`INSERT INTO static_warnings (type, lat, lng, speed, created_by_uid, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`).bind(b.type, b.lat, b.lng, b.speed||null, b.uid||null, now, now+WARNING_TTL*1000).run();
+        return json({
+          ok:true, id:res.meta.last_row_id
+        });
+      }
+      if(path==='/warnings'&&request.method==='PUT'){
+        const b=await request.json();
+        if(!b.id) return json({
+          error:'missing id'
+        }, 400);
+        await env.DRIVEKIT_D1.prepare(`UPDATE static_warnings SET type=?, lat=?, lng=?, speed=? WHERE id=?`).bind(b.type, b.lat, b.lng, b.speed||null, b.id).run();
+        return json({
+          ok:true
+        });
+      }
+      if(path==='/warnings'&&request.method==='DELETE'){
+        const id=p.get('id');
+        if(!id) return json({
+          error:'missing id'
+        }, 400);
+        await env.DRIVEKIT_D1.prepare(`DELETE FROM static_warnings WHERE id=?`).bind(id).run();
+        return json({
+          ok:true
+        });
+      }
+      if(path.startsWith('/api/traffic/')){
+        const parts = path.split('/');
+        return await handleTrafficTile(parseInt(parts[3]), parseInt(parts[4]), parseInt(parts[5]), env);
+      }
+      if(path==='/api/style'){
+        return await handleStyle(p.get('provider')||'trackasia', request, env);
+      }
+      if(path.startsWith('/api/maptiler/')){
+        if(!env.MAPTILER_KEY) return json({ error:'missing maptiler key in Worker env' }, 500);
+        return await proxyUpstream('https://api.maptiler.com', '/api/maptiler', env.MAPTILER_KEY, request);
+      }
+      if(path.startsWith('/api/trackasia/')){
+        if(!env.TRACKASIA_KEY) return json({ error:'missing trackasia key in Worker env' }, 500);
+        return await proxyUpstream('https://maps.track-asia.com', '/api/trackasia', env.TRACKASIA_KEY, request);
+      }
+      if(path==='/'){
+        return json({
+          ok:true, valhalla_url:env.VALHALLA_URL||DEFAULT_VALHALLA_URL, d1:!!env.DRIVEKIT_D1, kv:!!env.DRIVEKIT_KV, duckdb_search:!!env.DUCKDB_SEARCH_URL, mapillary:!!getMapillaryToken(env), search_sources:['tomtom', 'duckdb', 'photon', 'maptiler']
+        });
+      }
+      return json({
+        error:'not found', path
+      }, 404);
+    } catch(e){
+      return json({
+        error:e.message
+      }, 500);
+    }
+  }
+};

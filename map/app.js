@@ -11143,12 +11143,39 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   };
   // Hien toa do GPS dang dung trong khung AI (2026-12-01) — de user thay
   // AI dang dung vi tri nao, khoi bi "sai GPS" ma khong biet sai o dau.
+  // Ten dia danh chinh xac cho GPS (2026-12-01): goi Worker /api/geocode
+  // (Photon -> Nominatim -> MapTiler, co KV cache 30 ngay). Cache trong app
+  // 30 phut theo o 100m + timeout 2 giay — tra cham thi bo qua, gui toa do
+  // thuan cho AI chu khong doi.
+  let _aiPlaceCache = { key:'', name:'', ts:0 };
+  async function aiGetPlaceName(lat, lng){
+    try{
+      const k = Math.round(lat*1000) + '_' + Math.round(lng*1000);
+      if (_aiPlaceCache.key === k && _aiPlaceCache.name && (Date.now() - _aiPlaceCache.ts) < 30*60*1000) return _aiPlaceCache.name;
+      const name = await Promise.race([
+        (typeof apiReverseGeocode === 'function' ? apiReverseGeocode(lat, lng) : Promise.resolve('')),
+        new Promise(function(r){ setTimeout(function(){ r(''); }, 2000); })
+      ]);
+      if (name){
+        _aiPlaceCache = { key:k, name:name, ts:Date.now() };
+        return name;
+      }
+      return '';
+    }catch(e){ return ''; }
+  }
   function aiUpdateGpsLine(){
     try{
       const el = aiEl('aiGpsLine');
       if (!el) return;
       if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
-        el.textContent = '📍 GPS: ' + lastUserPos.lat.toFixed(5) + ', ' + lastUserPos.lng.toFixed(5) + (lastUserPos.accuracy ? ' (±' + Math.round(lastUserPos.accuracy) + 'm)' : '');
+        const la = lastUserPos.lat, ln = lastUserPos.lng;
+        el.textContent = '📍 GPS: ' + la.toFixed(5) + ', ' + ln.toFixed(5) + (lastUserPos.accuracy ? ' (±' + Math.round(lastUserPos.accuracy) + 'm)' : '');
+        // Ten dia danh chinh xac (async, co cache) — hien khi tra ve.
+        try{
+          aiGetPlaceName(la, ln).then(function(n){
+            if (n) el.textContent = '📍 ' + n + ' (' + la.toFixed(5) + ', ' + ln.toFixed(5) + ')';
+          }).catch(function(){});
+        }catch(e){}
       } else {
         el.textContent = '📍 GPS: chưa có vị trí';
       }
@@ -11401,8 +11428,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!systemExtra || !/vĩ độ|vi do/i.test(systemExtra)){
         const ok = await aiEnsureStartPoint(3000);
         if (ok && typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){
-          const locTxt = 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.';
+          // Ten dia danh chinh xac (Photon/Nominatim qua Worker) kem toa do —
+          // de AI biet dung vi tri thay vi doan sai tinh (vu "Quang Ngai").
+          let pname = '';
+          try{ pname = await aiGetPlaceName(lastUserPos.lat, lastUserPos.lng); }catch(e){}
+          const locTxt = pname
+            ? 'Vị trí hiện tại của người dùng: ' + pname + ' (vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + ').'
+            : 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.';
           systemExtra = (systemExtra ? systemExtra + '\n' : '') + locTxt;
+          try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
         }
       }
     }catch(e){}
@@ -11481,13 +11515,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const text = input.value.trim();
     if (!text || aiBusy) return;
     input.value = '';
-    let extra = '';
-    try{
-      if (typeof lastUserPos !== 'undefined' && lastUserPos){
-        extra = 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.';
-      }
-    }catch(e){}
-    aiAsk(text, 'qa', extra);
+    // Khong gan toa do o day nua — aiAsk tu lay GPS + ten dia danh chinh xac
+    // (Photon/Nominatim qua Worker) roi gui kem cho AI.
+    aiAsk(text, 'qa', '');
   }
 
   /* --- Du lieu tuyen duong hien tai (de AI phan tich) --- */
