@@ -856,7 +856,20 @@ html body #routePreviewSheet .rp-toll{
   font-size:13px !important; line-height:1.5 !important; color:var(--text) !important;
 }
 html body #routePreviewSheet .rp-toll-detail{ font-size:12.5px !important; margin-top:4px !important; }
-html body #routePreviewSheet .rp-toll-note{ font-size:11.5px !important; color:var(--text-muted) !important; margin-top:4px !important; }
+/* Hop phi gon (2026-12-01): mac dinh chi 1 dong tong, bam de mo chi tiet — khong che cac tuyen khac. */
+html body #routePreviewSheet .rp-toll-head{
+  display:flex !important; align-items:center !important; gap:8px !important;
+  width:100% !important; padding:0 !important; margin:0 !important;
+  background:none !important; border:none !important; cursor:pointer !important;
+  font-size:13px !important; line-height:1.5 !important; color:var(--text) !important; text-align:left !important;
+}
+html body #routePreviewSheet .rp-toll-ico{ color:#f59e0b !important; font-size:15px !important; flex-shrink:0 !important; }
+html body #routePreviewSheet .rp-toll-title{ flex:1 !important; font-weight:700 !important; }
+html body #routePreviewSheet .rp-toll-total{ font-weight:700 !important; white-space:nowrap !important; }
+html body #routePreviewSheet .rp-toll-total b{ color:#f59e0b !important; }
+html body #routePreviewSheet .rp-toll-chev{ color:var(--text-muted) !important; font-size:12px !important; transition:transform .2s !important; flex-shrink:0 !important; }
+html body #routePreviewSheet .rp-toll-actions{ margin-top:8px !important; }
+html body #routePreviewSheet .rp-toll-actions .rp-toll-btn{ margin-top:0 !important; }
 html body #routePreviewSheet .rp-toll-btn{
   margin-top:8px !important; padding:8px 14px !important; border:none !important; border-radius:999px !important;
   background:#f59e0b !important; color:#fff !important; font-size:13px !important; font-weight:800 !important; cursor:pointer !important;

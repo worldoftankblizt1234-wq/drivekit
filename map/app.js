@@ -2615,7 +2615,7 @@ function addTollStationLayer() {
         if (!coords) return;
         new maplibregl.Popup({ offset: 18 })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div><button onclick="openTollCalculator()" style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">💰 Tra cứu phí cao tốc</button>`)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div><button onclick="openTollCalculator()" style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer"><i class="fas fa-money-bill-wave"></i> Tra cứu phí cao tốc</button>`)
           .addTo(map);
       });
     }
@@ -2768,8 +2768,23 @@ function tollRouteTextFor(coordsRoute){
     return parts.join(' ');
   }catch(e){ return ''; }
 }
-/* --- Dong phi trong sheet xem truoc tuyen --- */
+/* --- Dong phi trong sheet xem truoc tuyen (GON: 1 dong tong, bam de mo chi tiet) --- */
 let tollPreviewToken = 0;
+// Bam de mo/gap chi tiet phi cao toc (mac dinh gap de khong che cac tuyen khac).
+function toggleRpTollDetail(){
+  try{
+    const el = document.getElementById('rpToll');
+    if (!el) return;
+    const d = el.querySelector('.rp-toll-detail');
+    const a = el.querySelector('.rp-toll-actions');
+    const c = el.querySelector('.rp-toll-chev');
+    if (!d) return;
+    const isOpen = d.style.display !== 'none';
+    d.style.display = isOpen ? 'none' : '';
+    if (a) a.style.display = isOpen ? 'none' : '';
+    if (c) c.style.transform = isOpen ? '' : 'rotate(180deg)';
+  }catch(e){}
+}
 async function renderPreviewToll(route){
   const el = document.getElementById('rpToll');
   if (!el || !route) return;
@@ -2777,14 +2792,14 @@ async function renderPreviewToll(route){
   const g = tollGroupForCurrentVehicle();
   el.style.display = '';
   if (g.group === 0){
-    el.innerHTML = '<span class="rp-toll-free">🛵 Không mất phí cao tốc</span>';
+    el.innerHTML = '<span class="rp-toll-free"><i class="fas fa-circle-check" style="color:#16a34a"></i> Không mất phí cao tốc</span>';
     return;
   }
   if (g.group === null){
-    el.innerHTML = '<span class="rp-toll-none">💰 Xe tải: app không có khối lượng xe nên chưa xếp được nhóm phí</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Chọn nhóm 1–5 để tra cứu</button>';
+    el.innerHTML = '<span class="rp-toll-none"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Xe tải: app không có khối lượng xe nên chưa xếp được nhóm phí</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Chọn nhóm 1–5 để tra cứu</button>';
     return;
   }
-  el.innerHTML = '<span class="rp-toll-loading">💰 Đang tải giá phí…</span>';
+  el.innerHTML = '<span class="rp-toll-loading"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Đang tải giá phí…</span>';
   try{
     // geometry trong app nay la [lat, lng] (drawPreviewRoutes phai dao lai
     // thanh [lng, lat] moi ve duoc len MapLibre) — giu nguyen, khong dao.
@@ -2792,17 +2807,17 @@ async function renderPreviewToll(route){
     const match = await tollMatchPrices(coords, tollRouteTextFor({ route }), g.group);
     if (token !== tollPreviewToken) return; // user da chon tuyen khac
     if (!match.pairs.length && !match.fullRoutes.length){
-      el.innerHTML = '<span class="rp-toll-none">💰 Chưa có giá phí cho tuyến này trong bảng (127 dòng)</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+      el.innerHTML = '<span class="rp-toll-none"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Chưa có giá phí cho tuyến này trong bảng (127 dòng)</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
       return;
     }
     const lines = [];
     match.pairs.forEach(x => lines.push(escapeHtml(x.item.route) + ' · ' + escapeHtml(x.item.pair) + ': <b>' + tollFormatVND(x.price) + '</b>'));
     match.fullRoutes.forEach(x => lines.push(escapeHtml(x.item.route) + ' · toàn tuyến: <b>' + tollFormatVND(x.price) + '</b>'));
-    const totalTxt = match.total ? ' — Tổng: <b>' + tollFormatVND(match.total) + '</b>' : '';
-    el.innerHTML = '<span class="rp-toll-price">💰 Phí cao tốc (' + escapeHtml(g.label) + ')' + totalTxt + '</span><div class="rp-toll-detail">' + lines.join('<br>') + '</div><div class="rp-toll-note">Giá toàn tuyến / cặp vào–ra từ bảng GAS, không phải tổng phí cộng từng trạm.</div> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+    const totalTxt = match.total ? 'Tổng: <b>' + tollFormatVND(match.total) + '</b>' : '';
+    el.innerHTML = '<button type="button" class="rp-toll-head" onclick="toggleRpTollDetail()"><i class="fas fa-money-bill-wave rp-toll-ico"></i><span class="rp-toll-title">Phí cao tốc (' + escapeHtml(g.label) + ')</span><span class="rp-toll-total">' + totalTxt + '</span><i class="fa-solid fa-chevron-down rp-toll-chev"></i></button><div class="rp-toll-detail" style="display:none">' + lines.join('<br>') + '</div><div class="rp-toll-actions" style="display:none"><button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button></div>';
   }catch(e){
     if (token !== tollPreviewToken) return;
-    el.innerHTML = '<span class="rp-toll-none">💰 Không tải được bảng giá phí lúc này</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+    el.innerHTML = '<span class="rp-toll-none"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Không tải được bảng giá phí lúc này</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
   }
 }
 /* --- Bang tra cuu phi cao toc --- */
@@ -2814,7 +2829,7 @@ function ensureTollCalcSheet(){
   sheet.className = 'toll-calc-sheet';
   sheet.innerHTML = `
     <div class="toll-calc-handle"></div>
-    <div class="toll-calc-head"><h3>💰 Tra cứu phí cao tốc</h3><button type="button" class="toll-calc-close" id="tollCalcClose">✕</button></div>
+    <div class="toll-calc-head"><h3><i class="fas fa-money-bill-wave"></i> Tra cứu phí cao tốc</h3><button type="button" class="toll-calc-close" id="tollCalcClose">✕</button></div>
     <label class="toll-calc-label">Tuyến cao tốc</label>
     <select id="tollCalcRoute" class="toll-calc-select"></select>
     <label class="toll-calc-label">Nhóm xe</label>
