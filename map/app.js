@@ -11162,7 +11162,27 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (n.indexOf(candNorm) !== -1) return 60;
       return 10;
     };
+    // POI CONG DONG TRUOC: app da tai community_pois tu Firestore vao
+    // allCommunityPois (o tim kiem hien muc "Dia diem cong dong"), nhung
+    // aiDoNavigate truoc day chi goi apiSearch (TomTom) nen POI user tu
+    // them khong bao gio duoc tim thay. Uu tien POI cong dong khop ten.
+    try{
+      const list = (typeof allCommunityPois !== 'undefined' && allCommunityPois) || [];
+      for (const cand of [...new Set(candidates)]){
+        const cn = aiNormName(cand);
+        for (const p of list){
+          if (!p || !p.name || typeof p.lat !== 'number' || typeof p.lng !== 'number') continue;
+          const s = scoreHit({ name: p.name }, cn);
+          // Chi nhan neu ten co lien quan (diem >= 60: khop chuoi con tro
+          // len); diem 10 la khong lien quan gi — khong de POI ngau nhien
+          // cuop query khong lien quan.
+          if (s >= 60 && s > bestScore){ bestScore = s; hit = { lat: p.lat, lng: p.lng, name: p.name }; }
+        }
+        if (bestScore >= 80) break;
+      }
+    }catch(e){}
     for (const cand of [...new Set(candidates)]){
+      if (bestScore >= 80) break;
       try{
         const r = await apiSearch(cand);
         const results = (r && r.results) || [];
