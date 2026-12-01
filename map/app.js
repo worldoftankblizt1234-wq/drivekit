@@ -924,6 +924,23 @@ async function apiReverseGeocode(lat, lng) {
   } catch { return ''; }
 }
 
+// Parse toa do "lat lng" / "lat, lng" tu text (2026-12-01): dung cho AI chi
+// duong + o search. Yeu cau ca 2 so deu co phan thap phan (de khong nham
+// "Duong 23 Thang 8" — so nguyen khong phai toa do). Neu so dau > 90 va
+// so sau <= 90 thi doi cho nhau (user go lng truoc).
+function parseCoordsText(text){
+  try{
+    const t = String(text || '').replace(/tọa độ|toa do|toạ độ/gi, ' ').replace(/vĩ độ|vi do|kinh độ|kinh do/gi, ' ');
+    const m = t.match(/(-?\d{1,3}\.\d+)\s*[,;]?\s*(-?\d{1,3}\.\d+)/);
+    if (!m) return null;
+    let a = parseFloat(m[1]), b = parseFloat(m[2]);
+    if (isNaN(a) || isNaN(b)) return null;
+    if (Math.abs(a) > 90 && Math.abs(b) <= 90){ const tmp = a; a = b; b = tmp; }
+    if (Math.abs(a) > 90 || Math.abs(b) > 180) return null;
+    return { lat: a, lng: b };
+  }catch(e){ return null; }
+}
+
 async function checkWorkerHealth() {
   try {
     const r = await fetch(`${WORKER_URL}/`, { method: 'GET' });
@@ -3108,6 +3125,31 @@ function renderSearchResultMarkers(results, originalQuery) {
 
 async function doSearch(query) {
   const box = document.getElementById('suggestionsBox');
+  // Go toa do vao o search -> hien dia diem luon (2026-12-01): tra nguoc
+  // qua Worker /api/geocode, bam vao thi chon vi tri do.
+  const _coords = (typeof parseCoordsText === 'function') ? parseCoordsText(query) : null;
+  if (_coords){
+    box.innerHTML = '';
+    box.classList.add('show');
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'sug-item';
+    loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang tra địa điểm...';
+    box.appendChild(loadingDiv);
+    try{
+      const name = await apiReverseGeocode(_coords.lat, _coords.lng);
+      loadingDiv.remove();
+      const label = name || ('Tọa độ ' + _coords.lat.toFixed(5) + ', ' + _coords.lng.toFixed(5));
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      div.innerHTML = `<i class="fas fa-map-pin" style="color:#ef4444;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(label)}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;"><i class="fas fa-location-crosshairs"></i> Tọa độ ${_coords.lat.toFixed(5)}, ${_coords.lng.toFixed(5)}</div></div>`;
+      div.onclick = () => selectLocation(_coords.lat, _coords.lng, label);
+      box.appendChild(div);
+    }catch(e){
+      loadingDiv.remove();
+      box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
+    }
+    return;
+  }
   if (query.startsWith('http://') || query.startsWith('https://')) {
     if (query.includes('google.com/maps') || query.includes('goo.gl/maps')) {
       const coords = parseGmapsUrl(query);
@@ -10973,6 +11015,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
+    + 'Khi người dùng nhờ chỉ đường, ứng dụng sẽ hỏi họ chọn loại xe nào và hỏi thêm tham số xe nếu cần (số chỗ ngồi, số trục, loại xe buýt) trước khi hiện tuyến đường; nếu họ chỉ nói tên một thành phố chung chung thì ứng dụng sẽ hỏi địa điểm cụ thể trong thành phố đó hoặc gợi ý địa điểm nổi tiếng — bạn không cần hỏi lại những điều này.\n'
     + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
@@ -10989,6 +11032,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   const AI_PROVIDER_ORDER = ['100milionseek', 'gemini', 'groq', 'github', 'cloudflare'];
   let aiExclude = []; // nha cung cap dang bi bo qua o lan goi hien tai
   let aiLastRequest = null; // {userText, action, systemExtra} — de nut reload goi lai
+  // Luong chi duong dang doi tra loi (2026-12-01): {stage, dest?, vehicleMode?, cityName?}
+  // stage 'vehicle' = doi chon xe; 'param' = doi tham so xe (cho/truc/loai buyt);
+  // 'place' = doi ten dia diem cu the trong 1 thanh pho chung chung.
+  let aiPendingNav = null;
 
   /* --- TC hook (xem ghi chu TC o dau khoi nay) --- */
   function aiCheckTc(action){
@@ -11151,7 +11198,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     });
   }
   function aiNormName(s){
-    try{ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    try{ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
     catch(e){ return String(s || '').toLowerCase(); }
   }
   // Ten goi khac (alias) ma TomTom khong co: "Kinh thanh Hue" chi luu
@@ -11162,6 +11209,24 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     'dai noi hue': 'Đại Nội',
     'hoang thanh hue': 'Đại Nội',
   };
+  // Ten tinh/thanh pho (da bo dau, viet thuong) — neu diem den la 1 trong
+  // nay thi la DIEM CHUNG CHUNG (ca thanh pho), AI phai hoi lai dia diem
+  // cu the thay vi chi duong toi 1 POI ngau nhien co ten chua ten thanh pho.
+  // (TomTom idxSet=POI khong tra ve ban than thanh pho, nen khong phan
+  // biet duoc qua ket qua tim kiem — dung danh sach nay.)
+  const AI_VAGUE_CITIES = new Set([
+    'an giang','ba ria vung tau','bac giang','bac kan','bac lieu','bac ninh','ben tre','binh dinh','binh duong','binh phuoc','binh thuan','ca mau','can tho','cao bang','dak lak','dak nong','dien bien','dong nai','dong thap','gia lai','ha giang','ha nam','ha noi','hanoi','ha tinh','hai duong','hai phong','hau giang','hoa binh','hue','thua thien hue','hung yen','khanh hoa','kien giang','kon tum','lai chau','lam dong','lang son','lao cai','long an','nam dinh','nghe an','ninh binh','ninh thuan','phu tho','phu yen','quang binh','quang nam','quang ngai','quang ninh','quang tri','soc trang','son la','tay ninh','thai binh','thai nguyen','thanh hoa','tien giang','tra vinh','tuyen quang','vinh long','vinh phuc','yen bai',
+    'tp hcm','thanh pho ho chi minh','ho chi minh','sai gon','saigon','da nang','danang','da lat','dalat','nha trang','vung tau','bien hoa','quy nhon','vinh','pleiku','buon ma thuot','phan thiet','my tho','rach gia','dong hoi','dong ha','tam ky','hoi an','tuy hoa','phan rang','cam ranh','bao loc','thu dau mot','tan an','cao lanh','long xuyen','vi thanh','ha long','viet tri'
+  ]);
+  // Loai xe ho tro trong AI (2026-12-01): du 6 loai, giong nut xe tren app.
+  const AI_VEHICLE_CHOICES = [
+    { mode: 'driving', label: '🚗 Ô tô', value: 'ô tô' },
+    { mode: 'motorcycle', label: '🛵 Xe máy', value: 'xe máy' },
+    { mode: 'truck', label: '🚚 Xe tải', value: 'xe tải' },
+    { mode: 'bus', label: '🚌 Xe buýt', value: 'xe buýt' },
+    { mode: 'walking', label: '🚶 Đi bộ', value: 'đi bộ' },
+    { mode: 'bicycle', label: '🚲 Xe đạp', value: 'xe đạp' },
+  ];
   // Hien toa do GPS dang dung trong khung AI (2026-12-01) — de user thay
   // AI dang dung vi tri nao, khoi bi "sai GPS" ma khong biet sai o dau.
   // Ten dia danh chinh xac cho GPS (2026-12-01): goi Worker /api/geocode
@@ -11224,7 +11289,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       return null;
     }catch(e){ return null; }
   }
-  async function aiDoNavigate(destName){
+  // Tim diem den (chi tim, khong chi duong) — tach tu aiDoNavigate de luong
+  // moi (hoi xe truoc) dung chung: POI cong dong truoc, roi apiSearch
+  // (TomTom) khong bias GPS, cham diem ten khop. Tra hit {lat,lng,name} hoac null.
+  async function aiFindNavHit(destName){
     let lat = null, lng = null;
     try{
       if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){ lat = lastUserPos.lat; lng = lastUserPos.lng; }
@@ -11297,6 +11365,27 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         hit = results.find(x => x && x.lat && x.lng) || null;
       }catch(e){}
     }
+    return hit;
+  }
+
+  // Phan biet diem den CU THE / CHUNG CHUNG (2026-12-01):
+  // - toa do trong cau -> cu the
+  // - ten tinh/thanh pho (AI_VAGUE_CITIES) -> chung chung
+  // - tim thay 1 dia diem cu the -> cu the
+  // - khong tim thay -> notfound
+  async function aiResolveNavDest(destText){
+    const c = (typeof parseCoordsText === 'function') ? parseCoordsText(destText) : null;
+    if (c) return { kind: 'coords', dest: { name: 'Tọa độ ' + c.lat.toFixed(5) + ', ' + c.lng.toFixed(5), lat: c.lat, lng: c.lng } };
+    if (AI_VAGUE_CITIES.has(aiNormName(destText))) return { kind: 'vague', cityName: destText };
+    const hit = await aiFindNavHit(destText);
+    if (!hit) return { kind: 'notfound' };
+    return { kind: 'specific', dest: { name: hit.name, lat: hit.lat, lng: hit.lng } };
+  }
+
+  // Chi duong that (giong cu, dung cho lap ke hoach -> tu noi chi duong):
+  // tim hit roi dat lam endPoint, lay GPS start, hien 3 tuyen.
+  async function aiDoNavigate(destName){
+    const hit = await aiFindNavHit(destName);
     if (!hit) return 'Không tìm thấy "' + destName + '" trên bản đồ. Thử gõ tên khác, ví dụ "Nhà thờ Đức Bà" hoặc "Chợ Bến Thành".';
     try{
       endPoint = { lat: hit.lat, lng: hit.lng, name: hit.name };
@@ -11313,6 +11402,266 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
     }catch(e){}
     return 'Đã tìm thấy ' + hit.name + ', đang hiện tuyến đường trên bản đồ — bấm Bắt đầu để dẫn đường.';
+  }
+
+  // --- LUONG CHI DUONG MOI (2026-12-01): hoi xe (+ tham so) truoc khi chi duong ---
+  // Nut chon nhanh trong khung chat AI: bam la gui luon gia tri do nhu tin
+  // nhan user (giong go chu), de aiAsk xu ly tiep luong dang doi.
+  function aiAddQuickReplies(text, options){
+    const list = aiEl('aiChatList');
+    if (!list) return null;
+    const div = document.createElement('div');
+    div.className = 'ai-msg ai';
+    div.innerHTML = aiFormatReply(text);
+    const wrap = document.createElement('div');
+    wrap.className = 'ai-quick-replies';
+    options.forEach(o => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ai-quick-btn';
+      b.textContent = o.label;
+      b.addEventListener('click', () => {
+        try{
+          wrap.querySelectorAll('.ai-quick-btn').forEach(x => { x.disabled = true; });
+          window.aiPickOption(o.value);
+        }catch(e){}
+      });
+      wrap.appendChild(b);
+    });
+    div.appendChild(wrap);
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+    return div;
+  }
+  window.aiPickOption = function(value){
+    try{
+      const input = aiEl('aiInput');
+      if (input) input.value = value;
+      aiSendFromInput();
+    }catch(e){}
+  };
+
+  // Doan loai xe tu cau tra loi (go chu hoac bam nut): tra mode ('driving',
+  // 'motorcycle', 'truck', 'bus', 'walking', 'bicycle') hoac null.
+  function aiVehicleFromText(text){
+    const t = aiNormName(text);
+    if (!t) return null;
+    if (t.indexOf('o to') !== -1 || t.indexOf('oto') !== -1 || t.indexOf('xe hoi') !== -1 || t.indexOf('car') !== -1) return 'driving';
+    if (t.indexOf('xe may') !== -1 || t.indexOf('xemay') !== -1) return 'motorcycle';
+    if (t.indexOf('xe tai') !== -1) return 'truck';
+    if (t.indexOf('xe buyt') !== -1 || t.indexOf('bus') !== -1) return 'bus';
+    if (t.indexOf('di bo') !== -1) return 'walking';
+    if (t.indexOf('xe dap') !== -1) return 'bicycle';
+    return null;
+  }
+  // Doan tham so xe tu cau tra loi: o to -> so cho (3-12); xe tai ->
+  // so truc (1-10); xe buyt -> 'regular'/'sleeper'. Tra null neu khong doan duoc.
+  function aiVehicleParamFromText(text, vehicleMode){
+    const t = aiNormName(text);
+    if (!t) return null;
+    if (vehicleMode === 'driving'){
+      const m = t.match(/(\d{1,2})/);
+      if (!m) return null;
+      const n = parseInt(m[1], 10);
+      if (n >= 3 && n <= 12) return n;
+      return null;
+    }
+    if (vehicleMode === 'truck'){
+      const m = t.match(/(\d{1,2})/);
+      if (!m) return null;
+      const n = parseInt(m[1], 10);
+      if (n >= 1 && n <= 10) return n;
+      return null;
+    }
+    if (vehicleMode === 'bus'){
+      if (t.indexOf('giuong nam') !== -1 || t.indexOf('giuong') !== -1) return 'sleeper';
+      if (t.indexOf('thuong') !== -1) return 'regular';
+      return null;
+    }
+    return null;
+  }
+
+  function aiShowVehiclePicker(dest){
+    const msg = 'Bạn chọn xe nào?';
+    aiAddQuickReplies(msg, AI_VEHICLE_CHOICES);
+    aiHistory.push({ role: 'assistant', content: msg + ' (Ô tô / Xe máy / Xe tải / Xe buýt / Đi bộ / Xe đạp)' });
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    aiPendingNav = { stage: 'vehicle', dest };
+  }
+  function aiShowVehicleParamPicker(vehicleMode, dest){
+    let msg = '', options = [];
+    if (vehicleMode === 'driving'){
+      msg = 'Xe ô tô của bạn có mấy chỗ ngồi?';
+      options = [{ label: '4 chỗ', value: '4 chỗ' }, { label: '5 chỗ', value: '5 chỗ' }, { label: '7 chỗ', value: '7 chỗ' }, { label: '12+ chỗ', value: '12 chỗ' }];
+    } else if (vehicleMode === 'truck'){
+      msg = 'Xe tải của bạn có mấy trục?';
+      options = [{ label: '2 trục', value: '2 trục' }, { label: '3 trục', value: '3 trục' }, { label: '4 trục', value: '4 trục' }, { label: '5 trục', value: '5 trục' }];
+    } else if (vehicleMode === 'bus'){
+      msg = 'Bạn đi xe buýt loại nào?';
+      options = [{ label: '🚌 Thường', value: 'Thường' }, { label: '🛏 Giường nằm', value: 'Giường nằm' }];
+    } else return;
+    aiAddQuickReplies(msg, options);
+    aiHistory.push({ role: 'assistant', content: msg });
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    aiPendingNav = { stage: 'param', dest, vehicleMode };
+  }
+  function aiShowPlacePicker(cityName){
+    const msg = 'Bạn có thể nói chi tiết địa điểm bạn muốn đi ở ' + cityName + ' được không? Hoặc tôi có thể gợi ý các địa điểm nổi tiếng bạn có thể đi.';
+    aiAddQuickReplies(msg, [{ label: '💡 Gợi ý địa điểm nổi tiếng', value: 'Gợi ý đi' }]);
+    aiHistory.push({ role: 'assistant', content: msg });
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    aiPendingNav = { stage: 'place', cityName };
+  }
+
+  // Goi y dia diem noi tieng o 1 thanh pho (2026-12-01): lay tu kien thuc AI
+  // qua Worker (API/server neu co thi app goi truoc o aiResolveNavDest).
+  // User chon 1 cho trong list thi luong 'place' xu ly tiep.
+  async function aiSuggestPlaces(cityName){
+    let typing = aiAddTyping();
+    try{
+      const messages = [
+        { role: 'system', content: 'Bạn là trợ lý du lịch. Chỉ trả lời bằng tiếng Việt, ngắn gọn.' },
+        { role: 'user', content: 'Liệt kê 5 địa điểm nổi tiếng nhất ở ' + cityName + ' mà khách du lịch hay đi. Mỗi địa điểm 1 dòng: tên địa điểm - mô tả rất ngắn (dưới 10 từ). Chỉ liệt kê, không giải thích thêm.' }
+      ];
+      const res = await aiCallWorker(messages, []);
+      if (typing) typing.remove();
+      const reply = (res && res.reply) || '';
+      if (!reply) throw new Error('no reply');
+      aiAddMsg('ai', reply, res.provider || '');
+      aiHistory.push({ role: 'assistant', content: reply });
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    }catch(e){
+      if (typing) typing.remove();
+      aiAddMsg('ai', 'Tôi chưa gợi ý được lúc này. Bạn gõ tên địa điểm cụ thể muốn đi ở ' + cityName + ' nhé (ví dụ "Nhà thờ Đức Bà").');
+    }
+  }
+
+  // Dat loai xe + tham so roi chi duong that (2026-12-01): dung
+  // currentVehicleMode + userVehicleSpecs de fetchAndShowRouteOptions lay
+  // dung xe/tham so da chon.
+  async function aiNavigateWith(dest, vehicleMode, specs){
+    try{
+      if (typeof window.setVehicleMode === 'function') window.setVehicleMode(vehicleMode, null);
+      else {
+        currentVehicleMode = vehicleMode;
+        userVehicleSpecs.type = (typeof VEHICLE_TYPE_MAP !== 'undefined' && VEHICLE_TYPE_MAP[vehicleMode]) || 'car';
+      }
+      if (specs){
+        if (specs.seats != null){
+          try{ if (typeof currentCarSeats !== 'undefined') currentCarSeats = specs.seats; }catch(e){}
+          try{ userVehicleSpecs.seats = specs.seats; }catch(e){}
+        }
+        if (specs.axles != null){
+          try{ if (typeof currentTruckAxles !== 'undefined') currentTruckAxles = specs.axles; }catch(e){}
+          try{ userVehicleSpecs.axles = specs.axles; }catch(e){}
+        }
+        if (specs.bus_type){
+          try{ currentBusType = specs.bus_type; }catch(e){}
+        }
+      }
+    }catch(e){}
+    try{
+      endPoint = { lat: dest.lat, lng: dest.lng, name: dest.name };
+      const e1 = document.getElementById('dirInputEnd'); if (e1) e1.value = dest.name;
+      const e2 = document.getElementById('topSearchInput'); if (e2) e2.value = dest.name;
+      const e3 = document.getElementById('btnClearEnd'); if (e3) e3.classList.remove('hidden');
+    }catch(e){}
+    const hasStart = await aiEnsureStartPoint();
+    if (!hasStart){
+      aiAddMsg('ai', 'Đã tìm thấy ' + dest.name + ', nhưng chưa lấy được vị trí của bạn để bắt đầu. Bật GPS rồi nói lại "chỉ đường tới ' + dest.name + '", hoặc chọn điểm đi trong ô Điểm đi.', 'Đường Việt');
+      return;
+    }
+    try{ if (typeof openDirections === 'function') openDirections(); }catch(e){}
+    try{ closeAiSheet(); }catch(e){}
+    try{
+      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions();
+      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
+    }catch(e){}
+    const vlabel = (typeof VEHICLE_LABELS !== 'undefined' && VEHICLE_LABELS[vehicleMode]) || vehicleMode;
+    aiAddMsg('ai', 'Đã tìm thấy ' + dest.name + ', đang hiện tuyến đường bằng ' + vlabel + ' trên bản đồ — bấm Bắt đầu để dẫn đường.', 'Đường Việt');
+  }
+
+  // Xu ly cau tra loi cho luong chi duong dang doi (2026-12-01). Tra true
+  // neu cau nay la cau tra loi cho luong (da xu ly xong), false neu khong
+  // phai (de aiAsk xu ly nhu cau moi va huy luong cu).
+  async function aiHandlePendingNav(userText){
+    const p = aiPendingNav;
+    if (!p) return false;
+    const addUser = () => {
+      aiAddMsg('user', userText);
+      aiHistory.push({ role: 'user', content: userText });
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    };
+    if (p.stage === 'vehicle'){
+      const mode = aiVehicleFromText(userText);
+      if (!mode) return false;
+      addUser();
+      if (mode === 'driving' || mode === 'truck' || mode === 'bus'){
+        aiShowVehicleParamPicker(mode, p.dest);
+      } else {
+        aiPendingNav = null;
+        await aiNavigateWith(p.dest, mode, null);
+      }
+      return true;
+    }
+    if (p.stage === 'param'){
+      const v = aiVehicleParamFromText(userText, p.vehicleMode);
+      if (v == null) return false;
+      addUser();
+      const specs = p.vehicleMode === 'driving' ? { seats: v } : p.vehicleMode === 'truck' ? { axles: v } : { bus_type: v };
+      aiPendingNav = null;
+      await aiNavigateWith(p.dest, p.vehicleMode, specs);
+      return true;
+    }
+    if (p.stage === 'place'){
+      const t = aiNormName(userText);
+      if (t.indexOf('goi y') !== -1 || t.indexOf('suggest') !== -1){
+        addUser();
+        await aiSuggestPlaces(p.cityName);
+        return true; // van o stage 'place', doi user chon 1 cho cu the
+      }
+      // User go ten 1 dia diem cu the -> giai quyet no (bo tu chi duong neu co).
+      addUser();
+      let typing = aiAddTyping();
+      try{
+        const destText = (aiExtractNavDest(userText) || userText).trim();
+        const r = await aiResolveNavDest(destText);
+        if (typing) typing.remove();
+        if (r.kind === 'coords' || r.kind === 'specific'){
+          aiShowVehiclePicker(r.dest);
+        } else if (r.kind === 'vague'){
+          aiShowPlacePicker(r.cityName);
+        } else {
+          aiAddMsg('ai', 'Không tìm thấy "' + destText + '" trên bản đồ. Thử gõ tên khác, ví dụ "Nhà thờ Đức Bà" hoặc "Chợ Bến Thành".', 'Đường Việt');
+          // giu nguyen stage 'place' de user thu lai
+        }
+      }catch(e){
+        if (typing) typing.remove();
+        aiAddMsg('ai', 'Có lỗi khi tìm đường, thử lại sau nhé.');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Xu ly yeu cau chi duong moi (2026-12-01): giai quyet diem den roi hoi
+  // chon xe (diem cu the) hoac hoi dia diem cu the (diem chung chung).
+  async function aiHandleNavRequest(destText, typing){
+    try{
+      const r = await aiResolveNavDest(destText);
+      if (typing) typing.remove();
+      if (r.kind === 'coords' || r.kind === 'specific'){
+        aiShowVehiclePicker(r.dest);
+      } else if (r.kind === 'vague'){
+        aiShowPlacePicker(r.cityName);
+      } else {
+        aiAddMsg('ai', 'Không tìm thấy "' + destText + '" trên bản đồ. Thử gõ tên khác, ví dụ "Nhà thờ Đức Bà" hoặc "Chợ Bến Thành".', 'Đường Việt');
+        aiHistory.push({ role: 'assistant', content: 'Không tìm thấy "' + destText + '" trên bản đồ.' });
+      }
+    }catch(e){
+      if (typing) typing.remove();
+      aiAddMsg('ai', 'Có lỗi khi tìm đường, thử lại sau nhé.');
+    }
   }
 
   /* --- AI TRUY CAP TOAN BO DU LIEU APP (2026-12-01) ---
@@ -11400,8 +11749,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiShowError('Bạn đã hết lượt AI (TC) cho hôm nay, vui lòng thử lại sau.');
       return;
     }
-    // Yeu cau chi duong: lam that (tim diem + hien tuyen), khong goi Worker
-    // de tra loi bang chu nua — xem aiDoNavigate.
+    // Luong chi duong dang doi tra loi (chon xe / tham so / dia diem cu the):
+    // xu ly cau tra loi truoc, khong goi Worker.
+    if (!opts.isRetry && aiPendingNav){
+      aiBusy = true;
+      const sendBtn0 = aiEl('aiSendBtn');
+      if (sendBtn0) sendBtn0.disabled = true;
+      let handled = false;
+      try{ handled = await aiHandlePendingNav(userText); }catch(e){ handled = false; }
+      aiBusy = false;
+      if (sendBtn0) sendBtn0.disabled = false;
+      if (handled) return;
+      aiPendingNav = null; // khong phai cau tra loi -> huy luong cu, xu ly nhu cau moi
+    }
+    // Yeu cau chi duong: lam that (tim diem + hoi xe + hien tuyen), khong goi
+    // Worker de tra loi bang chu nua — xem aiHandleNavRequest.
     if (!opts.isRetry){
       const navDest = aiExtractNavDest(userText);
       if (navDest){
@@ -11416,11 +11778,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (sendBtn) sendBtn.disabled = true;
         let typing = aiAddTyping();
         try{
-          const reply = await aiDoNavigate(navDest);
-          if (typing) typing.remove();
-          aiAddMsg('ai', reply, 'Đường Việt');
-          aiHistory.push({ role: 'assistant', content: reply });
-          if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+          await aiHandleNavRequest(navDest, typing);
         }catch(e){
           if (typing) typing.remove();
           aiAddMsg('ai', 'Có lỗi khi tìm đường, thử lại sau nhé.');
