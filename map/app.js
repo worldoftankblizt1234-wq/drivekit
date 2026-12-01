@@ -11123,7 +11123,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Không gửi kèm email hay ID tài khoản của người dùng.\n'
-    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.\n'
+    + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
     + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
 
@@ -11402,6 +11402,106 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       return null;
     }catch(e){ return null; }
+  }
+  /* --- Du lich / khach san (2026-12-01): AI tu nhan chu de, hien nut
+     "Chon khach san o <thanh pho>" sau cau tra loi, khong chan user.
+     aiExtractTrip(text) -> {city, checkin, checkout, nights, adults, missing[]}
+     hoac null neu khong phai chu de du lich/khach san. Ngay thang: nhan
+     "20/12", "20-12", "ngay 20 thang 12", "tu 20/12 den 22/12". Mac dinh:
+     co so dem ma khong co ngay -> nhan phong = hom nay + 7 ngay.
+     Khong co ngay/nguoi van hien nut — hotelAI.html co san o nhap ngay/so nguoi. */
+  const AI_TRIP_CITIES = [
+    ['Đà Lạt', ['da lat', 'dalat']], ['Vũng Tàu', ['vung tau']], ['Nha Trang', ['nha trang']],
+    ['Đà Nẵng', ['da nang']], ['Hội An', ['hoi an']], ['Huế', ['hue']], ['Hà Nội', ['ha noi']],
+    ['TP.HCM', ['tp hcm', 'tphcm', 'sai gon', 'ho chi minh']], ['Phú Quốc', ['phu quoc']],
+    ['Sa Pa', ['sa pa', 'sapa']], ['Hạ Long', ['ha long']], ['Quy Nhơn', ['quy nhon']],
+    ['Phan Thiết', ['phan thiet']], ['Mũi Né', ['mui ne']], ['Cần Thơ', ['can tho']],
+    ['Buôn Ma Thuột', ['buon ma thuot', 'dak lak']], ['Côn Đảo', ['con dao']], ['Cát Bà', ['cat ba']],
+    ['Tam Đảo', ['tam dao']], ['Mộc Châu', ['moc chau']], ['Hà Giang', ['ha giang']],
+    ['Ninh Bình', ['ninh binh']], ['Phong Nha', ['phong nha', 'quang binh']], ['Hồ Tràm', ['ho tram']],
+    ['Long Hải', ['long hai']], ['Bảo Lộc', ['bao loc']], ['Pleiku', ['pleiku']], ['Lý Sơn', ['ly son']],
+  ];
+  function aiTripDate(d, m, y){
+    const yy = y || new Date().getFullYear();
+    const dt = new Date(Date.UTC(yy, m - 1, d)); // UTC de toISOString khong lech ngay theo mui gio may
+    if (isNaN(dt) || dt.getUTCDate() !== d || dt.getUTCMonth() !== m - 1) return null;
+    const todayUTC = new Date().toISOString().slice(0, 10);
+    if (dt.toISOString().slice(0, 10) < todayUTC) dt.setUTCFullYear(yy + 1); // ngay da qua -> nam sau
+    return dt.toISOString().slice(0, 10);
+  }
+  function aiExtractTrip(text){
+    try{
+      const raw = String(text || '').trim();
+      if (!raw) return null;
+      const n = aiNormName(raw);
+      if (n.indexOf('toi da chon khach san') === 0) return null; // tra ve tu hotelAI.html -> khong hien nut lai
+      const isTrip = /khach san|dat phong|dat khach san|du lich|di choi|chuyen di|lap ke hoach|lich trinh|nghi duong|nghi mat|di bien|tham quan|di nghi/.test(n);
+      if (!isTrip) return null;
+      let city = null;
+      for (const [name, keys] of AI_TRIP_CITIES){
+        if (keys.some(k => n.indexOf(k) !== -1)){ city = name; break; }
+      }
+      if (!city) return null;
+      let checkin = null, checkout = null, nights = null, adults = null;
+      // Ngay kieu 20/12 phai doc tren text GOC (aiNormName xoa dau "/" thanh khoang trang).
+      const range = raw.match(/từ\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s+(?:đến|tới)\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i)
+        || raw.match(/tu\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s+(?:den|toi)\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);
+      const dmy = (a, b, y) => aiTripDate(parseInt(a), parseInt(b), y ? (y.length === 2 ? 2000 + parseInt(y) : parseInt(y)) : null);
+      if (range){
+        checkin = dmy(range[1], range[2], range[3]);
+        checkout = dmy(range[4], range[5], range[6]);
+      } else {
+        const singles = [...raw.matchAll(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/g)];
+        if (singles.length >= 2){ checkin = dmy(singles[0][1], singles[0][2], singles[0][3]); checkout = dmy(singles[1][1], singles[1][2], singles[1][3]); }
+        else if (singles.length === 1){ checkin = dmy(singles[0][1], singles[0][2], singles[0][3]); }
+        else {
+          const vnd = n.match(/ngay\s+(\d{1,2})\s+thang\s+(\d{1,2})/);
+          if (vnd) checkin = aiTripDate(parseInt(vnd[1]), parseInt(vnd[2]));
+        }
+      }
+      const dem = n.match(/(\d+)\s*dem/);
+      if (dem) nights = parseInt(dem[1]);
+      else { const day = n.match(/(\d+)\s*ngay/); if (day && parseInt(day[1]) > 1) nights = parseInt(day[1]) - 1; }
+      if (checkin && !checkout && nights) { const d = new Date(checkin + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + nights); checkout = d.toISOString().slice(0, 10); }
+      if (checkin && checkout && !nights){
+        const diff = Math.round((new Date(checkout + 'T00:00:00Z') - new Date(checkin + 'T00:00:00Z')) / 86400000);
+        if (diff > 0) nights = diff;
+      }
+      if (!checkin && nights){ const d = new Date(Date.now() + 7 * 86400000); checkin = d.toISOString().slice(0, 10); const d2 = new Date(checkin + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + nights); checkout = d2.toISOString().slice(0, 10); }
+      const ppl = n.match(/(\d+)\s*nguoi/);
+      if (ppl) adults = parseInt(ppl[1]);
+      const missing = [];
+      if (!checkin || !checkout) missing.push('ngày đi');
+      if (!nights) missing.push('số đêm');
+      if (!adults) missing.push('số người');
+      return { city, checkin, checkout, nights, adults, missing };
+    }catch(e){ return null; }
+  }
+  function aiShowHotelButton(trip){
+    try{
+      const list = aiEl('aiChatList');
+      if (!list || !trip || !trip.city) return;
+      const div = document.createElement('div');
+      div.className = 'ai-msg ai';
+      const sub = (trip.checkin && trip.checkout)
+        ? trip.checkin + ' → ' + trip.checkout + (trip.nights ? ' · ' + trip.nights + ' đêm' : '') + (trip.adults ? ' · ' + trip.adults + ' người' : '')
+        : 'Bấm vô để chọn ngày, số người và khách sạn trong trang chọn.';
+      div.innerHTML = '<div style="font-size:13px;color:#94a3b8;margin-bottom:6px">Đã có kế hoạch rồi — giờ chọn chỗ ở nhé:</div>';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '🏨 Chọn khách sạn ở ' + trip.city;
+      btn.style.cssText = 'width:100%;padding:13px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer';
+      btn.addEventListener('click', () => {
+        try{ window.openHotelFrame({ city: trip.city, checkin: trip.checkin, checkout: trip.checkout, adults: trip.adults }); }catch(e){}
+      });
+      div.appendChild(btn);
+      const s = document.createElement('div');
+      s.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:6px';
+      s.textContent = sub;
+      div.appendChild(s);
+      list.appendChild(div);
+      list.scrollTop = list.scrollHeight;
+    }catch(e){}
   }
   // Tim diem den (chi tim, khong chi duong) — tach tu aiDoNavigate de luong
   // moi (hoi xe truoc) dung chung: POI cong dong truoc, roi apiSearch
@@ -12050,6 +12150,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     } else {
       aiHideError();
     }
+    // Du lich / khach san: nhan chu de truoc khi goi Worker de dan AI hoi
+    // thieu ngay/sodem/nguoi (1 cau ngan); nut chon khach san hien sau reply.
+    let aiTrip = null;
+    if (!opts.isRetry){ try{ aiTrip = aiExtractTrip(userText); }catch(e){ aiTrip = null; } }
     // AI LUON biet GPS (2026-12-01): truoc moi lan goi Worker, dam bao da co
     // vi tri — app mo len da tu lay GPS chay ngam nen thuong co san, khong doi.
     // Chua co thi hoi trinh duyet 1 lan, toi da 3 giay, that bai thi gui luon
@@ -12076,6 +12180,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const appCtx = aiBuildAppContext(action || 'qa');
       if (appCtx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + appCtx;
     }catch(e){}
+    if (aiTrip){
+      const miss = aiTrip.missing.length ? (' Thiếu: ' + aiTrip.missing.join(', ') + ' — hỏi ngắn gọn 1 câu cuối bài, đừng hỏi dài và đừng chặn việc chọn khách sạn (trang chọn khách sạn đã có ô nhập ngày/số người).') : '';
+      systemExtra = (systemExtra ? systemExtra + '\n' : '') + 'Người dùng đang hỏi về đi du lịch/đặt khách sạn ở ' + aiTrip.city + '.' + miss + ' KHÔNG tự bịa giá khách sạn.';
+    }
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
@@ -12124,6 +12232,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
           }
         }catch(e){}
+      }
+      // Du lich / khach san: hien nut chon khach san sau cau tra loi (khong chan user).
+      if (!opts.isRetry && aiTrip && aiTrip.city){
+        try{ aiShowHotelButton(aiTrip); }catch(e){}
       }
     }catch(e){
       if (typing) typing.remove();
