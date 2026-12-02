@@ -47,10 +47,10 @@
   function esc(s){
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
-  // [v136] Hien **...** cua AI thanh chu dam (nhu aiFormatReply trong app).
-  // Neu khong, **...** hien nguyen van trong trang noi dung.
+  // [v137] Hien **...** cua AI thanh chu dam (nhu aiFormatReply trong app),
+  // roi bo het ** le con sot (vd tieu de "**N1 (09/12):**" de lai "- **").
   function md(s){
-    return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
   }
   function fmtMoney(n){
     var x = parseInt(String(n).replace(/[^\d]/g,''), 10);
@@ -131,7 +131,9 @@
     }
     if (!markers.length) return { intro: [], days: [], raw: text };
     var introText = text.slice(0, markers[0].start).trim();
-    var intro = introText ? introText.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    // [v137] Bo dong intro chi toan dau cau/dau ** (vd "- **" con sot sau
+    // tieu de ngay) — dong khong co chu/so thi khong hien.
+    var intro = introText ? introText.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(function(s){ return s && /[A-Za-z0-9À-ỹ]/.test(s.replace(/\*\*/g, '')); }) : [];
     var days = [];
     for (var i = 0; i < markers.length; i++){
       var mk = markers[i];

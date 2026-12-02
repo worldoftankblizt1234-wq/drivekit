@@ -4734,7 +4734,9 @@ function parsePlanToDays(planText){
   }
   if (!markers.length) return { intro: [], days: [], raw: text };
   const introText = text.slice(0, markers[0].start).trim();
-  const intro = introText ? introText.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
+  // [v137] Bo dong intro chi toan dau cau/dau ** (vd "- **" con sot sau
+  // tieu de ngay) — dong khong co chu/so thi khong hien.
+  const intro = introText ? introText.split(/\r?\n/).map(s => s.trim()).filter(s => s && /[A-Za-z0-9À-ỹ]/.test(s.replace(/\*\*/g, ''))) : [];
   const days = [];
   for (let i = 0; i < markers.length; i++){
     const mk = markers[i];
@@ -11740,7 +11742,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v136';
+  const AI_APP_VERSION = 'v137';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
