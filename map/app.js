@@ -11331,6 +11331,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
     + 'Khi người dùng nhờ chỉ đường, ứng dụng sẽ hỏi họ chọn loại xe nào và hỏi thêm tham số xe nếu cần (số chỗ ngồi, số trục, loại xe buýt) trước khi hiện tuyến đường; nếu họ chỉ nói tên một thành phố chung chung thì ứng dụng sẽ hỏi địa điểm cụ thể trong thành phố đó hoặc gợi ý địa điểm nổi tiếng — bạn không cần hỏi lại những điều này.\n'
     + 'Khi người dùng nhờ lập kế hoạch đi tới một địa điểm, ứng dụng cũng sẽ tự hiện tuyến đường tới đó trên bản đồ — bạn chỉ trình bày kế hoạch, đừng bảo người dùng mở tính năng chỉ đường.\n'
+    + 'Khi bạn đưa ra một lịch trình chuyến đi hoàn chỉnh (có điểm đến, ngày đi/về, lịch trình từng ngày và chi phí ước tính), hãy kết thúc câu trả lời bằng <!--SAVE_TRIP--> trên một dòng riêng, không giải thích gì về dòng này. Chỉ thêm dòng này khi bài trả lời là một lịch trình hoàn chỉnh; không thêm cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi chỉ gợi ý địa điểm.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) và thời tiết hiện tại ở vị trí user và điểm đến (nếu có) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Khi lập kế hoạch thì nhắc user về mưa/nắng theo thời tiết đó. Không gửi kèm email hay ID tài khoản của người dùng.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn trong dấu `...` ở một dòng riêng để hiện khung copy, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
@@ -12143,8 +12144,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         '</div>' +
         '<button id="aiTripSendBtn" type="button" style="width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-size:15px;font-weight:800;cursor:pointer">📩 Gửi cho AI</button>' +
         '<button id="aiTripHotelBtn" type="button" style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">🏨 Tìm khách sạn</button>' +
-        '<button id="aiTripSaveBtn" type="button" style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Nhập xong bấm Gửi cho AI để trả lời các câu hỏi, hoặc Tìm khách sạn để chọn chỗ ở. Khi bàn xong, bấm Lưu lịch trình để lưu vào tài khoản (xem lại ở mục Chuyến đi đã lưu).</div>';
+        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Nhập xong bấm Gửi cho AI để trả lời các câu hỏi, hoặc Tìm khách sạn để chọn chỗ ở.</div>';
       const set = (id, v) => { const el = div.querySelector('#' + id); if (el && v != null) el.value = (id === 'aiTripBudget' || id === 'aiTripHotelBudget') ? aiMoneyInputFmt(v) : v; };
       set('aiTripCity', aiTripData.city); set('aiTripNights', aiTripData.nights);
       set('aiTripAdults', aiTripData.adults); set('aiTripChildren', aiTripData.children);
@@ -12159,9 +12159,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       });
       div.querySelector('#aiTripSendBtn').addEventListener('click', () => {
         try{ aiSendTripFormToAI(); }catch(e){}
-      });
-      div.querySelector('#aiTripSaveBtn').addEventListener('click', () => {
-        try{ aiSaveTrip(); }catch(e){}
       });
       ['aiTripCity', 'aiTripNights', 'aiTripAdults', 'aiTripChildren', 'aiTripBudget', 'aiTripHotelBudget', 'aiTripCheckin', 'aiTripCheckout', 'aiTripDepart', 'aiTripArea'].forEach(id => {
         const el = div.querySelector('#' + id);
@@ -12195,10 +12192,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiSendFromInput();
     }catch(e){}
   }
-  /* [Luu lich trinh 2026-12-02] Nut "Luu lich trinh" trong form chuyen di.
-     Luu vao tai khoan (Firestore users/{uid}/savedTrips, dong bo lien may,
-     xem lai o muc "Chuyen di da luu" trong trang ca nhan). Chua dang nhap
-     thi luu tam vao localStorage drivekit_saved_trips tren may. */
+  /* [Luu lich trinh 2026-12-02, v126] Nut "Luu lich trinh" KHONG nam trong
+     form chuyen di nua — no hien ngay duoi tin AI co marker <!--SAVE_TRIP-->
+     (AI tu hieu lich trinh da day du). Bam thi luu bai ke hoach moi nhat +
+     thong tin chuyen di. Luu vao tai khoan (Firestore users/{uid}/savedTrips,
+     dong bo lien may, xem lai o muc "Chuyen di da luu" trong trang ca nhan).
+     Chua dang nhap thi luu tam vao localStorage drivekit_saved_trips tren may. */
   async function aiSaveTrip(){
     try{
       const v = aiTripFormSave();
@@ -12235,6 +12234,25 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){
       try{ showCustomToast('Lưu lịch trình không được, thử lại nhé.', 'error'); }catch(_){}
     }
+  }
+  /* [Luu lich trinh v126] Nut "Luu lich trinh" hien ngay duoi tin AI co
+     marker <!--SAVE_TRIP--> — AI tu hieu lich trinh da day du nen them
+     marker, app boc marker ra roi hien nut. Bam nut thi goi aiSaveTrip()
+     (luu bai ke hoach moi nhat + thong tin chuyen di). */
+  function aiShowSaveTripButton(msgDiv){
+    try{
+      const list = aiEl('aiChatList');
+      if (!list) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'ai-save-trip-wrap';
+      wrap.style.cssText = 'margin:6px 0 10px 0';
+      wrap.innerHTML = '<button type="button" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>';
+      const btn = wrap.querySelector('button');
+      if (btn) btn.addEventListener('click', () => { try{ aiSaveTrip(); }catch(e){} });
+      if (msgDiv && msgDiv.parentNode === list) list.insertBefore(wrap, msgDiv.nextSibling);
+      else list.appendChild(wrap);
+      list.scrollTop = list.scrollHeight;
+    }catch(e){}
   }
   // Tim diem den (chi tim, khong chi duong) — tach tu aiDoNavigate de luong
   // moi (hoi xe truoc) dung chung: POI cong dong truoc, roi apiSearch
@@ -13031,12 +13049,22 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       if (typing) typing.remove();
       aiHideError();
-      aiAddMsg('ai', res.reply, res.provider || '');
-      aiHistory.push({ role: 'assistant', content: res.reply });
-      try{ aiLogChat('assistant', res.reply, res.provider || ''); }catch(e){}
+      // [Luu lich trinh v126] AI tu hieu lich trinh da day du thi them
+      // <!--SAVE_TRIP--> cuoi cau tra loi — app boc marker ra (user khong
+      // thay), luu bai do lam aiLastPlanText va hien nut Luu ngay duoi tin.
+      // Khong dung nhan action 'plan' de quyet dinh nua (user: gan nhan
+      // thi bi dong — AI tu hieu moi la chu dong).
+      let replyText = res.reply || '';
+      let hasPlan = /<!--\s*SAVE_TRIP\s*-->/.test(replyText);
+      if (hasPlan) replyText = replyText.replace(/<!--\s*SAVE_TRIP\s*-->/g, '').trim();
+      const aiMsgDiv = aiAddMsg('ai', replyText, res.provider || '');
+      aiHistory.push({ role: 'assistant', content: replyText });
+      try{ aiLogChat('assistant', replyText, res.provider || ''); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
-      // Giu bai ke hoach gan nhat de nut "Luu lich trinh" luu kem.
-      try{ if ((action || '') === 'plan') aiLastPlanText = res.reply || ''; }catch(e){}
+      if (hasPlan){
+        try{ aiLastPlanText = replyText; }catch(e){}
+        try{ aiShowSaveTripButton(aiMsgDiv); }catch(e){}
+      }
       // TODO(TC): tru TC o day sau khi co reply thanh cong — aiTcCost(action).
       // LAP KE HOACH -> TU NOI CHI DUONG (2026-12-01): neu cau hoi la lap
       // ke hoach di toi 1 dia diem, tu dong hien tuyen toi do tren ban do
