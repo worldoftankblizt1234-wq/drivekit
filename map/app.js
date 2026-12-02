@@ -4651,12 +4651,20 @@ function renderSavedTripsList() {
     return;
   }
   el.innerHTML = trips.slice(0, 20).map((t, i) => `
-    <div class="history-item" style="cursor:pointer;" data-trip-idx="${i}">
+    <div class="history-item" style="cursor:pointer;position:relative;" data-trip-idx="${i}">
       <div class="time">${t.timestamp ? new Date(t.timestamp).toLocaleString('vi-VN') : ''}</div>
       <div class="route"><i class="fas fa-suitcase-rolling" style="color:var(--primary);"></i> ${escapeHtml(t.name || t.city || 'Chuyến đi')}</div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escapeHtml([t.nights ? t.nights + ' đêm' : '', t.adults ? t.adults + ' người lớn' : '', t.hotelName ? '🏨 ' + t.hotelName : ''].filter(Boolean).join(' · '))}</div>
+      <button type="button" class="trip-del-btn" data-trip-del="${i}" title="Xóa chuyến này" style="position:absolute;top:6px;right:6px;background:transparent;border:none;color:var(--danger);font-size:15px;padding:4px 6px;cursor:pointer;">🗑️</button>
     </div>
   `).join('');
+  el.querySelectorAll('[data-trip-del]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = trips[parseInt(btn.dataset.tripDel)];
+      if (t) askDeleteSavedTrip(t);
+    });
+  });
   el.querySelectorAll('[data-trip-idx]').forEach(item => {
     item.addEventListener('click', () => {
       const t = trips[parseInt(item.dataset.tripIdx)];
@@ -4670,6 +4678,60 @@ function renderSavedTripsList() {
   });
 }
 window.renderSavedTripsList = renderSavedTripsList;
+
+// [v140] Xoa 1 chuyen da luu: hien popup hoi "chi xoa trang hay xoa ca
+// hai (trang va Calendar)?". Neu chuyen chua luu len Calendar thi chi
+// co lua chon xoa trang.
+let deleteTripTarget = null;
+function askDeleteSavedTrip(t){
+  deleteTripTarget = t || null;
+  if (!deleteTripTarget) return;
+  const m = document.getElementById('deleteTripModal');
+  if (!m) return;
+  const hasGcal = Array.isArray(deleteTripTarget.gcalEventIds) && deleteTripTarget.gcalEventIds.length > 0;
+  const bothBtn = document.getElementById('deleteTripBothBtn');
+  const note = document.getElementById('deleteTripNote');
+  if (bothBtn) bothBtn.style.display = hasGcal ? '' : 'none';
+  if (note) note.textContent = hasGcal ? 'Chuyến này đã lưu lên Google Calendar (' + deleteTripTarget.gcalEventIds.length + ' sự kiện).' : 'Chuyến này chưa lưu lên Google Calendar.';
+  const title = document.getElementById('deleteTripTitle');
+  if (title) title.textContent = 'Xóa "' + (deleteTripTarget.name || deleteTripTarget.city || 'chuyến đi') + '"?';
+  m.classList.add('open');
+}
+window.askDeleteSavedTrip = askDeleteSavedTrip;
+function closeDeleteTripModal(){
+  const m = document.getElementById('deleteTripModal');
+  if (m) m.classList.remove('open');
+  deleteTripTarget = null;
+}
+window.closeDeleteTripModal = closeDeleteTripModal;
+async function deleteSavedTripEntry(t){
+  if (!t) return;
+  try{
+    const id = (t && (t.id || t._id)) || null;
+    if (id && typeof currentUser !== 'undefined' && currentUser && typeof deleteDoc === 'function' && typeof doc === 'function' && typeof fsdb !== 'undefined' && fsdb){
+      await deleteDoc(doc(fsdb, `users/${currentUser.uid}/savedTrips`, id));
+    } else {
+      try{
+        const arr = JSON.parse(localStorage.getItem('drivekit_saved_trips') || '[]');
+        const idx = arr.findIndex(x => x && x.timestamp === t.timestamp && (x.name || x.city) === (t.name || t.city));
+        if (idx >= 0){ arr.splice(idx, 1); localStorage.setItem('drivekit_saved_trips', JSON.stringify(arr)); }
+      }catch(e){}
+    }
+    try{ if (Array.isArray(allSavedTrips)) allSavedTrips = allSavedTrips.filter(x => x !== t); }catch(e){}
+  }catch(e){}
+}
+async function confirmDeleteTrip(mode){
+  const t = deleteTripTarget;
+  if (!t) return;
+  closeDeleteTripModal();
+  if (mode === 'both'){
+    await gcalDeleteTrip(t);
+  }
+  await deleteSavedTripEntry(t);
+  try{ renderSavedTripsList(); }catch(e){}
+  showCustomToast('Đã xóa chuyến đi đã lưu.', 'success');
+}
+window.confirmDeleteTrip = confirmDeleteTrip;
 
 /* ==================================================================
    [v134] Lich trinh: tach ngay/gio + Google Calendar + popup noidung
@@ -4910,11 +4972,12 @@ function gcalUid(){
 async function gcalSaveTrip(trip, opts){
   const auto = !!(opts && opts.auto);
   const uid = gcalUid();
-  if (!uid){ showCustomToast('Đăng nhập trước rồi mới lưu lên Google Calendar nhé.', 'error'); return; }
-  if (!trip){ showCustomToast('Chưa có chuyến đi nào để lưu.', 'error'); return; }
+  if (!uid){ showCustomToast('Đăng nhập trước rồi mới lưu lên Google Calendar nhé.', 'error'); return null; }
+  if (!trip){ showCustomToast('Chưa có chuyến đi nào để lưu.', 'error'); return null; }
   const events = buildCalendarEvents(trip);
-  if (!events.length){ showCustomToast('Không tách được lịch trình thành sự kiện.', 'error'); return; }
-  try{ localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events, tripName: trip.name || trip.city || '', auto })); }catch(e){}
+  if (!events.length){ showCustomToast('Không tách được lịch trình thành sự kiện.', 'error'); return null; }
+  const tripId = (trip && (trip.id || trip._id)) || null;
+  try{ localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events, tripName: trip.name || trip.city || '', tripId, auto })); }catch(e){}
   try{
     const r = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events }), signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
@@ -4922,7 +4985,10 @@ async function gcalSaveTrip(trip, opts){
       try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
       const n = j.created || events.length;
       showCustomToast(auto ? ('Đã tự động lưu lịch lên Google Calendar (' + n + ' sự kiện).') : ('Đã lưu ' + n + ' sự kiện lên Google Calendar' + (j.failed ? ' (' + j.failed + ' lỗi)' : '') + '.'), 'success');
-      return;
+      // [v140] Luu lai ID su kien de sau nay xoa duoc tren Calendar.
+      const ids = (j && Array.isArray(j.eventIds)) ? j.eventIds.filter(x => typeof x === 'string' && x) : [];
+      if (ids.length) await gcalStoreEventIds(trip, ids);
+      return ids.length ? ids : null;
     }
     if (j && j.error === 'not_connected'){
       const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
@@ -4931,13 +4997,105 @@ async function gcalSaveTrip(trip, opts){
         + '&access_type=offline&prompt=consent';
       showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
       window.location.href = url;
-      return;
+      return null;
     }
     const msg = (j && (j.error || j.message)) ? String(j.error || j.message) : 'lỗi không rõ';
     showCustomToast('Lưu lên Google Calendar lỗi: ' + msg, 'error');
+    return null;
   }catch(e){
     showCustomToast('Lưu lên Google Calendar lỗi mạng, thử lại nhé.', 'error');
+    return null;
   }
+}
+// [v140] Luu ID su kien Calendar vao chuyen da luu de sau nay xoa duoc.
+// Firestore: setDoc merge theo doc id; khach (localStorage): khop theo
+// timestamp + ten. Dong thoi gan len doi tuong trip de popup hien nut xoa.
+async function gcalStoreEventIds(trip, eventIds){
+  if (!trip || !Array.isArray(eventIds) || !eventIds.length) return;
+  try{ trip.gcalEventIds = eventIds; }catch(e){}
+  try{
+    const id = (trip && (trip.id || trip._id)) || null;
+    if (id && typeof currentUser !== 'undefined' && currentUser && typeof setDoc === 'function' && typeof doc === 'function' && typeof fsdb !== 'undefined' && fsdb){
+      await setDoc(doc(fsdb, `users/${currentUser.uid}/savedTrips`, id), { gcalEventIds: eventIds }, { merge: true });
+      try{ const t = (allSavedTrips || []).find(x => x && (x.id === id || x._id === id)); if (t) t.gcalEventIds = eventIds; }catch(e){}
+    } else {
+      try{
+        const arr = JSON.parse(localStorage.getItem('drivekit_saved_trips') || '[]');
+        const idx = arr.findIndex(x => x && x.timestamp === trip.timestamp && (x.name || x.city) === (trip.name || trip.city));
+        if (idx >= 0){ arr[idx].gcalEventIds = eventIds; localStorage.setItem('drivekit_saved_trips', JSON.stringify(arr)); }
+      }catch(e){}
+    }
+  }catch(e){}
+  try{ if (typeof renderSavedTripsList === 'function') renderSavedTripsList(); }catch(e){}
+  try{ updateNoidungGcalButtons(); }catch(e){}
+}
+// [v140] Xoa ID su kien da luu (sau khi xoa tren Calendar) khoi chuyen.
+async function gcalClearEventIds(trip){
+  if (!trip) return;
+  try{ trip.gcalEventIds = null; }catch(e){}
+  try{
+    const id = (trip && (trip.id || trip._id)) || null;
+    if (id && typeof currentUser !== 'undefined' && currentUser && typeof setDoc === 'function' && typeof doc === 'function' && typeof fsdb !== 'undefined' && fsdb){
+      await setDoc(doc(fsdb, `users/${currentUser.uid}/savedTrips`, id), { gcalEventIds: null }, { merge: true });
+      try{ const t = (allSavedTrips || []).find(x => x && (x.id === id || x._id === id)); if (t) t.gcalEventIds = null; }catch(e){}
+    } else {
+      try{
+        const arr = JSON.parse(localStorage.getItem('drivekit_saved_trips') || '[]');
+        const idx = arr.findIndex(x => x && x.timestamp === trip.timestamp && (x.name || x.city) === (trip.name || trip.city));
+        if (idx >= 0){ arr[idx].gcalEventIds = null; localStorage.setItem('drivekit_saved_trips', JSON.stringify(arr)); }
+      }catch(e){}
+    }
+  }catch(e){}
+  try{ if (typeof renderSavedTripsList === 'function') renderSavedTripsList(); }catch(e){}
+  try{ updateNoidungGcalButtons(); }catch(e){}
+}
+// [v140] Xoa cac su kien cua 1 chuyen khoi Google Calendar (can eventIds
+// da luu luc tao). Tra ve true neu xoa thanh cong.
+async function gcalDeleteTrip(trip){
+  const uid = gcalUid();
+  if (!uid){ showCustomToast('Đăng nhập trước rồi mới xóa lịch trên Google Calendar nhé.', 'error'); return false; }
+  const ids = (trip && Array.isArray(trip.gcalEventIds)) ? trip.gcalEventIds.filter(x => typeof x === 'string' && x) : [];
+  if (!ids.length){ showCustomToast('Chuyến này chưa lưu lên Google Calendar.', 'info'); return false; }
+  try{
+    const r = await fetch(WORKER_URL + '/api/calendar/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, eventIds: ids }), signal: AbortSignal.timeout(30000) });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok){
+      const n = j.deleted || ids.length;
+      showCustomToast('Đã xóa ' + n + ' sự kiện khỏi Google Calendar' + (j.failed ? ' (' + j.failed + ' lỗi)' : '') + '.', 'success');
+      await gcalClearEventIds(trip);
+      return true;
+    }
+    if (j && j.error === 'not_connected'){
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
+        + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
+        + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
+        + '&access_type=offline&prompt=consent';
+      showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
+      window.location.href = url;
+      return false;
+    }
+    showCustomToast('Xóa lịch trên Google Calendar lỗi: ' + String((j && (j.error || j.message)) || 'lỗi không rõ'), 'error');
+    return false;
+  }catch(e){
+    showCustomToast('Xóa lịch trên Google Calendar lỗi mạng, thử lại nhé.', 'error');
+    return false;
+  }
+}
+// [v140] Nut "Xoa lich tren Google Calendar" trong popup noidung.
+async function deleteNoidungFromGCal(){
+  if (!noidungTrip){ showCustomToast('Chưa có chuyến đi nào để xóa.', 'error'); return; }
+  await gcalDeleteTrip(noidungTrip);
+}
+window.deleteNoidungFromGCal = deleteNoidungFromGCal;
+// [v140] Chi hien nut xoa lich trong popup khi chuyen dang xem da luu
+// len Calendar (co gcalEventIds).
+function updateNoidungGcalButtons(){
+  try{
+    const btn = document.getElementById('noidungDeleteGcalBtn');
+    if (!btn) return;
+    const has = !!(typeof noidungTrip !== 'undefined' && noidungTrip && Array.isArray(noidungTrip.gcalEventIds) && noidungTrip.gcalEventIds.length);
+    btn.style.display = has ? '' : 'none';
+  }catch(e){}
 }
 // Bat ?code= Google OAuth tra ve: cat khoi URL ngay, doi dang nhap xong
 // (onAuthStateChanged) moi doi token qua Worker.
@@ -4980,6 +5138,11 @@ async function gcalProcessOAuthReturn(){
           try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
           const n2 = j2.created || pending.events.length;
           showCustomToast(pending.auto ? ('Đã tự động lưu lịch lên Google Calendar (' + n2 + ' sự kiện).') : ('Đã lưu ' + n2 + ' sự kiện lên Google Calendar.'), 'success');
+          // [v140] Luu lai ID su kien de sau nay xoa duoc (pending co tripId).
+          const ids2 = (j2 && Array.isArray(j2.eventIds)) ? j2.eventIds.filter(x => typeof x === 'string' && x) : [];
+          if (ids2.length && pending.tripId){
+            try{ await gcalStoreEventIds({ id: pending.tripId, _id: pending.tripId, timestamp: null, name: pending.tripName || '', city: '' }, ids2); }catch(e){}
+          }
         } else {
           showCustomToast('Đã kết nối Calendar nhưng lưu sự kiện lỗi: ' + String((j2 && (j2.error || j2.message)) || 'lỗi không rõ'), 'error');
         }
@@ -5006,6 +5169,7 @@ function noidungUserName(){
 function openNoidungPopup(t){
   if (!t) return;
   noidungTrip = t;
+  updateNoidungGcalButtons();
   const userName = noidungUserName();
   try{ localStorage.setItem('drivekit_noidung_trip', JSON.stringify({ trip: t, userName })); }catch(e){}
   const modal = document.getElementById('noidungModal');
@@ -11742,7 +11906,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v139';
+  const AI_APP_VERSION = 'v140';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -12655,6 +12819,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         departFrom: v.departFrom || null, hotelArea: v.hotelArea || null, hotelName: hotelName || null,
         tripBudget: v.tripBudget || null, hotelBudget: v.hotelBudget || null,
         planText: planText ? planText.slice(0, 8000) : null,
+        // [v140] Neu chuyen nay da luu len Calendar thi giu lai ID su kien
+        // de sau nay xoa duoc tren Calendar.
+        gcalEventIds: (aiTripData && Array.isArray(aiTripData.gcalEventIds) && aiTripData.gcalEventIds.length) ? aiTripData.gcalEventIds : null,
         timestamp: Date.now()
       };
       if (typeof currentUser !== 'undefined' && currentUser && typeof addDoc === 'function' && typeof collection === 'function' && typeof fsdb !== 'undefined' && fsdb){
@@ -12728,7 +12895,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const trip = aiBuildTripFromForm();
       if (!trip){ showCustomToast('Chưa có điểm đến để lưu lên Calendar. Nhập điểm đến trong form trước nhé.', 'error'); return; }
-      await gcalSaveTrip(trip);
+      const ids = await gcalSaveTrip(trip);
+      // [v140] Giu ID su kien tren aiTripData de khi bam "Luu lich trinh"
+      // thi aiSaveTrip() luu kem ID vao chuyen da luu.
+      if (ids && ids.length){ try{ if (aiTripData) aiTripData.gcalEventIds = ids; }catch(e){} }
     }catch(e){
       try{ showCustomToast('Lưu lên Google Calendar không được, thử lại nhé.', 'error'); }catch(_){}
     }

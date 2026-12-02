@@ -480,6 +480,26 @@
       <button type="button" class="noidung-btn noidung-btn-ai" onclick="openNoidungInAi()">💬 Mở trong Trợ lý AI</button>
       <button type="button" class="noidung-btn noidung-btn-gcal" onclick="saveNoidungToGCal()">📅 Lưu lên Google Calendar</button>
       <button type="button" class="noidung-btn noidung-btn-ics" onclick="downloadNoidungIcs()">⬇️ Tải file lịch (.ics)</button>
+      <button type="button" class="noidung-btn noidung-btn-del-gcal" id="noidungDeleteGcalBtn" style="display:none" onclick="deleteNoidungFromGCal()">🗑️ Xóa lịch trên Google Calendar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Xac nhan xoa 1 chuyen da luu (v140): chi xoa trang hay xoa ca Calendar -->
+<div class="delete-trip-modal" id="deleteTripModal">
+  <div class="delete-trip-box">
+    <div class="delete-trip-head">
+      <span id="deleteTripTitle">Xóa chuyến đi đã lưu?</span>
+      <button class="delete-trip-close" onclick="closeDeleteTripModal()" aria-label="Đóng">✕</button>
+    </div>
+    <div class="delete-trip-body">
+      <p id="deleteTripNote"></p>
+      <p>Bạn chỉ muốn xóa trang thôi hay muốn xóa cả hai (trang và Calendar)?</p>
+      <div class="delete-trip-actions">
+        <button type="button" class="delete-trip-btn delete-trip-btn-page" onclick="confirmDeleteTrip('page')">Chỉ xóa trang này</button>
+        <button type="button" class="delete-trip-btn delete-trip-btn-both" id="deleteTripBothBtn" onclick="confirmDeleteTrip('both')">Xóa cả trang và Calendar</button>
+        <button type="button" class="delete-trip-btn delete-trip-btn-cancel" onclick="closeDeleteTripModal()">Hủy</button>
+      </div>
     </div>
   </div>
 </div>
@@ -500,6 +520,6 @@
 </div>
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261202v139"></script>
+<script type="module" src="app.js?v=20261202v140"></script>
 </body>
 </html>

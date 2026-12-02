@@ -5,6 +5,11 @@ const SEARCH_TTL =7*24*3600, ROUTE_TTL =24*3600, ROUTE_TTL_TRAFFIC =2*3600;
 const GEOCODE_TTL =30*24*3600, WARNING_TTL =30*24*3600, MAPILLARY_TTL =24*3600;
 const DEFAULT_VALHALLA_URL ='https://animated-trout-7797pr9v5779fgxx-8002.app.github.dev';
 const MAPILLARY_ICON_BASE ='https://drive-kit.pages.dev/map/mapillary_sign';
+// [v134] Google Calendar: Client ID la cong khai (de ca Worker + frontend).
+// Client Secret CHI o Worker secret GOOGLE_CALENDAR_CLIENT_SECRET,
+// KHONG bao gio de trong code.
+const GCAL_CLIENT_ID = '989440698208-g9941a67tjdm9qbr5rkhr89837742cqi.apps.googleusercontent.com';
+const GCAL_REDIRECT_URI = 'https://drive-kit.pages.dev/map/';
 const CORS ={
   'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers':'Content-Type'
 };
@@ -1381,6 +1386,119 @@ export default {
       if(path.startsWith('/api/trackasia/')){
         if(!env.TRACKASIA_KEY) return json({ error:'missing trackasia key in Worker env' }, 500);
         return await proxyUpstream('https://maps.track-asia.com', '/api/trackasia', env.TRACKASIA_KEY, request);
+      }
+      // [v134] Google Calendar: doi OAuth code lay refresh_token (luu KV),
+      // va tao su kien tren lich chinh cua user.
+      if(path==='/api/calendar/exchange'&&request.method==='POST'){
+        const b = await request.json().catch(() => ({}));
+        const code = String(b.code || ''), uid = String(b.uid || '');
+        if(!code || !uid) return json({ ok:false, error:'missing code/uid' }, 400);
+        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
+        try{
+          const r = await fetch('https://oauth2.googleapis.com/token', {
+            method:'POST',
+            headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type:'authorization_code', code, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET, redirect_uri:GCAL_REDIRECT_URI })
+          });
+          const j = await r.json().catch(() => ({}));
+          if(!r.ok || !j.access_token) return json({ ok:false, error:(j && (j.error_description || j.error)) || 'token exchange failed' }, 502);
+          if(j.refresh_token && env.DRIVEKIT_KV){
+            await env.DRIVEKIT_KV.put('gcal_refresh_' + uid, j.refresh_token);
+          }
+          return json({ ok:true, hasRefresh: !!j.refresh_token });
+        }catch(e){ return json({ ok:false, error:'exchange failed: ' + e.message }, 502); }
+      }
+      if(path==='/api/calendar/save'&&request.method==='POST'){
+        const b = await request.json().catch(() => ({}));
+        const uid = String(b.uid || '');
+        const events = Array.isArray(b.events) ? b.events : [];
+        if(!uid || !events.length) return json({ ok:false, error:'missing uid/events' }, 400);
+        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
+        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
+        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
+        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
+        try{
+          const tr = await fetch('https://oauth2.googleapis.com/token', {
+            method:'POST',
+            headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
+          });
+          const tj = await tr.json().catch(() => ({}));
+          if(!tr.ok || !tj.access_token){
+            const err = (tj && (tj.error_description || tj.error)) || 'token refresh failed';
+            if (tj && tj.error === 'invalid_grant') return json({ ok:false, error:'not_connected' }, 401);
+            return json({ ok:false, error: err }, 502);
+          }
+          const access = tj.access_token;
+          let created = 0, failed = 0;
+          const errors = [];
+          const eventIds = [];
+          for (const ev of events.slice(0, 100)){
+            const body = {
+              summary: String(ev.summary || 'Sự kiện').slice(0, 200),
+              description: String(ev.description || '').slice(0, 2000),
+              location: String(ev.location || ''),
+              start: { dateTime: ev.start, timeZone:'Asia/Ho_Chi_Minh' },
+              end: { dateTime: ev.end, timeZone:'Asia/Ho_Chi_Minh' }
+            };
+            try{
+              const cr = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+                method:'POST',
+                headers:{ 'Authorization':'Bearer ' + access, 'Content-Type':'application/json' },
+                body: JSON.stringify(body)
+              });
+              if (cr.ok){
+                created++;
+                try{ const cj = await cr.json(); if (cj && cj.id) eventIds.push(cj.id); }catch(e){}
+              }
+              else {
+                failed++;
+                const ej = await cr.json().catch(() => ({}));
+                if (errors.length < 3) errors.push((ej && ej.error && ej.error.message) || ('HTTP ' + cr.status));
+              }
+            }catch(e){ failed++; if (errors.length < 3) errors.push(e.message); }
+          }
+          return json({ ok: failed === 0, created, failed, errors, eventIds });
+        }catch(e){ return json({ ok:false, error:'save failed: ' + e.message }, 502); }
+      }
+      // [v140] Xoa su kien Calendar da tao: POST {uid, eventIds[]} ->
+      // DELETE tung su kien qua Calendar v3. Can eventIds (tra ve luc
+      // tao o /api/calendar/save) de biet su kien nao can xoa.
+      if(path==='/api/calendar/delete'&&request.method==='POST'){
+        const b = await request.json().catch(() => ({}));
+        const uid = String(b.uid || '');
+        const eventIds = Array.isArray(b.eventIds) ? b.eventIds.filter(x => typeof x === 'string' && x) : [];
+        if(!uid || !eventIds.length) return json({ ok:false, error:'missing uid/eventIds' }, 400);
+        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
+        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
+        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
+        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
+        try{
+          const tr = await fetch('https://oauth2.googleapis.com/token', {
+            method:'POST',
+            headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
+          });
+          const tj = await tr.json().catch(() => ({}));
+          if(!tr.ok || !tj.access_token){
+            const err = (tj && (tj.error_description || tj.error)) || 'token refresh failed';
+            if (tj && tj.error === 'invalid_grant') return json({ ok:false, error:'not_connected' }, 401);
+            return json({ ok:false, error: err }, 502);
+          }
+          const access = tj.access_token;
+          let deleted = 0, failed = 0;
+          for (const id of eventIds.slice(0, 100)){
+            try{
+              const dr = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(id), {
+                method:'DELETE',
+                headers:{ 'Authorization':'Bearer ' + access }
+              });
+              if (dr.status === 204 || dr.ok) deleted++;
+              else failed++;
+            }catch(e){ failed++; }
+          }
+          return json({ ok: failed === 0, deleted, failed });
+        }catch(e){ return json({ ok:false, error:'delete failed: ' + e.message }, 502); }
       }
       if(path==='/'){
         return json({

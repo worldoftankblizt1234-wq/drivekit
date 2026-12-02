@@ -1385,6 +1385,20 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 .noidung-btn-ai { background: #2563eb; }
 .noidung-btn-gcal { background: #0d9488; }
 .noidung-btn-ics { background: #7c3aed; }
+.noidung-btn-del-gcal { background: #dc2626; }
+/* [v140] Popup xoa 1 chuyen da luu: chi xoa trang hay xoa ca Calendar */
+.delete-trip-modal { position: fixed; inset: 0; z-index: 2700; background: rgba(2, 6, 23, .55); display: none; align-items: center; justify-content: center; padding: 12px; }
+.delete-trip-modal.open { display: flex; }
+.delete-trip-box { width: 100%; max-width: 420px; background: var(--bg); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.delete-trip-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #0f172a; color: #fff; font-weight: 800; }
+.delete-trip-close { background: transparent; border: none; color: #fff; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+.delete-trip-body { padding: 16px; }
+.delete-trip-body p { margin: 0 0 10px; font-size: 15px; }
+.delete-trip-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.delete-trip-btn { padding: 12px; border-radius: 12px; font-weight: 800; font-size: 14px; border: none; cursor: pointer; color: #fff; }
+.delete-trip-btn-page { background: #64748b; }
+.delete-trip-btn-both { background: #dc2626; }
+.delete-trip-btn-cancel { background: transparent; color: var(--text); border: 1px solid var(--border); }
 
 /* Huong dan nhap file lich .ics (v135) */
 .ics-guide-modal { position: fixed; inset: 0; z-index: 2700; background: rgba(2, 6, 23, .55); display: none; align-items: center; justify-content: center; padding: 12px; }
