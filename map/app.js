@@ -4680,6 +4680,18 @@ window.renderSavedTripsList = renderSavedTripsList;
    - Luu y: cac ham aiTripData/aiLastPlanText/aiAddMsg/aiShowTripForm
      chi co trong scope AI -> tu top-level chi goi qua window.*.
    ================================================================== */
+// [v136] Lam sach text ke hoach: bo dau ** (markdown bold cua AI), bo
+// (ngay/thang) va dau cau thua o dau/cuoi. Neu khong, tieu de ngay dang
+// **N6 (14/12):** se de lai "**: ..." trong muc, va **...** hien
+// nguyen van trong noidung/Calendar (Calendar khong hieu markdown).
+function cleanPlanText(s){
+  return String(s || '')
+    .replace(/\*\*/g, '')
+    .replace(/^\s*\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '')
+    .replace(/^[\s:;,\-–—•]+/, '')
+    .replace(/[\s:;,]+$/, '')
+    .trim();
+}
 function planLineItems(line){
   const s = String(line || '').trim();
   if (!s) return [];
@@ -4691,16 +4703,15 @@ function planLineItems(line){
     if (h >= 0 && h <= 23 && mm >= 0 && mm <= 59)
       matches.push({ idx: m.index, end: m.index + m[0].length, h, mm });
   }
-  if (!matches.length) return [{ time: null, text: s }];
+  if (!matches.length) return [{ time: null, text: cleanPlanText(s) }];
   const items = [];
   const first = matches[0];
-  let before = s.slice(0, first.idx).replace(/^[-•*\s]+/, '').replace(/[,;:\s]+$/, '').trim();
-  before = before.replace(/^\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '').trim();
+  const before = cleanPlanText(s.slice(0, first.idx));
   if (before) items.push({ time: null, text: before });
   for (let i = 0; i < matches.length; i++){
     const cur = matches[i];
     const nextIdx = (i + 1 < matches.length) ? matches[i + 1].idx : s.length;
-    const txt = s.slice(cur.end, nextIdx).replace(/^[,;:\-–—\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+    const txt = cleanPlanText(s.slice(cur.end, nextIdx));
     const timeStr = cur.h + ':' + String(cur.mm).padStart(2, '0');
     if (txt) items.push({ time: timeStr, text: txt });
     else items.push({ time: timeStr, text: '' });
@@ -11729,7 +11740,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v135';
+  const AI_APP_VERSION = 'v136';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

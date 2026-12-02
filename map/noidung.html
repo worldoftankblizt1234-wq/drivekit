@@ -47,6 +47,11 @@
   function esc(s){
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
+  // [v136] Hien **...** cua AI thanh chu dam (nhu aiFormatReply trong app).
+  // Neu khong, **...** hien nguyen van trong trang noi dung.
+  function md(s){
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  }
   function fmtMoney(n){
     var x = parseInt(String(n).replace(/[^\d]/g,''), 10);
     if (isNaN(x)) return '';
@@ -72,6 +77,17 @@
   }
   function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
 
+  // [v136] Lam sach text ke hoach: bo dau ** (markdown bold cua AI), bo
+  // (ngay/thang) va dau cau thua o dau/cuoi. Neu khong, tieu de ngay dang
+  // **N6 (14/12):** se de lai "**: ..." trong muc.
+  function cleanPlanText(s){
+    return String(s || '')
+      .replace(/\*\*/g, '')
+      .replace(/^\s*\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '')
+      .replace(/^[\s:;,\-–—•]+/, '')
+      .replace(/[\s:;,]+$/, '')
+      .trim();
+  }
   // ---- tach 1 dong thanh cac muc (co gio / khong gio) ----
   function planLineItems(line){
     var s = String(line || '').trim();
@@ -83,16 +99,15 @@
       if (h >= 0 && h <= 23 && mm >= 0 && mm <= 59)
         matches.push({ idx: m.index, end: m.index + m[0].length, h: h, mm: mm });
     }
-    if (!matches.length) return [{ time: null, text: s }];
+    if (!matches.length) return [{ time: null, text: cleanPlanText(s) }];
     var items = [];
     var first = matches[0];
-    var before = s.slice(0, first.idx).replace(/^[-•*\s]+/, '').replace(/[,;:\s]+$/, '').trim();
-    before = before.replace(/^\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '').trim();
+    var before = cleanPlanText(s.slice(0, first.idx));
     if (before) items.push({ time: null, text: before });
     for (var i = 0; i < matches.length; i++){
       var cur = matches[i];
       var nextIdx = (i + 1 < matches.length) ? matches[i + 1].idx : s.length;
-      var txt = s.slice(cur.end, nextIdx).replace(/^[,;:\-–—\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+      var txt = cleanPlanText(s.slice(cur.end, nextIdx));
       var timeStr = cur.h + ':' + String(cur.mm).padStart(2, '0');
       if (txt) items.push({ time: timeStr, text: txt });
       else items.push({ time: timeStr, text: '' });
@@ -165,7 +180,7 @@
     var baseDate = parseTripDate(trip.checkin);
     if (parsed.days.length){
       if (parsed.intro.length){
-        html += '<div class="card intro"><h2>📌 Tổng quan</h2>' + parsed.intro.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+        html += '<div class="card intro"><h2>📌 Tổng quan</h2>' + parsed.intro.map(function(l){ return '<p>' + md(l) + '</p>'; }).join('') + '</div>';
       }
       html += '<div class="card"><h2>🗓️ Lịch trình theo ngày</h2>';
       parsed.days.forEach(function(d){
@@ -177,14 +192,14 @@
         html += '<div class="day"><div class="day-head">' + esc(d.label) + (dateStr ? '<span class="day-date">' + esc(dateStr) + '</span>' : '') + '</div>';
         if (!d.items.length) html += '<div class="item-plain">Chưa có hoạt động cụ thể.</div>';
         d.items.forEach(function(it){
-          if (it.time) html += '<div class="item"><span class="time">' + esc(timeLabel(it.time)) + '</span><span class="item-text">' + esc(it.text || '') + '</span></div>';
-          else html += '<div class="item-plain">' + esc(it.text) + '</div>';
+          if (it.time) html += '<div class="item"><span class="time">' + esc(timeLabel(it.time)) + '</span><span class="item-text">' + md(it.text || '') + '</span></div>';
+          else html += '<div class="item-plain">' + md(it.text) + '</div>';
         });
         html += '</div>';
       });
       html += '</div>';
     } else if ((trip.planText || '').trim()){
-      html += '<div class="card"><h2>🗓️ Lịch trình</h2><div class="para">' + esc(trip.planText) + '</div></div>';
+      html += '<div class="card"><h2>🗓️ Lịch trình</h2><div class="para">' + md(trip.planText) + '</div></div>';
     } else {
       html += '<div class="card"><div class="empty">Chuyến đi này chưa có bài kế hoạch chi tiết.</div></div>';
     }
