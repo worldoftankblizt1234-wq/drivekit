@@ -2895,13 +2895,45 @@ function tollStationsNearCoords(coordsLatLng, radiusM){
   try{
     if (!coordsLatLng || coordsLatLng.length < 2 || !allTollStations.length) return out;
     const radius = radiusM || 300;
-    const stride = Math.max(1, Math.floor(coordsLatLng.length / 300));
-    const pts = [];
-    for (let i = 0; i < coordsLatLng.length; i += stride) pts.push(coordsLatLng[i]);
     for (const st of allTollStations){
-      for (const p of pts){
-        if (calcDist(st.lat, st.lng, p[0], p[1]) <= radius){ out.push(st); break; }
-      }
+      if (distToPolyline(st.lat, st.lng, coordsLatLng, radius) <= radius) out.push(st);
+    }
+  }catch(e){}
+  return out;
+}
+// Khoang cach ngan nhat tu 1 diem toi tuyen (polyline [lat,lng]). Dung
+// bounding box de bo qua nhanh cac diem tuyen o xa (tuyen dai co hang chuc
+// nghin diem). Tra ve Infinity neu khong co diem nao trong ban kinh.
+// [v129] Sua loi lay mau thua (truoc day chi lay toi da 300 diem tuyen nen
+// tuyen dai nhu Ha Noi bi thua, tram ngay canh duong van bi bo sot.
+function distToPolyline(lat, lng, coords, radiusM){
+  let best = Infinity;
+  try{
+    if (!coords || coords.length < 2) return best;
+    const r = radiusM || 300;
+    const latR = (r * 1.5) / 111000;
+    const lngR = (r * 1.5) / (111000 * Math.cos(lat * Math.PI / 180));
+    for (let i = 0; i < coords.length; i++){
+      const p = coords[i];
+      if (p[0] < lat - latR || p[0] > lat + latR) continue;
+      if (p[1] < lng - lngR || p[1] > lng + lngR) continue;
+      const d = calcDist(lat, lng, p[0], p[1]);
+      if (d < best) best = d;
+      if (best <= 10) break;
+    }
+  }catch(e){}
+  return best;
+}
+// Tram dung nghi gan tuyen (giong tollStationsNearCoords, ban kinh mac dinh
+// 2 km vi tram dung nghi nam canh duong chu khong ngay tren duong).
+function restStopsNearCoords(coordsLatLng, radiusM){
+  const out = [];
+  try{
+    if (!coordsLatLng || coordsLatLng.length < 2 || !allRestStops.length) return out;
+    const radius = radiusM || 2000;
+    for (const st of allRestStops){
+      if (typeof st.lat !== 'number' || typeof st.lng !== 'number') continue;
+      if (distToPolyline(st.lat, st.lng, coordsLatLng, radius) <= radius) out.push(st);
     }
   }catch(e){}
   return out;
@@ -11327,7 +11359,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v128';
+  const AI_APP_VERSION = 'v129';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -12899,11 +12931,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return 'THỜI TIẾT (dùng khi lập kế hoạch, nhắc user mưa/nắng):\n' + lines.join('\n');
   }
 
-  /* [Kieu 1 v128] AI dung tuyen that tu Worker map: khi hoi lap ke hoach /
-     du lich, lay tuyen that (GPS -> diem den) truoc roi dua vao prompt AI,
-     de AI khong doan khoang cach/thoi gian. Tra ve chuoi tom tat hoac ''.
-     Timeout 10s: lay khong kip thi AI tra loi nhu cu, khong chan cau hoi. */
-  async function aiFetchTripRouteForAI(){
+  /* [Kieu 1 v129] AI co 100% quyen du lieu tuyen: khi hoi ve chuyen di, lay
+     tuyen that (GPS -> diem den) + tram dung nghi + tram thu phi + gia phi
+     doc tuyen, dua het vao prompt AI. Tra ve chuoi tom tat hoac ''.
+     Lay khong kip thi AI tra loi nhu cu, khong chan cau hoi. */
+  async function aiFetchRouteDataForAI(){
     try{
       const city = (typeof aiTripData !== 'undefined' && aiTripData && aiTripData.city) || '';
       if (!city) return '';
@@ -12920,7 +12952,45 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!r.distance || !r.duration) return '';
       const km = (r.distance / 1000).toFixed(1);
       const mins = Math.round(r.duration / 60);
-      return 'Tuyến đường thật từ vị trí hiện tại tới ' + (hit.name || city) + ' (theo ' + (r.provider || 'bản đồ') + ', xe ' + mode + '): khoảng cách ' + km + ' km, thời gian ~' + mins + ' phút. Dùng số liệu này khi lập kế hoạch, không tự ước lượng khoảng cách/thời gian.';
+      let txt = 'Tuyến đường thật từ vị trí hiện tại tới ' + (hit.name || city) + ' (theo ' + (r.provider || 'bản đồ') + ', xe ' + mode + '): khoảng cách ' + km + ' km, thời gian ~' + mins + ' phút.';
+      // Toa do tuyen (geometry.coordinates [lat,lng] hoac mang [lat,lng]).
+      let coords = null;
+      try{
+        if (r.geometry && Array.isArray(r.geometry.coordinates)) coords = r.geometry.coordinates;
+        else if (Array.isArray(r.geometry)) coords = r.geometry;
+      }catch(e){}
+      if (coords && coords.length >= 2){
+        // Tram dung nghi doc tuyen (ban kinh 2 km, du lieu 36 tram).
+        try{
+          const stops = (typeof restStopsNearCoords === 'function') ? restStopsNearCoords(coords, 2000) : [];
+          if (stops.length) txt += '\nTrạm dừng nghỉ trên tuyến (' + stops.length + '): ' + stops.map(s => s.name || 'Trạm dừng nghỉ').join('; ') + '.';
+          else txt += '\nTrạm dừng nghỉ trên tuyến: không có trạm nào trong dữ liệu (36 trạm) trong bán kính 2 km quanh tuyến.';
+        }catch(e){}
+        // Tram thu phi doc tuyen (ban kinh 300 m) + gia phi tu GAS.
+        try{
+          const tolls = (typeof tollStationsNearCoords === 'function') ? tollStationsNearCoords(coords, 300) : [];
+          if (tolls.length) txt += '\nTrạm thu phí trên tuyến (' + tolls.length + '): ' + tolls.slice(0, 12).map(s => s.name || 'Trạm thu phí (chưa có tên)').join('; ') + (tolls.length > 12 ? '...' : '') + '.';
+          else txt += '\nTrạm thu phí trên tuyến: không có trạm nào trong bán kính 300 m.';
+          const g = (typeof tollGroupForCurrentVehicle === 'function') ? tollGroupForCurrentVehicle() : { group: 1 };
+          if (g.group === 0){
+            txt += '\nXe này không mất phí cao tốc.';
+          } else if (g.group && typeof tollMatchPrices === 'function'){
+            const m = await Promise.race([
+              tollMatchPrices(coords, (hit.name || city), g.group),
+              new Promise(res => setTimeout(() => res(null), 8000))
+            ]);
+            if (m){
+              const lines = [];
+              m.pairs.forEach(x => lines.push(x.item.route + ' · ' + x.item.pair + ': ' + tollFormatVND(x.price)));
+              m.fullRoutes.forEach(x => lines.push(x.item.route + ' · toàn tuyến: ' + tollFormatVND(x.price)));
+              if (lines.length) txt += '\nGiá phí (' + g.label + ', từ bảng GAS): ' + lines.join('; ') + '. Đây là giá toàn tuyến / cặp vào–ra, không phải tổng phí cộng từng trạm.';
+              else txt += '\nChưa có giá phí cho tuyến này trong bảng GAS (127 dòng) — đừng tự bịa giá.';
+            }
+          }
+        }catch(e){}
+      }
+      txt += '\nDùng số liệu này khi trả lời, không tự ước lượng khoảng cách/thời gian/số trạm/giá phí.';
+      return txt;
     }catch(e){ return ''; }
   }
   async function aiAsk(userText, action, systemExtra, opts){
@@ -13055,12 +13125,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const tripLine = aiTripDataLine();
       if (tripLine) systemExtra = (systemExtra ? systemExtra + '\n' : '') + tripLine;
     }catch(e){}
-    // [Kieu 1 v128] Lay tuyen that tu Worker map truoc khi hoi AI (chi khi
-    // dang hoi ve chuyen di): AI dung so lieu that, khong doan khoang cach /
-    // thoi gian. Lay khong duoc thi bo qua, AI tra loi nhu cu.
+    // [Kieu 1 v129] Lay du lieu tuyen that (tuyen + tram dung nghi + tram thu
+    // phi + gia phi) truoc khi hoi AI, chi khi dang hoi ve chuyen di. Lay
+    // khong kip trong 20s thi bo qua, AI tra loi nhu cu (khong chan cau hoi).
     try{
       if (!opts.isRetry && aiTrip && aiTrip.city){
-        const routeTxt = await aiFetchTripRouteForAI();
+        const routeTxt = await Promise.race([
+          aiFetchRouteDataForAI(),
+          new Promise(res => setTimeout(() => res(''), 20000))
+        ]);
         if (routeTxt) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + routeTxt;
       }
     }catch(e){}
