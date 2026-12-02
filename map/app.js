@@ -11325,8 +11325,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   const AI_TIMEOUT_MS = 120000;
   const AI_HISTORY_MAX = 10;
 
-  const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'
-    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
+  /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
+     chan doan luu online). Doi so nay moi lan bump version. */
+  const AI_APP_VERSION = 'v127';
+  try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
+  const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
     + 'Khi người dùng nhờ chỉ đường, ứng dụng sẽ hỏi họ chọn loại xe nào và hỏi thêm tham số xe nếu cần (số chỗ ngồi, số trục, loại xe buýt) trước khi hiện tuyến đường; nếu họ chỉ nói tên một thành phố chung chung thì ứng dụng sẽ hỏi địa điểm cụ thể trong thành phố đó hoặc gợi ý địa điểm nổi tiếng — bạn không cần hỏi lại những điều này.\n'
@@ -11416,6 +11419,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (aiHistorySaveTimer) return;
     aiHistorySaveTimer = setTimeout(() => { aiHistorySaveTimer = null; aiSaveHistory(); }, 2000);
   }
+  let aiSaveErrShown = false; // [v127] chi bao loi luu online 1 lan/phien (tranh spam toast)
   async function aiSaveHistory(){
     const uid = aiChatUid();
     if (!uid) return;
@@ -11425,7 +11429,16 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: unsaved }), signal: AbortSignal.timeout(10000) });
       if (r.ok && aiChatLog === logRef) aiChatLogSaved = logRef.length;
-    }catch(e){}
+      else if (!r.ok && !aiSaveErrShown){
+        aiSaveErrShown = true;
+        try{ showCustomToast('Lưu lịch sử online lỗi (HTTP ' + r.status + ') — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
+      }
+    }catch(e){
+      if (!aiSaveErrShown){
+        aiSaveErrShown = true;
+        try{ showCustomToast('Lưu lịch sử online lỗi (mạng/timeout) — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
+      }
+    }
   }
   async function aiLoadHistory(){
     if (aiHistoryLoaded) return false;
