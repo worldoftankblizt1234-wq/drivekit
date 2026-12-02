@@ -862,11 +862,15 @@ const POI_MIGRATE_RTDB = ['reports', 'communityPois', 'avoid_zones'];
 window.migratePoiToNewFirebase = async function(){
   const statusEl = document.getElementById('migrateStatus');
   const btn = document.getElementById('migrateBtn');
-  const log = (msg) => { if (statusEl) statusEl.innerHTML += msg + '<br>'; };
+  /* [v143] FIX: .status-box mac dinh display:none — phai hien box len thi
+     user moi thay tien trinh. Truoc day log() chi ghi innerHTML nen chay
+     xong cung khong thay gi. */
+  const log = (msg) => { if (statusEl) { statusEl.style.display = 'block'; statusEl.innerHTML += msg + '<br>'; statusEl.scrollTop = statusEl.scrollHeight; } };
   if (!currentUser) { alert('Đăng nhập trước đã.'); return; }
   if (!confirm('Chuyển TOÀN BỘ dữ liệu POI từ Firebase cũ (drivekit-c88ef) sang Firebase mới (account-service-f81f3), rồi XÓA ở Firebase cũ?\n\nFirestore: community_pois, rest_stops, avoid_zones, reports, system_meta\nRTDB: reports, communityPois, avoid_zones\n\nChỉ xóa ở cũ khi copy xong và đếm khớp. Nên chạy 1 lần khi Firebase mới còn trống.')) return;
   if (btn) btn.disabled = true;
-  if (statusEl) statusEl.innerHTML = '';
+  if (statusEl) { statusEl.style.display = 'block'; statusEl.innerHTML = ''; }
+  log('Đang chuyển dữ liệu, chờ chút...');
   try{
     for (const coll of POI_MIGRATE_FS){
       try{
@@ -907,6 +911,7 @@ window.migratePoiToNewFirebase = async function(){
       }
     }
     log('<b>Xong.</b> Kiểm tra lại dữ liệu ở Firebase mới rồi hãy dùng app.');
+    try{ if (statusEl) statusEl.className = 'status-box status-success'; }catch(e){}
   }catch(e){
     log('LỖI chung: ' + e.message);
   }
