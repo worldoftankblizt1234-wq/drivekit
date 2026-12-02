@@ -1052,6 +1052,7 @@ let restStopFilterActive = false;
 let currentDetailPoi = null;
 let allRestStops = [];
 let allTollStations = [];
+let allMandatoryPlaces = [];
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1153,7 +1154,7 @@ const POI_TAG_CONFIG = {
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2355,6 +2356,7 @@ function initMap() {
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
     loadTollStations();
+    loadMandatoryPlaces();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     renderAvoidZonesOnMap();
@@ -2674,6 +2676,126 @@ function addTollStationLayer() {
       map.addLayer({ id: TOLL_LABEL_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: 15, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#92400e', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
     }
   } catch (e) { console.warn('Toll layer:', e); }
+}
+
+/* ========== DIA DIEM DU LICH BAT BUOC (v118, 2026-12-02) ==========
+   Dataset 174 cho du lich ca nuoc (52 tinh, 3 mien) — map/mandatory_places.json.
+   Hien pin tren ban do (lop GeoJSON + symbol, GPU ve, giong tram thu phi —
+   KHONG dung marker DOM de tranh do web khi zoom). Bam pin mo popup ten +
+   dia chi + mo ta ngan. AI doc dataset khi lap ke hoach / tra loi (xem
+   aiBuildAppContext + aiMandatoryPlacesForCity).
+   43 cho co toa do 'approx' (cho noi, con, dao, nui...) — pin van hien,
+   can xac nhan lai toa do sau, khong chan code.
+   ===================================================================== */
+const MANDATORY_SRC_ID = 'mandatory-places-src';
+const MANDATORY_ICON_LAYER = 'mandatory-places-icon';
+const MANDATORY_LABEL_LAYER = 'mandatory-places-label';
+let mandatoryLayerClickBound = false;
+async function loadMandatoryPlaces() {
+  if (allMandatoryPlaces.length) { addMandatoryPlacesLayer(); return; }
+  try {
+    const r = await fetch('mandatory_places.json');
+    const d = await r.json();
+    allMandatoryPlaces = (d.places || []).filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
+    addMandatoryPlacesLayer();
+  } catch (e) { console.warn('Mandatory places:', e); }
+}
+function mandatoryPlacesGeoJSON() {
+  return { type: 'FeatureCollection', features: allMandatoryPlaces.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
+}
+function makeMandatoryPlaceIcon() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fillStyle = '#0d9488'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('★', 32, 34);
+  return ctx.getImageData(0, 0, size, size);
+}
+function addMandatoryPlacesLayer() {
+  if (!map || !allMandatoryPlaces.length) return;
+  try {
+    if (!map.getSource(MANDATORY_SRC_ID)) {
+      map.addSource(MANDATORY_SRC_ID, { type: 'geojson', data: mandatoryPlacesGeoJSON() });
+    } else {
+      map.getSource(MANDATORY_SRC_ID).setData(mandatoryPlacesGeoJSON());
+    }
+    if (!map.hasImage('mandatory-place-icon')) {
+      map.addImage('mandatory-place-icon', makeMandatoryPlaceIcon(), { pixelRatio: 2 });
+    }
+    if (!map.getLayer(MANDATORY_ICON_LAYER)) {
+      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+    }
+    if (!mandatoryLayerClickBound) {
+      mandatoryLayerClickBound = true;
+      map.on('click', MANDATORY_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Địa điểm')}</div><div style="font-size:0.75rem;color:#666">${escapeHtml(p.address || '')}</div><div style="font-size:0.8rem;margin-top:4px">${escapeHtml(p.desc || '')}</div>`)
+          .addTo(map);
+      });
+    }
+    if (!map.getLayer(MANDATORY_LABEL_LAYER)) {
+      map.addLayer({ id: MANDATORY_LABEL_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlaceLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#0f766e', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Mandatory layer:', e); }
+}
+// Tim dia diem bat buoc gan 1 diem (dung cho AI): tra ve [{p, d}] sap theo km (d = met).
+function mandatoryPlacesNear(lat, lon, maxKm, maxN){
+  if (!allMandatoryPlaces.length || lat == null || lon == null) return [];
+  const out = [];
+  for (const p of allMandatoryPlaces){
+    const d = (typeof calcDist === 'function') ? calcDist(lat, lon, p.lat, p.lon) : 999999;
+    if (d <= maxKm * 1000) out.push({ p, d });
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, maxN || 8);
+}
+// Thanh pho du lich -> tinh (chi can khi ten thanh pho khac ten tinh, vd Da Lat o Lam Dong,
+// Hue o Thua Thien Hue). Dung de AI tim dung cho cua thanh pho do, tranh nham ten duong
+// (vd 'Nguyen Hue' o Sai Gon khong phai Hue) va khong sot cho (vd Langbiang o Da Lat).
+const MANDATORY_CITY_PROVINCE = {
+  'da lat': 'Lâm Đồng', 'hue': 'Thừa Thiên Huế', 'nha trang': 'Khánh Hòa',
+  'hoi an': 'Quảng Nam', 'sa pa': 'Lào Cai', 'ha long': 'Quảng Ninh',
+  'cat ba': 'Hải Phòng', 'moc chau': 'Sơn La', 'mu cang chai': 'Yên Bái',
+  'phong nha': 'Quảng Bình', 'dong hoi': 'Quảng Bình', 'sam son': 'Thanh Hóa',
+  'cua lo': 'Nghệ An', 'thien cam': 'Hà Tĩnh', 'ly son': 'Quảng Ngãi',
+  'quy nhon': 'Bình Định', 'tuy hoa': 'Phú Yên', 'phan thiet': 'Bình Thuận',
+  'mui ne': 'Bình Thuận', 'phan rang': 'Ninh Thuận', 'buon ma thuot': 'Đắk Lắk',
+  'pleiku': 'Gia Lai', 'mang den': 'Kon Tum', 'tam dao': 'Vĩnh Phúc',
+  'mai chau': 'Hòa Bình', 'trang an': 'Ninh Bình', 'vung tau': 'Bà Rịa - Vũng Tàu',
+  'chau doc': 'An Giang', 'sa dec': 'Đồng Tháp', 'ben tre': 'Bến Tre', 'my tho': 'Tiền Giang'
+};
+// Tim dia diem bat buoc theo ten thanh pho / tinh (dung khi AI lap ke hoach).
+function mandatoryPlacesForCity(city){
+  if (!city || !allMandatoryPlaces.length) return [];
+  // 'Đ/đ' la chu cai rieng (khong phai dau), tollNormalize xoa no thanh khoang
+  // trang nen phai doi sang 'd' truoc khi chuan hoa (vd 'Đà Lạt' -> 'da lat').
+  const norm = (s) => {
+    const pre = String(s || '').replace(/[Đđ]/g, 'd');
+    return (typeof tollNormalize === 'function') ? tollNormalize(pre) : pre.toLowerCase();
+  };
+  const c = norm(city);
+  if (c.length < 2) return [];
+  const prov = MANDATORY_CITY_PROVINCE[c];
+  let hits;
+  if (prov){
+    const tp = norm(prov);
+    hits = allMandatoryPlaces.filter(p => norm(p.province) === tp);
+  } else {
+    hits = allMandatoryPlaces.filter(p => norm(p.province) === c || norm(p.name).indexOf(c) !== -1 || norm(p.address).indexOf(c) !== -1);
+  }
+  return hits.slice(0, 10);
 }
 
 /* ========== GIA PHI CAO TOC TU GAS + GOOGLE SHEET (2026-12-01) ==========
@@ -12275,6 +12397,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (stops.length) lines.push('- Trạm dừng nghỉ gần bạn (≤5 km): ' + stops.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
       }catch(e){}
       try{
+        const mand = (typeof mandatoryPlacesNear === 'function' && hasPos) ? mandatoryPlacesNear(lastUserPos.lat, lastUserPos.lng, 5, 8) : [];
+        if (mand.length) lines.push('- Địa điểm du lịch nổi bật gần bạn (≤5 km): ' + mand.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km) — ' + (x.p.desc || '').split('.')[0]).join('; '));
+      }catch(e){}
+      try{
+        const dest = (typeof endPoint !== 'undefined' && endPoint && endPoint.lat) ? endPoint : null;
+        if (dest && typeof mandatoryPlacesNear === 'function'){
+          const mandD = mandatoryPlacesNear(dest.lat, dest.lng, 10, 10);
+          if (mandD.length) lines.push('- Địa điểm du lịch nổi bật gần điểm đến (≤10 km): ' + mandD.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km) — ' + (x.p.desc || '').split('.')[0]).join('; '));
+        }
+      }catch(e){}
+      try{
         const now = Date.now();
         const reps = Object.values((typeof allReports !== 'undefined' && allReports) || {})
           .filter(r => r && r.lat && (!r.expiresAt || r.expiresAt > now));
@@ -12417,6 +12550,23 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // thieu ngay/sodem/nguoi (1 cau ngan); nut chon khach san hien sau reply.
     let aiTrip = null;
     if (!opts.isRetry){ try{ aiTrip = aiExtractTrip(userText); }catch(e){ aiTrip = null; } }
+    // Dia diem du lich bat buoc (v118): dam bao dataset da nap truoc khi AI dung.
+    try{
+      if (!opts.isRetry && typeof allMandatoryPlaces !== 'undefined' && !allMandatoryPlaces.length && typeof loadMandatoryPlaces === 'function'){
+        await Promise.race([loadMandatoryPlaces(), new Promise(r => setTimeout(r, 2000))]);
+      }
+    }catch(e){}
+    // Dia diem bat buoc o thanh pho diem den (khi AI lap ke hoach / hoi ve 1 thanh pho).
+    try{
+      if (!opts.isRetry && aiTrip && aiTrip.city && typeof mandatoryPlacesForCity === 'function'){
+        const mandCity = mandatoryPlacesForCity(aiTrip.city);
+        if (mandCity.length){
+          const mandTxt = 'Địa điểm du lịch nổi bật ở ' + aiTrip.city + ' (dữ liệu của ứng dụng, dùng để gợi ý khi lập kế hoạch): ' + mandCity.map(p => p.name + ' — ' + (p.desc || '').split('.')[0]).join('; ') + '.';
+          systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mandTxt;
+          try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+        }
+      }
+    }catch(e){}
     // AI LUON biet GPS (2026-12-01): truoc moi lan goi Worker, dam bao da co
     // vi tri — app mo len da tu lay GPS chay ngam nen thuong co san, khong doi.
     // Chua co thi hoi trinh duyet 1 lan, toi da 3 giay, that bai thi gui luon
