@@ -82,6 +82,31 @@ try {
   try { console.warn('[Đường Việt] Firebase init failed, running map-only:', e); } catch (_) {}
   try { window.__drivekitFirebaseError = e; } catch (_) {}
 }
+/* [v141] Firebase POI tach rieng: project 'account-service-f81f3' chi
+   luu du lieu khong lien quan acc (community_pois, rest_stops,
+   avoid_zones, reports). Firebase cu (drivekit-c88ef) chi con Auth +
+   users/{uid}/... + Live Room (live_rooms, public_users). Config
+   Firebase client (apiKey...) la cong khai theo thiet ke cua Firebase
+   (bao mat that su nam o Security Rules), giong nhu config cu da nam
+   trong code web tu truoc. */
+const poiFirebaseConfig = {
+  apiKey: "AIzaSyD2tR1RcbzW6Xa4-1hJFDoDP2xT5aMtZ24",
+  authDomain: "account-service-f81f3.firebaseapp.com",
+  databaseURL: "https://account-service-f81f3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "account-service-f81f3",
+  storageBucket: "account-service-f81f3.firebasestorage.app",
+  messagingSenderId: "409454376290",
+  appId: "1:409454376290:web:29fbef2e37091ff643283b",
+  measurementId: "G-L47GV2H841"
+};
+let poiApp = null, poiDb = null, poiFsdb = null;
+try {
+  poiApp = initializeApp(poiFirebaseConfig, 'poi');
+  poiDb = getDatabase(poiApp);
+  poiFsdb = getFirestore(poiApp);
+} catch (e) {
+  try { console.warn('[Đường Việt] Firebase POI init failed:', e); } catch (_) {}
+}
 
 /* [V2-Nhom1] Bao mat mang mat / co lai: chi toast, khong doi luong dang nhap hay ban do. */
 try {
@@ -2053,15 +2078,15 @@ function cleanupDataSubscriptions() {
 function initDataSubscriptions() {
   if (!currentUser) return;
   cleanupDataSubscriptions();
-  _unsub.fsRest = onSnapshot(collection(fsdb, 'rest_stops'), snap => {
+  _unsub.fsRest = onSnapshot(collection(poiFsdb, 'rest_stops'), snap => {
     _fsRestStops = snap.docs.map(d => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
     recomputeRestStops();
   }, err => console.warn('FS rest_stops:', err));
-  _unsub.fsPoi = onSnapshot(collection(fsdb, 'community_pois'), snap => {
+  _unsub.fsPoi = onSnapshot(collection(poiFsdb, 'community_pois'), snap => {
     _fsCommunityPois = snap.docs.map(d => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
     recomputeCommunityPois();
   }, err => console.warn('FS community_pois:', err));
-  _unsub.rtdbReports = onValue(ref(db, 'reports'), snap => {
+  _unsub.rtdbReports = onValue(ref(poiDb, 'reports'), snap => {
     const data = snap.val() || {};
     _rtdbReports = {};
     Object.entries(data).forEach(([k, v]) => {
@@ -2070,7 +2095,7 @@ function initDataSubscriptions() {
     });
     recomputeReports();
   }, err => console.warn('RTDB reports:', err));
-  _unsub.fsAvoid = onSnapshot(collection(fsdb, 'avoid_zones'), snap => {
+  _unsub.fsAvoid = onSnapshot(collection(poiFsdb, 'avoid_zones'), snap => {
     _fsAvoidZones = snap.docs.map(d => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
     recomputeAvoidZones();
   }, err => console.warn('FS avoid_zones:', err));
@@ -3251,7 +3276,7 @@ async function submitSignReport(type) {
       loadStaticWarnings();
     } else if (type === 'toll') {
       const ttl = 86400000 * 30;
-      await set(ref(db, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'toll', timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
+      await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'toll', timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
       showCustomToast('Đã gửi cảnh báo Trạm thu phí!', 'success');
     }
   } catch (e) { alert('Lỗi: ' + e.message); }
@@ -3266,7 +3291,7 @@ window.submitReport = async function(type) {
   else if (type === 'traffic') ttl = 1800000;
   else if (type === 'bridge_collapse' || type === 'road_collapse') ttl = 604800000;
   try {
-    await set(ref(db, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type, timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
+    await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type, timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
     showCustomToast('Đã gửi báo cáo!', 'success');
   } catch (e) { alert('Lỗi: ' + e.message); }
 };
@@ -4086,7 +4111,7 @@ window.submitCommunityPoi = async function() {
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
   try {
     const collectionName = tempPoiTag === 'rest_stop' ? 'rest_stops' : 'community_pois';
-    await addDoc(collection(fsdb, collectionName), {
+    await addDoc(collection(poiFsdb, collectionName), {
       lat: tempPoiLatLng.lat, lng: tempPoiLatLng.lng, name, tag: tempPoiTag,
       uid: currentUser.uid,
       authorName: currentUser.displayName || currentUser.email.split('@')[0],
@@ -5851,7 +5876,7 @@ try{
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
     try{
       const collectionName = tempPoiTag === 'rest_stop' ? 'rest_stops' : 'community_pois';
-      await addDoc(collection(fsdb, collectionName), {
+      await addDoc(collection(poiFsdb, collectionName), {
         lat: tempPoiLatLng.lat, lng: tempPoiLatLng.lng, name, tag: tempPoiTag,
         uid: currentUser.uid,
         authorName: currentUser.displayName || currentUser.email.split('@')[0],
@@ -11906,7 +11931,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v140';
+  const AI_APP_VERSION = 'v142';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

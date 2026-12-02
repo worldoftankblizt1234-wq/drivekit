@@ -41,6 +41,25 @@ try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app); db = getDatabase(app); fsdb = getFirestore(app);
 } catch (e) { console.warn('[LiveRoom] Firebase init failed:', e); }
+/* [v141] Firebase POI tach rieng: project 'account-service-f81f3' chi
+   luu du lieu khong lien quan acc (community_pois, rest_stops, reports).
+   Firebase cu (drivekit-c88ef) chi con Auth + Live Room (live_rooms).
+   Live Room dung chung ca 2: Auth + RTDB live_rooms o cu, POI o moi. */
+const poiFirebaseConfig = {
+  apiKey: "AIzaSyD2tR1RcbzW6Xa4-1hJFDoDP2xT5aMtZ24",
+  authDomain: "account-service-f81f3.firebaseapp.com",
+  databaseURL: "https://account-service-f81f3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "account-service-f81f3",
+  storageBucket: "account-service-f81f3.firebasestorage.app",
+  messagingSenderId: "409454376290",
+  appId: "1:409454376290:web:29fbef2e37091ff643283b",
+  measurementId: "G-L47GV2H841"
+};
+let poiApp = null, poiDb = null, poiFsdb = null;
+try {
+  poiApp = initializeApp(poiFirebaseConfig, 'poi');
+  poiDb = getDatabase(poiApp); poiFsdb = getFirestore(poiApp);
+} catch (e) { console.warn('[LiveRoom] Firebase POI init failed:', e); }
 
 const VEHICLES = [
   { mode: 'driving', label: 'Ô tô', icon: 'fa-car' },
@@ -312,15 +331,15 @@ function updateMyMarker() {
 function initDataSubscriptions() {
   cleanupDataSubscriptions();
   if (!fsdb || !db) return;
-  dataUnsubs.push(onSnapshot(collection(fsdb, 'rest_stops'), (snap) => {
+  dataUnsubs.push(onSnapshot(collection(poiFsdb, 'rest_stops'), (snap) => {
     allRestStops = snap.docs.map((d) => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
     renderDataMarkers();
   }, (err) => console.warn('[LiveRoom] FS rest_stops:', err)));
-  dataUnsubs.push(onSnapshot(collection(fsdb, 'community_pois'), (snap) => {
+  dataUnsubs.push(onSnapshot(collection(poiFsdb, 'community_pois'), (snap) => {
     allCommunityPois = snap.docs.map((d) => ({ id: d.id, _id: d.id, source: 'firestore', ...d.data() }));
     renderDataMarkers();
   }, (err) => console.warn('[LiveRoom] FS community_pois:', err)));
-  dataUnsubs.push(onValue(ref(db, 'reports'), (snap) => {
+  dataUnsubs.push(onValue(ref(poiDb, 'reports'), (snap) => {
     const data = snap.val() || {};
     allReports = {};
     Object.entries(data).forEach(([k, v]) => {
@@ -817,7 +836,7 @@ $('btnSavePoi').addEventListener('click', async () => {
   if (name.length < 2) return toast('Tên địa điểm quá ngắn!');
   const tag = $('poiTypeSelect').value;
   try {
-    await addDoc(collection(fsdb, tag === 'rest_stop' ? 'rest_stops' : 'community_pois'), {
+    await addDoc(collection(poiFsdb, tag === 'rest_stop' ? 'rest_stops' : 'community_pois'), {
       lat: myPos.lat, lng: myPos.lng, name, tag, uid: currentUser.uid,
       authorName: myName(), timestamp: Date.now(), upvotes: 0,
     });
@@ -833,7 +852,7 @@ $('btnSaveWarn').addEventListener('click', async () => {
   const type = $('warnTypeSelect').value;
   const now = Date.now();
   try {
-    await set(ref(db, `reports/${now}_${currentUser.uid}`), {
+    await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), {
       lat: myPos.lat, lng: myPos.lng, type, timestamp: now,
       expiresAt: now + (WARN_TTL[type] || 3600000), uid: currentUser.uid,
     });

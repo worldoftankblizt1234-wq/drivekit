@@ -309,6 +309,10 @@
       
       <p style="font-size:0.75rem; color:var(--text-muted); margin-top:16px; margin-bottom:8px; text-transform:uppercase; font-weight:700;">Cloudflare D1</p>
       <button class="manage-tab-btn" onclick="loadManageData('d1_static_warnings', this)"><i class="fas fa-camera"></i> Biển báo / Camera (D1)</button>
+
+      <p style="font-size:0.75rem; color:var(--text-muted); margin-top:16px; margin-bottom:8px; text-transform:uppercase; font-weight:700;">Chuyển dữ liệu</p>
+      <button class="manage-tab-btn" id="migrateBtn" onclick="migratePoiToNewFirebase()"><i class="fas fa-exchange-alt"></i> Chuyển POI sang Firebase mới</button>
+      <div id="migrateStatus" class="status-box" style="margin-top:8px; max-height:220px; overflow:auto;"></div>
     </div>
   </div>
 </div>
@@ -364,7 +368,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, doc, setDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getDatabase, ref, set, get, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, get, remove, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAYxZYEnoxtzpUMaYfQXYWF3lojUX51R48",
@@ -378,8 +382,28 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
-const rtdb = getDatabase(app);
+// [v142] oldDb/oldRtdb: Firebase cu (drivekit-c88ef) — chi dung de DOC
+// du lieu cu khi migrate sang Firebase moi. Auth van o app cu.
+/* [v141] Admin chi quan ly POI (rest_stops, community_pois, avoid_zones,
+   reports, system_meta) -> du lieu POI chuyen sang Firebase moi
+   'account-service-f81f3'. Auth van o Firebase cu (drivekit-c88ef).
+   db/rtdb o day CHI dung cho POI nen tro thang sang project moi; cac
+   cho dung db/rtdb ben duoi khong can doi ten. */
+const poiFirebaseConfig = {
+  apiKey: "AIzaSyD2tR1RcbzW6Xa4-1hJFDoDP2xT5aMtZ24",
+  authDomain: "account-service-f81f3.firebaseapp.com",
+  databaseURL: "https://account-service-f81f3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "account-service-f81f3",
+  storageBucket: "account-service-f81f3.firebasestorage.app",
+  messagingSenderId: "409454376290",
+  appId: "1:409454376290:web:29fbef2e37091ff643283b",
+  measurementId: "G-L47GV2H841"
+};
+const poiApp = initializeApp(poiFirebaseConfig, 'poi');
+const db = getFirestore(poiApp);
+const rtdb = getDatabase(poiApp);
+const oldDb = getFirestore(app);
+const oldRtdb = getDatabase(app);
 
 const GMAPS_WORKER_URL = 'https://gmaps-resolver.anhminhadof123.workers.dev';
 const MAIN_WORKER_URL = 'https://map-birthday.anhminhadof123.workers.dev';
@@ -826,6 +850,70 @@ function showStatus(id, msg, type) {
 }
 
 // ================= MODE MANAGE =================
+/* [v142] Chuyen toan bo du lieu POI tu Firebase cu (drivekit-c88ef) sang
+   Firebase moi (account-service-f81f3) roi XOA o cu.
+   - Firestore: community_pois, rest_stops, avoid_zones, reports, system_meta
+   - RTDB: reports, communityPois, avoid_zones
+   Giu nguyen ID goc khi copy. Chi xoa o cu khi copy xong va dem khop;
+   neu copy loi thi giu nguyen o cu de khong mat du lieu. Chay 1 lan khi
+   Firebase moi con trong. */
+const POI_MIGRATE_FS = ['community_pois', 'rest_stops', 'avoid_zones', 'reports', 'system_meta'];
+const POI_MIGRATE_RTDB = ['reports', 'communityPois', 'avoid_zones'];
+window.migratePoiToNewFirebase = async function(){
+  const statusEl = document.getElementById('migrateStatus');
+  const btn = document.getElementById('migrateBtn');
+  const log = (msg) => { if (statusEl) statusEl.innerHTML += msg + '<br>'; };
+  if (!currentUser) { alert('Đăng nhập trước đã.'); return; }
+  if (!confirm('Chuyển TOÀN BỘ dữ liệu POI từ Firebase cũ (drivekit-c88ef) sang Firebase mới (account-service-f81f3), rồi XÓA ở Firebase cũ?\n\nFirestore: community_pois, rest_stops, avoid_zones, reports, system_meta\nRTDB: reports, communityPois, avoid_zones\n\nChỉ xóa ở cũ khi copy xong và đếm khớp. Nên chạy 1 lần khi Firebase mới còn trống.')) return;
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.innerHTML = '';
+  try{
+    for (const coll of POI_MIGRATE_FS){
+      try{
+        const snap = await getDocs(collection(oldDb, coll));
+        let copied = 0, failed = 0;
+        for (const d of snap.docs){
+          try{ await setDoc(doc(db, coll, d.id), d.data()); copied++; }catch(e){ failed++; }
+        }
+        log(`Firestore ${coll}: ${copied}/${snap.size} đã copy${failed ? ` (${failed} lỗi)` : ''}.`);
+        if (failed === 0 && snap.size > 0){
+          let deleted = 0;
+          for (const d of snap.docs){
+            try{ await deleteDoc(doc(oldDb, coll, d.id)); deleted++; }catch(e){}
+          }
+          log(`Firestore ${coll}: đã xóa ${deleted} ở Firebase cũ.`);
+        } else if (snap.size > 0){
+          log(`Firestore ${coll}: KHÔNG xóa ở cũ vì còn ${failed} lỗi.`);
+        }
+      }catch(e){
+        log(`Firestore ${coll}: LỖI — ${e.message}`);
+      }
+    }
+    for (const path of POI_MIGRATE_RTDB){
+      try{
+        const snap = await get(ref(oldRtdb, path));
+        if (!snap.exists()){
+          log(`RTDB ${path}: trống, không có gì để chuyển.`);
+          continue;
+        }
+        const data = snap.val();
+        const count = Object.keys(data).length;
+        await update(ref(rtdb, path), data);
+        log(`RTDB ${path}: đã copy ${count} mục.`);
+        await remove(ref(oldRtdb, path));
+        log(`RTDB ${path}: đã xóa ở Firebase cũ.`);
+      }catch(e){
+        log(`RTDB ${path}: LỖI — ${e.message}`);
+      }
+    }
+    log('<b>Xong.</b> Kiểm tra lại dữ liệu ở Firebase mới rồi hãy dùng app.');
+  }catch(e){
+    log('LỖI chung: ' + e.message);
+  }
+  if (btn) btn.disabled = false;
+  try{ if (typeof loadManageData === 'function' && currentManageCollection) loadManageData(currentManageCollection, document.querySelector('.manage-tab-btn.active')); }catch(e){}
+};
+
 window.loadManageData = async function(collectionName, btn) {
   document.querySelectorAll('.manage-tab-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
