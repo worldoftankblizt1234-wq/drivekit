@@ -170,8 +170,12 @@ async function handleChatHistory(request, env) {
       await env.CHAT_D1.prepare(`UPDATE ai_chat_history SET conv = ?1 WHERE uid = ?2 AND conv IS NULL`).bind(conv, uid).run();
       if (!msgs.length) return chatJson({ ok: true, adopted: true, saved: 0 });
     }
-    if (!msgs.length || msgs.length > 100) return chatJson({ error: 'missing uid/messages' }, 400);
-    const stmts = msgs
+    if (!msgs.length) return chatJson({ error: 'missing uid/messages' }, 400);
+    // [v130] Khong tra 400 khi >100 tin nua — gay vong lap loi vinh vien o
+    // app: backlog >100 tin thi moi lan luu deu 400, khong bao gio luu duoc.
+    // Chi lay 100 tin moi nhat (Worker cung chi giu 100 tin moi nhat/doan).
+    const toSave = msgs.length > 100 ? msgs.slice(-100) : msgs;
+    const stmts = toSave
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0 && m.content.length <= 8000)
       .map(m => env.CHAT_D1.prepare(`INSERT INTO ai_chat_history (uid, role, content, provider, ts, conv) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`).bind(uid, m.role, m.content, (typeof m.provider === 'string' ? m.provider.slice(0, 64) : null), Number(m.ts) || Date.now(), conv));
     if (stmts.length) await env.CHAT_D1.batch(stmts);

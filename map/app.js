@@ -11359,7 +11359,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v129';
+  const AI_APP_VERSION = 'v130';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -11458,8 +11458,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const logRef = aiChatLog; // giu tham chieu mang cu: neu doi doan chat
     const unsaved = logRef.slice(aiChatLogSaved); // giua chung thi khong
     if (!unsaved.length) return; // cap nhat nham aiChatLogSaved cua doan moi
+    // [v130] Chi gui toi da 100 tin/lan: Worker tra HTTP 400 neu >100 tin.
+    // Lay 100 tin MOI NHAT (Worker cung chi giu 100 tin moi nhat/doan, nen
+    // tin cu hon co gui cung bi xoa). Neu khong cat, backlog >100 tin thi
+    // moi lan luu deu 400 mai mai, khong bao gio luu duoc nua.
+    const toSend = unsaved.length > 100 ? unsaved.slice(-100) : unsaved;
     try{
-      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: unsaved }), signal: AbortSignal.timeout(10000) });
+      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(10000) });
       if (r.ok && aiChatLog === logRef) aiChatLogSaved = logRef.length;
       else if (!r.ok && !aiSaveErrShown){
         aiSaveErrShown = true;
