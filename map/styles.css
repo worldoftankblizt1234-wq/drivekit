@@ -1268,6 +1268,47 @@ body.rp-preview-open #btnAiFab { display: none !important; }
   background: var(--bg-2); color: var(--text); font-size: 0.95rem;
   display: flex; align-items: center; justify-content: center;
 }
+.ai-menu {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  background: var(--bg-2); color: var(--text); font-size: 0.95rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.ai-drawer {
+  position: absolute; top: 0; left: 0; bottom: 0; width: min(78vw, 300px); z-index: 5;
+  background: var(--card); border-right: 1px solid var(--border);
+  border-top-left-radius: 20px; padding: 14px 14px calc(14px + var(--safe-bottom));
+  display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 8px 0 30px rgba(0, 0, 0, 0.25);
+}
+.ai-drawer.hidden { display: none; }
+.ai-drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.95rem; font-weight: 800; color: var(--text); padding: 2px 0 4px;
+}
+.ai-drawer-close {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  background: var(--bg-2); color: var(--text); font-size: 0.85rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.ai-newchat {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px; border: none; border-radius: 12px;
+  background: #7c3aed; color: #fff; font-size: 0.9rem; font-weight: 800; cursor: pointer;
+}
+.ai-conv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.ai-conv-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 10px 12px; border-radius: 10px; text-align: left;
+  background: var(--bg-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+}
+.ai-conv-item.active { border-color: #7c3aed; background: rgba(124, 58, 237, 0.12); }
+.ai-conv-title { font-size: 0.85rem; font-weight: 700; line-height: 1.35; }
+.ai-conv-meta { font-size: 0.72rem; color: var(--text-muted); }
+.ai-clear-all {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px; border: 1px solid var(--border); border-radius: 12px;
+  background: transparent; color: #ef4444; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+}
 .ai-chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 10px; scrollbar-width: none; }
 .ai-chips::-webkit-scrollbar { display: none; }
 .ai-chip {

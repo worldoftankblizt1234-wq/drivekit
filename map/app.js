@@ -11261,11 +11261,27 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   /* [Chat history D1 2026-12-01] Lich su chat AI dong bo qua cac may: luu vao
      D1 'historyai' qua Worker AI (/chat-history), theo Firebase UID. Chi luu
      tin user + tra loi AI (khong luu loi he thong / hoi xe noi bo). */
+  /* [Doan chat 2026-12-02] Lich su tach thanh tung doan chat (conv): moi doan
+     co 1 id rieng (localStorage drivekit_ai_conv). Menu ☰ mo drawer: "Doan
+     chat moi" tao conv moi, "Lich su chat" liet ke cac conv cu de mo lai.
+     Tin cu chua co conv duoc gan vao conv hien tai 1 lan (adoptOld). */
   let aiChatLog = []; // [{role, content, provider, ts}] — log phien nay, de luu D1
   let aiChatLogSaved = 0;
   let aiHistoryLoaded = false;
   let aiHistorySaveTimer = null;
+  let aiConvAdopted = false;
   function aiChatUid(){ try{ return (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) || ''; }catch(e){ return ''; } }
+  function aiNewConvId(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function aiConvId(){
+    try{
+      let c = localStorage.getItem('drivekit_ai_conv') || '';
+      if (!c){ c = aiNewConvId(); localStorage.setItem('drivekit_ai_conv', c); }
+      return c;
+    }catch(e){ return aiNewConvId(); }
+  }
+  function aiSetConvId(c){
+    try{ localStorage.setItem('drivekit_ai_conv', c); }catch(e){}
+  }
   function aiLogChat(role, content, provider){
     try{
       aiChatLog.push({ role, content: String(content || '').slice(0, 8000), provider: provider || '', ts: Date.now() });
@@ -11283,7 +11299,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const unsaved = aiChatLog.slice(aiChatLogSaved);
     if (!unsaved.length) return;
     try{
-      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, messages: unsaved }), signal: AbortSignal.timeout(10000) });
+      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: unsaved }), signal: AbortSignal.timeout(10000) });
       if (r.ok) aiChatLogSaved = aiChatLog.length;
     }catch(e){}
   }
@@ -11293,10 +11309,22 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const uid = aiChatUid();
     if (!uid) return false;
     try{
-      const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+      // Chua co conv luu san (lan dau dung ban moi): tai toan bo lich su cu
+      // (khong loc conv) roi gan chung vao conv moi 1 lan (adoptOld).
+      let storedConv = null;
+      try{ storedConv = localStorage.getItem('drivekit_ai_conv') || null; }catch(e){}
+      const conv = storedConv || aiConvId();
+      const url = storedConv
+        ? AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
+        : AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return false;
       const j = await r.json();
       const msgs = Array.isArray(j.messages) ? j.messages : [];
+      if (!storedConv && msgs.length && !aiConvAdopted){
+        aiConvAdopted = true;
+        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
+      }
       if (!msgs.length) return false;
       const list = aiEl('aiChatList');
       if (list) list.innerHTML = '';
@@ -11315,14 +11343,95 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     const list = aiEl('aiChatList');
     if (list) list.innerHTML = '';
     aiAddMsg('ai', 'Đã xóa lịch sử trò chuyện. Bạn cần giúp gì?');
+    try{ aiCloseHistoryDrawer(); }catch(e){}
+    try{ aiLoadConvList(); }catch(e){}
   }
   window.aiClearHistory = aiClearHistory;
+  /* [Menu lich su chat 2026-12-02] Drawer ☰: Doan chat moi + danh sach doan cu. */
+  function aiOpenHistoryDrawer(){
+    try{
+      const d = aiEl('aiHistoryDrawer');
+      if (!d) return;
+      d.classList.remove('hidden');
+      aiLoadConvList();
+    }catch(e){}
+  }
+  function aiCloseHistoryDrawer(){
+    try{ const d = aiEl('aiHistoryDrawer'); if (d) d.classList.add('hidden'); }catch(e){}
+  }
+  window.aiOpenHistoryDrawer = aiOpenHistoryDrawer;
+  window.aiCloseHistoryDrawer = aiCloseHistoryDrawer;
+  async function aiLoadConvList(){
+    try{
+      const box = aiEl('aiConvList');
+      if (!box) return;
+      const uid = aiChatUid();
+      if (!uid){ box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đăng nhập để xem lịch sử chat.</div>'; return; }
+      box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đang tải...</div>';
+      const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
+      const j = r.ok ? await r.json() : {};
+      const convs = Array.isArray(j.convs) ? j.convs : [];
+      if (!convs.length){ box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Chưa có đoạn chat nào.</div>'; return; }
+      const cur = aiConvId();
+      const fmtDate = ts => { try{ const d = new Date(ts); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }catch(e){ return ''; } };
+      box.innerHTML = '';
+      for (const c of convs){
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ai-conv-item' + (c.conv === cur ? ' active' : '');
+        const title = (c.title || '').trim() || (c.conv === '__old__' ? 'Trò chuyện trước đây' : 'Đoạn chat');
+        item.innerHTML = '<span class="ai-conv-title"></span><span class="ai-conv-meta"></span>';
+        item.querySelector('.ai-conv-title').textContent = title.length > 40 ? title.slice(0, 40) + '…' : title;
+        item.querySelector('.ai-conv-meta').textContent = fmtDate(c.last_ts) + (c.n ? ' · ' + c.n + ' tin' : '');
+        item.addEventListener('click', () => { try{ aiSwitchConv(c.conv); }catch(e){} });
+        box.appendChild(item);
+      }
+    }catch(e){}
+  }
+  window.aiLoadConvList = aiLoadConvList;
+  async function aiSwitchConv(conv){
+    try{
+      if (!conv) return;
+      try{ await aiSaveHistory(); }catch(e){} // luu vet doan cu (dung conv cu) truoc khi doi
+      aiSetConvId(conv);
+      aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
+      const list = aiEl('aiChatList');
+      if (list) list.innerHTML = '';
+      aiCloseHistoryDrawer();
+      const uid = aiChatUid();
+      if (!uid) return;
+      const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return;
+      const j = await r.json();
+      const msgs = Array.isArray(j.messages) ? j.messages : [];
+      aiHistory = msgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
+      aiChatLog = msgs.map(m => ({ role: m.role, content: m.content, provider: m.provider || '', ts: m.ts || Date.now() }));
+      aiChatLogSaved = aiChatLog.length;
+      for (const m of msgs) aiAddMsg(m.role, m.content, m.provider || '');
+      if (!msgs.length) aiAddMsg('ai', 'Đoạn chat này trống. Bạn cần giúp gì?');
+    }catch(e){}
+  }
+  window.aiSwitchConv = aiSwitchConv;
+  async function aiNewChat(){
+    try{
+      try{ await aiSaveHistory(); }catch(e){} // luu vet doan cu (dung conv cu) truoc khi doi
+      aiSetConvId(aiNewConvId());
+      aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true; // da chao o duoi, mo lai sheet khong chao them
+      aiTripData = null;
+      const list = aiEl('aiChatList');
+      if (list) list.innerHTML = ''; // xoa ca form chuyen di + nut khach san
+      aiCloseHistoryDrawer();
+      aiAddMsg('ai', 'Đoạn chat mới. Bạn cần giúp gì?');
+      try{ aiLoadConvList(); }catch(e){}
+    }catch(e){}
+  }
+  window.aiNewChat = aiNewChat;
   // Luu vet truoc khi roi trang (app dong / chuyen tab).
   window.addEventListener('pagehide', () => {
     try{
       const uid = aiChatUid();
       const unsaved = aiChatLog.slice(aiChatLogSaved);
-      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + '/chat-history', new Blob([JSON.stringify({ uid, messages: unsaved })], { type: 'application/json' }));
+      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + '/chat-history', new Blob([JSON.stringify({ uid, conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
     }catch(e){}
   });
   let aiBusy = false;
@@ -11782,12 +11891,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (!aiTripData) return '';
     const p = [];
     if (aiTripData.city) p.push(aiTripData.city);
+    if (aiTripData.checkin && aiTripData.checkout) p.push('ngày đi ' + aiTripDateVn(aiTripData.checkin) + ', về ' + aiTripDateVn(aiTripData.checkout));
+    else if (aiTripData.checkin) p.push('ngày đi ' + aiTripDateVn(aiTripData.checkin));
     if (aiTripData.nights) p.push(aiTripData.nights + ' đêm');
     if (aiTripData.adults) p.push(aiTripData.adults + ' người lớn' + (aiTripData.children ? ' + ' + aiTripData.children + ' trẻ em' : ''));
     else if (aiTripData.children) p.push(aiTripData.children + ' trẻ em');
+    if (aiTripData.departFrom) p.push('xuất phát từ ' + aiTripData.departFrom);
+    if (aiTripData.hotelArea) p.push('muốn ở khu ' + aiTripData.hotelArea);
     if (aiTripData.tripBudget) p.push('ngân sách đi chơi ' + aiTripMoneyFmt(aiTripData.tripBudget));
     if (aiTripData.hotelBudget) p.push('tiền khách sạn ' + aiTripMoneyFmt(aiTripData.hotelBudget) + ' (tổng cả kỳ nghỉ)');
     return p.length ? 'Thông tin chuyến đi (user đã cho): ' + p.join(', ') + '. Lập kế hoạch trong ngân sách này.' : '';
+  }
+  function aiTripDateVn(iso){
+    try{ const a = String(iso).split('-'); if (a.length === 3) return a[2] + '/' + a[1] + '/' + a[0]; return String(iso); }catch(e){ return String(iso || ''); }
   }
   function aiTripFormValues(){
     const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
@@ -11799,7 +11915,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       children: num(g('aiTripChildren')),
       tripBudget: num(g('aiTripBudget')),
       hotelBudget: num(g('aiTripHotelBudget')),
-      checkin: aiTripData && aiTripData.checkin, checkout: aiTripData && aiTripData.checkout
+      checkin: (g('aiTripCheckin') || '').trim() || null,
+      checkout: (g('aiTripCheckout') || '').trim() || null,
+      departFrom: (g('aiTripDepart') || '').trim() || null,
+      hotelArea: (g('aiTripArea') || '').trim() || null
     };
   }
   function aiTripFormSave(){
@@ -11812,13 +11931,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const list = aiEl('aiChatList');
       if (!list || !trip || !trip.city) return;
       aiTripData = aiTripData || {};
-      ['city', 'checkin', 'checkout', 'nights', 'adults', 'children', 'tripBudget', 'hotelBudget'].forEach(k => { if (trip[k] != null) aiTripData[k] = trip[k]; });
+      ['city', 'checkin', 'checkout', 'nights', 'adults', 'children', 'tripBudget', 'hotelBudget', 'departFrom', 'hotelArea'].forEach(k => { if (trip[k] != null) aiTripData[k] = trip[k]; });
       let div = document.getElementById('aiTripFormBox');
       if (div){ // da hien roi -> chi cap nhat gia tri moi, khong them khung moi
         const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
         set('aiTripCity', aiTripData.city); set('aiTripNights', aiTripData.nights);
         set('aiTripAdults', aiTripData.adults); set('aiTripChildren', aiTripData.children);
         set('aiTripBudget', aiTripData.tripBudget); set('aiTripHotelBudget', aiTripData.hotelBudget);
+        set('aiTripCheckin', aiTripData.checkin); set('aiTripCheckout', aiTripData.checkout);
+        set('aiTripDepart', aiTripData.departFrom); set('aiTripArea', aiTripData.hotelArea);
         return;
       }
       div = document.createElement('div');
@@ -11831,29 +11952,61 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
         '<label style="' + lab + '">Điểm đến<input id="aiTripCity" style="' + inp + '" value=""></label>' +
         '<label style="' + lab + '">Số đêm<input id="aiTripNights" type="number" min="1" max="30" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Ngày đi<input id="aiTripCheckin" type="date" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + '">Ngày về<input id="aiTripCheckout" type="date" style="' + inp + '" value=""></label>' +
         '<label style="' + lab + '">Người lớn<input id="aiTripAdults" type="number" min="1" max="30" style="' + inp + '" value=""></label>' +
         '<label style="' + lab + '">Trẻ em<input id="aiTripChildren" type="number" min="0" max="10" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + ';grid-column:1/-1">Điểm xuất phát<input id="aiTripDepart" placeholder="VD: Long Bình, Đồng Nai" style="' + inp + '" value=""></label>' +
+        '<label style="' + lab + ';grid-column:1/-1">Khu vực khách sạn muốn ở<input id="aiTripArea" placeholder="VD: trung tâm Trần Phú, gần biển..." style="' + inp + '" value=""></label>' +
         '<label style="' + lab + '">Tổng tiền đi chơi (đ)<input id="aiTripBudget" inputmode="numeric" placeholder="VD: 20000000" style="' + inp + '" value=""></label>' +
         '<label style="' + lab + '">Tiền đặt khách sạn (đ)<input id="aiTripHotelBudget" inputmode="numeric" placeholder="VD: 8000000" style="' + inp + '" value=""></label>' +
         '</div>' +
-        '<button id="aiTripHotelBtn" type="button" style="width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">🏨 Tìm khách sạn</button>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Nhập xong bấm Tìm khách sạn — toàn bộ thông tin đưa sang trang chọn khách sạn, lọc theo tiền khách sạn.</div>';
+        '<button id="aiTripSendBtn" type="button" style="width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-size:15px;font-weight:800;cursor:pointer">📩 Gửi cho AI</button>' +
+        '<button id="aiTripHotelBtn" type="button" style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">🏨 Tìm khách sạn</button>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Nhập xong bấm Gửi cho AI để trả lời các câu hỏi, hoặc Tìm khách sạn để chọn chỗ ở.</div>';
       const set = (id, v) => { const el = div.querySelector('#' + id); if (el && v != null) el.value = v; };
       set('aiTripCity', aiTripData.city); set('aiTripNights', aiTripData.nights);
       set('aiTripAdults', aiTripData.adults); set('aiTripChildren', aiTripData.children);
       set('aiTripBudget', aiTripData.tripBudget); set('aiTripHotelBudget', aiTripData.hotelBudget);
+      set('aiTripCheckin', aiTripData.checkin); set('aiTripCheckout', aiTripData.checkout);
+      set('aiTripDepart', aiTripData.departFrom); set('aiTripArea', aiTripData.hotelArea);
       div.querySelector('#aiTripHotelBtn').addEventListener('click', () => {
         try{
           const v = aiTripFormSave();
           window.openHotelFrame({ city: v.city || aiTripData.city, checkin: v.checkin, checkout: v.checkout, adults: v.adults, children: v.children, hotelBudget: v.hotelBudget });
         }catch(e){}
       });
-      ['aiTripCity', 'aiTripNights', 'aiTripAdults', 'aiTripChildren', 'aiTripBudget', 'aiTripHotelBudget'].forEach(id => {
+      div.querySelector('#aiTripSendBtn').addEventListener('click', () => {
+        try{ aiSendTripFormToAI(); }catch(e){}
+      });
+      ['aiTripCity', 'aiTripNights', 'aiTripAdults', 'aiTripChildren', 'aiTripBudget', 'aiTripHotelBudget', 'aiTripCheckin', 'aiTripCheckout', 'aiTripDepart', 'aiTripArea'].forEach(id => {
         const el = div.querySelector('#' + id);
         if (el) el.addEventListener('change', () => { try{ aiTripFormSave(); }catch(e){} });
       });
       list.appendChild(div);
       list.scrollTop = list.scrollHeight;
+    }catch(e){}
+  }
+  /* [Form tra loi AI 2026-12-02] Gom toan bo o nhap trong form chuyen di thanh
+     1 tin nhan gui cho AI, de user khoi go tay tung cau tra loi. */
+  function aiSendTripFormToAI(){
+    try{
+      const v = aiTripFormSave();
+      const p = [];
+      if (v.city) p.push('đi ' + v.city);
+      if (v.checkin) p.push('ngày đi ' + aiTripDateVn(v.checkin) + (v.checkout ? ', về ' + aiTripDateVn(v.checkout) : ''));
+      if (v.nights) p.push(v.nights + ' đêm');
+      if (v.adults) p.push(v.adults + ' người lớn' + (v.children ? ' + ' + v.children + ' trẻ em' : ''));
+      else if (v.children) p.push(v.children + ' trẻ em');
+      if (v.departFrom) p.push('xuất phát từ ' + v.departFrom);
+      if (v.hotelArea) p.push('muốn ở khu ' + v.hotelArea);
+      if (v.tripBudget) p.push('tổng tiền đi chơi ' + aiTripMoneyFmt(v.tripBudget));
+      if (v.hotelBudget) p.push('tiền khách sạn ' + aiTripMoneyFmt(v.hotelBudget));
+      if (!p.length){ aiAddMsg('ai', 'Bạn nhập ít nhất 1 ô trong form rồi bấm Gửi cho AI nhé.'); return; }
+      const msg = 'Thông tin chuyến đi của tôi: ' + p.join(', ') + '.';
+      const inp = aiEl('aiInput');
+      if (inp) inp.value = msg;
+      aiSendFromInput();
     }catch(e){}
   }
   // Tim diem den (chi tim, khong chi duong) — tach tu aiDoNavigate de luong

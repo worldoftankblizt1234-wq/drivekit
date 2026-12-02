@@ -3,8 +3,13 @@
 // Secrets are bound in Worker settings (never in code).
 // Chat history (D1 'historyai', binding CHAT_D1, acc adofminh123):
 //   GET  /chat-history?uid=...&limit=50 -> {messages:[{role, content, provider, ts}]}
-//   POST /chat-history {uid, messages:[...]} -> luu batch, giu 100 tin moi nhat/uid
+//   GET  /chat-history?uid=...&conv=<id>&limit=50 -> tin cua 1 doan chat
+//   GET  /chat-history?uid=...&conv=__old__ -> tin cu chua co conv (truoc 2026-12-02)
+//   GET  /chat-history?uid=...&list=1 -> [{conv, n, first_ts, last_ts, title}]
+//   POST /chat-history {uid, conv?, messages:[...]} -> luu batch, giu 100 tin/conv
+//   POST /chat-history {uid, conv, messages:[], adoptOld:true} -> gan tin cu (conv NULL) vao conv
 //   DELETE /chat-history?uid=... -> xoa het lich su cua uid
+//   DELETE /chat-history?uid=...&conv=<id> -> xoa 1 doan chat (conv=__old__ = tin cu)
 // POST {messages, max_tokens?, temperature?, exclude?: ['100milionseek', ...]}
 // exclude = skip those providers (frontend sends this when a provider is too
 // slow: after 2 min without a reply it retries without the first provider).
@@ -113,6 +118,10 @@ async function ensureChatTable(env) {
   if (chatTableReady) return true;
   await env.CHAT_D1.prepare(`CREATE TABLE IF NOT EXISTS ai_chat_history (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, provider TEXT, ts INTEGER NOT NULL)`).run();
   await env.CHAT_D1.prepare(`CREATE INDEX IF NOT EXISTS idx_ai_chat_uid_ts ON ai_chat_history (uid, ts)`).run();
+  // [Doan chat 2026-12-02] Them cot conv (id doan chat). Bang cu chua co cot
+  // nay nen ALTER 1 lan; cac isolate sau loi "trung cot" se bi bo qua.
+  try { await env.CHAT_D1.prepare(`ALTER TABLE ai_chat_history ADD COLUMN conv TEXT`).run(); } catch (e) {}
+  try { await env.CHAT_D1.prepare(`CREATE INDEX IF NOT EXISTS idx_ai_chat_uid_conv_ts ON ai_chat_history (uid, conv, ts)`).run(); } catch (e) {}
   chatTableReady = true;
   return true;
 }
@@ -127,26 +136,64 @@ async function handleChatHistory(request, env) {
     const uid = url.searchParams.get('uid') || '';
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit')) || 50));
     if (!uid || uid.length > 128) return chatJson({ error: 'missing uid' }, 400);
-    const res = await env.CHAT_D1.prepare(`SELECT role, content, provider, ts FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT ?2`).bind(uid, limit).all();
+    // Danh sach cac doan chat (menu Lich su chat): moi conv 1 dong, title = tin
+    // user dau tien. Tin cu chua co conv gom lai thanh conv '__old__'.
+    if (url.searchParams.get('list') === '1') {
+      const res = await env.CHAT_D1.prepare(
+        `SELECT COALESCE(conv, '__old__') AS conv, COUNT(*) AS n, MIN(ts) AS first_ts, MAX(ts) AS last_ts, ` +
+        `(SELECT content FROM ai_chat_history h2 WHERE h2.uid = ?1 AND COALESCE(h2.conv, '__old__') = COALESCE(h.conv, '__old__') AND h2.role = 'user' ORDER BY h2.ts ASC, h2.id ASC LIMIT 1) AS title ` +
+        `FROM ai_chat_history h WHERE h.uid = ?1 GROUP BY COALESCE(conv, '__old__') ORDER BY last_ts DESC LIMIT 20`
+      ).bind(uid).all();
+      return chatJson({ convs: (res.results || []).map(c => ({ conv: c.conv, n: c.n, first_ts: c.first_ts, last_ts: c.last_ts, title: (typeof c.title === 'string' ? c.title.slice(0, 120) : '') })) });
+    }
+    const conv = url.searchParams.get('conv') || '';
+    let res;
+    if (conv === '__old__') {
+      res = await env.CHAT_D1.prepare(`SELECT role, content, provider, ts FROM ai_chat_history WHERE uid = ?1 AND conv IS NULL ORDER BY ts DESC, id DESC LIMIT ?2`).bind(uid, limit).all();
+    } else if (conv) {
+      res = await env.CHAT_D1.prepare(`SELECT role, content, provider, ts FROM ai_chat_history WHERE uid = ?1 AND conv = ?2 ORDER BY ts DESC, id DESC LIMIT ?3`).bind(uid, conv, limit).all();
+    } else {
+      res = await env.CHAT_D1.prepare(`SELECT role, content, provider, ts FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT ?2`).bind(uid, limit).all();
+    }
     return chatJson({ messages: (res.results || []).reverse() });
   }
   if (request.method === 'POST') {
     let body;
     try { body = await request.json(); } catch (e) { return chatJson({ error: 'invalid JSON' }, 400); }
     const uid = String(body.uid || '');
+    const conv = (typeof body.conv === 'string' && body.conv.length > 0 && body.conv.length <= 64) ? body.conv : null;
     const msgs = Array.isArray(body.messages) ? body.messages : [];
-    if (!uid || uid.length > 128 || !msgs.length || msgs.length > 100) return chatJson({ error: 'missing uid/messages' }, 400);
+    if (!uid || uid.length > 128) return chatJson({ error: 'missing uid' }, 400);
+    // adoptOld: gan toan bo tin cu chua co conv vao doan chat hien tai (chay 1
+    // lan khi app bat dau dung conv, de khong mat lich su cu).
+    if (body.adoptOld && conv) {
+      await env.CHAT_D1.prepare(`UPDATE ai_chat_history SET conv = ?1 WHERE uid = ?2 AND conv IS NULL`).bind(conv, uid).run();
+      if (!msgs.length) return chatJson({ ok: true, adopted: true, saved: 0 });
+    }
+    if (!msgs.length || msgs.length > 100) return chatJson({ error: 'missing uid/messages' }, 400);
     const stmts = msgs
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0 && m.content.length <= 8000)
-      .map(m => env.CHAT_D1.prepare(`INSERT INTO ai_chat_history (uid, role, content, provider, ts) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(uid, m.role, m.content, (typeof m.provider === 'string' ? m.provider.slice(0, 64) : null), Number(m.ts) || Date.now()));
+      .map(m => env.CHAT_D1.prepare(`INSERT INTO ai_chat_history (uid, role, content, provider, ts, conv) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`).bind(uid, m.role, m.content, (typeof m.provider === 'string' ? m.provider.slice(0, 64) : null), Number(m.ts) || Date.now(), conv));
     if (stmts.length) await env.CHAT_D1.batch(stmts);
-    await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND id NOT IN (SELECT id FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT 100)`).bind(uid).run();
+    // Giu 100 tin moi nhat cho moi doan chat (truoc day la 100 tin/uid).
+    if (conv) {
+      await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND conv = ?2 AND id NOT IN (SELECT id FROM ai_chat_history WHERE uid = ?1 AND conv = ?2 ORDER BY ts DESC, id DESC LIMIT 100)`).bind(uid, conv).run();
+    } else {
+      await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND id NOT IN (SELECT id FROM ai_chat_history WHERE uid = ?1 ORDER BY ts DESC, id DESC LIMIT 100)`).bind(uid).run();
+    }
     return chatJson({ ok: true, saved: stmts.length });
   }
   if (request.method === 'DELETE') {
     const uid = url.searchParams.get('uid') || '';
+    const conv = url.searchParams.get('conv') || '';
     if (!uid || uid.length > 128) return chatJson({ error: 'missing uid' }, 400);
-    await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1`).bind(uid).run();
+    if (conv === '__old__') {
+      await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND conv IS NULL`).bind(uid).run();
+    } else if (conv) {
+      await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1 AND conv = ?2`).bind(uid, conv).run();
+    } else {
+      await env.CHAT_D1.prepare(`DELETE FROM ai_chat_history WHERE uid = ?1`).bind(uid).run();
+    }
     return chatJson({ ok: true });
   }
   return chatJson({ error: 'use GET, POST or DELETE' }, 405);

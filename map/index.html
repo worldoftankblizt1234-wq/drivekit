@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261201v108" />
+<link rel="stylesheet" href="styles.css?v=20261202v120" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -215,7 +215,17 @@
       <span class="ai-avatar"><i class="fas fa-robot"></i></span>
       <div class="ai-title-text"><h3>Trợ lý AI</h3><span class="ai-subtitle">Hỏi đáp · Tìm địa điểm · Lập kế hoạch · Phân tích tuyến đường</span></div>
     </div>
+    <button class="ai-menu" onclick="aiOpenHistoryDrawer()" aria-label="Lịch sử chat"><i class="fas fa-bars"></i></button>
     <button class="ai-close" onclick="closeAiSheet()" aria-label="Đóng"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="ai-drawer hidden" id="aiHistoryDrawer">
+    <div class="ai-drawer-head">
+      <span><i class="fas fa-history"></i> Lịch sử chat</span>
+      <button class="ai-drawer-close" onclick="aiCloseHistoryDrawer()" aria-label="Đóng"><i class="fas fa-times"></i></button>
+    </div>
+    <button class="ai-newchat" type="button" onclick="aiNewChat()"><i class="fas fa-plus"></i> Đoạn chat mới</button>
+    <div class="ai-conv-list" id="aiConvList"></div>
+    <button class="ai-clear-all" type="button" onclick="aiClearHistory()"><i class="fas fa-trash"></i> Xóa tất cả lịch sử</button>
   </div>
   <div class="ai-chips" id="aiChips">
     <button class="ai-chip" onclick="aiQuickAction('qa')"><i class="fas fa-comments"></i> Hỏi đáp</button>
@@ -223,7 +233,6 @@
     <button class="ai-chip" onclick="aiQuickAction('plan')"><i class="fas fa-route"></i> Lập kế hoạch</button>
     <button class="ai-chip" onclick="aiQuickAction('route')"><i class="fas fa-chart-line"></i> Phân tích tuyến đường</button>
     <button class="ai-chip" onclick="aiQuickAction('advanced')"><i class="fas fa-brain"></i> Phân tích nâng cao</button>
-    <button class="ai-chip" onclick="aiClearHistory()"><i class="fas fa-trash"></i> Xóa lịch sử</button>
   </div>
   <div class="ai-gps" id="aiGpsLine">📍 GPS: chưa có vị trí</div>
   <div class="ai-chat" id="aiChatList"></div>
@@ -459,6 +468,6 @@
 </div>
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261202v119"></script>
+<script type="module" src="app.js?v=20261202v120"></script>
 </body>
 </html>
