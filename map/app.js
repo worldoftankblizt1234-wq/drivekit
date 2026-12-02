@@ -11327,7 +11327,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v127';
+  const AI_APP_VERSION = 'v128';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -12899,6 +12899,30 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return 'THỜI TIẾT (dùng khi lập kế hoạch, nhắc user mưa/nắng):\n' + lines.join('\n');
   }
 
+  /* [Kieu 1 v128] AI dung tuyen that tu Worker map: khi hoi lap ke hoach /
+     du lich, lay tuyen that (GPS -> diem den) truoc roi dua vao prompt AI,
+     de AI khong doan khoang cach/thoi gian. Tra ve chuoi tom tat hoac ''.
+     Timeout 10s: lay khong kip thi AI tra loi nhu cu, khong chan cau hoi. */
+  async function aiFetchTripRouteForAI(){
+    try{
+      const city = (typeof aiTripData !== 'undefined' && aiTripData && aiTripData.city) || '';
+      if (!city) return '';
+      if (typeof lastUserPos === 'undefined' || !lastUserPos || !lastUserPos.lat) return '';
+      const hit = await aiFindNavHit(city);
+      if (!hit || typeof hit.lat !== 'number' || typeof hit.lng !== 'number') return '';
+      const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
+      const routes = await Promise.race([
+        apiRoute({ lat: lastUserPos.lat, lng: lastUserPos.lng }, { lat: hit.lat, lng: hit.lng }, mode),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('ROUTE_TIMEOUT')), 10000))
+      ]);
+      if (!routes || !routes.length) return '';
+      const r = routes[0];
+      if (!r.distance || !r.duration) return '';
+      const km = (r.distance / 1000).toFixed(1);
+      const mins = Math.round(r.duration / 60);
+      return 'Tuyến đường thật từ vị trí hiện tại tới ' + (hit.name || city) + ' (theo ' + (r.provider || 'bản đồ') + ', xe ' + mode + '): khoảng cách ' + km + ' km, thời gian ~' + mins + ' phút. Dùng số liệu này khi lập kế hoạch, không tự ước lượng khoảng cách/thời gian.';
+    }catch(e){ return ''; }
+  }
   async function aiAsk(userText, action, systemExtra, opts){
     if (aiBusy) return;
     opts = opts || {};
@@ -13030,6 +13054,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const tripLine = aiTripDataLine();
       if (tripLine) systemExtra = (systemExtra ? systemExtra + '\n' : '') + tripLine;
+    }catch(e){}
+    // [Kieu 1 v128] Lay tuyen that tu Worker map truoc khi hoi AI (chi khi
+    // dang hoi ve chuyen di): AI dung so lieu that, khong doan khoang cach /
+    // thoi gian. Lay khong duoc thi bo qua, AI tra loi nhu cu.
+    try{
+      if (!opts.isRetry && aiTrip && aiTrip.city){
+        const routeTxt = await aiFetchTripRouteForAI();
+        if (routeTxt) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + routeTxt;
+      }
     }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
