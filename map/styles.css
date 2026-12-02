@@ -1369,3 +1369,18 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 }
 .ai-send:active { transform: scale(0.92); }
 .ai-send:disabled { opacity: 0.5; }
+
+/* [v134] Popup xem noi dung chuyen di da luu (noidung.html trong iframe) */
+.noidung-modal { position: fixed; inset: 0; z-index: 2600; background: rgba(2, 6, 23, .55); display: none; align-items: center; justify-content: center; padding: 12px; }
+.noidung-modal.open { display: flex; }
+.noidung-modal-box { width: 100%; max-width: 720px; height: min(92vh, 860px); background: var(--bg); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.noidung-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.noidung-modal-title { font-size: 1rem; font-weight: 800; color: var(--text); }
+.noidung-modal-close { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); font-size: 1rem; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.noidung-modal-close:active { transform: scale(.92); }
+#noidungFrame { flex: 1; width: 100%; border: 0; min-height: 0; background: #f8fafc; }
+.noidung-modal-actions { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+.noidung-btn { flex: 1; padding: 12px 8px; border-radius: 12px; font-weight: 800; font-size: 14px; border: none; cursor: pointer; color: #fff; }
+.noidung-btn:active { transform: scale(.97); }
+.noidung-btn-ai { background: #2563eb; }
+.noidung-btn-gcal { background: #0d9488; }

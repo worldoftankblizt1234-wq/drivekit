@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261202v124" />
+<link rel="stylesheet" href="styles.css?v=20261202v134" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -468,7 +468,22 @@
   </div>
 </div>
 
+<!-- Popup xem noi dung chuyen di da luu (noidung.html trong iframe) -->
+<div class="noidung-modal" id="noidungModal">
+  <div class="noidung-modal-box">
+    <div class="noidung-modal-head">
+      <span class="noidung-modal-title">📋 Lịch trình đã lưu</span>
+      <button class="noidung-modal-close" onclick="closeNoidungPopup()" aria-label="Đóng">✕</button>
+    </div>
+    <iframe id="noidungFrame" src="noidung.html" title="Nội dung lịch trình"></iframe>
+    <div class="noidung-modal-actions">
+      <button type="button" class="noidung-btn noidung-btn-ai" onclick="openNoidungInAi()">💬 Mở trong Trợ lý AI</button>
+      <button type="button" class="noidung-btn noidung-btn-gcal" onclick="saveNoidungToGCal()">📅 Lưu lên Google Calendar</button>
+    </div>
+  </div>
+</div>
+
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261202v133"></script>
+<script type="module" src="app.js?v=20261202v134"></script>
 </body>
 </html>

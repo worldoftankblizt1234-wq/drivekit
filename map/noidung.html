@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lịch trình đã lưu — Đường Việt</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; font-size: 15px; line-height: 1.55; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 16px 14px 28px; }
+  .greet { background: linear-gradient(135deg, #2563eb, #0d9488); color: #fff; border-radius: 16px; padding: 18px 16px; margin-bottom: 12px; }
+  .greet h1 { margin: 0 0 4px; font-size: 19px; line-height: 1.4; font-weight: 800; }
+  .greet p { margin: 0; font-size: 13px; opacity: .92; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #334155; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: #0f172a; }
+  .intro p { margin: 0 0 8px; font-size: 14px; color: #334155; }
+  .intro p:last-child { margin-bottom: 0; }
+  .day { border-left: 3px solid #2563eb; padding: 2px 0 2px 12px; margin-bottom: 16px; }
+  .day:last-child { margin-bottom: 0; }
+  .day-head { font-size: 15px; font-weight: 800; color: #1d4ed8; margin-bottom: 8px; }
+  .day-head .day-date { font-weight: 600; color: #64748b; font-size: 13px; margin-left: 6px; }
+  .item { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed #e2e8f0; }
+  .item:first-of-type { border-top: none; }
+  .time { flex: 0 0 auto; min-width: 52px; font-weight: 800; color: #0d9488; font-size: 14px; }
+  .item-text { flex: 1; color: #1e293b; }
+  .item-plain { padding: 6px 0 6px 2px; border-top: 1px dashed #e2e8f0; color: #1e293b; }
+  .item-plain:first-of-type { border-top: none; }
+  .item-plain::before { content: "•  "; color: #2563eb; font-weight: 800; }
+  .para { white-space: pre-wrap; word-break: break-word; color: #334155; font-size: 14px; }
+  .empty { text-align: center; color: #64748b; padding: 40px 16px; }
+  .foot { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="root">
+  <div class="empty">Đang tải lịch trình…</div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var root = document.getElementById('root');
+  var rendered = false;
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmtMoney(n){
+    var x = parseInt(String(n).replace(/[^\d]/g,''), 10);
+    if (isNaN(x)) return '';
+    return x.toLocaleString('vi-VN') + 'đ';
+  }
+  function fmtDateVn(iso){
+    try{
+      var a = String(iso).split('-');
+      if (a.length === 3) return a[2] + '/' + a[1] + '/' + a[0];
+      return String(iso);
+    }catch(e){ return String(iso || ''); }
+  }
+  function parseTripDate(iso){
+    try{
+      var a = String(iso || '').split('-');
+      if (a.length !== 3) return null;
+      var y = parseInt(a[0],10), mo = parseInt(a[1],10), d = parseInt(a[2],10);
+      if (!y || !mo || !d) return null;
+      var dt = new Date(y, mo-1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== mo-1 || dt.getDate() !== d) return null;
+      return dt;
+    }catch(e){ return null; }
+  }
+  function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+
+  // ---- tach 1 dong thanh cac muc (co gio / khong gio) ----
+  function planLineItems(line){
+    var s = String(line || '').trim();
+    if (!s) return [];
+    var timeRe = /(\d{1,2})\s*[:h]\s*(\d{2})/g;
+    var matches = [], m;
+    while ((m = timeRe.exec(s)) !== null){
+      var h = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+      if (h >= 0 && h <= 23 && mm >= 0 && mm <= 59)
+        matches.push({ idx: m.index, end: m.index + m[0].length, h: h, mm: mm });
+    }
+    if (!matches.length) return [{ time: null, text: s }];
+    var items = [];
+    var first = matches[0];
+    var before = s.slice(0, first.idx).replace(/^[-•*\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+    before = before.replace(/^\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '').trim();
+    if (before) items.push({ time: null, text: before });
+    for (var i = 0; i < matches.length; i++){
+      var cur = matches[i];
+      var nextIdx = (i + 1 < matches.length) ? matches[i + 1].idx : s.length;
+      var txt = s.slice(cur.end, nextIdx).replace(/^[,;:\-–—\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+      var timeStr = cur.h + ':' + String(cur.mm).padStart(2, '0');
+      if (txt) items.push({ time: timeStr, text: txt });
+      else items.push({ time: timeStr, text: '' });
+    }
+    return items.filter(function(it){ return it.text || it.time; });
+  }
+
+  // ---- tach toan bo bai ke hoach thanh intro + cac ngay ----
+  function parsePlanToDays(planText){
+    var text = String(planText || '');
+    var dayMarkerRe = /(?:^|[^A-Za-z0-9À-ỹ])(N\s*(\d{1,2})|Ngày\s+(\d{1,2})|Day\s+(\d{1,2}))(?=\s*(?:\(|:|\.|\)|-|–|—|\d|$))/gim;
+    var markers = [], m;
+    while ((m = dayMarkerRe.exec(text)) !== null){
+      var n = parseInt(m[2] || m[3] || m[4], 10);
+      if (!n) continue;
+      var markerText = m[1];
+      var markerStartInMatch = m[0].lastIndexOf(markerText);
+      var start = m.index + markerStartInMatch;
+      var end = m.index + m[0].length;
+      markers.push({ n: n, start: start, end: end });
+    }
+    if (!markers.length) return { intro: [], days: [], raw: text };
+    var introText = text.slice(0, markers[0].start).trim();
+    var intro = introText ? introText.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    var days = [];
+    for (var i = 0; i < markers.length; i++){
+      var mk = markers[i];
+      var segEnd = (i + 1 < markers.length) ? markers[i + 1].start : text.length;
+      var seg = text.slice(mk.end, segEnd);
+      var items = [];
+      var lines = seg.split(/\r?\n/);
+      for (var j = 0; j < lines.length; j++){
+        var its = planLineItems(lines[j]);
+        for (var k = 0; k < its.length; k++) items.push(its[k]);
+      }
+      days.push({ day: mk.n, label: 'Ngày ' + mk.n, title: '', items: items });
+    }
+    return { intro: intro, days: days, raw: text };
+  }
+
+  function peopleText(adults, children){
+    var a = parseInt(adults, 10), c = parseInt(children, 10);
+    a = isNaN(a) ? 0 : a; c = isNaN(c) ? 0 : c;
+    if (a > 0 && c > 0) return (a + c) + ' người (gồm ' + a + ' người lớn và ' + c + ' trẻ em)';
+    if (a > 0) return a + ' người (gồm ' + a + ' người lớn)';
+    if (c > 0) return c + ' người (gồm ' + c + ' trẻ em)';
+    return '';
+  }
+  function timeLabel(t){
+    var a = String(t).split(':');
+    return a[0] + 'h' + String(a[1] || '00').padStart(2, '0');
+  }
+
+  function render(trip, userName){
+    if (!trip) return;
+    rendered = true;
+    var city = trip.city || '';
+    var name = (userName || '').trim() || 'bạn';
+    var ppl = peopleText(trip.adults, trip.children);
+    var greet = 'Xin chào ' + name + ', đây là lịch trình đi ' + (city || '...') + ' của bạn' + (ppl ? ' với ' + ppl : '') + '.';
+    var chips = [];
+    if (trip.checkin) chips.push('📅 ' + fmtDateVn(trip.checkin) + (trip.checkout ? ' – ' + fmtDateVn(trip.checkout) : ''));
+    if (trip.nights) chips.push('🌙 ' + trip.nights + ' đêm');
+    if (trip.departFrom) chips.push('🚗 Từ ' + trip.departFrom);
+    if (trip.tripBudget) chips.push('💰 ' + fmtMoney(trip.tripBudget));
+    var html = '<div class="greet"><h1>' + esc(greet) + '</h1><p>' + esc(trip.name || '') + '</p></div>';
+    if (chips.length) html += '<div class="meta">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>';
+    if (trip.hotelName) html += '<div class="card"><h2>🏨 Khách sạn đã chọn</h2><div>' + esc(trip.hotelName) + '</div></div>';
+    var parsed = parsePlanToDays(trip.planText || '');
+    var baseDate = parseTripDate(trip.checkin);
+    if (parsed.days.length){
+      if (parsed.intro.length){
+        html += '<div class="card intro"><h2>📌 Tổng quan</h2>' + parsed.intro.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+      }
+      html += '<div class="card"><h2>🗓️ Lịch trình theo ngày</h2>';
+      parsed.days.forEach(function(d){
+        var dateStr = '';
+        if (baseDate){
+          var dd = addDays(baseDate, Math.max(0, (d.day || 1) - 1));
+          dateStr = fmtDateVn(dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0'));
+        }
+        html += '<div class="day"><div class="day-head">' + esc(d.label) + (dateStr ? '<span class="day-date">' + esc(dateStr) + '</span>' : '') + '</div>';
+        if (!d.items.length) html += '<div class="item-plain">Chưa có hoạt động cụ thể.</div>';
+        d.items.forEach(function(it){
+          if (it.time) html += '<div class="item"><span class="time">' + esc(timeLabel(it.time)) + '</span><span class="item-text">' + esc(it.text || '') + '</span></div>';
+          else html += '<div class="item-plain">' + esc(it.text) + '</div>';
+        });
+        html += '</div>';
+      });
+      html += '</div>';
+    } else if ((trip.planText || '').trim()){
+      html += '<div class="card"><h2>🗓️ Lịch trình</h2><div class="para">' + esc(trip.planText) + '</div></div>';
+    } else {
+      html += '<div class="card"><div class="empty">Chuyến đi này chưa có bài kế hoạch chi tiết.</div></div>';
+    }
+    html += '<div class="foot">Đường Việt — Lịch trình do Trợ lý AI lập, kiểm tra lại giờ giấc và giá cả trước khi đi nhé.</div>';
+    root.innerHTML = html;
+    try{ window.scrollTo(0, 0); }catch(e){}
+  }
+
+  window.addEventListener('message', function(e){
+    try{
+      if (e && e.data && e.data.type === 'noidung-trip' && e.data.trip) render(e.data.trip, e.data.userName);
+    }catch(err){}
+  });
+
+  // Fallback: doc tu localStorage (parent ghi truoc khi mo popup)
+  function tryLocal(){
+    try{
+      var raw = localStorage.getItem('drivekit_noidung_trip');
+      if (!raw) return false;
+      var d = JSON.parse(raw);
+      if (d && d.trip){ render(d.trip, d.userName); return true; }
+    }catch(e){}
+    return false;
+  }
+  if (!tryLocal()){
+    setTimeout(function(){ if (!rendered) tryLocal(); }, 2000);
+  }
+})();
+</script>
+</body>
+</html>

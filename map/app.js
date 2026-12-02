@@ -1852,6 +1852,9 @@ onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null;
   isUserAuthChecked = true;
+  // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
+  // qua Worker roi luu cac su kien dang cho.
+  try{ gcalProcessOAuthReturn(); }catch(e){}
   updateLoadingProgress(30, "Đã kiểm tra đăng nhập...");
   if (!user) cleanupDataSubscriptions();
   if (user) {
@@ -4658,27 +4661,305 @@ function renderSavedTripsList() {
     item.addEventListener('click', () => {
       const t = trips[parseInt(item.dataset.tripIdx)];
       if (!t) return;
-      try{
-        closeMenu();
-        // [v132] KHONG gan aiTripData/aiLastPlanText truc tiep: chung la `let`
-        // trong scope AI, ham nay o top-level -> module (strict) nem
-        // ReferenceError, catch nuot mat, openAiSheet/aiAddMsg khong chay.
-        // Dung setter window.aiSetTripData/aiSetLastPlanText.
-        try{ if (typeof window.aiSetTripData === 'function') window.aiSetTripData({ city: t.city, checkin: t.checkin, checkout: t.checkout, nights: t.nights, adults: t.adults, children: t.children, tripBudget: t.tripBudget, hotelBudget: t.hotelBudget, departFrom: t.departFrom, hotelArea: t.hotelArea }); }catch(e){}
-        try{ if (t.planText && typeof window.aiSetLastPlanText === 'function') window.aiSetLastPlanText(t.planText); }catch(e){}
-        // [v131] Mo bang AI (KHONG toggle): neu bang dang mo san thi
-        // openAiSheet() lai DONG no lai (toggle) — user ve man hinh chinh,
-        // khong thay bai ke hoach. Chi mo khi bang dang dong.
-        try{ const sh = document.getElementById('aiSheet'); if (sh && !sh.classList.contains('open')) openAiSheet(); }catch(e){}
-        const head = 'Lịch trình đã lưu: ' + (t.name || t.city || '') + '.';
-        const body = t.planText ? '\n\n' + t.planText : '';
-        aiAddMsg('ai', head + body + (t.hotelName ? '\n\n🏨 Khách sạn đã chọn: ' + t.hotelName : ''), 'Đường Việt');
-        try{ aiShowTripForm({ city: t.city, checkin: t.checkin, checkout: t.checkout, nights: t.nights, adults: t.adults, children: t.children, tripBudget: t.tripBudget, hotelBudget: t.hotelBudget }); }catch(e){}
-      }catch(e){}
+      // [v134] Bam chuyen da luu -> mo popup lon xem noi dung (noidung.html
+      // trong iframe), thay vi mo thang bang AI. Nut "Mo trong Tro ly AI"
+      // trong popup se goi openSavedTripInAi(t) (luong v133).
+      try{ closeMenu(); }catch(e){}
+      try{ openNoidungPopup(t); }catch(e){}
     });
   });
 }
 window.renderSavedTripsList = renderSavedTripsList;
+
+/* ==================================================================
+   [v134] Lich trinh: tach ngay/gio + Google Calendar + popup noidung
+   - Parser dung chung cho noidung.html va buildCalendarEvents.
+   - GCal: Client ID la cong khai (de frontend); Client Secret chi o
+     Worker (secret GOOGLE_CALENDAR_CLIENT_SECRET), KHONG bao gio de
+     trong code web. Worker doi code/token va tao su kien.
+   - Luu y: cac ham aiTripData/aiLastPlanText/aiAddMsg/aiShowTripForm
+     chi co trong scope AI -> tu top-level chi goi qua window.*.
+   ================================================================== */
+function planLineItems(line){
+  const s = String(line || '').trim();
+  if (!s) return [];
+  const timeRe = /(\d{1,2})\s*[:h]\s*(\d{2})/g;
+  const matches = [];
+  let m;
+  while ((m = timeRe.exec(s)) !== null){
+    const h = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+    if (h >= 0 && h <= 23 && mm >= 0 && mm <= 59)
+      matches.push({ idx: m.index, end: m.index + m[0].length, h, mm });
+  }
+  if (!matches.length) return [{ time: null, text: s }];
+  const items = [];
+  const first = matches[0];
+  let before = s.slice(0, first.idx).replace(/^[-•*\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+  before = before.replace(/^\(\d{1,2}\/\d{1,2}(\/\d{2,4})?\)\s*/, '').trim();
+  if (before) items.push({ time: null, text: before });
+  for (let i = 0; i < matches.length; i++){
+    const cur = matches[i];
+    const nextIdx = (i + 1 < matches.length) ? matches[i + 1].idx : s.length;
+    const txt = s.slice(cur.end, nextIdx).replace(/^[,;:\-–—\s]+/, '').replace(/[,;:\s]+$/, '').trim();
+    const timeStr = cur.h + ':' + String(cur.mm).padStart(2, '0');
+    if (txt) items.push({ time: timeStr, text: txt });
+    else items.push({ time: timeStr, text: '' });
+  }
+  return items.filter(it => it.text || it.time);
+}
+function parsePlanToDays(planText){
+  const text = String(planText || '');
+  const dayMarkerRe = /(?:^|[^A-Za-z0-9À-ỹ])(N\s*(\d{1,2})|Ngày\s+(\d{1,2})|Day\s+(\d{1,2}))(?=\s*(?:\(|:|\.|\)|-|–|—|\d|$))/gim;
+  const markers = [];
+  let m;
+  while ((m = dayMarkerRe.exec(text)) !== null){
+    const n = parseInt(m[2] || m[3] || m[4], 10);
+    if (!n) continue;
+    const markerText = m[1];
+    const markerStartInMatch = m[0].lastIndexOf(markerText);
+    const start = m.index + markerStartInMatch;
+    const end = m.index + m[0].length;
+    markers.push({ n, start, end });
+  }
+  if (!markers.length) return { intro: [], days: [], raw: text };
+  const introText = text.slice(0, markers[0].start).trim();
+  const intro = introText ? introText.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [];
+  const days = [];
+  for (let i = 0; i < markers.length; i++){
+    const mk = markers[i];
+    const segEnd = (i + 1 < markers.length) ? markers[i + 1].start : text.length;
+    const seg = text.slice(mk.end, segEnd);
+    const items = [];
+    for (const ln of seg.split(/\r?\n/))
+      for (const it of planLineItems(ln)) items.push(it);
+    days.push({ day: mk.n, label: 'Ngày ' + mk.n, title: '', items });
+  }
+  return { intro, days, raw: text };
+}
+function parseTripDate(iso){
+  try{
+    const a = String(iso || '').split('-');
+    if (a.length !== 3) return null;
+    const y = parseInt(a[0], 10), mo = parseInt(a[1], 10), d = parseInt(a[2], 10);
+    if (!y || !mo || !d) return null;
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }catch(e){ return null; }
+}
+function planTodayLocal(){ const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function planFmtDate(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function planAddDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+// Tach 1 chuyen di thanh cac su kien Calendar: muc co gio -> su kien theo
+// gio do (ket thuc = gio muc tiep theo hoac +60 phut); muc khong gio trong
+// ngay co gio -> gom thanh 1 su kien 08:00-09:00; ngay chi co muc khong gio
+// -> 1 su kien 08:00-17:00. Khong tach duoc ngay -> 1 su kien ca ngay.
+function buildCalendarEvents(trip){
+  const city = (trip && trip.city) || '';
+  const planText = (trip && trip.planText) || '';
+  const base = parseTripDate(trip && trip.checkin) || planTodayLocal();
+  const parsed = parsePlanToDays(planText);
+  const events = [];
+  const dt = (date, h, m) => planFmtDate(date) + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00';
+  const toMin = (t) => { const a = String(t).split(':'); return parseInt(a[0], 10) * 60 + parseInt(a[1], 10); };
+  const desc = (dayLabel) => 'Lịch trình đi ' + (city || '...') + ' — ' + dayLabel + (trip.hotelName ? '\n🏨 ' + trip.hotelName : '');
+  if (!parsed.days.length){
+    events.push({
+      summary: ((trip.name || ('Chuyến đi ' + (city || ''))).trim() || 'Chuyến đi'),
+      description: planText ? planText.slice(0, 2000) : ('Chuyến đi ' + city),
+      start: dt(base, 8, 0), end: dt(base, 17, 0), location: city || ''
+    });
+    return events;
+  }
+  parsed.days.forEach((d) => {
+    const useDate = planAddDays(base, Math.max(0, (d.day || 1) - 1));
+    const timed = d.items.filter(it => it.time).sort((a, b) => toMin(a.time) - toMin(b.time));
+    const untimed = d.items.filter(it => !it.time);
+    timed.forEach((it, i) => {
+      const t0 = toMin(it.time);
+      let endMin = t0 + 60;
+      if (i + 1 < timed.length){
+        const tn = toMin(timed[i + 1].time);
+        if (tn > t0) endMin = tn;
+      }
+      if (endMin >= 24 * 60) endMin = 23 * 60 + 59;
+      const eh = Math.floor(endMin / 60), em = endMin % 60;
+      const sh = Math.floor(t0 / 60), sm = t0 % 60;
+      events.push({
+        summary: (it.text || ('Hoạt động ' + d.label)).slice(0, 120),
+        description: desc(d.label),
+        start: dt(useDate, sh, sm), end: dt(useDate, eh, em), location: city || ''
+      });
+    });
+    if (untimed.length){
+      if (timed.length){
+        events.push({
+          summary: d.label + ' — Hoạt động trong ngày',
+          description: desc(d.label) + '\n' + untimed.map(u => '• ' + u.text).join('\n'),
+          start: dt(useDate, 8, 0), end: dt(useDate, 9, 0), location: city || ''
+        });
+      } else {
+        events.push({
+          summary: (d.label + ' — ' + (untimed[0] ? untimed[0].text : city)).slice(0, 120),
+          description: desc(d.label) + '\n' + untimed.map(u => '• ' + u.text).join('\n'),
+          start: dt(useDate, 8, 0), end: dt(useDate, 17, 0), location: city || ''
+        });
+      }
+    }
+  });
+  return events;
+}
+
+/* ---------- Google Calendar (v134) ---------- */
+// Client ID la cong khai (hien trong URL OAuth) — de frontend duoc.
+// Client Secret CHI o Worker (GOOGLE_CALENDAR_CLIENT_SECRET).
+const GCAL_CLIENT_ID = '989440698208-g9941a67tjdm9qbr5rkhr89837742cqi.apps.googleusercontent.com';
+const GCAL_REDIRECT_URI = 'https://drive-kit.pages.dev/map/';
+const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+function gcalUid(){
+  try{ if (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) return currentUser.uid; }catch(e){}
+  return null;
+}
+async function gcalSaveTrip(trip){
+  const uid = gcalUid();
+  if (!uid){ showCustomToast('Đăng nhập trước rồi mới lưu lên Google Calendar nhé.', 'error'); return; }
+  if (!trip){ showCustomToast('Chưa có chuyến đi nào để lưu.', 'error'); return; }
+  const events = buildCalendarEvents(trip);
+  if (!events.length){ showCustomToast('Không tách được lịch trình thành sự kiện.', 'error'); return; }
+  try{ localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events, tripName: trip.name || trip.city || '' })); }catch(e){}
+  try{
+    const r = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events }), signal: AbortSignal.timeout(30000) });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok){
+      try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
+      showCustomToast('Đã lưu ' + (j.created || events.length) + ' sự kiện lên Google Calendar' + (j.failed ? ' (' + j.failed + ' lỗi)' : '') + '.', 'success');
+      return;
+    }
+    if (j && j.error === 'not_connected'){
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
+        + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
+        + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
+        + '&access_type=offline&prompt=consent';
+      showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
+      window.location.href = url;
+      return;
+    }
+    const msg = (j && (j.error || j.message)) ? String(j.error || j.message) : 'lỗi không rõ';
+    showCustomToast('Lưu lên Google Calendar lỗi: ' + msg, 'error');
+  }catch(e){
+    showCustomToast('Lưu lên Google Calendar lỗi mạng, thử lại nhé.', 'error');
+  }
+}
+// Bat ?code= Google OAuth tra ve: cat khoi URL ngay, doi dang nhap xong
+// (onAuthStateChanged) moi doi token qua Worker.
+function gcalCaptureOAuthCode(){
+  try{
+    const u = new URL(window.location.href);
+    const code = u.searchParams.get('code');
+    if (!code) return;
+    try{ localStorage.setItem('drivekit_gcal_code', code); }catch(e){}
+    u.searchParams.delete('code');
+    u.searchParams.delete('scope');
+    u.searchParams.delete('authuser');
+    u.searchParams.delete('prompt');
+    window.history.replaceState({}, '', u.pathname + (u.search ? '?' + u.searchParams.toString() : '') + u.hash);
+  }catch(e){}
+}
+async function gcalProcessOAuthReturn(){
+  let code = null;
+  try{ code = localStorage.getItem('drivekit_gcal_code') || null; }catch(e){}
+  if (!code) return;
+  const uid = gcalUid();
+  if (!uid) return; // chua dang nhap: doi auth xong se goi lai
+  try{ localStorage.removeItem('drivekit_gcal_code'); }catch(e){}
+  try{
+    const r = await fetch(WORKER_URL + '/api/calendar/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, uid }), signal: AbortSignal.timeout(30000) });
+    const j = await r.json().catch(() => ({}));
+    if (!(j && j.ok)){
+      const msg = (j && (j.error || j.message)) ? String(j.error || j.message) : 'lỗi không rõ';
+      showCustomToast('Kết nối Google Calendar lỗi: ' + msg + '. (App đang ở chế độ Testing — tài khoản Google của bạn có thể chưa được thêm vào danh sách test.)', 'error');
+      return;
+    }
+    showCustomToast('Đã kết nối Google Calendar.', 'success');
+    let pending = null;
+    try{ pending = JSON.parse(localStorage.getItem('drivekit_gcal_pending') || 'null'); }catch(e){}
+    if (pending && Array.isArray(pending.events) && pending.events.length){
+      try{
+        const r2 = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: pending.events }), signal: AbortSignal.timeout(30000) });
+        const j2 = await r2.json().catch(() => ({}));
+        if (j2 && j2.ok){
+          try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
+          showCustomToast('Đã lưu ' + (j2.created || pending.events.length) + ' sự kiện lên Google Calendar.', 'success');
+        } else {
+          showCustomToast('Đã kết nối Calendar nhưng lưu sự kiện lỗi: ' + String((j2 && (j2.error || j2.message)) || 'lỗi không rõ'), 'error');
+        }
+      }catch(e){ showCustomToast('Đã kết nối Calendar nhưng lưu sự kiện lỗi mạng.', 'error'); }
+    }
+  }catch(e){
+    showCustomToast('Kết nối Google Calendar lỗi mạng, thử lại nhé.', 'error');
+  }
+}
+try{ gcalCaptureOAuthCode(); }catch(e){}
+
+/* ---------- Popup noidung (v134) ---------- */
+let noidungTrip = null;
+function noidungUserName(){
+  try{
+    if (typeof currentUser !== 'undefined' && currentUser){
+      if (currentUser.displayName) return currentUser.displayName;
+      if (currentUser.email) return currentUser.email.split('@')[0];
+    }
+  }catch(e){}
+  try{ const pn = document.getElementById('profileName'); if (pn && pn.textContent && pn.textContent !== 'Đang tải...') return pn.textContent.trim(); }catch(e){}
+  return '';
+}
+function openNoidungPopup(t){
+  if (!t) return;
+  noidungTrip = t;
+  const userName = noidungUserName();
+  try{ localStorage.setItem('drivekit_noidung_trip', JSON.stringify({ trip: t, userName })); }catch(e){}
+  const modal = document.getElementById('noidungModal');
+  const frame = document.getElementById('noidungFrame');
+  if (!modal || !frame) return;
+  modal.classList.add('open');
+  const send = () => { try{ if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'noidung-trip', trip: t, userName }, '*'); }catch(e){} };
+  try{ frame.removeEventListener('load', frame._noidungLoad); }catch(e){}
+  frame._noidungLoad = send;
+  frame.addEventListener('load', send);
+  send();
+}
+function closeNoidungPopup(){
+  const m = document.getElementById('noidungModal');
+  if (m) m.classList.remove('open');
+}
+window.closeNoidungPopup = closeNoidungPopup;
+// Luong mo chuyen da luu trong bang AI (v133) — tach ra ham rieng de popup
+// goi lai. Dung window.* vi aiTripData/aiLastPlanText/aiAddMsg/
+// aiShowTripForm chi co trong scope AI.
+function openSavedTripInAi(t){
+  if (!t) return;
+  try{
+    try{ if (typeof window.aiSetTripData === 'function') window.aiSetTripData({ city: t.city, checkin: t.checkin, checkout: t.checkout, nights: t.nights, adults: t.adults, children: t.children, tripBudget: t.tripBudget, hotelBudget: t.hotelBudget, departFrom: t.departFrom, hotelArea: t.hotelArea }); }catch(e){}
+    try{ if (t.planText && typeof window.aiSetLastPlanText === 'function') window.aiSetLastPlanText(t.planText); }catch(e){}
+    try{ const sh = document.getElementById('aiSheet'); if (sh && !sh.classList.contains('open') && typeof window.openAiSheet === 'function') window.openAiSheet(); }catch(e){}
+    const head = 'Lịch trình đã lưu: ' + (t.name || t.city || '') + '.';
+    const body = t.planText ? '\n\n' + t.planText : '';
+    try{ if (typeof window.aiAddMsg === 'function') window.aiAddMsg('ai', head + body + (t.hotelName ? '\n\n🏨 Khách sạn đã chọn: ' + t.hotelName : ''), 'Đường Việt'); }catch(e){}
+    try{ if (typeof window.aiShowTripForm === 'function') window.aiShowTripForm({ city: t.city, checkin: t.checkin, checkout: t.checkout, nights: t.nights, adults: t.adults, children: t.children, tripBudget: t.tripBudget, hotelBudget: t.hotelBudget }); }catch(e){}
+  }catch(e){}
+}
+window.openSavedTripInAi = openSavedTripInAi;
+function openNoidungInAi(){
+  const t = noidungTrip;
+  closeNoidungPopup();
+  if (t) openSavedTripInAi(t);
+}
+window.openNoidungInAi = openNoidungInAi;
+function saveNoidungToGCal(){
+  if (noidungTrip) gcalSaveTrip(noidungTrip);
+  else showCustomToast('Chưa có chuyến đi nào để lưu.', 'error');
+}
+window.saveNoidungToGCal = saveNoidungToGCal;
 async function clearAllSavedTrips(){
   if (!confirm('Xóa toàn bộ chuyến đi đã lưu?')) return;
   try{
@@ -11366,7 +11647,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v133';
+  const AI_APP_VERSION = 'v134';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -12302,14 +12583,46 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!list) return;
       const wrap = document.createElement('div');
       wrap.className = 'ai-save-trip-wrap';
-      wrap.style.cssText = 'margin:6px 0 10px 0';
-      wrap.innerHTML = '<button type="button" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>';
-      const btn = wrap.querySelector('button');
-      if (btn) btn.addEventListener('click', () => { try{ aiSaveTrip(); }catch(e){} });
+      wrap.style.cssText = 'margin:6px 0 10px 0; display:flex; flex-direction:column; gap:8px;';
+      wrap.innerHTML = '<button type="button" data-act="save" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>'
+        + '<button type="button" data-act="gcal" style="width:100%;padding:12px;border:none;border-radius:12px;background:#0d9488;color:#fff;font-size:15px;font-weight:800;cursor:pointer">📅 Lưu lên Google Calendar</button>';
+      const btnSave = wrap.querySelector('[data-act="save"]');
+      const btnGcal = wrap.querySelector('[data-act="gcal"]');
+      if (btnSave) btnSave.addEventListener('click', () => { try{ aiSaveTrip(); }catch(e){} });
+      if (btnGcal) btnGcal.addEventListener('click', () => { try{ aiSaveTripToGCal(); }catch(e){} });
       if (msgDiv && msgDiv.parentNode === list) list.insertBefore(wrap, msgDiv.nextSibling);
       else list.appendChild(wrap);
       list.scrollTop = list.scrollHeight;
     }catch(e){}
+  }
+  // [v134] Luu lich trinh hien tai len Google Calendar (dung chung
+  // gcalSaveTrip o top-level; trip lay tu form + bai ke hoach nhu aiSaveTrip).
+  async function aiSaveTripToGCal(){
+    try{
+      const v = aiTripFormSave();
+      if (!v.city){ showCustomToast('Chưa có điểm đến để lưu lên Calendar. Nhập điểm đến trong form trước nhé.', 'error'); return; }
+      let hotelName = '';
+      try{ const h = JSON.parse(localStorage.getItem('drivekit_selected_hotel') || 'null'); if (h && h.name) hotelName = h.name; }catch(e){}
+      let planText = (aiLastPlanText || '').trim();
+      if (!planText){
+        try{
+          const lastAi = [...aiChatLog].reverse().find(m => m.role === 'assistant');
+          if (lastAi) planText = String(lastAi.content || '').trim();
+        }catch(e){}
+      }
+      const name = v.city + (v.checkin ? ' • ' + aiTripDateVn(v.checkin) : '') + (v.checkout ? ' – ' + aiTripDateVn(v.checkout) : '');
+      const trip = {
+        name, city: v.city, checkin: v.checkin || null, checkout: v.checkout || null,
+        nights: v.nights || null, adults: v.adults || null, children: v.children || null,
+        departFrom: v.departFrom || null, hotelArea: v.hotelArea || null, hotelName: hotelName || null,
+        tripBudget: v.tripBudget || null, hotelBudget: v.hotelBudget || null,
+        planText: planText ? planText.slice(0, 8000) : null,
+        timestamp: Date.now()
+      };
+      await gcalSaveTrip(trip);
+    }catch(e){
+      try{ showCustomToast('Lưu lên Google Calendar không được, thử lại nhé.', 'error'); }catch(_){}
+    }
   }
   // Tim diem den (chi tim, khong chi duong) — tach tu aiDoNavigate de luong
   // moi (hoi xe truoc) dung chung: POI cong dong truoc, roi apiSearch
