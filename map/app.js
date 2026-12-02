@@ -11310,18 +11310,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiSaveHistory(){
     const uid = aiChatUid();
     if (!uid) return;
-    const unsaved = aiChatLog.slice(aiChatLogSaved);
-    if (!unsaved.length) return;
+    const logRef = aiChatLog; // giu tham chieu mang cu: neu doi doan chat
+    const unsaved = logRef.slice(aiChatLogSaved); // giua chung thi khong
+    if (!unsaved.length) return; // cap nhat nham aiChatLogSaved cua doan moi
     try{
       const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: unsaved }), signal: AbortSignal.timeout(10000) });
-      if (r.ok) aiChatLogSaved = aiChatLog.length;
+      if (r.ok && aiChatLog === logRef) aiChatLogSaved = logRef.length;
     }catch(e){}
   }
   async function aiLoadHistory(){
     if (aiHistoryLoaded) return false;
-    aiHistoryLoaded = true;
     const uid = aiChatUid();
-    if (!uid) return false;
+    if (!uid) return false; // chua dang nhap: chua danh dau da tai, de thu lai sau khi login
+    aiHistoryLoaded = true;
     try{
       // Chua co conv luu san (lan dau dung ban moi): tai toan bo lich su cu
       // (khong loc conv) roi gan chung vao conv moi 1 lan (adoptOld).
@@ -11335,7 +11336,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!r.ok) return false;
       const j = await r.json();
       const msgs = Array.isArray(j.messages) ? j.messages : [];
-      if (!storedConv && msgs.length && !aiConvAdopted){
+      if (!storedConv && !aiConvAdopted){
+        // Luon thu gan tin cu (conv NULL) vao conv moi, ke ca khi lan tai
+        // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
+        // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
         try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
@@ -11406,7 +11410,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiSwitchConv(conv){
     try{
       if (!conv) return;
-      try{ await aiSaveHistory(); }catch(e){} // luu vet doan cu (dung conv cu) truoc khi doi
+      // Luu vet doan cu o nen (khong doi), roi doi giao dien ngay lap tuc.
+      // Goi aiSaveHistory TRUOC khi doi conv de no luu dung conv cu.
+      try{ aiSaveHistory(); }catch(e){}
       aiSetConvId(conv);
       aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
       const list = aiEl('aiChatList');
@@ -11428,7 +11434,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   window.aiSwitchConv = aiSwitchConv;
   async function aiNewChat(){
     try{
-      try{ await aiSaveHistory(); }catch(e){} // luu vet doan cu (dung conv cu) truoc khi doi
+      // Luu vet doan cu o nen (khong doi), roi doi giao dien ngay lap tuc.
+      // Goi aiSaveHistory TRUOC khi doi conv de no luu dung conv cu.
+      try{ aiSaveHistory(); }catch(e){}
       aiSetConvId(aiNewConvId());
       aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true; // da chao o duoi, mo lai sheet khong chao them
       aiTripData = null;
