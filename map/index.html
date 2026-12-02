@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261202v134" />
+<link rel="stylesheet" href="styles.css?v=20261202v135" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -479,11 +479,27 @@
     <div class="noidung-modal-actions">
       <button type="button" class="noidung-btn noidung-btn-ai" onclick="openNoidungInAi()">💬 Mở trong Trợ lý AI</button>
       <button type="button" class="noidung-btn noidung-btn-gcal" onclick="saveNoidungToGCal()">📅 Lưu lên Google Calendar</button>
+      <button type="button" class="noidung-btn noidung-btn-ics" onclick="downloadNoidungIcs()">⬇️ Tải file lịch (.ics)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Huong dan nhap file lich .ics (v135) -->
+<div class="ics-guide-modal" id="icsGuideModal">
+  <div class="ics-guide-box">
+    <div class="ics-guide-head">
+      <span>⬇️ Cách nhập file lịch (.ics)</span>
+      <button class="ics-guide-close" onclick="closeIcsGuide()" aria-label="Đóng">✕</button>
+    </div>
+    <div class="ics-guide-body">
+      <p><b>iPhone:</b> Mở file vừa tải, chọn "Thêm vào Lịch".</p>
+      <p><b>Android:</b> Mở file bằng Google Calendar hoặc app Lịch.</p>
+      <p><b>Google Calendar web:</b> Cài đặt → Nhập và xuất → Chọn file.</p>
     </div>
   </div>
 </div>
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261202v134"></script>
+<script type="module" src="app.js?v=20261202v135"></script>
 </body>
 </html>
