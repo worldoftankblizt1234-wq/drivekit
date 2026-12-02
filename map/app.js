@@ -11366,7 +11366,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v132';
+  const AI_APP_VERSION = 'v133';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -13380,6 +13380,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   window.openAiSheet = openAiSheet;
   window.closeAiSheet = closeAiSheet;
+  // [v133] Handler chuyen da luu (top-level) goi aiAddMsg/aiShowTripForm
+  // truc tiep, nhung 2 ham nay chi co trong scope AI, khong co tren window
+  // -> module (strict) nem ReferenceError, catch nuot mat -> bang AI mo
+  // nhung khong co tin 'Lich trinh da luu' va khong co form chuyen di.
+  window.aiAddMsg = aiAddMsg;
+  window.aiShowTripForm = aiShowTripForm;
   // [v132] Setter cho handler chuyen da luu (top-level): aiTripData /
   // aiLastPlanText la `let` trong scope AI, ham ngoai scope khong gan truc
   // tiep duoc (module = strict mode -> ReferenceError, bi catch nuot mat).
