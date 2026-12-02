@@ -366,6 +366,145 @@ function tomtomToWebRoutes(ttJson, mode){
   }
   return out.filter(r=>r.distance>0&&r.geometry.coordinates.length>=2);
 }
+/* ========== GEOAPIFY ROUTING (fallback 2) ========== */
+/* Geoapify co che do motorcycle + scooter nen dung duoc cho moi loai xe
+   (o to, xe may, xe tai, xe buyt, xe dap, di bo). Tra ve dung dinh dang
+   web (giong Valhalla/TomTom). Key xoay vong GEOAPIFY_KEY1 -> KEY2 khi
+   loi/429. Waypoints cua Geoapify la lat,lon (nguoc GeoJSON). */
+function geoapifyRouteMode(mode){
+  const m=String(mode||'driving').toLowerCase();
+  if(m==='motorcycle') return 'motorcycle';
+  if(m==='hd') return 'scooter';
+  if(m==='truck') return 'truck';
+  if(m==='bus') return 'bus';
+  if(m==='walking'||m==='pedestrian') return 'walk';
+  if(m==='bicycle'||m==='bike') return 'bicycle';
+  return 'drive';
+}
+function mapGeoapifyManeuver(text){
+  const t=String(text||'').toLowerCase();
+  if(t.includes('rẽ trái')||t.includes('turn left')||t.includes(' left')) return {type:'turn', modifier:'left'};
+  if(t.includes('rẽ phải')||t.includes('turn right')||t.includes(' right')) return {type:'turn', modifier:'right'};
+  if(t.includes('quay đầu')||t.includes('u-turn')||t.includes('uturn')) return {type:'turn', modifier:'uturn'};
+  if(t.includes('vòng xuyến')||t.includes('vòng xoay')||t.includes('roundabout')) return {type:'roundabout', modifier:''};
+  if(t.includes('đến nơi')||t.includes('đích đến')||t.includes('arrive')||t.includes('destination')) return {type:'arrive', modifier:''};
+  if(t.includes('xuất phát')||t.includes('bắt đầu')||t.includes('depart')||t.includes('start')) return {type:'depart', modifier:''};
+  return {type:'continue', modifier:''};
+}
+async function fetchGeoapifyRoute(from, to, mode, env){
+  const keys=[env.GEOAPIFY_KEY1, env.GEOAPIFY_KEY2].filter(Boolean);
+  if(!keys.length) return null;
+  const gMode=geoapifyRouteMode(mode);
+  for(const key of keys){
+    try{
+      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&lang=vi&apiKey=${encodeURIComponent(key)}`;
+      const r=await fetch(u, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(8000) });
+      if(!r.ok) continue;
+      const j=await r.json();
+      const feats=Array.isArray(j.features)?j.features:[];
+      if(!feats.length) return null;
+      const out=[];
+      for(const f of feats){
+        const props=f.properties||{};
+        const geom=f.geometry||{};
+        const rawCoords=Array.isArray(geom.coordinates)?geom.coordinates:[];
+        if(rawCoords.length<2) continue;
+        const coords=rawCoords.map(c=>[c[1], c[0]]); // GeoJSON [lon,lat] -> web [lat,lon]
+        const steps=[];
+        const legs=Array.isArray(props.legs)?props.legs:[];
+        for(const leg of legs){
+          for(const st of (Array.isArray(leg.steps)?leg.steps:[])){
+            const idx=Number.isInteger(st.from_index)?st.from_index:0;
+            const c=rawCoords[idx]||rawCoords[0];
+            const text=(st.instruction&&st.instruction.text)||'';
+            const mapped=mapGeoapifyManeuver(text);
+            steps.push({
+              maneuver:{ location:[c[0], c[1]], type:mapped.type, modifier:mapped.modifier, instruction:text },
+              distance:st.distance||0, duration:st.duration||0
+            });
+          }
+        }
+        out.push({
+          geometry:{coordinates:coords},
+          distance:Math.round(props.distance||0),
+          duration:Math.round(props.time||0),
+          legs:[{steps}],
+          provider:'Geoapify', mode
+        });
+      }
+      const good=out.filter(x=>x.distance>0&&x.geometry.coordinates.length>=2);
+      if(good.length) return good;
+      return null;
+    }catch(e){ continue; }
+  }
+  return null;
+}
+/* ========== LOCATIONIQ DIRECTIONS (fallback cuoi) ========== */
+/* Chi ho tro driving + walking (khong co xe may/xe tai/xe buyt). Dung cho
+   o to va di bo khi ca Valhalla, Geoapify, TomTom deu loi. Key xoay vong
+   LOCATIONIQ_KEY1/2/3. Dinh dang OSRM -> web. Toa do LocationIQ la lon,lat. */
+function locationiqRouteProfile(mode){
+  const m=String(mode||'driving').toLowerCase();
+  if(m==='walking'||m==='pedestrian') return 'walking';
+  if(m==='driving'||m==='driving-traffic') return 'driving';
+  return null; // xe may, xe tai, xe buyt, xe dap: LocationIQ khong ho tro
+}
+function mapLocationIQManeuver(type, modifier){
+  const t=String(type||'').toLowerCase();
+  const mod=String(modifier||'').toLowerCase();
+  if(t.includes('turn')) return {type:'turn', modifier:mod.includes('left')?'left':mod.includes('right')?'right':mod.includes('uturn')?'uturn':''};
+  if(t.includes('roundabout')||t.includes('rotary')) return {type:'roundabout', modifier:''};
+  if(t.includes('arrive')) return {type:'arrive', modifier:''};
+  if(t.includes('depart')) return {type:'depart', modifier:''};
+  if(t.includes('merge')) return {type:'merge', modifier:''};
+  return {type:'continue', modifier:''};
+}
+async function fetchLocationIQRoute(from, to, profile, env, mode){
+  const keys=[env.LOCATIONIQ_KEY1, env.LOCATIONIQ_KEY2, env.LOCATIONIQ_KEY3].filter(Boolean);
+  if(!keys.length) return null;
+  for(const key of keys){
+    try{
+      const u=`https://us1.locationiq.com/v1/directions/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?key=${encodeURIComponent(key)}&steps=true&geometries=geojson&overview=full&alternatives=true`;
+      const r=await fetch(u, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(8000) });
+      if(r.status===404) return null; // khong co tuyen
+      if(!r.ok) continue;
+      const j=await r.json();
+      const routes=Array.isArray(j.routes)?j.routes:[];
+      if(!routes.length) return null;
+      const out=[];
+      for(const rt of routes){
+        const geom=rt.geometry||{};
+        const rawCoords=Array.isArray(geom.coordinates)?geom.coordinates:[];
+        if(rawCoords.length<2) continue;
+        const coords=rawCoords.map(c=>[c[1], c[0]]); // [lon,lat] -> [lat,lon]
+        const steps=[];
+        const legs=Array.isArray(rt.legs)?rt.legs:[];
+        for(const leg of legs){
+          for(const st of (Array.isArray(leg.steps)?leg.steps:[])){
+            const man=st.maneuver||{};
+            const loc=Array.isArray(man.location)?man.location:null;
+            const mapped=mapLocationIQManeuver(man.type, man.modifier);
+            steps.push({
+              maneuver:{ location:loc?[loc[0], loc[1]]:[from.lng, from.lat], type:mapped.type, modifier:mapped.modifier, instruction:man.instruction||'' },
+              distance:st.distance||0, duration:st.duration||0
+            });
+          }
+        }
+        out.push({
+          geometry:{coordinates:coords},
+          distance:Math.round(rt.distance||0),
+          duration:Math.round(rt.duration||0),
+          legs:[{steps}],
+          provider:'LocationIQ', mode
+        });
+      }
+      const good=out.filter(x=>x.distance>0&&x.geometry.coordinates.length>=2);
+      if(good.length) return good;
+      return null;
+    }catch(e){ continue; }
+  }
+  return null;
+}
 async function fetchTomTomSearch(q, key, lat, lng, radius){
   let url=`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${key}&countrySet=VN&language=vi-VN&limit=50&idxSet=POI&typeahead=true`;
   if(lat&&lng) url+=`&lat=${lat}&lon=${lng}&radius=${radius||15000}`;
@@ -663,17 +802,39 @@ async function handleRoute(from, to, mode, env, nocache=false, specs=null){
   }
   let routes;
   let provider='Valhalla';
+  let lastErr=null;
   try{
     const vRoutes=await fetchValhallaRoute(from, to, mode, env, 2, specs);
     if(!vRoutes||!vRoutes.some(r=>r&&r.geometry&&Array.isArray(r.geometry.coordinates)&&r.geometry.coordinates.length>=2&&r.distance>0)) throw new Error('Valhalla returned no usable routes');
     routes=vRoutes;
-  }catch(valhallaErr){
-    // Fallback TomTom: chi khi Valhalla loi. Neu ca hai deu loi thi tra loi goc cua Valhalla.
-    const tt=await fetchTomTomRoute(from, to, mode, env);
-    routes=tomtomToWebRoutes(tt, mode);
-    if(!routes||routes.length===0) throw valhallaErr;
-    provider='TomTom';
+  }catch(e){ lastErr=e; }
+  // Fallback 2: Geoapify (co xe may, dung cho moi loai xe). De truoc TomTom
+  // de do ton 2.500 luot TomTom/ngay (TomTom con phai chia cho tim kiem).
+  if(!routes){
+    try{
+      const gRoutes=await fetchGeoapifyRoute(from, to, mode, env);
+      if(gRoutes&&gRoutes.length){ routes=gRoutes; provider='Geoapify'; }
+    }catch(e){ lastErr=e; }
   }
+  // Fallback 3: TomTom.
+  if(!routes){
+    try{
+      const tt=await fetchTomTomRoute(from, to, mode, env);
+      const tRoutes=tomtomToWebRoutes(tt, mode);
+      if(tRoutes&&tRoutes.length){ routes=tRoutes; provider='TomTom'; }
+    }catch(e){ lastErr=e; }
+  }
+  // Fallback cuoi: LocationIQ (chi o to + di bo, khong co xe may).
+  if(!routes){
+    const liqProfile=locationiqRouteProfile(mode);
+    if(liqProfile){
+      try{
+        const lRoutes=await fetchLocationIQRoute(from, to, liqProfile, env, mode);
+        if(lRoutes&&lRoutes.length){ routes=lRoutes; provider='LocationIQ'; }
+      }catch(e){ lastErr=e; }
+    }
+  }
+  if(!routes||!routes.length) throw lastErr||new Error('No route provider returned a route');
   if(routes&&routes.length>0&&!nocache&&env.DRIVEKIT_KV){
     const ttl=mode==='driving-traffic'?ROUTE_TTL_TRAFFIC:ROUTE_TTL;
     env.DRIVEKIT_KV.put(key, JSON.stringify({
