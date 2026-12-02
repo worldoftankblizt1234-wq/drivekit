@@ -11647,7 +11647,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (dt.toISOString().slice(0, 10) < todayUTC) dt.setUTCFullYear(yy + 1); // ngay da qua -> nam sau
     return dt.toISOString().slice(0, 10);
   }
-  function aiExtractTrip(text){
+  function aiExtractTrip(text, fallbackCity){
     try{
       const raw = String(text || '').trim();
       if (!raw) return null;
@@ -11659,12 +11659,24 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         let c0 = null;
         for (const [name, keys] of AI_TRIP_CITIES){ if (keys.some(k => n.indexOf(k) !== -1)){ c0 = name; break; } }
         if (c0 && /(\d+)\s*(dem|ngay)/.test(n)) isTrip = true;
+        // "Di Nha Trang choi" / "du dinh di Nha Trang choi": "di" va "choi" bi
+        // ten thanh pho chen giua nen regex "di choi" lien nhau khong khop.
+        // Thanh pho + "choi" / "du dinh" cung la chuyen di.
+        if (c0 && /(choi|du dinh|du lich|chuyen di)/.test(n)) isTrip = true;
+      }
+      if (!isTrip && fallbackCity){
+        // Dang trong luong lap ke hoach: cau chi noi so ngay/so nguoi
+        // ("3 ngay 2 dem, 14 nguoi") van la chuyen di do.
+        if (/(\d+)\s*(dem|ngay|nguoi)/.test(n)) isTrip = true;
       }
       if (!isTrip) return null;
       let city = null;
       for (const [name, keys] of AI_TRIP_CITIES){
         if (keys.some(k => n.indexOf(k) !== -1)){ city = name; break; }
       }
+      // Nho thanh pho: cau sau chi noi so ngay/so nguoi ("3 ngay 2 dem, 14 nguoi")
+      // khong nhac ten thanh pho van la chuyen di do — dung lai thanh pho da nho.
+      if (!city) city = fallbackCity || null;
       if (!city) return null;
       let checkin = null, checkout = null, nights = null, adults = null;
       // Ngay kieu 20/12 phai doc tren text GOC (aiNormName xoa dau "/" thanh khoang trang).
@@ -12549,7 +12561,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // Du lich / khach san: nhan chu de truoc khi goi Worker de dan AI hoi
     // thieu ngay/sodem/nguoi (1 cau ngan); nut chon khach san hien sau reply.
     let aiTrip = null;
-    if (!opts.isRetry){ try{ aiTrip = aiExtractTrip(userText); }catch(e){ aiTrip = null; } }
+    if (!opts.isRetry){ try{ aiTrip = aiExtractTrip(userText, aiTripData && aiTripData.city); }catch(e){ aiTrip = null; } }
     // Dia diem du lich bat buoc (v118): dam bao dataset da nap truoc khi AI dung.
     try{
       if (!opts.isRetry && typeof allMandatoryPlaces !== 'undefined' && !allMandatoryPlaces.length && typeof loadMandatoryPlaces === 'function'){
