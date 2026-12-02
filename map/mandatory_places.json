@@ -1,1 +1,1744 @@
-{"places": [{"id": "hanoi-ho-hoan-kiem", "name": "Hồ Hoàn Kiếm", "lat": 21.02883, "lon": 105.85254, "address": "Hồ Hoàn Kiếm, Quận Hoàn Kiếm, Hà Nội", "desc": "Hồ trung tâm Hà Nội, có Tháp Rùa và cầu Thê Húc ra đền Ngọc Sơn; điểm đi dạo, chụp ảnh và tập trung nhóm trước khi vào phố cổ.", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-van-mieu", "name": "Văn Miếu Quốc Tử Giám", "lat": 21.02879, "lon": 105.83595, "address": "58 Quốc Tử Giám, Quận Đống Đa, Hà Nội", "desc": "Trường đại học đầu tiên của Việt Nam (1070), 82 bia Tiến sĩ; tham quan kiến trúc cổ và chụp ảnh, khoảng 1-1.5 tiếng.", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-lang-bac", "name": "Lăng Chủ tịch Hồ Chí Minh", "lat": 21.03678, "lon": 105.83469, "address": "2 Hùng Vương, Quận Ba Đình, Hà Nội", "desc": "Lăng Bác trên quảng trường Ba Đình, đối diện Phủ Chủ tịch; vào viếng buổi sáng, ăn mặc lịch sự, gửi đồ trước khi vào.", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-ho-tay", "name": "Hồ Tây", "lat": 21.05804, "lon": 105.81397, "address": "Quận Tây Hồ, Hà Nội", "desc": "Hồ lớn nhất Hà Nội, đường ven hồ dài để đi dạo, đạp xe, ngắm hoàng hôn; quanh hồ có chùa Trấn Quốc và nhiều quán cà phê.", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-pho-co", "name": "Phố cổ Hà Nội", "lat": 21.0381, "lon": 105.8494, "address": "Chợ Đồng Xuân, Quận Hoàn Kiếm, Hà Nội", "desc": "Khu 36 phố phường cổ, chợ Đồng Xuân, phố Tạ Hiện; đi bộ ăn vặt, mua đồ lưu niệm, buổi tối đông vui. (Tọa độ lấy tại chợ Đồng Xuân, trung tâm phố cổ.)", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-chua-mot-cot", "name": "Chùa Một Cột", "lat": 21.03586, "lon": 105.83361, "address": "Phố Chùa Một Cột, Quận Ba Đình, Hà Nội", "desc": "Ngôi chùa độc đáo trên một cột đá giữa hồ sen, cạnh Lăng Bác; tham quan nhanh 15-30 phút, hợp đi chung tuyến Lăng Bác.", "province": "Hà Nội", "region": "bac"}, {"id": "hanoi-hoang-thanh-thang-long", "name": "Hoàng thành Thăng Long", "lat": 21.03628, "lon": 105.8403, "address": "19C Hoàng Diệu, Quận Ba Đình, Hà Nội", "desc": "Di sản UNESCO, trung tâm quyền lực các triều đại; tham quan Đoan Môn, điện Kính Thiên và khu khảo cổ 18 Hoàng Diệu.", "province": "Hà Nội", "region": "bac"}, {"id": "quangninh-vinh-ha-long", "name": "Vịnh Hạ Long", "lat": 20.90844, "lon": 107.06828, "address": "Thành phố Hạ Long, Quảng Ninh", "desc": "Di sản UNESCO với hàng nghìn đảo đá vôi; đi tàu 4-6 tiếng hoặc ngủ tàu qua đêm, ngắm hang Sửng Sốt và đảo Ti Tốp.", "province": "Quảng Ninh", "region": "bac"}, {"id": "quangninh-dao-tuan-chau", "name": "Đảo Tuần Châu", "lat": 20.92849, "lon": 106.97019, "address": "Đảo Tuần Châu, Thành phố Hạ Long, Quảng Ninh", "desc": "Đảo du lịch có bãi tắm, khu vui chơi và bến tàu đi vịnh; điểm lên tàu tham quan Hạ Long, hợp nghỉ dưỡng nhóm đông.", "province": "Quảng Ninh", "region": "bac"}, {"id": "quangninh-yen-tu", "name": "Yên Tử", "lat": 21.10972, "lon": 106.72933, "address": "Xã Thượng Yên Công, Thành phố Uông Bí, Quảng Ninh", "desc": "Núi thiêng, nơi Phật hoàng Trần Nhân Tông tu hành; leo bộ hoặc đi cáp treo lên chùa Đồng trên đỉnh, ngắm toàn cảnh.", "province": "Quảng Ninh", "region": "bac"}, {"id": "quangninh-bai-chay", "name": "Bãi Cháy", "lat": 20.9545, "lon": 107.039, "address": "Phường Bãi Cháy, Thành phố Hạ Long, Quảng Ninh", "desc": "Bãi biển nhân tạo lớn ở Hạ Long, gần cầu Bãi Cháy và chợ đêm; tắm biển, đi dạo buổi tối, nhiều nhà hàng hải sản. (Tọa độ approx: điểm trên bãi biển Bãi Cháy.)", "province": "Quảng Ninh", "region": "bac"}, {"id": "haiphong-cat-ba", "name": "Đảo Cát Bà", "lat": 20.728, "lon": 107.047, "address": "Thị trấn Cát Bà, Huyện Cát Hải, Hải Phòng", "desc": "Đảo lớn nhất vịnh Bắc Bộ, có Vườn quốc gia Cát Bà, vịnh Lan Hạ và bãi Cát Cò; đi phà từ Hải Phòng, tắm biển và leo núi. (Tọa độ approx: trung tâm thị trấn Cát Bà.)", "province": "Hải Phòng", "region": "bac"}, {"id": "haiphong-do-son", "name": "Đồ Sơn", "lat": 20.71424, "lon": 106.75079, "address": "Quận Đồ Sơn, Hải Phòng", "desc": "Khu du lịch biển lâu đời của Hải Phòng, bãi tắm và đền Bà Đế; hợp đi trong ngày từ trung tâm thành phố.", "province": "Hải Phòng", "region": "bac"}, {"id": "haiphong-vinh-lan-ha", "name": "Vịnh Lan Hạ", "lat": 20.72554, "lon": 107.05191, "address": "Quần đảo Cát Bà, Huyện Cát Hải, Hải Phòng", "desc": "Vịnh với hàng trăm đảo đá vôi, làng chài nổi và bãi tắm hoang sơ; đi thuyền kayak và ngủ tàu, yên tĩnh hơn Hạ Long. (Tọa độ lấy tại điểm ngắm vịnh trên đảo Cát Bà.)", "province": "Hải Phòng", "region": "bac"}, {"id": "laocai-sapa", "name": "Thị trấn Sa Pa", "lat": 22.3365, "lon": 103.8435, "address": "Thị trấn Sa Pa, Tỉnh Lào Cai", "desc": "Thị trấn núi mù sương, nhà thờ đá, chợ tình và chợ Sa Pa; điểm dừng chân trước khi đi Fansipan và các bản làng. (Tọa độ approx: khu vực nhà thờ đá, trung tâm thị trấn.)", "province": "Lào Cai", "region": "bac"}, {"id": "laocai-fansipan", "name": "Đỉnh Fansipan", "lat": 22.30661, "lon": 103.77478, "address": "Dãy Hoàng Liên Sơn, Thị xã Sa Pa, Lào Cai", "desc": "Nóc nhà Đông Dương (3.143m); đi cáp treo từ ga Hoàng Liên rồi leo bậc đá lên đỉnh, ngắm biển mây, nên đi buổi sáng.", "province": "Lào Cai", "region": "bac"}, {"id": "laocai-ban-cat-cat", "name": "Bản Cát Cát", "lat": 22.3205, "lon": 103.831, "address": "Xã Hoàng Liên, Thị xã Sa Pa, Lào Cai", "desc": "Bản người H'Mông dưới chân Fansipan, có thác, cối xay nước và nhà truyền thống; đi bộ xuống bản, thuê đồ dân tộc chụp ảnh. (Tọa độ approx: khu vực bản Cát Cát.)", "province": "Lào Cai", "region": "bac"}, {"id": "laocai-deo-o-quy-ho", "name": "Đèo Ô Quy Hồ", "lat": 22.36091, "lon": 103.80835, "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai", "desc": "Một trong tứ đại đỉnh đèo, nối Lào Cai - Lai Châu; ngắm hoàng hôn và biển mây, có cổng trời và quán cà phê trên đèo.", "province": "Lào Cai", "region": "bac"}, {"id": "laocai-thac-bac", "name": "Thác Bạc", "lat": 22.36324, "lon": 103.77683, "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai", "desc": "Thác cao trên đường đi Ô Quy Hồ, nước đổ trắng xóa từ độ cao khoảng 200m; dừng chân chụp ảnh nhanh trên đường đèo.", "province": "Lào Cai", "region": "bac"}, {"id": "ninhbinh-trang-an", "name": "Quần thể Tràng An", "lat": 20.25269, "lon": 105.91808, "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình", "desc": "Di sản UNESCO, đi thuyền qua hang động và núi đá vôi; có 3 tuyến thuyền, nên đi tuyến 2 hoặc 3 để qua nhiều hang đẹp.", "province": "Ninh Bình", "region": "bac"}, {"id": "ninhbinh-tam-coc", "name": "Tam Cốc", "lat": 20.2155, "lon": 105.9445, "address": "Xã Ninh Hải, Huyện Hoa Lư, Ninh Bình", "desc": "Đi thuyền nan qua 3 hang xuyên núi, ngắm ruộng lúa hai bên sông Ngô Đồng; mùa lúa chín (tháng 5-6) đẹp nhất. (Tọa độ approx: khu vực bến thuyền Tam Cốc.)", "province": "Ninh Bình", "region": "bac"}, {"id": "ninhbinh-bai-dinh", "name": "Chùa Bái Đính", "lat": 20.27284, "lon": 105.86403, "address": "Xã Gia Sinh, Huyện Gia Viễn, Ninh Bình", "desc": "Quần thể chùa lớn nhất Việt Nam, có tượng Phật Di Lặc lớn và tháp chuông; đi xe điện trong khuôn viên, tham quan 2-3 tiếng.", "province": "Ninh Bình", "region": "bac"}, {"id": "ninhbinh-hang-mua", "name": "Hang Múa", "lat": 20.2295, "lon": 105.9375, "address": "Xã Ninh Xuân, Huyện Hoa Lư, Ninh Bình", "desc": "Leo gần 500 bậc đá lên đỉnh ngắm toàn cảnh Tam Cốc và sông Ngô Đồng; nên đi sáng sớm hoặc chiều muộn tránh nắng. (Tọa độ approx: đỉnh Hang Múa.)", "province": "Ninh Bình", "region": "bac"}, {"id": "ninhbinh-co-do-hoa-lu", "name": "Cố đô Hoa Lư", "lat": 20.28348, "lon": 105.8996, "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình", "desc": "Kinh đô đầu tiên của Việt Nam (thế kỷ 10), có đền thờ vua Đinh và vua Lê; tham quan lịch sử, hợp đi chung tuyến Tràng An.", "province": "Ninh Bình", "region": "bac"}, {"id": "hagiang-cot-co-lung-cu", "name": "Cột cờ Lũng Cú", "lat": 23.36346, "lon": 105.31633, "address": "Xã Lũng Cú, Huyện Đồng Văn, Hà Giang", "desc": "Điểm cực Bắc Việt Nam, cột cờ trên đỉnh núi Rồng; leo 839 bậc lên đỉnh, ngắm biên giới và ruộng bậc thang.", "province": "Hà Giang", "region": "bac"}, {"id": "hagiang-deo-ma-pi-leng", "name": "Đèo Mã Pí Lèng", "lat": 23.24196, "lon": 105.39792, "address": "Quốc lộ 4C, Huyện Mèo Vạc, Hà Giang", "desc": "Một trong tứ đại đỉnh đèo, ôm theo sông Nho Quế và hẻm vực Tu Sản; điểm ngắm cảnh trên đèo và đi thuyền sông Nho Quế.", "province": "Hà Giang", "region": "bac"}, {"id": "hagiang-pho-co-dong-van", "name": "Phố cổ Đồng Văn", "lat": 23.279, "lon": 105.361, "address": "Thị trấn Đồng Văn, Huyện Đồng Văn, Hà Giang", "desc": "Phố cổ trên cao nguyên đá, nhà trình tường và chợ phiên cuối tuần; dừng chân ăn tối và nghỉ đêm khi đi Hà Giang. (Tọa độ approx: trung tâm phố cổ Đồng Văn.)", "province": "Hà Giang", "region": "bac"}, {"id": "hagiang-cao-nguyen-da-dong-van", "name": "Cao nguyên đá Đồng Văn", "lat": 23.265, "lon": 105.355, "address": "Huyện Đồng Văn, Hà Giang", "desc": "Công viên địa chất UNESCO, núi đá tai mèo và ruộng bậc thang; đi xe qua các cung đường đèo, ngắm cảnh dọc đường. (Tọa độ approx: khu vực cao nguyên đá quanh Đồng Văn.)", "province": "Hà Giang", "region": "bac"}, {"id": "hoabinh-mai-chau", "name": "Mai Châu", "lat": 20.663, "lon": 105.083, "address": "Bản Lác, Thị trấn Mai Châu, Huyện Mai Châu, Hòa Bình", "desc": "Thung lũng lúa của người Thái, bản Lác và bản Pom Coọng; đi xe đạp qua ruộng, ở nhà sàn và xem múa xòe buổi tối. (Tọa độ approx: bản Lác, Mai Châu.)", "province": "Hòa Bình", "region": "bac"}, {"id": "hoabinh-thung-nai", "name": "Thung Nai", "lat": 20.795, "lon": 105.27, "address": "Xã Thung Nai, Huyện Cao Phong, Hòa Bình", "desc": "Hồ Hòa Bình với đảo và vịnh, được gọi là vịnh Hạ Long trên núi; đi thuyền ngắm hồ, ăn cá và nghỉ homestay ven hồ. (Tọa độ approx: khu vực Thung Nai trên hồ Hòa Bình.)", "province": "Hòa Bình", "region": "bac"}, {"id": "hoabinh-thuy-dien-hoabinh", "name": "Thủy điện Hòa Bình", "lat": 20.80831, "lon": 105.32687, "address": "Thành phố Hòa Bình, Hòa Bình", "desc": "Nhà máy thủy điện lớn trên sông Đà, có tượng đài Bác Hồ trên đồi; tham quan đập và ngắm hồ Hòa Bình từ trên cao.", "province": "Hòa Bình", "region": "bac"}, {"id": "vinhphuc-tam-dao", "name": "Tam Đảo", "lat": 21.456, "lon": 105.643, "address": "Thị trấn Tam Đảo, Huyện Tam Đảo, Vĩnh Phúc", "desc": "Thị trấn trên núi mát quanh năm, có nhà thờ đá, thác Bạc và quán Gió; đi xe máy lên đèo, ngắm mây và nghỉ đêm cuối tuần. (Tọa độ approx: trung tâm thị trấn Tam Đảo.)", "province": "Vĩnh Phúc", "region": "bac"}, {"id": "vinhphuc-ho-dai-lai", "name": "Hồ Đại Lải", "lat": 21.33172, "lon": 105.71301, "address": "Xã Ngọc Thanh, Thành phố Phúc Yên, Vĩnh Phúc", "desc": "Hồ nhân tạo dưới chân Tam Đảo, có đảo Ngọc và khu nghỉ dưỡng; đi thuyền, tắm hồ và cắm trại, hợp đi nhóm đông. (Tọa độ lấy tại khu Flamingo Đại Lải ven hồ.)", "province": "Vĩnh Phúc", "region": "bac"}, {"id": "vinhphuc-tay-thien", "name": "Thiền viện Tây Thiên", "lat": 21.455, "lon": 105.59, "address": "Xã Đại Đình, Huyện Tam Đảo, Vĩnh Phúc", "desc": "Quần thể chùa trên núi Tam Đảo, có cáp treo lên đền Thượng; hành hương và ngắm cảnh rừng, yên tĩnh. (Tọa độ approx: khu vực Tây Thiên.)", "province": "Vĩnh Phúc", "region": "bac"}, {"id": "yenbai-mu-cang-chai", "name": "Mù Cang Chải", "lat": 21.798, "lon": 104.14, "address": "Huyện Mù Cang Chải, Yên Bái", "desc": "Ruộng bậc thang nổi tiếng nhất Tây Bắc, mùa lúa chín tháng 9-10 vàng rực; đi xe qua đèo Khau Phạ và ngắm mâm xôi. (Tọa độ approx: trung tâm huyện Mù Cang Chải.)", "province": "Yên Bái", "region": "bac"}, {"id": "yenbai-la-pan-tan", "name": "Ruộng bậc thang La Pán Tẩn", "lat": 21.765, "lon": 104.105, "address": "Xã La Pán Tẩn, Huyện Mù Cang Chải, Yên Bái", "desc": "Ruộng bậc thang hình mâm xôi, điểm ngắm lúa chín đẹp nhất Mù Cang Chải; đi bộ vào bản, chụp ảnh buổi sáng. (Tọa độ approx: khu vực La Pán Tẩn.)", "province": "Yên Bái", "region": "bac"}, {"id": "yenbai-ho-thac-ba", "name": "Hồ Thác Bà", "lat": 21.87912, "lon": 104.93438, "address": "Huyện Yên Bình, Yên Bái", "desc": "Hồ thủy điện lớn với hàng nghìn đảo nhỏ, đi thuyền ngắm hồ và thăm động Thủy Tiên; hợp đi trong ngày từ thành phố Yên Bái.", "province": "Yên Bái", "region": "bac"}, {"id": "sonla-moc-chau", "name": "Mộc Châu", "lat": 20.84499, "lon": 104.64099, "address": "Thị trấn Mộc Châu, Huyện Mộc Châu, Sơn La", "desc": "Cao nguyên chè và hoa, có đồi chè trái tim và vườn dâu; đi xe qua đèo, hái dâu và chụp ảnh đồi chè.", "province": "Sơn La", "region": "bac"}, {"id": "sonla-doi-che-moc-chau", "name": "Đồi chè Mộc Châu", "lat": 20.84931, "lon": 104.63885, "address": "Thị trấn Nông Trường Mộc Châu, Huyện Mộc Châu, Sơn La", "desc": "Đồi chè trái tim nổi tiếng, xanh mướt quanh năm; chụp ảnh và tham quan nông trường chè, hợp đi buổi sáng.", "province": "Sơn La", "region": "bac"}, {"id": "sonla-thac-dai-yem", "name": "Thác Dải Yếm", "lat": 20.798, "lon": 104.64, "address": "Xã Mường Sang, Huyện Mộc Châu, Sơn La", "desc": "Thác 9 tầng trên suối Vặt, mùa nước đẹp nhất tháng 4-9; đi bộ xuống thác, chụp ảnh và tắm suối. (Tọa độ approx: khu vực thác Dải Yếm.)", "province": "Sơn La", "region": "bac"}, {"id": "caobang-thac-ban-gioc", "name": "Thác Bản Giốc", "lat": 22.85427, "lon": 106.72331, "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng", "desc": "Thác lớn nhất Việt Nam, nằm trên biên giới Việt - Trung; mùa nước tháng 9-10 đẹp nhất, đi bè ra gần chân thác.", "province": "Cao Bằng", "region": "bac"}, {"id": "caobang-pac-bo", "name": "Pác Bó", "lat": 22.6792, "lon": 106.22151, "address": "Xã Trường Hà, Huyện Hà Quảng, Cao Bằng", "desc": "Khu di tích nơi Bác Hồ về nước năm 1941, có suối Lê-nin và núi Các Mác; tham quan lịch sử, đi bộ dọc suối.", "province": "Cao Bằng", "region": "bac"}, {"id": "caobang-dong-nguom-ngao", "name": "Động Ngườm Ngao", "lat": 22.84636, "lon": 106.70605, "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng", "desc": "Hang động đá vôi lớn gần thác Bản Giốc, có nhũ đá và măng đá; tham quan 30-45 phút, hợp đi chung tuyến Bản Giốc.", "province": "Cao Bằng", "region": "bac"}, {"id": "backan-ho-ba-be", "name": "Hồ Ba Bể", "lat": 22.24, "lon": 105.79, "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn", "desc": "Hồ nước ngọt tự nhiên lớn nhất Việt Nam, có đảo Bà Góa và động Puông; đi thuyền ngắm hồ, ở homestay bản Pác Ngòi. (Tọa độ approx: khu vực hồ Ba Bể.)", "province": "Bắc Kạn", "region": "bac"}, {"id": "backan-dong-puong", "name": "Động Puông", "lat": 22.235, "lon": 105.805, "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn", "desc": "Hang động trên sông Năng, đi thuyền qua hang dài khoảng 300m; có dơi và nhũ đá, hợp đi chung tuyến hồ Ba Bể. (Tọa độ approx: khu vực động Puông trên sông Năng.)", "province": "Bắc Kạn", "region": "bac"}, {"id": "backan-thac-dau-dang", "name": "Thác Đầu Đẳng", "lat": 22.255, "lon": 105.775, "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn", "desc": "Thác trên sông Năng, có 3 tầng đá, nằm trong Vườn quốc gia Ba Bể; đi thuyền và đi bộ vào thác, nước chảy mạnh mùa mưa. (Tọa độ approx: khu vực thác Đầu Đẳng.)", "province": "Bắc Kạn", "region": "bac"}, {"id": "langson-chua-tam-thanh", "name": "Chùa Tam Thanh", "lat": 21.85558, "lon": 106.74698, "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn", "desc": "Chùa trong hang đá vôi, có tượng Phật và vách đá khắc thơ; tham quan nhanh, nằm ngay trong thành phố Lạng Sơn.", "province": "Lạng Sơn", "region": "bac"}, {"id": "langson-mau-son", "name": "Mẫu Sơn", "lat": 21.84035, "lon": 106.91591, "address": "Huyện Lộc Bình, Lạng Sơn", "desc": "Đỉnh núi cao nhất Lạng Sơn, có thể có tuyết mùa đông; ngắm mây, thăm bản người Dao và hái đào rừng. (Tọa độ approx: khu vực Mẫu Sơn.)", "province": "Lạng Sơn", "region": "bac"}, {"id": "langson-dong-nhi-thanh", "name": "Động Nhị Thanh", "lat": 21.85527, "lon": 106.75524, "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn", "desc": "Hang động trong thành phố, có chùa và suối Ngọc Tuyền chảy qua; tham quan 30 phút, hợp đi chung tuyến Tam Thanh. (Tọa độ approx: đường Nhị Thanh, gần động.)", "province": "Lạng Sơn", "region": "bac"}, {"id": "dienbien-dien-bien-phu", "name": "Chiến trường Điện Biên Phủ", "lat": 21.39236, "lon": 103.01599, "address": "Thành phố Điện Biên Phủ, Điện Biên", "desc": "Di tích chiến thắng Điện Biên Phủ 1954, có đồi A1 và cầu Mường Thanh; tham quan lịch sử, ngắm toàn cảnh thành phố từ đồi A1.", "province": "Điện Biên", "region": "bac"}, {"id": "dienbien-ham-do-cat", "name": "Hầm Đờ Cát", "lat": 21.38611, "lon": 103.00987, "address": "Phường Thanh Trường, Thành phố Điện Biên Phủ, Điện Biên", "desc": "Hầm chỉ huy của tướng Đờ Cát, nơi đặt sở chỉ huy Pháp; tham quan hầm và xe tăng, hợp đi chung tuyến Điện Biên Phủ.", "province": "Điện Biên", "region": "bac"}, {"id": "dienbien-bao-tang-dien-bien-phu", "name": "Bảo tàng Chiến thắng Điện Biên Phủ", "lat": 21.391, "lon": 103.017, "address": "Phường Mường Thanh, Thành phố Điện Biên Phủ, Điện Biên", "desc": "Bảo tàng hình nón lá, trưng bày hiện vật chiến dịch Điện Biên Phủ; tham quan 1-2 tiếng, có bức tranh panorama 360 độ. (Tọa độ approx: khu vực bảo tàng.)", "province": "Điện Biên", "region": "bac"}, {"id": "phutho-den-hung", "name": "Đền Hùng", "lat": 21.362, "lon": 105.322, "address": "Xã Hy Cương, Thành phố Việt Trì, Phú Thọ", "desc": "Đền thờ các vua Hùng trên núi Nghĩa Lĩnh, lễ hội Giỗ Tổ 10/3 âm lịch; leo bậc lên đền Thượng, ngắm toàn cảnh Việt Trì. (Tọa độ approx: khu vực Đền Hùng.)", "province": "Phú Thọ", "region": "bac"}, {"id": "phutho-den-mau-au-co", "name": "Đền Mẫu Âu Cơ", "lat": 21.37638, "lon": 105.3239, "address": "Xã Hiền Lương, Huyện Hạ Hòa, Phú Thọ", "desc": "Đền thờ Mẫu Âu Cơ, mẹ của các vua Hùng; tham quan và hành hương, nằm trên đường đi Đền Hùng.", "province": "Phú Thọ", "region": "bac"}, {"id": "phutho-vuon-quoc-gia-xuan-son", "name": "Vườn quốc gia Xuân Sơn", "lat": 21.12021, "lon": 104.94797, "address": "Xã Xuân Sơn, Huyện Tân Sơn, Phú Thọ", "desc": "Rừng nguyên sinh và hang động đá vôi, có thác và suối; đi bộ rừng, tắm suối và ở homestay bản người Dao, Mường.", "province": "Phú Thọ", "region": "bac"}, {"id": "hatinh-huong-tich", "name": "Chùa Hương Tích", "lat": 18.54876, "lon": 105.7695, "address": "Xã Thiên Lộc, huyện Can Lộc, Hà Tĩnh", "desc": "Chùa cổ trên núi Hương Tích, điểm hành hương nổi tiếng của Hà Tĩnh; leo núi hoặc đi cáp treo, ngắm cảnh núi rừng.", "province": "Hà Tĩnh", "region": "trung"}, {"id": "hatinh-thien-cam", "name": "Biển Thiên Cầm", "lat": 18.27858, "lon": 106.09666, "address": "Thị trấn Thiên Cầm, huyện Cẩm Xuyên, Hà Tĩnh", "desc": "Bãi biển đẹp, cát trắng mịn, nước trong; tắm biển và ăn hải sản tươi.", "province": "Hà Tĩnh", "region": "trung"}, {"id": "hatinh-dong-loc", "name": "Ngã ba Đồng Lộc", "lat": 18.402, "lon": 105.73937, "address": "Xã Đồng Lộc, huyện Can Lộc, Hà Tĩnh", "desc": "Di tích lịch sử ngã ba Đồng Lộc, nơi 10 nữ thanh niên xung phong hy sinh năm 1968; dâng hương tưởng niệm.", "province": "Hà Tĩnh", "region": "trung"}, {"id": "hatinh-nguyen-du", "name": "Khu di tích Nguyễn Du", "lat": 18.66501, "lon": 105.76645, "address": "Xã Tiên Điền, huyện Nghi Xuân, Hà Tĩnh", "desc": "Quê hương đại thi hào Nguyễn Du, tác giả Truyện Kiều; tham quan nhà thờ họ Nguyễn và khu lưu niệm.", "province": "Hà Tĩnh", "region": "trung"}, {"id": "hatinh-xuan-thanh", "name": "Biển Xuân Thành", "lat": 18.63115, "lon": 105.81034, "address": "Xã Xuân Thành, huyện Nghi Xuân, Hà Tĩnh", "desc": "Bãi biển hoang sơ gần khu di tích Nguyễn Du; tắm biển, ngắm hoàng hôn.", "province": "Hà Tĩnh", "region": "trung"}, {"id": "thanhhoa-sam-son", "name": "Biển Sầm Sơn", "lat": 19.73444, "lon": 105.90095, "address": "Phường Trường Sơn, TP Sầm Sơn, Thanh Hóa", "desc": "Bãi biển nổi tiếng nhất Thanh Hóa, đông vui, nhiều khách sạn và hải sản; tắm biển và dạo biển đêm.", "province": "Thanh Hóa", "region": "trung"}, {"id": "thanhhoa-pu-luong", "name": "Pù Luông", "lat": 20.46955, "lon": 105.18054, "address": "Huyện Bá Thước, Thanh Hóa", "desc": "Khu bảo tồn thiên nhiên với ruộng bậc thang và bản làng người Thái; trekking, ngắm lúa chín, homestay.", "province": "Thanh Hóa", "region": "trung"}, {"id": "thanhhoa-lam-kinh", "name": "Khu di tích Lam Kinh", "lat": 19.92887, "lon": 105.42714, "address": "Xã Xuân Lam, huyện Thọ Xuân, Thanh Hóa", "desc": "Quê hương và nơi yên nghỉ của vua Lê Lợi; tham quan lăng mộ và đền thờ nhà Lê.", "province": "Thanh Hóa", "region": "trung"}, {"id": "thanhhoa-thanh-nha-ho", "name": "Thành Nhà Hồ", "lat": 20.07151, "lon": 105.60874, "address": "Xã Vĩnh Long, huyện Vĩnh Lộc, Thanh Hóa", "desc": "Di sản thế giới UNESCO, thành đá cổ của nhà Hồ (thế kỷ 14); tham quan cổng thành và khu di tích.", "province": "Thanh Hóa", "region": "trung"}, {"id": "nghean-cua-lo", "name": "Biển Cửa Lò", "lat": 18.81864, "lon": 105.71961, "address": "Thị xã Cửa Lò, Nghệ An", "desc": "Bãi biển lớn nhất Nghệ An, cát mịn, sóng êm; tắm biển và ăn hải sản.", "province": "Nghệ An", "region": "trung"}, {"id": "nghean-kim-lien", "name": "Quê Bác Kim Liên", "lat": 18.67535, "lon": 105.5553, "address": "Xã Kim Liên, huyện Nam Đàn, Nghệ An", "desc": "Quê hương Chủ tịch Hồ Chí Minh; tham quan nhà Bác ở làng Sen và Hoàng Trù.", "province": "Nghệ An", "region": "trung"}, {"id": "nghean-hon-ngu", "name": "Đảo Hòn Ngư", "lat": 18.803, "lon": 105.775, "address": "Thị xã Cửa Lò, Nghệ An", "desc": "Đảo nhỏ cách bờ Cửa Lò khoảng 4km, có chùa và bãi đá; đi thuyền ra đảo ngắm cảnh. (Tọa độ approx — đảo ngoài khơi.)", "province": "Nghệ An", "region": "trung"}, {"id": "quangbinh-phong-nha", "name": "Vườn quốc gia Phong Nha - Kẻ Bàng", "lat": 17.58363, "lon": 106.28927, "address": "Huyện Bố Trạch, Quảng Bình", "desc": "Di sản thế giới UNESCO với hệ thống hang động kỳ vĩ; đi thuyền vào động Phong Nha, tham quan.", "province": "Quảng Bình", "region": "trung"}, {"id": "quangbinh-son-doong", "name": "Hang Sơn Đoòng", "lat": 17.537, "lon": 106.283, "address": "Huyện Bố Trạch, Quảng Bình", "desc": "Hang động lớn nhất thế giới, có rừng và sông ngầm bên trong; chỉ đi tour thám hiểm đặt trước, giá cao. (Tọa độ approx — cửa hang trong rừng sâu.)", "province": "Quảng Bình", "region": "trung"}, {"id": "quangbinh-nhat-le", "name": "Biển Nhật Lệ", "lat": 17.475, "lon": 106.625, "address": "TP Đồng Hới, Quảng Bình", "desc": "Bãi biển trung tâm Đồng Hới, cát trắng, nước trong; tắm biển và dạo bộ buổi tối.", "province": "Quảng Bình", "region": "trung"}, {"id": "quangbinh-thien-duong", "name": "Động Thiên Đường", "lat": 17.523, "lon": 106.215, "address": "Huyện Bố Trạch, Quảng Bình", "desc": "Hang động dài với thạch nhũ đẹp, được gọi là 'thiên đường dưới lòng đất'; đi bộ và xe điện vào hang. (Tọa độ approx.)", "province": "Quảng Bình", "region": "trung"}, {"id": "quangtri-thanh-co", "name": "Thành cổ Quảng Trị", "lat": 16.819, "lon": 107.19, "address": "Thị xã Quảng Trị, Quảng Trị", "desc": "Di tích lịch sử thành cổ, nơi diễn ra trận chiến 81 ngày đêm năm 1972; dâng hương tưởng niệm.", "province": "Quảng Trị", "region": "trung"}, {"id": "quangtri-hien-luong", "name": "Cầu Hiền Lương", "lat": 16.997, "lon": 107.052, "address": "Huyện Vĩnh Linh, Quảng Trị", "desc": "Cây cầu lịch sử trên sông Bến Hải, từng chia cắt hai miền Nam - Bắc; tham quan cầu và khu di tích đôi bờ. (Tọa độ approx.)", "province": "Quảng Trị", "region": "trung"}, {"id": "quangtri-truong-son", "name": "Nghĩa trang Trường Sơn", "lat": 16.95566, "lon": 106.95503, "address": "Huyện Gio Linh, Quảng Trị", "desc": "Nghĩa trang liệt sĩ lớn nhất cả nước, nơi yên nghỉ của hơn 10.000 liệt sĩ Trường Sơn; dâng hương tưởng niệm.", "province": "Quảng Trị", "region": "trung"}, {"id": "quangtri-cua-tung", "name": "Biển Cửa Tùng", "lat": 17.02055, "lon": 107.11125, "address": "Huyện Vĩnh Linh, Quảng Trị", "desc": "Bãi biển được mệnh danh 'nữ hoàng bãi tắm', cát mịn, nước trong; tắm biển và ăn hải sản.", "province": "Quảng Trị", "region": "trung"}, {"id": "hue-dai-noi", "name": "Đại Nội Huế", "lat": 16.469, "lon": 107.578, "address": "TP Huế, Thừa Thiên Huế", "desc": "Hoàng thành của triều Nguyễn, di sản thế giới UNESCO; tham quan Ngọ Môn, điện Thái Hòa và Tử Cấm Thành.", "province": "Thừa Thiên Huế", "region": "trung"}, {"id": "hue-lang-tu-duc", "name": "Lăng Tự Đức", "lat": 16.43255, "lon": 107.56613, "address": "Phường Thủy Xuân, TP Huế, Thừa Thiên Huế", "desc": "Lăng tẩm đẹp nhất của vua Tự Đức, kiến trúc hài hòa với thiên nhiên; tham quan và chụp ảnh.", "province": "Thừa Thiên Huế", "region": "trung"}, {"id": "hue-thien-mu", "name": "Chùa Thiên Mụ", "lat": 16.45242, "lon": 107.54487, "address": "Phường Hương Long, TP Huế, Thừa Thiên Huế", "desc": "Ngôi chùa cổ bên sông Hương, biểu tượng của Huế; tháp Phước Duyên 7 tầng và chuông đồng lớn.", "province": "Thừa Thiên Huế", "region": "trung"}, {"id": "hue-song-huong", "name": "Sông Hương", "lat": 16.474, "lon": 107.583, "address": "TP Huế, Thừa Thiên Huế", "desc": "Dòng sông thơ mộng chảy qua Huế; đi thuyền rồng nghe ca Huế buổi tối, ngắm cầu Trường Tiền. (Tọa độ approx — điểm đại diện gần cầu Trường Tiền.)", "province": "Thừa Thiên Huế", "region": "trung"}, {"id": "hue-lang-co", "name": "Biển Lăng Cô", "lat": 16.24373, "lon": 108.07938, "address": "Thị trấn Lăng Cô, huyện Phú Lộc, Thừa Thiên Huế", "desc": "Vịnh biển đẹp dưới chân đèo Hải Vân, cát trắng, nước trong; tắm biển và ăn hải sản.", "province": "Thừa Thiên Huế", "region": "trung"}, {"id": "danang-ba-na", "name": "Bà Nà Hills", "lat": 15.994, "lon": 107.996, "address": "Huyện Hòa Vang, Đà Nẵng", "desc": "Khu du lịch trên núi với cáp treo dài, cầu Vàng nổi tiếng và làng Pháp; đi cáp treo lên đỉnh chơi cả ngày.", "province": "Đà Nẵng", "region": "trung"}, {"id": "danang-cau-rong", "name": "Cầu Rồng", "lat": 16.061, "lon": 108.227, "address": "Quận Hải Châu, Đà Nẵng", "desc": "Cầu hình rồng bắc qua sông Hàn, phun lửa và nước vào tối cuối tuần; check-in và ngắm sông Hàn buổi tối.", "province": "Đà Nẵng", "region": "trung"}, {"id": "danang-ngu-hanh-son", "name": "Ngũ Hành Sơn", "lat": 16.00243, "lon": 108.26233, "address": "Quận Ngũ Hành Sơn, Đà Nẵng", "desc": "Cụm 5 ngọn núi đá vôi với nhiều hang động và chùa; leo núi, tham quan chùa và ngắm cảnh.", "province": "Đà Nẵng", "region": "trung"}, {"id": "danang-my-khe", "name": "Biển Mỹ Khê", "lat": 16.06251, "lon": 108.24764, "address": "Quận Sơn Trà, Đà Nẵng", "desc": "Một trong những bãi biển đẹp nhất hành tinh; cát trắng mịn, sóng êm, tắm biển và thể thao nước.", "province": "Đà Nẵng", "region": "trung"}, {"id": "danang-son-tra", "name": "Bán đảo Sơn Trà", "lat": 16.099, "lon": 108.281, "address": "Quận Sơn Trà, Đà Nẵng", "desc": "Bán đảo xanh với chùa Linh Ứng và tượng Phật Quan Âm cao; ngắm toàn cảnh Đà Nẵng từ trên cao. (Điểm đại diện: chùa Linh Ứng.)", "province": "Đà Nẵng", "region": "trung"}, {"id": "quangnam-hoi-an", "name": "Phố cổ Hội An", "lat": 15.878, "lon": 108.326, "address": "TP Hội An, Quảng Nam", "desc": "Di sản thế giới UNESCO, phố cổ với đèn lồng và nhà cổ; dạo phố, thả hoa đăng và ăn cao lầu.", "province": "Quảng Nam", "region": "trung"}, {"id": "quangnam-chua-cau", "name": "Chùa Cầu", "lat": 15.87718, "lon": 108.326, "address": "TP Hội An, Quảng Nam", "desc": "Cây cầu chùa Nhật Bản cổ, biểu tượng của Hội An; chụp ảnh và tham quan phố cổ.", "province": "Quảng Nam", "region": "trung"}, {"id": "quangnam-my-son", "name": "Thánh địa Mỹ Sơn", "lat": 15.76322, "lon": 108.12417, "address": "Huyện Duy Xuyên, Quảng Nam", "desc": "Di sản thế giới UNESCO, quần thể tháp Chăm cổ của vương quốc Champa; tham quan tháp và xem múa Chăm.", "province": "Quảng Nam", "region": "trung"}, {"id": "quangnam-cu-lao-cham", "name": "Cù Lao Chàm", "lat": 15.957, "lon": 108.512, "address": "TP Hội An, Quảng Nam", "desc": "Cụm đảo ngoài khơi Hội An, biển trong, lặn ngắm san hô; đi tàu cao tốc ra đảo. (Tọa độ approx — đảo Hòn Lao.)", "province": "Quảng Nam", "region": "trung"}, {"id": "quangngai-ly-son", "name": "Đảo Lý Sơn", "lat": 15.378, "lon": 109.118, "address": "Huyện Lý Sơn, Quảng Ngãi", "desc": "Đảo núi lửa với biển xanh và tỏi nổi tiếng; tham quan cổng Tò Vò, chùa Hang và đỉnh Thới Lới. (Tọa độ approx — trung tâm đảo.)", "province": "Quảng Ngãi", "region": "trung"}, {"id": "quangngai-sa-huynh", "name": "Biển Sa Huỳnh", "lat": 14.66718, "lon": 109.08013, "address": "Thị xã Đức Phổ, Quảng Ngãi", "desc": "Bãi biển dài với cát vàng và làng muối; tắm biển và tham quan di tích văn hóa Sa Huỳnh.", "province": "Quảng Ngãi", "region": "trung"}, {"id": "quangngai-thien-an", "name": "Chùa Thiên Ấn", "lat": 15.112, "lon": 108.797, "address": "TP Quảng Ngãi, Quảng Ngãi", "desc": "Ngôi chùa cổ trên núi Thiên Ấn, 'đệ nhất danh lam' của Quảng Ngãi; ngắm toàn cảnh thành phố.", "province": "Quảng Ngãi", "region": "trung"}, {"id": "binhdinh-quy-nhon", "name": "Biển Quy Nhơn", "lat": 13.775, "lon": 109.235, "address": "TP Quy Nhơn, Bình Định", "desc": "Bãi biển trung tâm Quy Nhơn, cát mịn, sóng êm; tắm biển và dạo bộ ven biển.", "province": "Bình Định", "region": "trung"}, {"id": "binhdinh-eo-gio", "name": "Eo Gió", "lat": 13.775, "lon": 109.295, "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định", "desc": "Eo biển với vách đá và con đường gỗ ven biển đẹp; ngắm biển và chụp ảnh hoàng hôn.", "province": "Bình Định", "region": "trung"}, {"id": "binhdinh-thap-doi", "name": "Tháp Đôi", "lat": 13.786, "lon": 109.212, "address": "TP Quy Nhơn, Bình Định", "desc": "Tháp Chăm cổ song sinh, kiến trúc Champa độc đáo; tham quan và chụp ảnh.", "province": "Bình Định", "region": "trung"}, {"id": "binhdinh-ky-co", "name": "Kỳ Co", "lat": 13.79, "lon": 109.298, "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định", "desc": "Bãi biển hoang sơ với nước xanh ngọc và bãi cát trắng; đi cano ra tắm biển và lặn ngắm san hô. (Tọa độ approx.)", "province": "Bình Định", "region": "trung"}, {"id": "phuyen-ghenh-da-dia", "name": "Ghềnh Đá Đĩa", "lat": 13.35731, "lon": 109.29391, "address": "Huyện Tuy An, Phú Yên", "desc": "Bãi đá bazan hình đĩa độc đáo, thắng cảnh quốc gia; ngắm đá và chụp ảnh.", "province": "Phú Yên", "region": "trung"}, {"id": "phuyen-mui-dien", "name": "Mũi Điện", "lat": 12.899, "lon": 109.402, "address": "Huyện Đông Hòa, Phú Yên", "desc": "Điểm đón bình minh sớm nhất đất liền Việt Nam, có ngọn hải đăng cổ; leo lên hải đăng ngắm biển. (Tọa độ approx.)", "province": "Phú Yên", "region": "trung"}, {"id": "phuyen-thap-nhan", "name": "Tháp Nhạn", "lat": 13.089, "lon": 109.297, "address": "TP Tuy Hòa, Phú Yên", "desc": "Tháp Chăm cổ trên núi Nhạn, biểu tượng của Tuy Hòa; ngắm toàn cảnh thành phố và sông Đà Rằng.", "province": "Phú Yên", "region": "trung"}, {"id": "khanhhoa-nha-trang", "name": "Biển Nha Trang", "lat": 12.244, "lon": 109.197, "address": "TP Nha Trang, Khánh Hòa", "desc": "Bãi biển trung tâm Nha Trang, cát trắng, nước trong; tắm biển, dạo bộ và thể thao nước.", "province": "Khánh Hòa", "region": "trung"}, {"id": "khanhhoa-vinpearl", "name": "Vinpearl Nha Trang", "lat": 12.213, "lon": 109.244, "address": "Đảo Hòn Tre, TP Nha Trang, Khánh Hòa", "desc": "Khu vui chơi và nghỉ dưỡng trên đảo Hòn Tre; đi cáp treo qua biển, chơi công viên nước và xem show.", "province": "Khánh Hòa", "region": "trung"}, {"id": "khanhhoa-ponagar", "name": "Tháp Bà Ponagar", "lat": 12.26539, "lon": 109.19555, "address": "TP Nha Trang, Khánh Hòa", "desc": "Quần thể tháp Chăm cổ thờ nữ thần Ponagar; tham quan tháp và xem múa Chăm.", "province": "Khánh Hòa", "region": "trung"}, {"id": "khanhhoa-hon-tre", "name": "Đảo Hòn Tre", "lat": 12.20829, "lon": 109.2755, "address": "TP Nha Trang, Khánh Hòa", "desc": "Đảo lớn nhất vịnh Nha Trang, có Vinpearl và bãi biển đẹp; đi cáp treo hoặc tàu ra đảo.", "province": "Khánh Hòa", "region": "trung"}, {"id": "ninhthuan-po-klong-garai", "name": "Tháp Po Klong Garai", "lat": 11.599, "lon": 108.989, "address": "TP Phan Rang - Tháp Chàm, Ninh Thuận", "desc": "Quần thể tháp Chăm cổ thờ vua Po Klong Garai; tham quan tháp và lễ hội Kate của người Chăm.", "province": "Ninh Thuận", "region": "trung"}, {"id": "ninhthuan-vinh-hy", "name": "Vịnh Vĩnh Hy", "lat": 11.715, "lon": 109.185, "address": "Huyện Ninh Hải, Ninh Thuận", "desc": "Vịnh biển đẹp với nước xanh ngọc, lặn ngắm san hô; đi tàu đáy kính và ăn hải sản.", "province": "Ninh Thuận", "region": "trung"}, {"id": "ninhthuan-ninh-chu", "name": "Biển Ninh Chữ", "lat": 11.588, "lon": 109.018, "address": "Huyện Ninh Hải, Ninh Thuận", "desc": "Bãi biển dài, cát trắng mịn, sóng êm; tắm biển và nghỉ dưỡng.", "province": "Ninh Thuận", "region": "trung"}, {"id": "binhthuan-mui-ne", "name": "Mũi Né", "lat": 10.933, "lon": 108.286, "address": "TP Phan Thiết, Bình Thuận", "desc": "Bãi biển nổi tiếng với đồi cát và resort; tắm biển, trượt cát và ăn hải sản.", "province": "Bình Thuận", "region": "trung"}, {"id": "binhthuan-bau-trang", "name": "Đồi cát Bàu Trắng", "lat": 11.058, "lon": 108.424, "address": "Huyện Bắc Bình, Bình Thuận", "desc": "Đồi cát trắng với hồ nước ngọt giữa sa mạc, cảnh đẹp như phim; đi xe jeep và trượt cát.", "province": "Bình Thuận", "region": "trung"}, {"id": "binhthuan-phan-thiet", "name": "TP Phan Thiết", "lat": 10.93, "lon": 108.1, "address": "TP Phan Thiết, Bình Thuận", "desc": "Thành phố biển trung tâm Bình Thuận; tham quan chợ, ăn hải sản và đi Mũi Né.", "province": "Bình Thuận", "region": "trung"}, {"id": "daklak-buon-ma-thuot", "name": "TP Buôn Ma Thuột", "lat": 12.68, "lon": 108.05, "address": "TP Buôn Ma Thuột, Đắk Lắk", "desc": "Thủ phủ cà phê của Việt Nam; tham quan bảo tàng cà phê và uống cà phê chồn.", "province": "Đắk Lắk", "region": "trung"}, {"id": "daklak-dray-nur", "name": "Thác Dray Nur", "lat": 12.54133, "lon": 107.89055, "address": "Huyện Krông Ana, Đắk Lắk", "desc": "Thác nước lớn và đẹp nhất Tây Nguyên, nước đổ từ độ cao; ngắm thác và chụp ảnh.", "province": "Đắk Lắk", "region": "trung"}, {"id": "daklak-ho-lak", "name": "Hồ Lắk", "lat": 12.41659, "lon": 108.17831, "address": "Huyện Lắk, Đắk Lắk", "desc": "Hồ nước ngọt lớn thứ hai Việt Nam, cảnh đẹp với buôn làng M'Nông; đi thuyền độc mộc và cưỡi voi.", "province": "Đắk Lắk", "region": "trung"}, {"id": "gialai-bien-ho", "name": "Biển Hồ", "lat": 14.051, "lon": 108.022, "address": "TP Pleiku, Gia Lai", "desc": "Hồ nước trên miệng núi lửa cổ, được gọi là 'đôi mắt Pleiku'; ngắm hồ và rừng thông.", "province": "Gia Lai", "region": "trung"}, {"id": "kontum-mang-den", "name": "Măng Đen", "lat": 14.35, "lon": 108.02, "address": "Huyện Kon Plông, Kon Tum", "desc": "Thị trấn trên cao nguyên với khí hậu mát, rừng thông và thác nước; nghỉ dưỡng và trekking.", "province": "Kon Tum", "region": "trung"}, {"id": "kontum-nha-tho-go", "name": "Nhà thờ gỗ Kon Tum", "lat": 14.34569, "lon": 108.01328, "address": "TP Kon Tum, Kon Tum", "desc": "Nhà thờ gỗ cổ hơn 100 năm, kiến trúc độc đáo kết hợp phương Tây và nhà rông Tây Nguyên; tham quan và chụp ảnh.", "province": "Kon Tum", "region": "trung"}, {"id": "saigon-cho-ben-thanh", "name": "Chợ Bến Thành", "lat": 10.77253, "lon": 106.69804, "address": "Lê Lợi, Phường Bến Thành, Quận 1, TP.HCM", "desc": "Chợ trung tâm Sài Gòn từ năm 1914, biểu tượng của thành phố; mua sắm, ăn vặt và mặc cả, đông nhất buổi sáng. Điểm hẹn tập trung nhóm trước khi đi các điểm khác ở Quận 1.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-nha-tho-duc-ba", "name": "Nhà thờ Đức Bà", "lat": 10.77924, "lon": 106.69915, "address": "Công trường Công xã Paris, Quận 1, TP.HCM", "desc": "Nhà thờ Công giáo kiểu Pháp xây 1880, gạch đỏ nhập từ Marseille, ngay trung tâm Quận 1; chụp ảnh mặt tiền và quảng trường, đối diện Bưu điện Trung tâm.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-buu-dien-trung-tam", "name": "Bưu điện Trung tâm Sài Gòn", "lat": 10.77996, "lon": 106.69999, "address": "2 Công trường Công xã Paris, Quận 1, TP.HCM", "desc": "Tòa nhà bưu điện cổ kiểu Pháp (1891) do Gustave Eiffel thiết kế, mái vòm và bản đồ cổ bên trong; ghé chụp ảnh rồi sang Nhà thờ Đức Bà ngay bên cạnh.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-dinh-doc-lap", "name": "Dinh Độc Lập", "lat": 10.77703, "lon": 106.69549, "address": "135 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM", "desc": "Dinh thự lịch sử nơi xe tăng tiến vào 30/4/1975, kiến trúc hiện đại, nội thất nguyên bản; tham quan khoảng 1-1,5 tiếng, có thuyết minh.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-pho-di-bo-nguyen-hue", "name": "Phố đi bộ Nguyễn Huệ", "lat": 10.77541, "lon": 106.70014, "address": "Nguyễn Huệ, Quận 1, TP.HCM", "desc": "Phố đi bộ trung tâm Sài Gòn, rộng thoáng, nhiều quán cà phê và nhạc đường phố; buổi tối đông vui, hợp đi dạo và chụp ảnh nhóm.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-landmark-81", "name": "Landmark 81", "lat": 10.79508, "lon": 106.72191, "address": "720A Điện Biên Phủ, Bình Thạnh, TP.HCM", "desc": "Tòa nhà cao nhất Việt Nam (461m), tầng 79-81 có đài quan sát ngắm toàn cảnh Sài Gòn và sông; đi thang máy lên ngắm hoàng hôn, đặt vé trước cuối tuần.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-chua-vinh-nghiem", "name": "Chùa Vĩnh Nghiêm", "lat": 10.7904, "lon": 106.68238, "address": "339 Nam Kỳ Khởi Nghĩa, Quận 3, TP.HCM", "desc": "Chùa lớn kiểu Bắc tông ở Quận 3, tháp Quan Âm 7 tầng và tượng Phật; yên tĩnh, thắp nhang và ngắm kiến trúc.", "province": "TP.HCM", "region": "nam"}, {"id": "saigon-bao-tang-chung-tich-chien-tranh", "name": "Bảo tàng Chứng tích Chiến tranh", "lat": 10.77936, "lon": 106.69228, "address": "28 Võ Văn Tần, Quận 3, TP.HCM", "desc": "Bảo tàng trưng bày hiện vật và ảnh chiến tranh, có máy bay, xe tăng ngoài sân; tham quan khoảng 1-2 tiếng, nội dung nặng nên cân nhắc khi đi cùng trẻ nhỏ.", "province": "TP.HCM", "region": "nam"}, {"id": "vungtau-bai-sau", "name": "Bãi Sau", "lat": 10.34268, "lon": 107.09599, "address": "Đường Thùy Vân, Vũng Tàu, Bà Rịa - Vũng Tàu", "desc": "Bãi biển chính Vũng Tàu, cát dài, sóng vừa, nhiều quán ăn và chỗ thuê ghế; tắm biển buổi sáng hoặc chiều, đông nhất cuối tuần.", "province": "Bà Rịa - Vũng Tàu", "region": "nam"}, {"id": "vungtau-tuong-chua-kito", "name": "Tượng Chúa Kitô Vua", "lat": 10.3265, "lon": 107.08452, "address": "Núi Nhỏ, Vũng Tàu, Bà Rịa - Vũng Tàu", "desc": "Tượng Chúa giang tay trên núi Nhỏ, cao 32m; leo 811 bậc lên vai tượng ngắm toàn cảnh Vũng Tàu, đi buổi sáng cho mát.", "province": "Bà Rịa - Vũng Tàu", "region": "nam"}, {"id": "vungtau-bach-dinh", "name": "Bạch Dinh", "lat": 10.35074, "lon": 107.06864, "address": "10 Trần Phú, Vũng Tàu, Bà Rịa - Vũng Tàu", "desc": "Biệt thự trắng kiểu Pháp (1898) trên sườn núi Lớn, từng là nơi nghỉ của Toàn quyền; tham quan nội thất cổ và ngắm biển từ sân.", "province": "Bà Rịa - Vũng Tàu", "region": "nam"}, {"id": "vungtau-mui-nghinh-phong", "name": "Mũi Nghinh Phong", "lat": 10.32047, "lon": 107.08372, "address": "Mũi Nghinh Phong, Vũng Tàu, Bà Rịa - Vũng Tàu", "desc": "Mũi đá nhô ra biển ở chân núi Nhỏ, gió mạnh, view biển và Bãi Sau; điểm check-in chụp ảnh, cẩn thận sóng và đá trơn.", "province": "Bà Rịa - Vũng Tàu", "region": "nam"}, {"id": "dongnai-buu-long", "name": "Khu du lịch Bửu Long", "lat": 10.96147, "lon": 106.78982, "address": "Đường Huỳnh Văn Nghệ, Biên Hòa, Đồng Nai", "desc": "Khu du lịch sinh thái ở Biên Hòa, hồ Long Ẩn và chùa Bửu Phong trên đồi; đi bộ, chụp ảnh, hợp đi trong ngày từ Sài Gòn.", "province": "Đồng Nai", "region": "nam"}, {"id": "dongnai-thac-giang-dien", "name": "Thác Giang Điền", "lat": 10.91417, "lon": 106.99365, "address": "Giang Điền, Trảng Bom, Đồng Nai", "desc": "Thác nước và khu du lịch sinh thái ở Trảng Bom, có hồ tắm và cầu treo; hợp picnic nhóm, đi buổi sáng, mùa mưa nước lớn.", "province": "Đồng Nai", "region": "nam"}, {"id": "tayninh-nui-ba-den", "name": "Núi Bà Đen", "lat": 11.38238, "lon": 106.17022, "address": "Núi Bà Đen, Tây Ninh", "desc": "Núi cao nhất Nam Bộ (986m), cáp treo lên đỉnh ngắm toàn cảnh Tây Ninh; có chùa Bà và lễ hội, nên đi sáng sớm tránh nắng.", "province": "Tây Ninh", "region": "nam"}, {"id": "tayninh-toa-thanh-cao-dai", "name": "Tòa Thánh Cao Đài", "lat": 11.3144, "lon": 106.1317, "address": "Tòa Thánh, Tây Ninh", "desc": "Trung tâm đạo Cao Đài, kiến trúc độc đáo nhiều màu, lễ cúng 4 lần/ngày; vào tham quan khi không có lễ, giữ yên lặng và ăn mặc kín đáo. (approx)", "province": "Tây Ninh", "region": "nam"}, {"id": "binhduong-chua-hoi-khanh", "name": "Chùa Hội Khánh", "lat": 10.98163, "lon": 106.6591, "address": "Chùa Hội Khánh, Thủ Dầu Một, Bình Dương", "desc": "Chùa cổ ở Thủ Dầu Một, có tượng Phật nằm dài 52m lớn nhất Việt Nam; yên tĩnh, thắp nhang và ngắm kiến trúc gỗ.", "province": "Bình Dương", "region": "nam"}, {"id": "binhphuoc-bu-gia-map", "name": "Vườn quốc gia Bù Gia Mập", "lat": 12.18403, "lon": 107.15877, "address": "Vườn quốc gia Bù Gia Mập, Bù Gia Mập, Bình Phước", "desc": "Rừng nguyên sinh ở Bình Phước, thác Đắk Mai và suối, trekking; cần đặt tour kiểm lâm trước, đi 1-2 ngày.", "province": "Bình Phước", "region": "nam"}, {"id": "longan-lang-noi-tan-lap", "name": "Làng nổi Tân Lập", "lat": 10.71194, "lon": 105.98932, "address": "Làng nổi Tân Lập, Mộc Hóa, Long An", "desc": "Khu du lịch sinh thái rừng tràm ở Mộc Hóa, đi xuồng len lỏi giữa rừng tràm; hợp đi nhóm, buổi sáng mát và chim nhiều.", "province": "Long An", "region": "nam"}, {"id": "tiengiang-cho-noi-cai-be", "name": "Chợ nổi Cái Bè", "lat": 10.33272, "lon": 106.0354, "address": "Chợ nổi Cái Bè, Cái Bè, Tiền Giang", "desc": "Chợ nổi trên sông Tiền, họp từ sáng sớm, ghe bán trái cây và đồ ăn; đi thuyền ngắm chợ, nên đi trước 8h sáng.", "province": "Tiền Giang", "region": "nam"}, {"id": "tiengiang-con-thoi-son", "name": "Cồn Thới Sơn", "lat": 10.3405, "lon": 106.343, "address": "Cồn Thới Sơn, Mỹ Tho, Tiền Giang", "desc": "Cồn trên sông Tiền gần Mỹ Tho, vườn trái cây, đờn ca tài tử và đi xuồng ba lá; tour nửa ngày từ Mỹ Tho. (approx)", "province": "Tiền Giang", "region": "nam"}, {"id": "bentre-con-phung", "name": "Cồn Phụng", "lat": 10.31, "lon": 106.352, "address": "Cồn Phụng, Châu Thành, Bến Tre", "desc": "Cồn trên sông Tiền, di tích đạo Dừa và vườn trái cây; đi thuyền, nghe đờn ca tài tử, hợp tour miền Tây nửa ngày. (approx)", "province": "Bến Tre", "region": "nam"}, {"id": "bentre-lang-dua-cai-mon", "name": "Làng dừa Cái Mơn", "lat": 10.242, "lon": 106.15, "address": "Làng dừa Cái Mơn, Chợ Lách, Bến Tre", "desc": "Làng dừa và cây giống ở Chợ Lách, vườn dừa bạt ngàn, kẹo dừa và các sản phẩm dừa; ghé mua đặc sản. (approx)", "province": "Bến Tre", "region": "nam"}, {"id": "bentre-cho-noi-ham-luong", "name": "Chợ nổi Hàm Luông", "lat": 10.228, "lon": 106.38, "address": "Sông Hàm Luông, Bến Tre", "desc": "Chợ nổi trên sông Hàm Luông, ghe bán trái cây và nông sản buổi sáng; đi thuyền từ Bến Tre. (approx)", "province": "Bến Tre", "region": "nam"}, {"id": "vinhlong-cu-lao-an-binh", "name": "Cù lao An Bình", "lat": 10.28, "lon": 106.002, "address": "Cù lao An Bình, Long Hồ, Vĩnh Long", "desc": "Cù lao trên sông Tiền ở Vĩnh Long, vườn trái cây và nhà cổ; đi thuyền, hái trái cây tại vườn. (approx)", "province": "Vĩnh Long", "region": "nam"}, {"id": "travinh-chua-ang", "name": "Chùa Âng", "lat": 9.9165, "lon": 106.3055, "address": "Chùa Âng, Trà Vinh", "desc": "Chùa Khmer cổ ở Trà Vinh, kiến trúc Khmer và cây cổ thụ; gần Ao Bà Om, hợp đi cùng nhau. (approx)", "province": "Trà Vinh", "region": "nam"}, {"id": "travinh-ao-ba-om", "name": "Ao Bà Om", "lat": 9.91767, "lon": 106.30403, "address": "Ao Bà Om, Trà Vinh", "desc": "Ao nước trong vắt bên chùa Âng, hàng cây sao cổ thụ; đi dạo, chụp ảnh, lễ hội Ok Om Bok của người Khmer.", "province": "Trà Vinh", "region": "nam"}, {"id": "dongthap-lang-hoa-sa-dec", "name": "Làng hoa Sa Đéc", "lat": 10.31538, "lon": 105.74972, "address": "Làng hoa Sa Đéc, Sa Đéc, Đồng Tháp", "desc": "Làng hoa lớn nhất miền Tây, hoa trồng trên giàn ven sông; đi thuyền hoặc đi bộ giữa vườn hoa, đẹp nhất gần Tết. (approx)", "province": "Đồng Tháp", "region": "nam"}, {"id": "dongthap-tram-chim", "name": "Vườn quốc gia Tràm Chim", "lat": 10.72989, "lon": 105.50011, "address": "Vườn quốc gia Tràm Chim, Tam Nông, Đồng Tháp", "desc": "Khu Ramsar ở Tam Nông, đồng sen và sếu đầu đỏ mùa nước nổi; đi xuồng ngắm chim, mùa khô ít nước.", "province": "Đồng Tháp", "region": "nam"}, {"id": "dongthap-chua-la-sen", "name": "Chùa Lá Sen", "lat": 10.452, "lon": 105.745, "address": "Chùa Lá Sen (Phước Kiển), Châu Thành, Đồng Tháp", "desc": "Chùa Phước Kiển nổi tiếng với lá sen khổng lồ chịu được 60kg; ngắm sen và chụp ảnh, đi buổi sáng. (approx)", "province": "Đồng Tháp", "region": "nam"}, {"id": "angiang-nui-sam", "name": "Núi Sam", "lat": 10.68121, "lon": 105.08097, "address": "Núi Sam, Châu Đốc, An Giang", "desc": "Núi ở Châu Đốc, có chùa Tây An và lăng Thoại Ngọc Hầu trên sườn; leo núi hoặc đi xe lên, ngắm đồng lúa. (tọa độ chùa Tây An trên núi)", "province": "An Giang", "region": "nam"}, {"id": "angiang-mieu-ba-chua-xu", "name": "Miếu Bà Chúa Xứ", "lat": 10.68211, "lon": 105.08017, "address": "Miếu Bà Chúa Xứ, Núi Sam, Châu Đốc, An Giang", "desc": "Miếu thờ Bà Chúa Xứ linh thiêng dưới chân núi Sam, lễ hội Vía Bà tháng 4 âm lịch đông nhất; thắp nhang và mua lộc.", "province": "An Giang", "region": "nam"}, {"id": "angiang-rung-tram-tra-su", "name": "Rừng tràm Trà Sư", "lat": 10.5859, "lon": 105.05827, "address": "Rừng tràm Trà Sư, Tịnh Biên, An Giang", "desc": "Rừng tràm ngập nước ở Tịnh Biên, đi xuồng giữa bèo xanh; mùa nước nổi đẹp nhất, chim cò nhiều buổi sáng.", "province": "An Giang", "region": "nam"}, {"id": "angiang-cho-chau-doc", "name": "Chợ Châu Đốc", "lat": 10.71156, "lon": 105.11962, "address": "Chợ Châu Đốc, Châu Đốc, An Giang", "desc": "Chợ biên giới ở Châu Đốc, mắm và khô cá nổi tiếng; mua đặc sản An Giang, đi sáng sớm.", "province": "An Giang", "region": "nam"}, {"id": "phuquoc-bai-sao", "name": "Bãi Sao", "lat": 10.05247, "lon": 104.03519, "address": "Bãi Sao, Phú Quốc, Kiên Giang", "desc": "Bãi biển cát trắng mịn nhất Phú Quốc, nước trong, sóng êm; tắm biển và chụp ảnh, đông nhất mùa khô.", "province": "Kiên Giang", "region": "nam"}, {"id": "phuquoc-vinwonders", "name": "VinWonders Phú Quốc", "lat": 10.3384, "lon": 103.85467, "address": "VinWonders Phú Quốc, Gành Dầu, Phú Quốc, Kiên Giang", "desc": "Công viên chủ đề lớn ở Gành Dầu, trò chơi và thủy cung; đi cả ngày, mua vé online rẻ hơn.", "province": "Kiên Giang", "region": "nam"}, {"id": "phuquoc-cap-treo-hon-thom", "name": "Cáp treo Hòn Thơm", "lat": 9.99201, "lon": 104.01244, "address": "Cáp treo Hòn Thơm, An Thới, Phú Quốc, Kiên Giang", "desc": "Cáp treo vượt biển dài gần 8km từ An Thới ra Hòn Thơm, ngắm biển từ trên cao; đi khứ hồi, kết hợp tắm biển Hòn Thơm.", "province": "Kiên Giang", "region": "nam"}, {"id": "phuquoc-cho-dem", "name": "Chợ đêm Dương Đông", "lat": 10.2163, "lon": 103.96058, "address": "Chợ đêm Dương Đông (Dinh Cậu), Phú Quốc, Kiên Giang", "desc": "Chợ đêm ở Dương Đông, hải sản và đồ lưu niệm; ăn tối và mua quà, đông nhất 19-22h.", "province": "Kiên Giang", "region": "nam"}, {"id": "hatien-mui-nai", "name": "Mũi Nai, Hà Tiên", "lat": 10.36439, "lon": 104.44345, "address": "Mũi Nai, Hà Tiên, Kiên Giang", "desc": "Bãi biển ở Hà Tiên, cát đen và núi đá; tắm biển và ngắm hoàng hôn, gần cửa khẩu Xà Xía.", "province": "Kiên Giang", "region": "nam"}, {"id": "camau-mui-ca-mau", "name": "Mũi Cà Mau", "lat": 8.60585, "lon": 104.72276, "address": "Mũi Cà Mau, Đất Mũi, Cà Mau", "desc": "Điểm cực Nam Việt Nam, cột mốc tọa độ và rừng đước; chụp ảnh cột mốc, đi thuyền xuyên rừng.", "province": "Cà Mau", "region": "nam"}, {"id": "camau-u-minh-ha", "name": "Vườn quốc gia U Minh Hạ", "lat": 9.2453, "lon": 104.94722, "address": "Vườn quốc gia U Minh Hạ, U Minh, Cà Mau", "desc": "Rừng tràm và đước ở U Minh, đi xuồng xuyên rừng; ngắm thiên nhiên hoang dã, cần thuê xuồng địa phương.", "province": "Cà Mau", "region": "nam"}, {"id": "cantho-cho-noi-cai-rang", "name": "Chợ nổi Cái Răng", "lat": 10.0062, "lon": 105.75109, "address": "Chợ nổi Cái Răng, Cái Răng, Cần Thơ", "desc": "Chợ nổi lớn nhất miền Tây trên sông Hậu, họp từ 5h sáng; đi thuyền ngắm ghe trái cây, nên đi sớm.", "province": "Cần Thơ", "region": "nam"}, {"id": "cantho-ben-ninh-kieu", "name": "Bến Ninh Kiều", "lat": 10.03153, "lon": 105.78757, "address": "Bến Ninh Kiều, Cần Thơ", "desc": "Bến sông trung tâm Cần Thơ, cầu đi bộ và chợ đêm; đi dạo tối, ngắm sông Hậu và cầu Cần Thơ.", "province": "Cần Thơ", "region": "nam"}, {"id": "cantho-chua-ong", "name": "Chùa Ông", "lat": 10.03416, "lon": 105.78853, "address": "Chùa Ông, Ninh Kiều, Cần Thơ", "desc": "Chùa người Hoa cổ ở Ninh Kiều, kiến trúc Hoa và khói nhang; ngay gần bến Ninh Kiều, ghé thắp nhang.", "province": "Cần Thơ", "region": "nam"}, {"id": "soctrang-chua-doi", "name": "Chùa Dơi", "lat": 9.58292, "lon": 105.97671, "address": "Chùa Dơi, Sóc Trăng", "desc": "Chùa Khmer ở Sóc Trăng, hàng nghìn con dơi treo trên cây; đi buổi chiều khi dơi bay về, giữ yên lặng.", "province": "Sóc Trăng", "region": "nam"}, {"id": "soctrang-chua-dat-set", "name": "Chùa Đất Sét", "lat": 9.61454, "lon": 105.9802, "address": "Chùa Đất Sét (Bửu Sơn Tự), Sóc Trăng", "desc": "Chùa Bửu Sơn Tự, tượng và đồ thờ làm từ đất sét độc đáo; tham quan và nghe kể về quá trình làm tượng.", "province": "Sóc Trăng", "region": "nam"}, {"id": "baclieu-nha-cong-tu", "name": "Nhà Công tử Bạc Liêu", "lat": 9.28412, "lon": 105.72335, "address": "Nhà Công tử Bạc Liêu, Bạc Liêu", "desc": "Nhà của Công tử Bạc Liêu nổi tiếng, kiến trúc Pháp cổ; tham quan nội thất và nghe chuyện về vị công tử.", "province": "Bạc Liêu", "region": "nam"}, {"id": "baclieu-dien-gio", "name": "Cánh đồng điện gió Bạc Liêu", "lat": 9.208, "lon": 105.758, "address": "Cánh đồng điện gió Bạc Liêu (ngoài khơi), Bạc Liêu", "desc": "Tuabin gió khổng lồ ngoài khơi Bạc Liêu, view biển và cánh đồng gió; chụp ảnh hoàng hôn. (approx)", "province": "Bạc Liêu", "region": "nam"}, {"id": "haugiang-cho-noi-nga-bay", "name": "Chợ nổi Ngã Bảy", "lat": 9.818, "lon": 105.82, "address": "Chợ nổi Ngã Bảy, Ngã Bảy, Hậu Giang", "desc": "Chợ nổi ở Ngã Bảy, giao nhau 7 nhánh sông; đi thuyền buổi sáng, mua trái cây và ăn sáng trên ghe. (approx)", "province": "Hậu Giang", "region": "nam"}, {"id": "dalat-ho-xuan-huong", "name": "Hồ Xuân Hương", "lat": 11.95385, "lon": 108.47082, "address": "Đường Hồ Xuân Hương, Phường 9, Đà Lạt", "desc": "Hồ trung tâm Đà Lạt, đi dạo - đạp vịt - chụp ảnh; điểm hẹn tập trung nhóm 14 người trước khi đi các điểm khác.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-quang-truong-lam-vien", "name": "Quảng trường Lâm Viên", "lat": 11.93947, "lon": 108.44516, "address": "Đường Yersin, Phường 10, Đà Lạt", "desc": "Quảng trường bên hồ Xuân Hương, có bông atiso và hoa dã quỳ khổng lồ; chỗ check-in đông người, hợp chụp ảnh nhóm.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-cho-da-lat", "name": "Chợ Đà Lạt", "lat": 11.94299, "lon": 108.43693, "address": "Đường Nguyễn Thị Minh Khai, Phường 1, Đà Lạt", "desc": "Chợ đêm và chợ ngày trung tâm; ăn vặt, mua đặc sản (mứt, trà, cà phê) làm quà; buổi tối đông, đi nhóm nên hẹn điểm tập kết.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-ga-da-lat", "name": "Ga Đà Lạt", "lat": 11.94178, "lon": 108.45375, "address": "Đường Quang Trung, Phường 10, Đà Lạt", "desc": "Ga xe lửa cổ kiểu Pháp (1938), đầu máy hơi nước trưng bày; có tuyến tàu ngắn đi Trại Mát, hợp đi nhóm đông.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-vuon-hoa-thanh-pho", "name": "Vườn hoa thành phố Đà Lạt", "lat": 11.95013, "lon": 108.45004, "address": "2 Đường Trần Quốc Toản, Phường 8, Đà Lạt", "desc": "Vườn hoa lớn ven hồ Xuân Hương, nhiều tiểu cảnh hoa theo mùa; đi bộ nhẹ, hợp buổi sáng.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-dinh-bao-dai-3", "name": "Dinh III Bảo Đại", "lat": 11.93006, "lon": 108.42964, "address": "Đường Triệu Việt Vương, Phường 4, Đà Lạt", "desc": "Dinh thự của vua Bảo Đại, kiến trúc Pháp, vườn thông; tham quan nội thất và chụp ảnh, khoảng 30-45 phút.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-thung-lung-tinh-yeu", "name": "Thung lũng Tình Yêu", "lat": 11.97746, "lon": 108.44978, "address": "Đường Mai Anh Đào, Phường 8, Đà Lạt", "desc": "Khu du lịch hồ - đồi thông phía bắc thành phố; đi bộ, đạp vịt, chụp ảnh; hợp nhóm đông, nên đi buổi sáng.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-langbiang", "name": "Núi Langbiang", "lat": 12.01636, "lon": 108.42395, "address": "Đường Langbiang, Thị trấn Lạc Dương, Huyện Lạc Dương", "desc": "Núi cao biểu tượng Đà Lạt, cách trung tâm ~12km; lên đỉnh ngắm toàn cảnh bằng xe Jeep; nhóm 14 người đi xe 16 chỗ tới chân núi rồi thuê Jeep. (Tọa độ approx — cần xác nhận điểm chân núi / bãi Jeep.)", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-thien-vien-truc-lam", "name": "Thiền viện Trúc Lâm", "lat": 11.9036, "lon": 108.43674, "address": "Đường Trần Thánh Tông, Phường 3, Đà Lạt (bên Hồ Tuyền Lâm)", "desc": "Thiền viện trên đồi nhìn xuống Hồ Tuyền Lâm; yên tĩnh, chụp ảnh hồ - rừng thông; có cáp treo từ đồi Robin xuống gần đây.", "province": "Lâm Đồng", "region": "trung"}, {"id": "dalat-thac-datanla", "name": "Thác Datanla", "lat": 11.90417, "lon": 108.44954, "address": "Đường Đèo Prenn, Phường 3, Đà Lạt", "desc": "Thác trên đèo Prenn, có máng trượt xuyên rừng; hợp nhóm đông, đi khoảng 1-1.5 tiếng; cẩn thận trơn trượt mùa mưa.", "province": "Lâm Đồng", "region": "trung"}]}
+{
+  "places": [
+    {
+      "id": "hanoi-ho-hoan-kiem",
+      "name": "Hồ Hoàn Kiếm",
+      "lat": 21.02883,
+      "lon": 105.85254,
+      "address": "Hồ Hoàn Kiếm, Quận Hoàn Kiếm, Hà Nội",
+      "desc": "Hồ trung tâm Hà Nội, có Tháp Rùa và cầu Thê Húc ra đền Ngọc Sơn; điểm đi dạo, chụp ảnh và tập trung nhóm trước khi vào phố cổ.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-van-mieu",
+      "name": "Văn Miếu Quốc Tử Giám",
+      "lat": 21.02879,
+      "lon": 105.83595,
+      "address": "58 Quốc Tử Giám, Quận Đống Đa, Hà Nội",
+      "desc": "Trường đại học đầu tiên của Việt Nam (1070), 82 bia Tiến sĩ; tham quan kiến trúc cổ và chụp ảnh, khoảng 1-1.5 tiếng.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-lang-bac",
+      "name": "Lăng Chủ tịch Hồ Chí Minh",
+      "lat": 21.03678,
+      "lon": 105.83469,
+      "address": "2 Hùng Vương, Quận Ba Đình, Hà Nội",
+      "desc": "Lăng Bác trên quảng trường Ba Đình, đối diện Phủ Chủ tịch; vào viếng buổi sáng, ăn mặc lịch sự, gửi đồ trước khi vào.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-ho-tay",
+      "name": "Hồ Tây",
+      "lat": 21.05804,
+      "lon": 105.81397,
+      "address": "Quận Tây Hồ, Hà Nội",
+      "desc": "Hồ lớn nhất Hà Nội, đường ven hồ dài để đi dạo, đạp xe, ngắm hoàng hôn; quanh hồ có chùa Trấn Quốc và nhiều quán cà phê.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-pho-co",
+      "name": "Phố cổ Hà Nội",
+      "lat": 21.0381,
+      "lon": 105.8494,
+      "address": "Chợ Đồng Xuân, Quận Hoàn Kiếm, Hà Nội",
+      "desc": "Khu 36 phố phường cổ, chợ Đồng Xuân, phố Tạ Hiện; đi bộ ăn vặt, mua đồ lưu niệm, buổi tối đông vui. (Tọa độ lấy tại chợ Đồng Xuân, trung tâm phố cổ.)",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-chua-mot-cot",
+      "name": "Chùa Một Cột",
+      "lat": 21.03586,
+      "lon": 105.83361,
+      "address": "Phố Chùa Một Cột, Quận Ba Đình, Hà Nội",
+      "desc": "Ngôi chùa độc đáo trên một cột đá giữa hồ sen, cạnh Lăng Bác; tham quan nhanh 15-30 phút, hợp đi chung tuyến Lăng Bác.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "hanoi-hoang-thanh-thang-long",
+      "name": "Hoàng thành Thăng Long",
+      "lat": 21.03628,
+      "lon": 105.8403,
+      "address": "19C Hoàng Diệu, Quận Ba Đình, Hà Nội",
+      "desc": "Di sản UNESCO, trung tâm quyền lực các triều đại; tham quan Đoan Môn, điện Kính Thiên và khu khảo cổ 18 Hoàng Diệu.",
+      "province": "Hà Nội",
+      "region": "bac"
+    },
+    {
+      "id": "quangninh-vinh-ha-long",
+      "name": "Vịnh Hạ Long",
+      "lat": 20.90844,
+      "lon": 107.06828,
+      "address": "Thành phố Hạ Long, Quảng Ninh",
+      "desc": "Di sản UNESCO với hàng nghìn đảo đá vôi; đi tàu 4-6 tiếng hoặc ngủ tàu qua đêm, ngắm hang Sửng Sốt và đảo Ti Tốp.",
+      "province": "Quảng Ninh",
+      "region": "bac"
+    },
+    {
+      "id": "quangninh-dao-tuan-chau",
+      "name": "Đảo Tuần Châu",
+      "lat": 20.92849,
+      "lon": 106.97019,
+      "address": "Đảo Tuần Châu, Thành phố Hạ Long, Quảng Ninh",
+      "desc": "Đảo du lịch có bãi tắm, khu vui chơi và bến tàu đi vịnh; điểm lên tàu tham quan Hạ Long, hợp nghỉ dưỡng nhóm đông.",
+      "province": "Quảng Ninh",
+      "region": "bac"
+    },
+    {
+      "id": "quangninh-yen-tu",
+      "name": "Yên Tử",
+      "lat": 21.10972,
+      "lon": 106.72933,
+      "address": "Xã Thượng Yên Công, Thành phố Uông Bí, Quảng Ninh",
+      "desc": "Núi thiêng, nơi Phật hoàng Trần Nhân Tông tu hành; leo bộ hoặc đi cáp treo lên chùa Đồng trên đỉnh, ngắm toàn cảnh.",
+      "province": "Quảng Ninh",
+      "region": "bac"
+    },
+    {
+      "id": "quangninh-bai-chay",
+      "name": "Bãi Cháy",
+      "lat": 20.95265,
+      "lon": 107.04037,
+      "address": "Phường Bãi Cháy, Thành phố Hạ Long, Quảng Ninh",
+      "desc": "Bãi biển nhân tạo lớn ở Hạ Long, gần cầu Bãi Cháy và chợ đêm; tắm biển, đi dạo buổi tối, nhiều nhà hàng hải sản.",
+      "province": "Quảng Ninh",
+      "region": "bac"
+    },
+    {
+      "id": "haiphong-cat-ba",
+      "name": "Đảo Cát Bà",
+      "lat": 20.728,
+      "lon": 107.047,
+      "address": "Thị trấn Cát Bà, Huyện Cát Hải, Hải Phòng",
+      "desc": "Đảo lớn nhất vịnh Bắc Bộ, có Vườn quốc gia Cát Bà, vịnh Lan Hạ và bãi Cát Cò; đi phà từ Hải Phòng, tắm biển và leo núi. (Tọa độ approx: trung tâm thị trấn Cát Bà.)",
+      "province": "Hải Phòng",
+      "region": "bac"
+    },
+    {
+      "id": "haiphong-do-son",
+      "name": "Đồ Sơn",
+      "lat": 20.71424,
+      "lon": 106.75079,
+      "address": "Quận Đồ Sơn, Hải Phòng",
+      "desc": "Khu du lịch biển lâu đời của Hải Phòng, bãi tắm và đền Bà Đế; hợp đi trong ngày từ trung tâm thành phố.",
+      "province": "Hải Phòng",
+      "region": "bac"
+    },
+    {
+      "id": "haiphong-vinh-lan-ha",
+      "name": "Vịnh Lan Hạ",
+      "lat": 20.72554,
+      "lon": 107.05191,
+      "address": "Quần đảo Cát Bà, Huyện Cát Hải, Hải Phòng",
+      "desc": "Vịnh với hàng trăm đảo đá vôi, làng chài nổi và bãi tắm hoang sơ; đi thuyền kayak và ngủ tàu, yên tĩnh hơn Hạ Long. (Tọa độ lấy tại điểm ngắm vịnh trên đảo Cát Bà.)",
+      "province": "Hải Phòng",
+      "region": "bac"
+    },
+    {
+      "id": "laocai-sapa",
+      "name": "Thị trấn Sa Pa",
+      "lat": 22.3405,
+      "lon": 103.84583,
+      "address": "Thị trấn Sa Pa, Tỉnh Lào Cai",
+      "desc": "Thị trấn núi mù sương, nhà thờ đá, chợ tình và chợ Sa Pa; điểm dừng chân trước khi đi Fansipan và các bản làng.",
+      "province": "Lào Cai",
+      "region": "bac"
+    },
+    {
+      "id": "laocai-fansipan",
+      "name": "Đỉnh Fansipan",
+      "lat": 22.30661,
+      "lon": 103.77478,
+      "address": "Dãy Hoàng Liên Sơn, Thị xã Sa Pa, Lào Cai",
+      "desc": "Nóc nhà Đông Dương (3.143m); đi cáp treo từ ga Hoàng Liên rồi leo bậc đá lên đỉnh, ngắm biển mây, nên đi buổi sáng.",
+      "province": "Lào Cai",
+      "region": "bac"
+    },
+    {
+      "id": "laocai-ban-cat-cat",
+      "name": "Bản Cát Cát",
+      "lat": 22.3205,
+      "lon": 103.831,
+      "address": "Xã Hoàng Liên, Thị xã Sa Pa, Lào Cai",
+      "desc": "Bản người H'Mông dưới chân Fansipan, có thác, cối xay nước và nhà truyền thống; đi bộ xuống bản, thuê đồ dân tộc chụp ảnh. (Tọa độ approx: khu vực bản Cát Cát.)",
+      "province": "Lào Cai",
+      "region": "bac"
+    },
+    {
+      "id": "laocai-deo-o-quy-ho",
+      "name": "Đèo Ô Quy Hồ",
+      "lat": 22.36091,
+      "lon": 103.80835,
+      "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai",
+      "desc": "Một trong tứ đại đỉnh đèo, nối Lào Cai - Lai Châu; ngắm hoàng hôn và biển mây, có cổng trời và quán cà phê trên đèo.",
+      "province": "Lào Cai",
+      "region": "bac"
+    },
+    {
+      "id": "laocai-thac-bac",
+      "name": "Thác Bạc",
+      "lat": 22.36324,
+      "lon": 103.77683,
+      "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai",
+      "desc": "Thác cao trên đường đi Ô Quy Hồ, nước đổ trắng xóa từ độ cao khoảng 200m; dừng chân chụp ảnh nhanh trên đường đèo.",
+      "province": "Lào Cai",
+      "region": "bac"
+    },
+    {
+      "id": "ninhbinh-trang-an",
+      "name": "Quần thể Tràng An",
+      "lat": 20.25269,
+      "lon": 105.91808,
+      "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình",
+      "desc": "Di sản UNESCO, đi thuyền qua hang động và núi đá vôi; có 3 tuyến thuyền, nên đi tuyến 2 hoặc 3 để qua nhiều hang đẹp.",
+      "province": "Ninh Bình",
+      "region": "bac"
+    },
+    {
+      "id": "ninhbinh-tam-coc",
+      "name": "Tam Cốc",
+      "lat": 20.2155,
+      "lon": 105.9445,
+      "address": "Xã Ninh Hải, Huyện Hoa Lư, Ninh Bình",
+      "desc": "Đi thuyền nan qua 3 hang xuyên núi, ngắm ruộng lúa hai bên sông Ngô Đồng; mùa lúa chín (tháng 5-6) đẹp nhất. (Tọa độ approx: khu vực bến thuyền Tam Cốc.)",
+      "province": "Ninh Bình",
+      "region": "bac"
+    },
+    {
+      "id": "ninhbinh-bai-dinh",
+      "name": "Chùa Bái Đính",
+      "lat": 20.27284,
+      "lon": 105.86403,
+      "address": "Xã Gia Sinh, Huyện Gia Viễn, Ninh Bình",
+      "desc": "Quần thể chùa lớn nhất Việt Nam, có tượng Phật Di Lặc lớn và tháp chuông; đi xe điện trong khuôn viên, tham quan 2-3 tiếng.",
+      "province": "Ninh Bình",
+      "region": "bac"
+    },
+    {
+      "id": "ninhbinh-hang-mua",
+      "name": "Hang Múa",
+      "lat": 20.2295,
+      "lon": 105.9375,
+      "address": "Xã Ninh Xuân, Huyện Hoa Lư, Ninh Bình",
+      "desc": "Leo gần 500 bậc đá lên đỉnh ngắm toàn cảnh Tam Cốc và sông Ngô Đồng; nên đi sáng sớm hoặc chiều muộn tránh nắng. (Tọa độ approx: đỉnh Hang Múa.)",
+      "province": "Ninh Bình",
+      "region": "bac"
+    },
+    {
+      "id": "ninhbinh-co-do-hoa-lu",
+      "name": "Cố đô Hoa Lư",
+      "lat": 20.28348,
+      "lon": 105.8996,
+      "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình",
+      "desc": "Kinh đô đầu tiên của Việt Nam (thế kỷ 10), có đền thờ vua Đinh và vua Lê; tham quan lịch sử, hợp đi chung tuyến Tràng An.",
+      "province": "Ninh Bình",
+      "region": "bac"
+    },
+    {
+      "id": "hagiang-cot-co-lung-cu",
+      "name": "Cột cờ Lũng Cú",
+      "lat": 23.36346,
+      "lon": 105.31633,
+      "address": "Xã Lũng Cú, Huyện Đồng Văn, Hà Giang",
+      "desc": "Điểm cực Bắc Việt Nam, cột cờ trên đỉnh núi Rồng; leo 839 bậc lên đỉnh, ngắm biên giới và ruộng bậc thang.",
+      "province": "Hà Giang",
+      "region": "bac"
+    },
+    {
+      "id": "hagiang-deo-ma-pi-leng",
+      "name": "Đèo Mã Pí Lèng",
+      "lat": 23.24196,
+      "lon": 105.39792,
+      "address": "Quốc lộ 4C, Huyện Mèo Vạc, Hà Giang",
+      "desc": "Một trong tứ đại đỉnh đèo, ôm theo sông Nho Quế và hẻm vực Tu Sản; điểm ngắm cảnh trên đèo và đi thuyền sông Nho Quế.",
+      "province": "Hà Giang",
+      "region": "bac"
+    },
+    {
+      "id": "hagiang-pho-co-dong-van",
+      "name": "Phố cổ Đồng Văn",
+      "lat": 23.279,
+      "lon": 105.361,
+      "address": "Thị trấn Đồng Văn, Huyện Đồng Văn, Hà Giang",
+      "desc": "Phố cổ trên cao nguyên đá, nhà trình tường và chợ phiên cuối tuần; dừng chân ăn tối và nghỉ đêm khi đi Hà Giang. (Tọa độ approx: trung tâm phố cổ Đồng Văn.)",
+      "province": "Hà Giang",
+      "region": "bac"
+    },
+    {
+      "id": "hagiang-cao-nguyen-da-dong-van",
+      "name": "Cao nguyên đá Đồng Văn",
+      "lat": 23.265,
+      "lon": 105.355,
+      "address": "Huyện Đồng Văn, Hà Giang",
+      "desc": "Công viên địa chất UNESCO, núi đá tai mèo và ruộng bậc thang; đi xe qua các cung đường đèo, ngắm cảnh dọc đường. (Tọa độ approx: khu vực cao nguyên đá quanh Đồng Văn.)",
+      "province": "Hà Giang",
+      "region": "bac"
+    },
+    {
+      "id": "hoabinh-mai-chau",
+      "name": "Mai Châu",
+      "lat": 20.663,
+      "lon": 105.083,
+      "address": "Bản Lác, Thị trấn Mai Châu, Huyện Mai Châu, Hòa Bình",
+      "desc": "Thung lũng lúa của người Thái, bản Lác và bản Pom Coọng; đi xe đạp qua ruộng, ở nhà sàn và xem múa xòe buổi tối. (Tọa độ approx: bản Lác, Mai Châu.)",
+      "province": "Hòa Bình",
+      "region": "bac"
+    },
+    {
+      "id": "hoabinh-thung-nai",
+      "name": "Thung Nai",
+      "lat": 20.795,
+      "lon": 105.27,
+      "address": "Xã Thung Nai, Huyện Cao Phong, Hòa Bình",
+      "desc": "Hồ Hòa Bình với đảo và vịnh, được gọi là vịnh Hạ Long trên núi; đi thuyền ngắm hồ, ăn cá và nghỉ homestay ven hồ. (Tọa độ approx: khu vực Thung Nai trên hồ Hòa Bình.)",
+      "province": "Hòa Bình",
+      "region": "bac"
+    },
+    {
+      "id": "hoabinh-thuy-dien-hoabinh",
+      "name": "Thủy điện Hòa Bình",
+      "lat": 20.80831,
+      "lon": 105.32687,
+      "address": "Thành phố Hòa Bình, Hòa Bình",
+      "desc": "Nhà máy thủy điện lớn trên sông Đà, có tượng đài Bác Hồ trên đồi; tham quan đập và ngắm hồ Hòa Bình từ trên cao.",
+      "province": "Hòa Bình",
+      "region": "bac"
+    },
+    {
+      "id": "vinhphuc-tam-dao",
+      "name": "Tam Đảo",
+      "lat": 21.456,
+      "lon": 105.643,
+      "address": "Thị trấn Tam Đảo, Huyện Tam Đảo, Vĩnh Phúc",
+      "desc": "Thị trấn trên núi mát quanh năm, có nhà thờ đá, thác Bạc và quán Gió; đi xe máy lên đèo, ngắm mây và nghỉ đêm cuối tuần. (Tọa độ approx: trung tâm thị trấn Tam Đảo.)",
+      "province": "Vĩnh Phúc",
+      "region": "bac"
+    },
+    {
+      "id": "vinhphuc-ho-dai-lai",
+      "name": "Hồ Đại Lải",
+      "lat": 21.33172,
+      "lon": 105.71301,
+      "address": "Xã Ngọc Thanh, Thành phố Phúc Yên, Vĩnh Phúc",
+      "desc": "Hồ nhân tạo dưới chân Tam Đảo, có đảo Ngọc và khu nghỉ dưỡng; đi thuyền, tắm hồ và cắm trại, hợp đi nhóm đông. (Tọa độ lấy tại khu Flamingo Đại Lải ven hồ.)",
+      "province": "Vĩnh Phúc",
+      "region": "bac"
+    },
+    {
+      "id": "vinhphuc-tay-thien",
+      "name": "Thiền viện Tây Thiên",
+      "lat": 21.455,
+      "lon": 105.59,
+      "address": "Xã Đại Đình, Huyện Tam Đảo, Vĩnh Phúc",
+      "desc": "Quần thể chùa trên núi Tam Đảo, có cáp treo lên đền Thượng; hành hương và ngắm cảnh rừng, yên tĩnh. (Tọa độ approx: khu vực Tây Thiên.)",
+      "province": "Vĩnh Phúc",
+      "region": "bac"
+    },
+    {
+      "id": "yenbai-mu-cang-chai",
+      "name": "Mù Cang Chải",
+      "lat": 21.798,
+      "lon": 104.14,
+      "address": "Huyện Mù Cang Chải, Yên Bái",
+      "desc": "Ruộng bậc thang nổi tiếng nhất Tây Bắc, mùa lúa chín tháng 9-10 vàng rực; đi xe qua đèo Khau Phạ và ngắm mâm xôi. (Tọa độ approx: trung tâm huyện Mù Cang Chải.)",
+      "province": "Yên Bái",
+      "region": "bac"
+    },
+    {
+      "id": "yenbai-la-pan-tan",
+      "name": "Ruộng bậc thang La Pán Tẩn",
+      "lat": 21.765,
+      "lon": 104.105,
+      "address": "Xã La Pán Tẩn, Huyện Mù Cang Chải, Yên Bái",
+      "desc": "Ruộng bậc thang hình mâm xôi, điểm ngắm lúa chín đẹp nhất Mù Cang Chải; đi bộ vào bản, chụp ảnh buổi sáng. (Tọa độ approx: khu vực La Pán Tẩn.)",
+      "province": "Yên Bái",
+      "region": "bac"
+    },
+    {
+      "id": "yenbai-ho-thac-ba",
+      "name": "Hồ Thác Bà",
+      "lat": 21.87912,
+      "lon": 104.93438,
+      "address": "Huyện Yên Bình, Yên Bái",
+      "desc": "Hồ thủy điện lớn với hàng nghìn đảo nhỏ, đi thuyền ngắm hồ và thăm động Thủy Tiên; hợp đi trong ngày từ thành phố Yên Bái.",
+      "province": "Yên Bái",
+      "region": "bac"
+    },
+    {
+      "id": "sonla-moc-chau",
+      "name": "Mộc Châu",
+      "lat": 20.84499,
+      "lon": 104.64099,
+      "address": "Thị trấn Mộc Châu, Huyện Mộc Châu, Sơn La",
+      "desc": "Cao nguyên chè và hoa, có đồi chè trái tim và vườn dâu; đi xe qua đèo, hái dâu và chụp ảnh đồi chè.",
+      "province": "Sơn La",
+      "region": "bac"
+    },
+    {
+      "id": "sonla-doi-che-moc-chau",
+      "name": "Đồi chè Mộc Châu",
+      "lat": 20.84931,
+      "lon": 104.63885,
+      "address": "Thị trấn Nông Trường Mộc Châu, Huyện Mộc Châu, Sơn La",
+      "desc": "Đồi chè trái tim nổi tiếng, xanh mướt quanh năm; chụp ảnh và tham quan nông trường chè, hợp đi buổi sáng.",
+      "province": "Sơn La",
+      "region": "bac"
+    },
+    {
+      "id": "sonla-thac-dai-yem",
+      "name": "Thác Dải Yếm",
+      "lat": 20.81849,
+      "lon": 104.59244,
+      "address": "Xã Mường Sang, Huyện Mộc Châu, Sơn La",
+      "desc": "Thác 9 tầng trên suối Vặt, mùa nước đẹp nhất tháng 4-9; đi bộ xuống thác, chụp ảnh và tắm suối.",
+      "province": "Sơn La",
+      "region": "bac"
+    },
+    {
+      "id": "caobang-thac-ban-gioc",
+      "name": "Thác Bản Giốc",
+      "lat": 22.85427,
+      "lon": 106.72331,
+      "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng",
+      "desc": "Thác lớn nhất Việt Nam, nằm trên biên giới Việt - Trung; mùa nước tháng 9-10 đẹp nhất, đi bè ra gần chân thác.",
+      "province": "Cao Bằng",
+      "region": "bac"
+    },
+    {
+      "id": "caobang-pac-bo",
+      "name": "Pác Bó",
+      "lat": 22.6792,
+      "lon": 106.22151,
+      "address": "Xã Trường Hà, Huyện Hà Quảng, Cao Bằng",
+      "desc": "Khu di tích nơi Bác Hồ về nước năm 1941, có suối Lê-nin và núi Các Mác; tham quan lịch sử, đi bộ dọc suối.",
+      "province": "Cao Bằng",
+      "region": "bac"
+    },
+    {
+      "id": "caobang-dong-nguom-ngao",
+      "name": "Động Ngườm Ngao",
+      "lat": 22.84636,
+      "lon": 106.70605,
+      "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng",
+      "desc": "Hang động đá vôi lớn gần thác Bản Giốc, có nhũ đá và măng đá; tham quan 30-45 phút, hợp đi chung tuyến Bản Giốc.",
+      "province": "Cao Bằng",
+      "region": "bac"
+    },
+    {
+      "id": "backan-ho-ba-be",
+      "name": "Hồ Ba Bể",
+      "lat": 22.24,
+      "lon": 105.79,
+      "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
+      "desc": "Hồ nước ngọt tự nhiên lớn nhất Việt Nam, có đảo Bà Góa và động Puông; đi thuyền ngắm hồ, ở homestay bản Pác Ngòi. (Tọa độ approx: khu vực hồ Ba Bể.)",
+      "province": "Bắc Kạn",
+      "region": "bac"
+    },
+    {
+      "id": "backan-dong-puong",
+      "name": "Động Puông",
+      "lat": 22.235,
+      "lon": 105.805,
+      "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
+      "desc": "Hang động trên sông Năng, đi thuyền qua hang dài khoảng 300m; có dơi và nhũ đá, hợp đi chung tuyến hồ Ba Bể. (Tọa độ approx: khu vực động Puông trên sông Năng.)",
+      "province": "Bắc Kạn",
+      "region": "bac"
+    },
+    {
+      "id": "backan-thac-dau-dang",
+      "name": "Thác Đầu Đẳng",
+      "lat": 22.255,
+      "lon": 105.775,
+      "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
+      "desc": "Thác trên sông Năng, có 3 tầng đá, nằm trong Vườn quốc gia Ba Bể; đi thuyền và đi bộ vào thác, nước chảy mạnh mùa mưa. (Tọa độ approx: khu vực thác Đầu Đẳng.)",
+      "province": "Bắc Kạn",
+      "region": "bac"
+    },
+    {
+      "id": "langson-chua-tam-thanh",
+      "name": "Chùa Tam Thanh",
+      "lat": 21.85558,
+      "lon": 106.74698,
+      "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn",
+      "desc": "Chùa trong hang đá vôi, có tượng Phật và vách đá khắc thơ; tham quan nhanh, nằm ngay trong thành phố Lạng Sơn.",
+      "province": "Lạng Sơn",
+      "region": "bac"
+    },
+    {
+      "id": "langson-mau-son",
+      "name": "Mẫu Sơn",
+      "lat": 21.84035,
+      "lon": 106.91591,
+      "address": "Huyện Lộc Bình, Lạng Sơn",
+      "desc": "Đỉnh núi cao nhất Lạng Sơn, có thể có tuyết mùa đông; ngắm mây, thăm bản người Dao và hái đào rừng. (Tọa độ approx: khu vực Mẫu Sơn.)",
+      "province": "Lạng Sơn",
+      "region": "bac"
+    },
+    {
+      "id": "langson-dong-nhi-thanh",
+      "name": "Động Nhị Thanh",
+      "lat": 21.85527,
+      "lon": 106.75524,
+      "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn",
+      "desc": "Hang động trong thành phố, có chùa và suối Ngọc Tuyền chảy qua; tham quan 30 phút, hợp đi chung tuyến Tam Thanh. (Tọa độ approx: đường Nhị Thanh, gần động.)",
+      "province": "Lạng Sơn",
+      "region": "bac"
+    },
+    {
+      "id": "dienbien-dien-bien-phu",
+      "name": "Chiến trường Điện Biên Phủ",
+      "lat": 21.39236,
+      "lon": 103.01599,
+      "address": "Thành phố Điện Biên Phủ, Điện Biên",
+      "desc": "Di tích chiến thắng Điện Biên Phủ 1954, có đồi A1 và cầu Mường Thanh; tham quan lịch sử, ngắm toàn cảnh thành phố từ đồi A1.",
+      "province": "Điện Biên",
+      "region": "bac"
+    },
+    {
+      "id": "dienbien-ham-do-cat",
+      "name": "Hầm Đờ Cát",
+      "lat": 21.38611,
+      "lon": 103.00987,
+      "address": "Phường Thanh Trường, Thành phố Điện Biên Phủ, Điện Biên",
+      "desc": "Hầm chỉ huy của tướng Đờ Cát, nơi đặt sở chỉ huy Pháp; tham quan hầm và xe tăng, hợp đi chung tuyến Điện Biên Phủ.",
+      "province": "Điện Biên",
+      "region": "bac"
+    },
+    {
+      "id": "dienbien-bao-tang-dien-bien-phu",
+      "name": "Bảo tàng Chiến thắng Điện Biên Phủ",
+      "lat": 21.38093,
+      "lon": 103.01558,
+      "address": "Phường Mường Thanh, Thành phố Điện Biên Phủ, Điện Biên",
+      "desc": "Bảo tàng hình nón lá, trưng bày hiện vật chiến dịch Điện Biên Phủ; tham quan 1-2 tiếng, có bức tranh panorama 360 độ.",
+      "province": "Điện Biên",
+      "region": "bac"
+    },
+    {
+      "id": "phutho-den-hung",
+      "name": "Đền Hùng",
+      "lat": 21.362,
+      "lon": 105.322,
+      "address": "Xã Hy Cương, Thành phố Việt Trì, Phú Thọ",
+      "desc": "Đền thờ các vua Hùng trên núi Nghĩa Lĩnh, lễ hội Giỗ Tổ 10/3 âm lịch; leo bậc lên đền Thượng, ngắm toàn cảnh Việt Trì. (Tọa độ approx: khu vực Đền Hùng.)",
+      "province": "Phú Thọ",
+      "region": "bac"
+    },
+    {
+      "id": "phutho-den-mau-au-co",
+      "name": "Đền Mẫu Âu Cơ",
+      "lat": 21.37638,
+      "lon": 105.3239,
+      "address": "Xã Hiền Lương, Huyện Hạ Hòa, Phú Thọ",
+      "desc": "Đền thờ Mẫu Âu Cơ, mẹ của các vua Hùng; tham quan và hành hương, nằm trên đường đi Đền Hùng.",
+      "province": "Phú Thọ",
+      "region": "bac"
+    },
+    {
+      "id": "phutho-vuon-quoc-gia-xuan-son",
+      "name": "Vườn quốc gia Xuân Sơn",
+      "lat": 21.12021,
+      "lon": 104.94797,
+      "address": "Xã Xuân Sơn, Huyện Tân Sơn, Phú Thọ",
+      "desc": "Rừng nguyên sinh và hang động đá vôi, có thác và suối; đi bộ rừng, tắm suối và ở homestay bản người Dao, Mường.",
+      "province": "Phú Thọ",
+      "region": "bac"
+    },
+    {
+      "id": "hatinh-huong-tich",
+      "name": "Chùa Hương Tích",
+      "lat": 18.54876,
+      "lon": 105.7695,
+      "address": "Xã Thiên Lộc, huyện Can Lộc, Hà Tĩnh",
+      "desc": "Chùa cổ trên núi Hương Tích, điểm hành hương nổi tiếng của Hà Tĩnh; leo núi hoặc đi cáp treo, ngắm cảnh núi rừng.",
+      "province": "Hà Tĩnh",
+      "region": "trung"
+    },
+    {
+      "id": "hatinh-thien-cam",
+      "name": "Biển Thiên Cầm",
+      "lat": 18.27858,
+      "lon": 106.09666,
+      "address": "Thị trấn Thiên Cầm, huyện Cẩm Xuyên, Hà Tĩnh",
+      "desc": "Bãi biển đẹp, cát trắng mịn, nước trong; tắm biển và ăn hải sản tươi.",
+      "province": "Hà Tĩnh",
+      "region": "trung"
+    },
+    {
+      "id": "hatinh-dong-loc",
+      "name": "Ngã ba Đồng Lộc",
+      "lat": 18.402,
+      "lon": 105.73937,
+      "address": "Xã Đồng Lộc, huyện Can Lộc, Hà Tĩnh",
+      "desc": "Di tích lịch sử ngã ba Đồng Lộc, nơi 10 nữ thanh niên xung phong hy sinh năm 1968; dâng hương tưởng niệm.",
+      "province": "Hà Tĩnh",
+      "region": "trung"
+    },
+    {
+      "id": "hatinh-nguyen-du",
+      "name": "Khu di tích Nguyễn Du",
+      "lat": 18.66501,
+      "lon": 105.76645,
+      "address": "Xã Tiên Điền, huyện Nghi Xuân, Hà Tĩnh",
+      "desc": "Quê hương đại thi hào Nguyễn Du, tác giả Truyện Kiều; tham quan nhà thờ họ Nguyễn và khu lưu niệm.",
+      "province": "Hà Tĩnh",
+      "region": "trung"
+    },
+    {
+      "id": "hatinh-xuan-thanh",
+      "name": "Biển Xuân Thành",
+      "lat": 18.63115,
+      "lon": 105.81034,
+      "address": "Xã Xuân Thành, huyện Nghi Xuân, Hà Tĩnh",
+      "desc": "Bãi biển hoang sơ gần khu di tích Nguyễn Du; tắm biển, ngắm hoàng hôn.",
+      "province": "Hà Tĩnh",
+      "region": "trung"
+    },
+    {
+      "id": "thanhhoa-sam-son",
+      "name": "Biển Sầm Sơn",
+      "lat": 19.73444,
+      "lon": 105.90095,
+      "address": "Phường Trường Sơn, TP Sầm Sơn, Thanh Hóa",
+      "desc": "Bãi biển nổi tiếng nhất Thanh Hóa, đông vui, nhiều khách sạn và hải sản; tắm biển và dạo biển đêm.",
+      "province": "Thanh Hóa",
+      "region": "trung"
+    },
+    {
+      "id": "thanhhoa-pu-luong",
+      "name": "Pù Luông",
+      "lat": 20.46955,
+      "lon": 105.18054,
+      "address": "Huyện Bá Thước, Thanh Hóa",
+      "desc": "Khu bảo tồn thiên nhiên với ruộng bậc thang và bản làng người Thái; trekking, ngắm lúa chín, homestay.",
+      "province": "Thanh Hóa",
+      "region": "trung"
+    },
+    {
+      "id": "thanhhoa-lam-kinh",
+      "name": "Khu di tích Lam Kinh",
+      "lat": 19.92887,
+      "lon": 105.42714,
+      "address": "Xã Xuân Lam, huyện Thọ Xuân, Thanh Hóa",
+      "desc": "Quê hương và nơi yên nghỉ của vua Lê Lợi; tham quan lăng mộ và đền thờ nhà Lê.",
+      "province": "Thanh Hóa",
+      "region": "trung"
+    },
+    {
+      "id": "thanhhoa-thanh-nha-ho",
+      "name": "Thành Nhà Hồ",
+      "lat": 20.07151,
+      "lon": 105.60874,
+      "address": "Xã Vĩnh Long, huyện Vĩnh Lộc, Thanh Hóa",
+      "desc": "Di sản thế giới UNESCO, thành đá cổ của nhà Hồ (thế kỷ 14); tham quan cổng thành và khu di tích.",
+      "province": "Thanh Hóa",
+      "region": "trung"
+    },
+    {
+      "id": "nghean-cua-lo",
+      "name": "Biển Cửa Lò",
+      "lat": 18.81864,
+      "lon": 105.71961,
+      "address": "Thị xã Cửa Lò, Nghệ An",
+      "desc": "Bãi biển lớn nhất Nghệ An, cát mịn, sóng êm; tắm biển và ăn hải sản.",
+      "province": "Nghệ An",
+      "region": "trung"
+    },
+    {
+      "id": "nghean-kim-lien",
+      "name": "Quê Bác Kim Liên",
+      "lat": 18.67535,
+      "lon": 105.5553,
+      "address": "Xã Kim Liên, huyện Nam Đàn, Nghệ An",
+      "desc": "Quê hương Chủ tịch Hồ Chí Minh; tham quan nhà Bác ở làng Sen và Hoàng Trù.",
+      "province": "Nghệ An",
+      "region": "trung"
+    },
+    {
+      "id": "nghean-hon-ngu",
+      "name": "Đảo Hòn Ngư",
+      "lat": 18.803,
+      "lon": 105.775,
+      "address": "Thị xã Cửa Lò, Nghệ An",
+      "desc": "Đảo nhỏ cách bờ Cửa Lò khoảng 4km, có chùa và bãi đá; đi thuyền ra đảo ngắm cảnh. (Tọa độ approx — đảo ngoài khơi.)",
+      "province": "Nghệ An",
+      "region": "trung"
+    },
+    {
+      "id": "quangbinh-phong-nha",
+      "name": "Vườn quốc gia Phong Nha - Kẻ Bàng",
+      "lat": 17.58363,
+      "lon": 106.28927,
+      "address": "Huyện Bố Trạch, Quảng Bình",
+      "desc": "Di sản thế giới UNESCO với hệ thống hang động kỳ vĩ; đi thuyền vào động Phong Nha, tham quan.",
+      "province": "Quảng Bình",
+      "region": "trung"
+    },
+    {
+      "id": "quangbinh-son-doong",
+      "name": "Hang Sơn Đoòng",
+      "lat": 17.537,
+      "lon": 106.283,
+      "address": "Huyện Bố Trạch, Quảng Bình",
+      "desc": "Hang động lớn nhất thế giới, có rừng và sông ngầm bên trong; chỉ đi tour thám hiểm đặt trước, giá cao. (Tọa độ approx — cửa hang trong rừng sâu.)",
+      "province": "Quảng Bình",
+      "region": "trung"
+    },
+    {
+      "id": "quangbinh-nhat-le",
+      "name": "Biển Nhật Lệ",
+      "lat": 17.475,
+      "lon": 106.625,
+      "address": "TP Đồng Hới, Quảng Bình",
+      "desc": "Bãi biển trung tâm Đồng Hới, cát trắng, nước trong; tắm biển và dạo bộ buổi tối.",
+      "province": "Quảng Bình",
+      "region": "trung"
+    },
+    {
+      "id": "quangbinh-thien-duong",
+      "name": "Động Thiên Đường",
+      "lat": 17.523,
+      "lon": 106.215,
+      "address": "Huyện Bố Trạch, Quảng Bình",
+      "desc": "Hang động dài với thạch nhũ đẹp, được gọi là 'thiên đường dưới lòng đất'; đi bộ và xe điện vào hang. (Tọa độ approx.)",
+      "province": "Quảng Bình",
+      "region": "trung"
+    },
+    {
+      "id": "quangtri-thanh-co",
+      "name": "Thành cổ Quảng Trị",
+      "lat": 16.819,
+      "lon": 107.19,
+      "address": "Thị xã Quảng Trị, Quảng Trị",
+      "desc": "Di tích lịch sử thành cổ, nơi diễn ra trận chiến 81 ngày đêm năm 1972; dâng hương tưởng niệm.",
+      "province": "Quảng Trị",
+      "region": "trung"
+    },
+    {
+      "id": "quangtri-hien-luong",
+      "name": "Cầu Hiền Lương",
+      "lat": 17.00453,
+      "lon": 107.05125,
+      "address": "Huyện Vĩnh Linh, Quảng Trị",
+      "desc": "Cây cầu lịch sử trên sông Bến Hải, từng chia cắt hai miền Nam - Bắc; tham quan cầu và khu di tích đôi bờ.",
+      "province": "Quảng Trị",
+      "region": "trung"
+    },
+    {
+      "id": "quangtri-truong-son",
+      "name": "Nghĩa trang Trường Sơn",
+      "lat": 16.95566,
+      "lon": 106.95503,
+      "address": "Huyện Gio Linh, Quảng Trị",
+      "desc": "Nghĩa trang liệt sĩ lớn nhất cả nước, nơi yên nghỉ của hơn 10.000 liệt sĩ Trường Sơn; dâng hương tưởng niệm.",
+      "province": "Quảng Trị",
+      "region": "trung"
+    },
+    {
+      "id": "quangtri-cua-tung",
+      "name": "Biển Cửa Tùng",
+      "lat": 17.02055,
+      "lon": 107.11125,
+      "address": "Huyện Vĩnh Linh, Quảng Trị",
+      "desc": "Bãi biển được mệnh danh 'nữ hoàng bãi tắm', cát mịn, nước trong; tắm biển và ăn hải sản.",
+      "province": "Quảng Trị",
+      "region": "trung"
+    },
+    {
+      "id": "hue-dai-noi",
+      "name": "Đại Nội Huế",
+      "lat": 16.469,
+      "lon": 107.578,
+      "address": "TP Huế, Thừa Thiên Huế",
+      "desc": "Hoàng thành của triều Nguyễn, di sản thế giới UNESCO; tham quan Ngọ Môn, điện Thái Hòa và Tử Cấm Thành.",
+      "province": "Thừa Thiên Huế",
+      "region": "trung"
+    },
+    {
+      "id": "hue-lang-tu-duc",
+      "name": "Lăng Tự Đức",
+      "lat": 16.43255,
+      "lon": 107.56613,
+      "address": "Phường Thủy Xuân, TP Huế, Thừa Thiên Huế",
+      "desc": "Lăng tẩm đẹp nhất của vua Tự Đức, kiến trúc hài hòa với thiên nhiên; tham quan và chụp ảnh.",
+      "province": "Thừa Thiên Huế",
+      "region": "trung"
+    },
+    {
+      "id": "hue-thien-mu",
+      "name": "Chùa Thiên Mụ",
+      "lat": 16.45242,
+      "lon": 107.54487,
+      "address": "Phường Hương Long, TP Huế, Thừa Thiên Huế",
+      "desc": "Ngôi chùa cổ bên sông Hương, biểu tượng của Huế; tháp Phước Duyên 7 tầng và chuông đồng lớn.",
+      "province": "Thừa Thiên Huế",
+      "region": "trung"
+    },
+    {
+      "id": "hue-song-huong",
+      "name": "Sông Hương",
+      "lat": 16.474,
+      "lon": 107.583,
+      "address": "TP Huế, Thừa Thiên Huế",
+      "desc": "Dòng sông thơ mộng chảy qua Huế; đi thuyền rồng nghe ca Huế buổi tối, ngắm cầu Trường Tiền. (Tọa độ approx — điểm đại diện gần cầu Trường Tiền.)",
+      "province": "Thừa Thiên Huế",
+      "region": "trung"
+    },
+    {
+      "id": "hue-lang-co",
+      "name": "Biển Lăng Cô",
+      "lat": 16.24373,
+      "lon": 108.07938,
+      "address": "Thị trấn Lăng Cô, huyện Phú Lộc, Thừa Thiên Huế",
+      "desc": "Vịnh biển đẹp dưới chân đèo Hải Vân, cát trắng, nước trong; tắm biển và ăn hải sản.",
+      "province": "Thừa Thiên Huế",
+      "region": "trung"
+    },
+    {
+      "id": "danang-ba-na",
+      "name": "Bà Nà Hills",
+      "lat": 15.994,
+      "lon": 107.996,
+      "address": "Huyện Hòa Vang, Đà Nẵng",
+      "desc": "Khu du lịch trên núi với cáp treo dài, cầu Vàng nổi tiếng và làng Pháp; đi cáp treo lên đỉnh chơi cả ngày.",
+      "province": "Đà Nẵng",
+      "region": "trung"
+    },
+    {
+      "id": "danang-cau-rong",
+      "name": "Cầu Rồng",
+      "lat": 16.061,
+      "lon": 108.227,
+      "address": "Quận Hải Châu, Đà Nẵng",
+      "desc": "Cầu hình rồng bắc qua sông Hàn, phun lửa và nước vào tối cuối tuần; check-in và ngắm sông Hàn buổi tối.",
+      "province": "Đà Nẵng",
+      "region": "trung"
+    },
+    {
+      "id": "danang-ngu-hanh-son",
+      "name": "Ngũ Hành Sơn",
+      "lat": 16.00243,
+      "lon": 108.26233,
+      "address": "Quận Ngũ Hành Sơn, Đà Nẵng",
+      "desc": "Cụm 5 ngọn núi đá vôi với nhiều hang động và chùa; leo núi, tham quan chùa và ngắm cảnh.",
+      "province": "Đà Nẵng",
+      "region": "trung"
+    },
+    {
+      "id": "danang-my-khe",
+      "name": "Biển Mỹ Khê",
+      "lat": 16.06251,
+      "lon": 108.24764,
+      "address": "Quận Sơn Trà, Đà Nẵng",
+      "desc": "Một trong những bãi biển đẹp nhất hành tinh; cát trắng mịn, sóng êm, tắm biển và thể thao nước.",
+      "province": "Đà Nẵng",
+      "region": "trung"
+    },
+    {
+      "id": "danang-son-tra",
+      "name": "Bán đảo Sơn Trà",
+      "lat": 16.099,
+      "lon": 108.281,
+      "address": "Quận Sơn Trà, Đà Nẵng",
+      "desc": "Bán đảo xanh với chùa Linh Ứng và tượng Phật Quan Âm cao; ngắm toàn cảnh Đà Nẵng từ trên cao. (Điểm đại diện: chùa Linh Ứng.)",
+      "province": "Đà Nẵng",
+      "region": "trung"
+    },
+    {
+      "id": "quangnam-hoi-an",
+      "name": "Phố cổ Hội An",
+      "lat": 15.878,
+      "lon": 108.326,
+      "address": "TP Hội An, Quảng Nam",
+      "desc": "Di sản thế giới UNESCO, phố cổ với đèn lồng và nhà cổ; dạo phố, thả hoa đăng và ăn cao lầu.",
+      "province": "Quảng Nam",
+      "region": "trung"
+    },
+    {
+      "id": "quangnam-chua-cau",
+      "name": "Chùa Cầu",
+      "lat": 15.87718,
+      "lon": 108.326,
+      "address": "TP Hội An, Quảng Nam",
+      "desc": "Cây cầu chùa Nhật Bản cổ, biểu tượng của Hội An; chụp ảnh và tham quan phố cổ.",
+      "province": "Quảng Nam",
+      "region": "trung"
+    },
+    {
+      "id": "quangnam-my-son",
+      "name": "Thánh địa Mỹ Sơn",
+      "lat": 15.76322,
+      "lon": 108.12417,
+      "address": "Huyện Duy Xuyên, Quảng Nam",
+      "desc": "Di sản thế giới UNESCO, quần thể tháp Chăm cổ của vương quốc Champa; tham quan tháp và xem múa Chăm.",
+      "province": "Quảng Nam",
+      "region": "trung"
+    },
+    {
+      "id": "quangnam-cu-lao-cham",
+      "name": "Cù Lao Chàm",
+      "lat": 15.957,
+      "lon": 108.512,
+      "address": "TP Hội An, Quảng Nam",
+      "desc": "Cụm đảo ngoài khơi Hội An, biển trong, lặn ngắm san hô; đi tàu cao tốc ra đảo. (Tọa độ approx — đảo Hòn Lao.)",
+      "province": "Quảng Nam",
+      "region": "trung"
+    },
+    {
+      "id": "quangngai-ly-son",
+      "name": "Đảo Lý Sơn",
+      "lat": 15.37716,
+      "lon": 109.1261,
+      "address": "Huyện Lý Sơn, Quảng Ngãi",
+      "desc": "Đảo núi lửa với biển xanh và tỏi nổi tiếng; tham quan cổng Tò Vò, chùa Hang và đỉnh Thới Lới.",
+      "province": "Quảng Ngãi",
+      "region": "trung"
+    },
+    {
+      "id": "quangngai-sa-huynh",
+      "name": "Biển Sa Huỳnh",
+      "lat": 14.66718,
+      "lon": 109.08013,
+      "address": "Thị xã Đức Phổ, Quảng Ngãi",
+      "desc": "Bãi biển dài với cát vàng và làng muối; tắm biển và tham quan di tích văn hóa Sa Huỳnh.",
+      "province": "Quảng Ngãi",
+      "region": "trung"
+    },
+    {
+      "id": "quangngai-thien-an",
+      "name": "Chùa Thiên Ấn",
+      "lat": 15.112,
+      "lon": 108.797,
+      "address": "TP Quảng Ngãi, Quảng Ngãi",
+      "desc": "Ngôi chùa cổ trên núi Thiên Ấn, 'đệ nhất danh lam' của Quảng Ngãi; ngắm toàn cảnh thành phố.",
+      "province": "Quảng Ngãi",
+      "region": "trung"
+    },
+    {
+      "id": "binhdinh-quy-nhon",
+      "name": "Biển Quy Nhơn",
+      "lat": 13.775,
+      "lon": 109.235,
+      "address": "TP Quy Nhơn, Bình Định",
+      "desc": "Bãi biển trung tâm Quy Nhơn, cát mịn, sóng êm; tắm biển và dạo bộ ven biển.",
+      "province": "Bình Định",
+      "region": "trung"
+    },
+    {
+      "id": "binhdinh-eo-gio",
+      "name": "Eo Gió",
+      "lat": 13.775,
+      "lon": 109.295,
+      "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định",
+      "desc": "Eo biển với vách đá và con đường gỗ ven biển đẹp; ngắm biển và chụp ảnh hoàng hôn.",
+      "province": "Bình Định",
+      "region": "trung"
+    },
+    {
+      "id": "binhdinh-thap-doi",
+      "name": "Tháp Đôi",
+      "lat": 13.786,
+      "lon": 109.212,
+      "address": "TP Quy Nhơn, Bình Định",
+      "desc": "Tháp Chăm cổ song sinh, kiến trúc Champa độc đáo; tham quan và chụp ảnh.",
+      "province": "Bình Định",
+      "region": "trung"
+    },
+    {
+      "id": "binhdinh-ky-co",
+      "name": "Kỳ Co",
+      "lat": 13.85123,
+      "lon": 109.29107,
+      "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định",
+      "desc": "Bãi biển hoang sơ với nước xanh ngọc và bãi cát trắng; đi cano ra tắm biển và lặn ngắm san hô.",
+      "province": "Bình Định",
+      "region": "trung"
+    },
+    {
+      "id": "phuyen-ghenh-da-dia",
+      "name": "Ghềnh Đá Đĩa",
+      "lat": 13.35731,
+      "lon": 109.29391,
+      "address": "Huyện Tuy An, Phú Yên",
+      "desc": "Bãi đá bazan hình đĩa độc đáo, thắng cảnh quốc gia; ngắm đá và chụp ảnh.",
+      "province": "Phú Yên",
+      "region": "trung"
+    },
+    {
+      "id": "phuyen-mui-dien",
+      "name": "Mũi Điện",
+      "lat": 12.899,
+      "lon": 109.402,
+      "address": "Huyện Đông Hòa, Phú Yên",
+      "desc": "Điểm đón bình minh sớm nhất đất liền Việt Nam, có ngọn hải đăng cổ; leo lên hải đăng ngắm biển. (Tọa độ approx.)",
+      "province": "Phú Yên",
+      "region": "trung"
+    },
+    {
+      "id": "phuyen-thap-nhan",
+      "name": "Tháp Nhạn",
+      "lat": 13.089,
+      "lon": 109.297,
+      "address": "TP Tuy Hòa, Phú Yên",
+      "desc": "Tháp Chăm cổ trên núi Nhạn, biểu tượng của Tuy Hòa; ngắm toàn cảnh thành phố và sông Đà Rằng.",
+      "province": "Phú Yên",
+      "region": "trung"
+    },
+    {
+      "id": "khanhhoa-nha-trang",
+      "name": "Biển Nha Trang",
+      "lat": 12.244,
+      "lon": 109.197,
+      "address": "TP Nha Trang, Khánh Hòa",
+      "desc": "Bãi biển trung tâm Nha Trang, cát trắng, nước trong; tắm biển, dạo bộ và thể thao nước.",
+      "province": "Khánh Hòa",
+      "region": "trung"
+    },
+    {
+      "id": "khanhhoa-vinpearl",
+      "name": "Vinpearl Nha Trang",
+      "lat": 12.213,
+      "lon": 109.244,
+      "address": "Đảo Hòn Tre, TP Nha Trang, Khánh Hòa",
+      "desc": "Khu vui chơi và nghỉ dưỡng trên đảo Hòn Tre; đi cáp treo qua biển, chơi công viên nước và xem show.",
+      "province": "Khánh Hòa",
+      "region": "trung"
+    },
+    {
+      "id": "khanhhoa-ponagar",
+      "name": "Tháp Bà Ponagar",
+      "lat": 12.26539,
+      "lon": 109.19555,
+      "address": "TP Nha Trang, Khánh Hòa",
+      "desc": "Quần thể tháp Chăm cổ thờ nữ thần Ponagar; tham quan tháp và xem múa Chăm.",
+      "province": "Khánh Hòa",
+      "region": "trung"
+    },
+    {
+      "id": "khanhhoa-hon-tre",
+      "name": "Đảo Hòn Tre",
+      "lat": 12.20829,
+      "lon": 109.2755,
+      "address": "TP Nha Trang, Khánh Hòa",
+      "desc": "Đảo lớn nhất vịnh Nha Trang, có Vinpearl và bãi biển đẹp; đi cáp treo hoặc tàu ra đảo.",
+      "province": "Khánh Hòa",
+      "region": "trung"
+    },
+    {
+      "id": "ninhthuan-po-klong-garai",
+      "name": "Tháp Po Klong Garai",
+      "lat": 11.599,
+      "lon": 108.989,
+      "address": "TP Phan Rang - Tháp Chàm, Ninh Thuận",
+      "desc": "Quần thể tháp Chăm cổ thờ vua Po Klong Garai; tham quan tháp và lễ hội Kate của người Chăm.",
+      "province": "Ninh Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "ninhthuan-vinh-hy",
+      "name": "Vịnh Vĩnh Hy",
+      "lat": 11.715,
+      "lon": 109.185,
+      "address": "Huyện Ninh Hải, Ninh Thuận",
+      "desc": "Vịnh biển đẹp với nước xanh ngọc, lặn ngắm san hô; đi tàu đáy kính và ăn hải sản.",
+      "province": "Ninh Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "ninhthuan-ninh-chu",
+      "name": "Biển Ninh Chữ",
+      "lat": 11.588,
+      "lon": 109.018,
+      "address": "Huyện Ninh Hải, Ninh Thuận",
+      "desc": "Bãi biển dài, cát trắng mịn, sóng êm; tắm biển và nghỉ dưỡng.",
+      "province": "Ninh Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "binhthuan-mui-ne",
+      "name": "Mũi Né",
+      "lat": 10.933,
+      "lon": 108.286,
+      "address": "TP Phan Thiết, Bình Thuận",
+      "desc": "Bãi biển nổi tiếng với đồi cát và resort; tắm biển, trượt cát và ăn hải sản.",
+      "province": "Bình Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "binhthuan-bau-trang",
+      "name": "Đồi cát Bàu Trắng",
+      "lat": 11.058,
+      "lon": 108.424,
+      "address": "Huyện Bắc Bình, Bình Thuận",
+      "desc": "Đồi cát trắng với hồ nước ngọt giữa sa mạc, cảnh đẹp như phim; đi xe jeep và trượt cát.",
+      "province": "Bình Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "binhthuan-phan-thiet",
+      "name": "TP Phan Thiết",
+      "lat": 10.93,
+      "lon": 108.1,
+      "address": "TP Phan Thiết, Bình Thuận",
+      "desc": "Thành phố biển trung tâm Bình Thuận; tham quan chợ, ăn hải sản và đi Mũi Né.",
+      "province": "Bình Thuận",
+      "region": "trung"
+    },
+    {
+      "id": "daklak-buon-ma-thuot",
+      "name": "TP Buôn Ma Thuột",
+      "lat": 12.68,
+      "lon": 108.05,
+      "address": "TP Buôn Ma Thuột, Đắk Lắk",
+      "desc": "Thủ phủ cà phê của Việt Nam; tham quan bảo tàng cà phê và uống cà phê chồn.",
+      "province": "Đắk Lắk",
+      "region": "trung"
+    },
+    {
+      "id": "daklak-dray-nur",
+      "name": "Thác Dray Nur",
+      "lat": 12.54133,
+      "lon": 107.89055,
+      "address": "Huyện Krông Ana, Đắk Lắk",
+      "desc": "Thác nước lớn và đẹp nhất Tây Nguyên, nước đổ từ độ cao; ngắm thác và chụp ảnh.",
+      "province": "Đắk Lắk",
+      "region": "trung"
+    },
+    {
+      "id": "daklak-ho-lak",
+      "name": "Hồ Lắk",
+      "lat": 12.41659,
+      "lon": 108.17831,
+      "address": "Huyện Lắk, Đắk Lắk",
+      "desc": "Hồ nước ngọt lớn thứ hai Việt Nam, cảnh đẹp với buôn làng M'Nông; đi thuyền độc mộc và cưỡi voi.",
+      "province": "Đắk Lắk",
+      "region": "trung"
+    },
+    {
+      "id": "gialai-bien-ho",
+      "name": "Biển Hồ",
+      "lat": 14.051,
+      "lon": 108.022,
+      "address": "TP Pleiku, Gia Lai",
+      "desc": "Hồ nước trên miệng núi lửa cổ, được gọi là 'đôi mắt Pleiku'; ngắm hồ và rừng thông.",
+      "province": "Gia Lai",
+      "region": "trung"
+    },
+    {
+      "id": "kontum-mang-den",
+      "name": "Măng Đen",
+      "lat": 14.35,
+      "lon": 108.02,
+      "address": "Huyện Kon Plông, Kon Tum",
+      "desc": "Thị trấn trên cao nguyên với khí hậu mát, rừng thông và thác nước; nghỉ dưỡng và trekking.",
+      "province": "Kon Tum",
+      "region": "trung"
+    },
+    {
+      "id": "kontum-nha-tho-go",
+      "name": "Nhà thờ gỗ Kon Tum",
+      "lat": 14.34569,
+      "lon": 108.01328,
+      "address": "TP Kon Tum, Kon Tum",
+      "desc": "Nhà thờ gỗ cổ hơn 100 năm, kiến trúc độc đáo kết hợp phương Tây và nhà rông Tây Nguyên; tham quan và chụp ảnh.",
+      "province": "Kon Tum",
+      "region": "trung"
+    },
+    {
+      "id": "saigon-cho-ben-thanh",
+      "name": "Chợ Bến Thành",
+      "lat": 10.77253,
+      "lon": 106.69804,
+      "address": "Lê Lợi, Phường Bến Thành, Quận 1, TP.HCM",
+      "desc": "Chợ trung tâm Sài Gòn từ năm 1914, biểu tượng của thành phố; mua sắm, ăn vặt và mặc cả, đông nhất buổi sáng. Điểm hẹn tập trung nhóm trước khi đi các điểm khác ở Quận 1.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-nha-tho-duc-ba",
+      "name": "Nhà thờ Đức Bà",
+      "lat": 10.77924,
+      "lon": 106.69915,
+      "address": "Công trường Công xã Paris, Quận 1, TP.HCM",
+      "desc": "Nhà thờ Công giáo kiểu Pháp xây 1880, gạch đỏ nhập từ Marseille, ngay trung tâm Quận 1; chụp ảnh mặt tiền và quảng trường, đối diện Bưu điện Trung tâm.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-buu-dien-trung-tam",
+      "name": "Bưu điện Trung tâm Sài Gòn",
+      "lat": 10.77996,
+      "lon": 106.69999,
+      "address": "2 Công trường Công xã Paris, Quận 1, TP.HCM",
+      "desc": "Tòa nhà bưu điện cổ kiểu Pháp (1891) do Gustave Eiffel thiết kế, mái vòm và bản đồ cổ bên trong; ghé chụp ảnh rồi sang Nhà thờ Đức Bà ngay bên cạnh.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-dinh-doc-lap",
+      "name": "Dinh Độc Lập",
+      "lat": 10.77703,
+      "lon": 106.69549,
+      "address": "135 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM",
+      "desc": "Dinh thự lịch sử nơi xe tăng tiến vào 30/4/1975, kiến trúc hiện đại, nội thất nguyên bản; tham quan khoảng 1-1,5 tiếng, có thuyết minh.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-pho-di-bo-nguyen-hue",
+      "name": "Phố đi bộ Nguyễn Huệ",
+      "lat": 10.77541,
+      "lon": 106.70014,
+      "address": "Nguyễn Huệ, Quận 1, TP.HCM",
+      "desc": "Phố đi bộ trung tâm Sài Gòn, rộng thoáng, nhiều quán cà phê và nhạc đường phố; buổi tối đông vui, hợp đi dạo và chụp ảnh nhóm.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-landmark-81",
+      "name": "Landmark 81",
+      "lat": 10.79508,
+      "lon": 106.72191,
+      "address": "720A Điện Biên Phủ, Bình Thạnh, TP.HCM",
+      "desc": "Tòa nhà cao nhất Việt Nam (461m), tầng 79-81 có đài quan sát ngắm toàn cảnh Sài Gòn và sông; đi thang máy lên ngắm hoàng hôn, đặt vé trước cuối tuần.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-chua-vinh-nghiem",
+      "name": "Chùa Vĩnh Nghiêm",
+      "lat": 10.7904,
+      "lon": 106.68238,
+      "address": "339 Nam Kỳ Khởi Nghĩa, Quận 3, TP.HCM",
+      "desc": "Chùa lớn kiểu Bắc tông ở Quận 3, tháp Quan Âm 7 tầng và tượng Phật; yên tĩnh, thắp nhang và ngắm kiến trúc.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "saigon-bao-tang-chung-tich-chien-tranh",
+      "name": "Bảo tàng Chứng tích Chiến tranh",
+      "lat": 10.77936,
+      "lon": 106.69228,
+      "address": "28 Võ Văn Tần, Quận 3, TP.HCM",
+      "desc": "Bảo tàng trưng bày hiện vật và ảnh chiến tranh, có máy bay, xe tăng ngoài sân; tham quan khoảng 1-2 tiếng, nội dung nặng nên cân nhắc khi đi cùng trẻ nhỏ.",
+      "province": "TP.HCM",
+      "region": "nam"
+    },
+    {
+      "id": "vungtau-bai-sau",
+      "name": "Bãi Sau",
+      "lat": 10.34268,
+      "lon": 107.09599,
+      "address": "Đường Thùy Vân, Vũng Tàu, Bà Rịa - Vũng Tàu",
+      "desc": "Bãi biển chính Vũng Tàu, cát dài, sóng vừa, nhiều quán ăn và chỗ thuê ghế; tắm biển buổi sáng hoặc chiều, đông nhất cuối tuần.",
+      "province": "Bà Rịa - Vũng Tàu",
+      "region": "nam"
+    },
+    {
+      "id": "vungtau-tuong-chua-kito",
+      "name": "Tượng Chúa Kitô Vua",
+      "lat": 10.3265,
+      "lon": 107.08452,
+      "address": "Núi Nhỏ, Vũng Tàu, Bà Rịa - Vũng Tàu",
+      "desc": "Tượng Chúa giang tay trên núi Nhỏ, cao 32m; leo 811 bậc lên vai tượng ngắm toàn cảnh Vũng Tàu, đi buổi sáng cho mát.",
+      "province": "Bà Rịa - Vũng Tàu",
+      "region": "nam"
+    },
+    {
+      "id": "vungtau-bach-dinh",
+      "name": "Bạch Dinh",
+      "lat": 10.35074,
+      "lon": 107.06864,
+      "address": "10 Trần Phú, Vũng Tàu, Bà Rịa - Vũng Tàu",
+      "desc": "Biệt thự trắng kiểu Pháp (1898) trên sườn núi Lớn, từng là nơi nghỉ của Toàn quyền; tham quan nội thất cổ và ngắm biển từ sân.",
+      "province": "Bà Rịa - Vũng Tàu",
+      "region": "nam"
+    },
+    {
+      "id": "vungtau-mui-nghinh-phong",
+      "name": "Mũi Nghinh Phong",
+      "lat": 10.32047,
+      "lon": 107.08372,
+      "address": "Mũi Nghinh Phong, Vũng Tàu, Bà Rịa - Vũng Tàu",
+      "desc": "Mũi đá nhô ra biển ở chân núi Nhỏ, gió mạnh, view biển và Bãi Sau; điểm check-in chụp ảnh, cẩn thận sóng và đá trơn.",
+      "province": "Bà Rịa - Vũng Tàu",
+      "region": "nam"
+    },
+    {
+      "id": "dongnai-buu-long",
+      "name": "Khu du lịch Bửu Long",
+      "lat": 10.96147,
+      "lon": 106.78982,
+      "address": "Đường Huỳnh Văn Nghệ, Biên Hòa, Đồng Nai",
+      "desc": "Khu du lịch sinh thái ở Biên Hòa, hồ Long Ẩn và chùa Bửu Phong trên đồi; đi bộ, chụp ảnh, hợp đi trong ngày từ Sài Gòn.",
+      "province": "Đồng Nai",
+      "region": "nam"
+    },
+    {
+      "id": "dongnai-thac-giang-dien",
+      "name": "Thác Giang Điền",
+      "lat": 10.91417,
+      "lon": 106.99365,
+      "address": "Giang Điền, Trảng Bom, Đồng Nai",
+      "desc": "Thác nước và khu du lịch sinh thái ở Trảng Bom, có hồ tắm và cầu treo; hợp picnic nhóm, đi buổi sáng, mùa mưa nước lớn.",
+      "province": "Đồng Nai",
+      "region": "nam"
+    },
+    {
+      "id": "tayninh-nui-ba-den",
+      "name": "Núi Bà Đen",
+      "lat": 11.38238,
+      "lon": 106.17022,
+      "address": "Núi Bà Đen, Tây Ninh",
+      "desc": "Núi cao nhất Nam Bộ (986m), cáp treo lên đỉnh ngắm toàn cảnh Tây Ninh; có chùa Bà và lễ hội, nên đi sáng sớm tránh nắng.",
+      "province": "Tây Ninh",
+      "region": "nam"
+    },
+    {
+      "id": "tayninh-toa-thanh-cao-dai",
+      "name": "Tòa Thánh Cao Đài",
+      "lat": 11.3144,
+      "lon": 106.1317,
+      "address": "Tòa Thánh, Tây Ninh",
+      "desc": "Trung tâm đạo Cao Đài, kiến trúc độc đáo nhiều màu, lễ cúng 4 lần/ngày; vào tham quan khi không có lễ, giữ yên lặng và ăn mặc kín đáo. (approx)",
+      "province": "Tây Ninh",
+      "region": "nam"
+    },
+    {
+      "id": "binhduong-chua-hoi-khanh",
+      "name": "Chùa Hội Khánh",
+      "lat": 10.98163,
+      "lon": 106.6591,
+      "address": "Chùa Hội Khánh, Thủ Dầu Một, Bình Dương",
+      "desc": "Chùa cổ ở Thủ Dầu Một, có tượng Phật nằm dài 52m lớn nhất Việt Nam; yên tĩnh, thắp nhang và ngắm kiến trúc gỗ.",
+      "province": "Bình Dương",
+      "region": "nam"
+    },
+    {
+      "id": "binhphuoc-bu-gia-map",
+      "name": "Vườn quốc gia Bù Gia Mập",
+      "lat": 12.18403,
+      "lon": 107.15877,
+      "address": "Vườn quốc gia Bù Gia Mập, Bù Gia Mập, Bình Phước",
+      "desc": "Rừng nguyên sinh ở Bình Phước, thác Đắk Mai và suối, trekking; cần đặt tour kiểm lâm trước, đi 1-2 ngày.",
+      "province": "Bình Phước",
+      "region": "nam"
+    },
+    {
+      "id": "longan-lang-noi-tan-lap",
+      "name": "Làng nổi Tân Lập",
+      "lat": 10.71194,
+      "lon": 105.98932,
+      "address": "Làng nổi Tân Lập, Mộc Hóa, Long An",
+      "desc": "Khu du lịch sinh thái rừng tràm ở Mộc Hóa, đi xuồng len lỏi giữa rừng tràm; hợp đi nhóm, buổi sáng mát và chim nhiều.",
+      "province": "Long An",
+      "region": "nam"
+    },
+    {
+      "id": "tiengiang-cho-noi-cai-be",
+      "name": "Chợ nổi Cái Bè",
+      "lat": 10.33272,
+      "lon": 106.0354,
+      "address": "Chợ nổi Cái Bè, Cái Bè, Tiền Giang",
+      "desc": "Chợ nổi trên sông Tiền, họp từ sáng sớm, ghe bán trái cây và đồ ăn; đi thuyền ngắm chợ, nên đi trước 8h sáng.",
+      "province": "Tiền Giang",
+      "region": "nam"
+    },
+    {
+      "id": "tiengiang-con-thoi-son",
+      "name": "Cồn Thới Sơn",
+      "lat": 10.3405,
+      "lon": 106.343,
+      "address": "Cồn Thới Sơn, Mỹ Tho, Tiền Giang",
+      "desc": "Cồn trên sông Tiền gần Mỹ Tho, vườn trái cây, đờn ca tài tử và đi xuồng ba lá; tour nửa ngày từ Mỹ Tho. (approx)",
+      "province": "Tiền Giang",
+      "region": "nam"
+    },
+    {
+      "id": "bentre-con-phung",
+      "name": "Cồn Phụng",
+      "lat": 10.31,
+      "lon": 106.352,
+      "address": "Cồn Phụng, Châu Thành, Bến Tre",
+      "desc": "Cồn trên sông Tiền, di tích đạo Dừa và vườn trái cây; đi thuyền, nghe đờn ca tài tử, hợp tour miền Tây nửa ngày. (approx)",
+      "province": "Bến Tre",
+      "region": "nam"
+    },
+    {
+      "id": "bentre-lang-dua-cai-mon",
+      "name": "Làng dừa Cái Mơn",
+      "lat": 10.242,
+      "lon": 106.15,
+      "address": "Làng dừa Cái Mơn, Chợ Lách, Bến Tre",
+      "desc": "Làng dừa và cây giống ở Chợ Lách, vườn dừa bạt ngàn, kẹo dừa và các sản phẩm dừa; ghé mua đặc sản. (approx)",
+      "province": "Bến Tre",
+      "region": "nam"
+    },
+    {
+      "id": "bentre-cho-noi-ham-luong",
+      "name": "Chợ nổi Hàm Luông",
+      "lat": 10.228,
+      "lon": 106.38,
+      "address": "Sông Hàm Luông, Bến Tre",
+      "desc": "Chợ nổi trên sông Hàm Luông, ghe bán trái cây và nông sản buổi sáng; đi thuyền từ Bến Tre. (approx)",
+      "province": "Bến Tre",
+      "region": "nam"
+    },
+    {
+      "id": "vinhlong-cu-lao-an-binh",
+      "name": "Cù lao An Bình",
+      "lat": 10.28,
+      "lon": 106.002,
+      "address": "Cù lao An Bình, Long Hồ, Vĩnh Long",
+      "desc": "Cù lao trên sông Tiền ở Vĩnh Long, vườn trái cây và nhà cổ; đi thuyền, hái trái cây tại vườn. (approx)",
+      "province": "Vĩnh Long",
+      "region": "nam"
+    },
+    {
+      "id": "travinh-chua-ang",
+      "name": "Chùa Âng",
+      "lat": 9.9165,
+      "lon": 106.3055,
+      "address": "Chùa Âng, Trà Vinh",
+      "desc": "Chùa Khmer cổ ở Trà Vinh, kiến trúc Khmer và cây cổ thụ; gần Ao Bà Om, hợp đi cùng nhau. (approx)",
+      "province": "Trà Vinh",
+      "region": "nam"
+    },
+    {
+      "id": "travinh-ao-ba-om",
+      "name": "Ao Bà Om",
+      "lat": 9.91767,
+      "lon": 106.30403,
+      "address": "Ao Bà Om, Trà Vinh",
+      "desc": "Ao nước trong vắt bên chùa Âng, hàng cây sao cổ thụ; đi dạo, chụp ảnh, lễ hội Ok Om Bok của người Khmer.",
+      "province": "Trà Vinh",
+      "region": "nam"
+    },
+    {
+      "id": "dongthap-lang-hoa-sa-dec",
+      "name": "Làng hoa Sa Đéc",
+      "lat": 10.31894,
+      "lon": 105.74331,
+      "address": "Đường Hoa Sa Đéc, Phường Tân Quy Đông, Sa Đéc, Đồng Tháp",
+      "desc": "Làng hoa lớn nhất miền Tây, hoa trồng trên giàn ven sông; đi thuyền hoặc đi bộ giữa vườn hoa, đẹp nhất gần Tết.",
+      "province": "Đồng Tháp",
+      "region": "nam"
+    },
+    {
+      "id": "dongthap-tram-chim",
+      "name": "Vườn quốc gia Tràm Chim",
+      "lat": 10.72989,
+      "lon": 105.50011,
+      "address": "Vườn quốc gia Tràm Chim, Tam Nông, Đồng Tháp",
+      "desc": "Khu Ramsar ở Tam Nông, đồng sen và sếu đầu đỏ mùa nước nổi; đi xuồng ngắm chim, mùa khô ít nước.",
+      "province": "Đồng Tháp",
+      "region": "nam"
+    },
+    {
+      "id": "dongthap-chua-la-sen",
+      "name": "Chùa Lá Sen",
+      "lat": 10.452,
+      "lon": 105.745,
+      "address": "Chùa Lá Sen (Phước Kiển), Châu Thành, Đồng Tháp",
+      "desc": "Chùa Phước Kiển nổi tiếng với lá sen khổng lồ chịu được 60kg; ngắm sen và chụp ảnh, đi buổi sáng. (approx)",
+      "province": "Đồng Tháp",
+      "region": "nam"
+    },
+    {
+      "id": "angiang-nui-sam",
+      "name": "Núi Sam",
+      "lat": 10.68121,
+      "lon": 105.08097,
+      "address": "Núi Sam, Châu Đốc, An Giang",
+      "desc": "Núi ở Châu Đốc, có chùa Tây An và lăng Thoại Ngọc Hầu trên sườn; leo núi hoặc đi xe lên, ngắm đồng lúa. (tọa độ chùa Tây An trên núi)",
+      "province": "An Giang",
+      "region": "nam"
+    },
+    {
+      "id": "angiang-mieu-ba-chua-xu",
+      "name": "Miếu Bà Chúa Xứ",
+      "lat": 10.68211,
+      "lon": 105.08017,
+      "address": "Miếu Bà Chúa Xứ, Núi Sam, Châu Đốc, An Giang",
+      "desc": "Miếu thờ Bà Chúa Xứ linh thiêng dưới chân núi Sam, lễ hội Vía Bà tháng 4 âm lịch đông nhất; thắp nhang và mua lộc.",
+      "province": "An Giang",
+      "region": "nam"
+    },
+    {
+      "id": "angiang-rung-tram-tra-su",
+      "name": "Rừng tràm Trà Sư",
+      "lat": 10.5859,
+      "lon": 105.05827,
+      "address": "Rừng tràm Trà Sư, Tịnh Biên, An Giang",
+      "desc": "Rừng tràm ngập nước ở Tịnh Biên, đi xuồng giữa bèo xanh; mùa nước nổi đẹp nhất, chim cò nhiều buổi sáng.",
+      "province": "An Giang",
+      "region": "nam"
+    },
+    {
+      "id": "angiang-cho-chau-doc",
+      "name": "Chợ Châu Đốc",
+      "lat": 10.71156,
+      "lon": 105.11962,
+      "address": "Chợ Châu Đốc, Châu Đốc, An Giang",
+      "desc": "Chợ biên giới ở Châu Đốc, mắm và khô cá nổi tiếng; mua đặc sản An Giang, đi sáng sớm.",
+      "province": "An Giang",
+      "region": "nam"
+    },
+    {
+      "id": "phuquoc-bai-sao",
+      "name": "Bãi Sao",
+      "lat": 10.05247,
+      "lon": 104.03519,
+      "address": "Bãi Sao, Phú Quốc, Kiên Giang",
+      "desc": "Bãi biển cát trắng mịn nhất Phú Quốc, nước trong, sóng êm; tắm biển và chụp ảnh, đông nhất mùa khô.",
+      "province": "Kiên Giang",
+      "region": "nam"
+    },
+    {
+      "id": "phuquoc-vinwonders",
+      "name": "VinWonders Phú Quốc",
+      "lat": 10.3384,
+      "lon": 103.85467,
+      "address": "VinWonders Phú Quốc, Gành Dầu, Phú Quốc, Kiên Giang",
+      "desc": "Công viên chủ đề lớn ở Gành Dầu, trò chơi và thủy cung; đi cả ngày, mua vé online rẻ hơn.",
+      "province": "Kiên Giang",
+      "region": "nam"
+    },
+    {
+      "id": "phuquoc-cap-treo-hon-thom",
+      "name": "Cáp treo Hòn Thơm",
+      "lat": 9.99201,
+      "lon": 104.01244,
+      "address": "Cáp treo Hòn Thơm, An Thới, Phú Quốc, Kiên Giang",
+      "desc": "Cáp treo vượt biển dài gần 8km từ An Thới ra Hòn Thơm, ngắm biển từ trên cao; đi khứ hồi, kết hợp tắm biển Hòn Thơm.",
+      "province": "Kiên Giang",
+      "region": "nam"
+    },
+    {
+      "id": "phuquoc-cho-dem",
+      "name": "Chợ đêm Dương Đông",
+      "lat": 10.2163,
+      "lon": 103.96058,
+      "address": "Chợ đêm Dương Đông (Dinh Cậu), Phú Quốc, Kiên Giang",
+      "desc": "Chợ đêm ở Dương Đông, hải sản và đồ lưu niệm; ăn tối và mua quà, đông nhất 19-22h.",
+      "province": "Kiên Giang",
+      "region": "nam"
+    },
+    {
+      "id": "hatien-mui-nai",
+      "name": "Mũi Nai, Hà Tiên",
+      "lat": 10.36439,
+      "lon": 104.44345,
+      "address": "Mũi Nai, Hà Tiên, Kiên Giang",
+      "desc": "Bãi biển ở Hà Tiên, cát đen và núi đá; tắm biển và ngắm hoàng hôn, gần cửa khẩu Xà Xía.",
+      "province": "Kiên Giang",
+      "region": "nam"
+    },
+    {
+      "id": "camau-mui-ca-mau",
+      "name": "Mũi Cà Mau",
+      "lat": 8.60585,
+      "lon": 104.72276,
+      "address": "Mũi Cà Mau, Đất Mũi, Cà Mau",
+      "desc": "Điểm cực Nam Việt Nam, cột mốc tọa độ và rừng đước; chụp ảnh cột mốc, đi thuyền xuyên rừng.",
+      "province": "Cà Mau",
+      "region": "nam"
+    },
+    {
+      "id": "camau-u-minh-ha",
+      "name": "Vườn quốc gia U Minh Hạ",
+      "lat": 9.2453,
+      "lon": 104.94722,
+      "address": "Vườn quốc gia U Minh Hạ, U Minh, Cà Mau",
+      "desc": "Rừng tràm và đước ở U Minh, đi xuồng xuyên rừng; ngắm thiên nhiên hoang dã, cần thuê xuồng địa phương.",
+      "province": "Cà Mau",
+      "region": "nam"
+    },
+    {
+      "id": "cantho-cho-noi-cai-rang",
+      "name": "Chợ nổi Cái Răng",
+      "lat": 10.0062,
+      "lon": 105.75109,
+      "address": "Chợ nổi Cái Răng, Cái Răng, Cần Thơ",
+      "desc": "Chợ nổi lớn nhất miền Tây trên sông Hậu, họp từ 5h sáng; đi thuyền ngắm ghe trái cây, nên đi sớm.",
+      "province": "Cần Thơ",
+      "region": "nam"
+    },
+    {
+      "id": "cantho-ben-ninh-kieu",
+      "name": "Bến Ninh Kiều",
+      "lat": 10.03153,
+      "lon": 105.78757,
+      "address": "Bến Ninh Kiều, Cần Thơ",
+      "desc": "Bến sông trung tâm Cần Thơ, cầu đi bộ và chợ đêm; đi dạo tối, ngắm sông Hậu và cầu Cần Thơ.",
+      "province": "Cần Thơ",
+      "region": "nam"
+    },
+    {
+      "id": "cantho-chua-ong",
+      "name": "Chùa Ông",
+      "lat": 10.03416,
+      "lon": 105.78853,
+      "address": "Chùa Ông, Ninh Kiều, Cần Thơ",
+      "desc": "Chùa người Hoa cổ ở Ninh Kiều, kiến trúc Hoa và khói nhang; ngay gần bến Ninh Kiều, ghé thắp nhang.",
+      "province": "Cần Thơ",
+      "region": "nam"
+    },
+    {
+      "id": "soctrang-chua-doi",
+      "name": "Chùa Dơi",
+      "lat": 9.58292,
+      "lon": 105.97671,
+      "address": "Chùa Dơi, Sóc Trăng",
+      "desc": "Chùa Khmer ở Sóc Trăng, hàng nghìn con dơi treo trên cây; đi buổi chiều khi dơi bay về, giữ yên lặng.",
+      "province": "Sóc Trăng",
+      "region": "nam"
+    },
+    {
+      "id": "soctrang-chua-dat-set",
+      "name": "Chùa Đất Sét",
+      "lat": 9.61454,
+      "lon": 105.9802,
+      "address": "Chùa Đất Sét (Bửu Sơn Tự), Sóc Trăng",
+      "desc": "Chùa Bửu Sơn Tự, tượng và đồ thờ làm từ đất sét độc đáo; tham quan và nghe kể về quá trình làm tượng.",
+      "province": "Sóc Trăng",
+      "region": "nam"
+    },
+    {
+      "id": "baclieu-nha-cong-tu",
+      "name": "Nhà Công tử Bạc Liêu",
+      "lat": 9.28412,
+      "lon": 105.72335,
+      "address": "Nhà Công tử Bạc Liêu, Bạc Liêu",
+      "desc": "Nhà của Công tử Bạc Liêu nổi tiếng, kiến trúc Pháp cổ; tham quan nội thất và nghe chuyện về vị công tử.",
+      "province": "Bạc Liêu",
+      "region": "nam"
+    },
+    {
+      "id": "baclieu-dien-gio",
+      "name": "Cánh đồng điện gió Bạc Liêu",
+      "lat": 9.208,
+      "lon": 105.758,
+      "address": "Cánh đồng điện gió Bạc Liêu (ngoài khơi), Bạc Liêu",
+      "desc": "Tuabin gió khổng lồ ngoài khơi Bạc Liêu, view biển và cánh đồng gió; chụp ảnh hoàng hôn. (approx)",
+      "province": "Bạc Liêu",
+      "region": "nam"
+    },
+    {
+      "id": "haugiang-cho-noi-nga-bay",
+      "name": "Chợ nổi Ngã Bảy",
+      "lat": 9.818,
+      "lon": 105.82,
+      "address": "Chợ nổi Ngã Bảy, Ngã Bảy, Hậu Giang",
+      "desc": "Chợ nổi ở Ngã Bảy, giao nhau 7 nhánh sông; đi thuyền buổi sáng, mua trái cây và ăn sáng trên ghe. (approx)",
+      "province": "Hậu Giang",
+      "region": "nam"
+    },
+    {
+      "id": "dalat-ho-xuan-huong",
+      "name": "Hồ Xuân Hương",
+      "lat": 11.95385,
+      "lon": 108.47082,
+      "address": "Đường Hồ Xuân Hương, Phường 9, Đà Lạt",
+      "desc": "Hồ trung tâm Đà Lạt, đi dạo - đạp vịt - chụp ảnh; điểm hẹn tập trung nhóm 14 người trước khi đi các điểm khác.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-quang-truong-lam-vien",
+      "name": "Quảng trường Lâm Viên",
+      "lat": 11.93947,
+      "lon": 108.44516,
+      "address": "Đường Yersin, Phường 10, Đà Lạt",
+      "desc": "Quảng trường bên hồ Xuân Hương, có bông atiso và hoa dã quỳ khổng lồ; chỗ check-in đông người, hợp chụp ảnh nhóm.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-cho-da-lat",
+      "name": "Chợ Đà Lạt",
+      "lat": 11.94299,
+      "lon": 108.43693,
+      "address": "Đường Nguyễn Thị Minh Khai, Phường 1, Đà Lạt",
+      "desc": "Chợ đêm và chợ ngày trung tâm; ăn vặt, mua đặc sản (mứt, trà, cà phê) làm quà; buổi tối đông, đi nhóm nên hẹn điểm tập kết.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-ga-da-lat",
+      "name": "Ga Đà Lạt",
+      "lat": 11.94178,
+      "lon": 108.45375,
+      "address": "Đường Quang Trung, Phường 10, Đà Lạt",
+      "desc": "Ga xe lửa cổ kiểu Pháp (1938), đầu máy hơi nước trưng bày; có tuyến tàu ngắn đi Trại Mát, hợp đi nhóm đông.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-vuon-hoa-thanh-pho",
+      "name": "Vườn hoa thành phố Đà Lạt",
+      "lat": 11.95013,
+      "lon": 108.45004,
+      "address": "2 Đường Trần Quốc Toản, Phường 8, Đà Lạt",
+      "desc": "Vườn hoa lớn ven hồ Xuân Hương, nhiều tiểu cảnh hoa theo mùa; đi bộ nhẹ, hợp buổi sáng.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-dinh-bao-dai-3",
+      "name": "Dinh III Bảo Đại",
+      "lat": 11.93006,
+      "lon": 108.42964,
+      "address": "Đường Triệu Việt Vương, Phường 4, Đà Lạt",
+      "desc": "Dinh thự của vua Bảo Đại, kiến trúc Pháp, vườn thông; tham quan nội thất và chụp ảnh, khoảng 30-45 phút.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-thung-lung-tinh-yeu",
+      "name": "Thung lũng Tình Yêu",
+      "lat": 11.97746,
+      "lon": 108.44978,
+      "address": "Đường Mai Anh Đào, Phường 8, Đà Lạt",
+      "desc": "Khu du lịch hồ - đồi thông phía bắc thành phố; đi bộ, đạp vịt, chụp ảnh; hợp nhóm đông, nên đi buổi sáng.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-langbiang",
+      "name": "Núi Langbiang",
+      "lat": 12.01636,
+      "lon": 108.42395,
+      "address": "Đường Langbiang, Thị trấn Lạc Dương, Huyện Lạc Dương",
+      "desc": "Núi cao biểu tượng Đà Lạt, cách trung tâm ~12km; lên đỉnh ngắm toàn cảnh bằng xe Jeep; nhóm 14 người đi xe 16 chỗ tới chân núi rồi thuê Jeep. (Tọa độ approx — cần xác nhận điểm chân núi / bãi Jeep.)",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-thien-vien-truc-lam",
+      "name": "Thiền viện Trúc Lâm",
+      "lat": 11.9036,
+      "lon": 108.43674,
+      "address": "Đường Trần Thánh Tông, Phường 3, Đà Lạt (bên Hồ Tuyền Lâm)",
+      "desc": "Thiền viện trên đồi nhìn xuống Hồ Tuyền Lâm; yên tĩnh, chụp ảnh hồ - rừng thông; có cáp treo từ đồi Robin xuống gần đây.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    },
+    {
+      "id": "dalat-thac-datanla",
+      "name": "Thác Datanla",
+      "lat": 11.90417,
+      "lon": 108.44954,
+      "address": "Đường Đèo Prenn, Phường 3, Đà Lạt",
+      "desc": "Thác trên đèo Prenn, có máng trượt xuyên rừng; hợp nhóm đông, đi khoảng 1-1.5 tiếng; cẩn thận trơn trượt mùa mưa.",
+      "province": "Lâm Đồng",
+      "region": "trung"
+    }
+  ]
+}

@@ -3055,6 +3055,9 @@ async function openTollCalculator(){
   }
 }
 window.openTollCalculator = openTollCalculator;
+// v121 2026-12-02: app.js chay dang module nen onclick trong HTML khong thay
+// ham noi bo — phai gan len window nhu openTollCalculator (nut mui ten o hop phi cao toc).
+window.toggleRpTollDetail = toggleRpTollDetail;
 function renderCommunityPoisOnMap() {
   communityPoiMarkers.forEach(m => m.remove());
   communityPoiMarkers = [];
@@ -10253,6 +10256,17 @@ function dk360DedupeAndRender(){
   try{
     if (typeof map === 'undefined' || !map) return;
     if (!map.getSource || !map.getSource(DK360_SRC) || !map.getSource(DK360_BEST_SRC)) return;
+    // v121 2026-12-02: chi tinh duong xanh khi dang bat che do 360° va zoom >= 13.
+    // Truoc day ham nay chay moi lan move/zoom ke ca khi tat 360°, nen zoom ra
+    // xa (viewport lon) la quet hang nghin doan -> don app. Return som, KHONG
+    // xoa du lieu cu (duong xanh cu van hien khi zoom ra).
+    try{
+      var _modeOn = (typeof dk360Mode !== 'undefined' && dk360Mode);
+      if (!_modeOn && document.body && document.body.classList.contains('dk360-mode-on')) _modeOn = true;
+      if (!_modeOn) return;
+      var _z = (map.getZoom && map.getZoom()) || 0;
+      if (_z < 13) return;
+    }catch(_){}
     // v7.6 2026-11-29 (duong nho/hem trang nhung van bam duoc 360°, khong chi o Ha Noi): tinh lai ca khi
     // zoom VAO (duong nho/hem chi co trong tile zoom cao, phai tinh lai moi to xanh). An toan vi ca 2
     // duong (v6 va fallback) deu KHONG setData rong — o z18 querySourceFeatures tra ve rong thi giu
