@@ -1,5 +1,5 @@
 /* =====================================================
-   Đường Việt — Live Room (live-room/app.js)
+   Đường Việt — Live Room (live-room/app.js) — v6
    Màn hình chính: Xin chào (tên), nút + tạo phòng, ô nhập mã.
    Trong phòng: bản đồ nền, thời tiết, chỉ đường (host mở bảng
    chọn xe, hiện 1/X, đủ X mới sang chế độ chỉ đường như app
@@ -16,7 +16,18 @@
    làm search/route/weather); tìm kiếm: link Google Maps, kết quả
    POI/trạm dừng local trước rồi mới tới Worker, pin kết quả trên
    bản đồ.
+   [v6 2026-12-03] AI chung (cùng Worker AI app chính) + gợi ý điểm
+   hẹn / lập tuyến chung; click map hiện popup (Ghim / Thêm mới /
+   Tới chỗ này / Chia sẻ); lịch trình phòng TẠM (chết cùng phòng,
+   host out -> popup 'Chủ phòng đã thoát ra ngoài'); Firebase
+   failover: phòng ở Firebase cũ, hết hạn mức thì nhảy sang Firebase
+   mới (account-service-f81f3); chỉ đường Geoapify từ frontend
+   (như app chính v149, MultiLineString đã flatten, không lang=vi);
+   góc nhìn chỉ đường như app chính (tự do + nút ◎ về giữa);
+   tiếng Việt (chỉ dẫn dịch qua dictionary.js); data app chính:
+   biển báo Mapillary, trạm thu phí + giá GAS, thư viện địa điểm.
    ===================================================== */
+const LR_VERSION = 'v6';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
@@ -35,6 +46,26 @@ const WORKER_URL = 'https://map-birthday.anhminhadof123.workers.dev';
 const MAP_STYLE = `${WORKER_URL}/api/style?provider=trackasia`;
 const GPS_INTERVAL = 7000;
 const HEARTBEAT_TIMEOUT = 120000;
+/* [v6] AI chung voi app chinh: cung Worker AI, cung fallback chain
+   (100milionseek -> Gemini -> Groq -> GitHub -> Cloudflare), khong key
+   trong frontend. */
+const AI_WORKER_URL = 'https://ai.adofminh123.workers.dev/';
+const AI_TIMEOUT_MS = 120000;
+const AI_PROVIDER_ORDER = ['100milionseek', 'gemini', 'groq', 'github', 'cloudflare'];
+/* [v6] Geoapify tu frontend (nhu app chinh v149): key da khoa Referer
+   drive-kit.pages.dev + github.io, doc tu map/app.js — KHONG them key. */
+const GEOAPIFY_FRONTEND_KEYS = [
+  '93268deaaaf9489d879ec181f1384e9b',
+  '4e7d216f24a14d54a8e667e28ca80989',
+  'a676ffec760f48fe9a64c35989e4d0ab'
+];
+/* [v6] Data app chinh: bien bao Mapillary (vector tiles qua Worker) + tram
+   thu phi (gia GAS + Sheet nhu app chinh) + thu vien dia diem. */
+const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@main/map/mapillary_signs';
+const MAPILLARY_VTP_URL = (z, x, y) => `${WORKER_URL}/api/mapillary-tiles/${z}/${x}/${y}`;
+const TOLL_GAS_URL = 'https://script.google.com/macros/s/AKfycby9NHo4OXVriTIFxW3IfHbyzpiNn-q_JlmtvEV_C6QzSl7snO2l6xZQYSZ2Bvs0-EdU/exec';
+const TOLL_PRICE_CACHE_KEY = 'drivekit_toll_prices_v1';
+const TOLL_PRICE_CACHE_MS = 24 * 60 * 60 * 1000;
 
 let app = null, auth = null, db = null, fsdb = null;
 try {
@@ -125,6 +156,21 @@ let geoWatchId = null; // watchPosition: vị trí của mình cập nhật ~1s
 let memberAnims = {}; // uid -> {from:[lng,lat], to:[lng,lat], start}
 let memberTargets = {}; // uid -> [lng,lat] mục tiêu mới nhất
 let animRafId = null;
+/* [v6] Firebase failover: phong o Firebase cu; het han muc (quota Spark)
+   thi nhay sang Firebase moi (account-service-f81f3) cho du lieu phong. */
+let lrDb = db, lrDbMode = 'old';
+let lastRoomData = null; // snapshot phong gan nhat (de copy khi failover)
+let hostSeenOnce = false, hostOutHandled = false;
+/* [v6] Lich trinh phong (tam) + diem den AI goi y + goc nhin chi duong. */
+let roomItinerary = null, suggestedDest = null;
+let lrFollowMode = 'follow'; // 'follow' = camera bam theo minh | 'free' = keo map tu do
+let lrLastCamAt = 0, lrNavSteps = [];
+/* [v6] Data app chinh tren map phong. */
+let allTollStations = [], allMandatoryPlaces = [];
+let tollPricesCache = null, tollPricesPromise = null;
+let mapDataLoaded = false, signLayerReady = false, signPreloadTimer = null;
+let _loadingSignIcons = new Map();
+let lrPopupCoords = null, touchMarker = null, touchPopup = null;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -142,7 +188,64 @@ function showScreen(which) {
   if (which === 'room' && map) setTimeout(() => map.resize(), 50);
 }
 function closeSheets() {
-  ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel'].forEach((id) => $(id)?.classList.add('hidden'));
+  ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel', 'aiPanel', 'itineraryPanel', 'mandPanel', 'tollPricePanel'].forEach((id) => $(id)?.classList.add('hidden'));
+}
+
+/* ========== [v6] Firebase failover: cu -> moi khi het han muc ========== */
+function lrDbRef(path) { return ref(lrDb, path); }
+function lrQuotaError(e) {
+  const m = String((e && (e.code || e.message)) || '').toLowerCase();
+  return /quota|exceeded|resource[-_]exhausted|unavailable|too many|max.*connection|permission[-_]denied|limit/i.test(m);
+}
+function lrSetFbChip() {
+  const el = $('fbChip'); if (!el) return;
+  el.innerHTML = `FB: <b>${lrDbMode === 'new' ? 'mới' : 'cũ'}</b>`;
+}
+async function lrFailoverToNew(reason) {
+  if (lrDbMode === 'new' || !roomCode) return false;
+  console.warn('[LiveRoom] Failover sang Firebase mới:', reason);
+  try {
+    // Copy du lieu phong hien tai sang Firebase moi (cung duong dan) de
+    // phong khong mat: thanh vien, nav, lich trinh, goi y.
+    if (lastRoomData) await set(ref(poiDb, `live_rooms/${roomCode}`), lastRoomData);
+  } catch (e) { console.warn('[LiveRoom] Failover copy:', e); }
+  lrDb = poiDb; lrDbMode = 'new'; lrSetFbChip();
+  // Dang ky lai: subscription phong + onDisconnect tren DB moi.
+  try { subscribeRoom(roomCode); } catch (e) {}
+  try {
+    if (currentUser) {
+      const myRef = lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`);
+      onDisconnect(myRef).remove();
+      await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: myVehicle() || null, timestamp: Date.now() });
+    }
+  } catch (e) {}
+  toast('Firebase cũ hết hạn mức — đã chuyển phòng sang Firebase mới');
+  return true;
+}
+async function lrMaybeFailover(e) {
+  if (lrQuotaError(e)) return lrFailoverToNew(String((e && (e.code || e.message)) || 'quota'));
+  return false;
+}
+async function lrSetRoom(path, value) {
+  try { await set(lrDbRef(path), value); }
+  catch (e) {
+    if (await lrMaybeFailover(e)) await set(lrDbRef(path), value);
+    else throw e;
+  }
+}
+async function lrUpdateRoom(updates) {
+  try { await update(lrDbRef('/'), updates); }
+  catch (e) {
+    if (await lrMaybeFailover(e)) await update(lrDbRef('/'), updates);
+    else throw e;
+  }
+}
+async function lrRemoveRoom(path) {
+  try { await remove(lrDbRef(path)); }
+  catch (e) {
+    if (await lrMaybeFailover(e)) await remove(lrDbRef(path));
+    else throw e;
+  }
 }
 
 /* ========== Chỉ chạy trong iframe của app chính ========== */
@@ -206,7 +309,7 @@ $('btnCreateRoom').addEventListener('click', async () => {
   if (!currentUser) { $('homeMsg').textContent = NO_ACCOUNT_MSG; return; }
   const code = genCode();
   try {
-    await set(ref(db, `live_rooms/${code}`), { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false });
+    await lrSetRoom(`live_rooms/${code}`, { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false });
     await joinRoomInner(code, true);
   } catch (e) { $('homeMsg').textContent = 'Lỗi tạo phòng: ' + (e.message || e); }
 });
@@ -220,7 +323,13 @@ $('btnJoinRoom').addEventListener('click', async () => {
   const code = $('joinCodeInput').value.toUpperCase().trim();
   if (code.length !== 6) return;
   try {
-    const snap = await get(ref(db, `live_rooms/${code}`));
+    // [v6] Phong co the da failover sang Firebase moi (host het han muc):
+    // tim khong thay o cu thi thu o moi, thay thi dung moi luon.
+    let snap = await get(lrDbRef(`live_rooms/${code}`));
+    if (!snap.exists() && lrDbMode === 'old') {
+      const snapNew = await get(ref(poiDb, `live_rooms/${code}`));
+      if (snapNew.exists()) { lrDb = poiDb; lrDbMode = 'new'; lrSetFbChip(); snap = snapNew; }
+    }
     if (!snap.exists()) { $('homeMsg').textContent = 'Phòng không tồn tại!'; return; }
     await joinRoomInner(code, false);
   } catch (e) { $('homeMsg').textContent = 'Lỗi vào phòng: ' + (e.message || e); }
@@ -242,8 +351,8 @@ async function joinRoomInner(code, asHost) {
   initMap();
   initDataSubscriptions();
   await locateMe(true);
-  const myRef = ref(db, `live_rooms/${code}/members/${currentUser.uid}`);
-  await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
+  const myRef = lrDbRef(`live_rooms/${code}/members/${currentUser.uid}`);
+  await lrSetRoom(`live_rooms/${code}/members/${currentUser.uid}`, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
   onDisconnect(myRef).remove();
   startGpsLoop();
   subscribeRoom(code);
@@ -263,8 +372,105 @@ function initMap() {
   if (map) { map.resize(); return; }
   map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true });
   window.__liveRoomMap = map;
-  map.on('load', () => { if (myPos) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 }); });
+  map.on('load', () => { if (myPos) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 }); loadLrMapData(); });
   map.on('zoomend', renderDataMarkers);
+  // [v6] Click map -> popup nhu app chinh. Marker DOM (thanh vien, POI,
+  // ket qua tim kiem) khong kich hoat map click; layer GeoJSON (bien bao,
+  // tram thu phi, thu vien) thi kiem tra hit de khong mo 2 popup.
+  map.on('click', (e) => {
+    try {
+      const layers = [];
+      if (map.getLayer('lr-signs')) layers.push('lr-signs');
+      if (map.getLayer('lr-toll')) layers.push('lr-toll');
+      if (map.getLayer('lr-mandatory')) layers.push('lr-mandatory');
+      if (layers.length) {
+        const hits = map.queryRenderedFeatures(e.point, { layers });
+        if (hits && hits.length) return;
+      }
+    } catch (err) {}
+    if (touchMarker) { try { touchMarker.remove(); } catch (err) {} touchMarker = null; return; }
+    showLrLocationPopup(e.lngLat);
+  });
+  map.on('contextmenu', (e) => showLrLocationPopup(e.lngLat));
+  // [v6] Goc nhin chi duong nhu app chinh: keo/xoay/nghieng map khi dang
+  // dan duong -> chuyen sang 'free', chi bam nut ◎ moi ve lai goc nhin.
+  map.on('dragstart', () => { if (navigating) lrSetFreeMode(); });
+  map.on('rotatestart', () => { if (navigating) lrSetFreeMode(); });
+  map.on('pitchstart', () => { if (navigating) lrSetFreeMode(); });
+}
+function lrSetFreeMode() {
+  if (!navigating) return;
+  lrFollowMode = 'free';
+  $('btnLocateMe')?.classList.add('free-mode');
+}
+async function lrReverseGeocode(lat, lng) {
+  try {
+    const r = await fetch(`${WORKER_URL}/api/geocode?lat=${lat}&lng=${lng}`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return '';
+    const j = await r.json();
+    return j.name || '';
+  } catch (e) { return ''; }
+}
+function showLrLocationPopup(lngLat) {
+  if (!map) return;
+  lrPopupCoords = { lat: lngLat.lat, lng: lngLat.lng };
+  if (navigating) lrSetFreeMode();
+  const loadingHtml = `<div style="text-align:center;padding:8px;min-width:140px;"><i class="fas fa-spinner fa-spin" style="color:#0f766e;font-size:1.2rem;margin-bottom:6px;"></i><br><span style="font-size:.85rem;font-weight:600;">Đang lấy địa chỉ...</span></div>`;
+  touchPopup = new maplibregl.Popup({ offset: 10, maxWidth: '300px', closeOnClick: false, closeButton: true })
+    .setLngLat([lngLat.lng, lngLat.lat]).setHTML(loadingHtml);
+  const el = document.createElement('div');
+  el.style.cssText = 'width:22px;height:22px;border-radius:50%;background:#ef4444;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);';
+  touchMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lngLat.lng, lngLat.lat]).setPopup(touchPopup).addTo(map);
+  touchMarker.togglePopup();
+  const markerRef = touchMarker;
+  const lat = lngLat.lat, lng = lngLat.lng;
+  (async () => {
+    let name = '';
+    try { const raw = await lrReverseGeocode(lat, lng); if (raw) name = raw.split(',').slice(0, 3).join(', '); } catch (e) {}
+    const displayName = name || `Tọa độ: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    // Dang dan duong: an nut 'Toi cho nay' nhu app chinh.
+    const goBtn = navigating ? '' : `<button data-lr-act="go" style="width:100%;padding:10px;background:#3b82f6;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:.9rem;cursor:pointer;margin-bottom:6px;"><i class="fas fa-location-arrow"></i> Tới chỗ này</button>`;
+    const html = `<div style="min-width:180px;">
+      <div style="font-weight:800;font-size:.9rem;margin-bottom:8px;line-height:1.3;">${esc(displayName)}</div>
+      <button data-lr-act="pin" style="width:100%;padding:10px;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:.9rem;cursor:pointer;margin-bottom:6px;"><i class="fas fa-bookmark"></i> Ghim địa điểm</button>
+      <button data-lr-act="add" style="width:100%;padding:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-weight:800;font-size:.9rem;cursor:pointer;margin-bottom:6px;"><i class="fas fa-plus-circle"></i> Thêm địa điểm mới</button>
+      ${goBtn}
+      <button data-lr-act="share" style="width:100%;padding:10px;background:#334155;color:#f1f5f9;border:1px solid #475569;border-radius:8px;font-weight:800;font-size:.9rem;cursor:pointer;"><i class="fas fa-share-alt"></i> Chia sẻ</button>
+    </div>`;
+    if (touchMarker !== markerRef) return;
+    try { touchPopup.setHTML(html); } catch (e) { return; }
+    const popEl = touchPopup.getElement();
+    if (!popEl) return;
+    popEl.querySelector('[data-lr-act="pin"]')?.addEventListener('click', () => lrGhimPlace(lat, lng, displayName));
+    popEl.querySelector('[data-lr-act="add"]')?.addEventListener('click', () => { closeSheets(); $('poiPanel').classList.remove('hidden'); $('poiNameInput').value = displayName; });
+    popEl.querySelector('[data-lr-act="go"]')?.addEventListener('click', () => { setDestination({ lat, lng, name: displayName }); if (touchMarker) { try { touchMarker.remove(); } catch (e) {} touchMarker = null; } });
+    popEl.querySelector('[data-lr-act="share"]')?.addEventListener('click', () => lrSharePoint(lat, lng, displayName));
+  })();
+}
+async function lrGhimPlace(lat, lng, name) {
+  if (!currentUser) { toast('Đăng nhập để ghim địa điểm'); return; }
+  const place = { lat, lng, name, type: 'saved', timestamp: Date.now() };
+  try {
+    await addDoc(collection(fsdb, `users/${currentUser.uid}/savedPlaces`), place);
+    toast('Đã ghim địa điểm');
+  } catch (e) {
+    // Het han muc Firestore -> luu tam tren may nhu app chinh.
+    try {
+      const arr = JSON.parse(localStorage.getItem('drivekit_saved_places') || '[]');
+      arr.unshift(place);
+      localStorage.setItem('drivekit_saved_places', JSON.stringify(arr.slice(0, 50)));
+      toast('Đã ghim trên máy này (chưa đồng bộ)');
+    } catch (e2) { toast('Ghim không được: ' + (e.message || e)); }
+  }
+}
+function lrSharePoint(lat, lng, name) {
+  const params = new URLSearchParams({ fromLat: lat, fromLng: lng, fromName: name, toLat: lat, toLng: lng, toName: name });
+  const shareUrl = `https://drive-kit.pages.dev/map/?${params.toString()}`;
+  if (navigator.share) {
+    navigator.share({ title: 'Đường Việt - Vị trí', text: `Vị trí: ${name}`, url: shareUrl }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(shareUrl).then(() => toast('Đã copy link!')).catch(() => prompt('Copy link này:', shareUrl));
+  }
 }
 function locateMe(fly) {
   return new Promise((resolve) => {
@@ -303,11 +509,11 @@ function startGpsLoop() {
 async function pushMyPosition() {
   if (!currentUser || !roomCode || !myPos) return;
   try {
-    await set(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}`), {
+    await set(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), {
       uid: currentUser.uid, name: myName(), lat: myPos.lat, lng: myPos.lng,
       heading: myHeading || 0, vehicle: myVehicle() || null, timestamp: Date.now(),
     });
-  } catch (e) { /* mất mạng: lần sau đẩy lại */ }
+  } catch (e) { lrMaybeFailover(e); /* mất mạng: lần sau đẩy lại */ }
 }
 function myVehicle() {
   const me = members.find((m) => m.uid === currentUser?.uid);
@@ -321,7 +527,80 @@ function updateMyMarker() {
     el.addEventListener('click', () => setView(null));
     myMarker = new maplibregl.Marker({ element: el }).setLngLat([myPos.lng, myPos.lat]).addTo(map);
   } else myMarker.setLngLat([myPos.lng, myPos.lat]);
-  if (viewUid === null && navigating) map.panTo([myPos.lng, myPos.lat]);
+  // [v6] Goc nhin chi duong nhu app chinh: chi bam theo khi dang dan duong,
+  // dang xem minh, va followMode='follow'. Keo map -> 'free', khong giat ve.
+  if (viewUid === null && navigating && lrFollowMode === 'follow') lrUpdateNavCamera();
+  if (navigating) lrUpdateNavHud();
+}
+function lrRouteBearingAhead(pos) {
+  // Huong duong xanh phia truoc: tim diem tuyen gan nhat roi lay huong toi
+  // diem cach do ~50m (giong getRouteBearingAhead cua app chinh).
+  try {
+    const coords = navRoute?.geometry?.coordinates;
+    if (!coords || coords.length < 2 || !pos) return null;
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < coords.length; i++) {
+      const d = calcDist(pos.lat, pos.lng, coords[i][0], coords[i][1]);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    let ahead = best;
+    for (let i = best + 1; i < coords.length; i++) {
+      if (calcDist(coords[best][0], coords[best][1], coords[i][0], coords[i][1]) >= 50) { ahead = i; break; }
+      ahead = i;
+    }
+    if (ahead === best) return null;
+    const lat1 = coords[best][0] * Math.PI / 180, lat2 = coords[ahead][0] * Math.PI / 180;
+    const dLng = (coords[ahead][1] - coords[best][1]) * Math.PI / 180;
+    const y = Math.sin(dLng) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  } catch (e) { return null; }
+}
+function lrUpdateNavCamera() {
+  if (!navigating || lrFollowMode !== 'follow' || !map || !myPos) return;
+  const now = Date.now();
+  if (now - lrLastCamAt < 350) return;
+  lrLastCamAt = now;
+  const rb = lrRouteBearingAhead(myPos);
+  const useBearing = (rb !== null && rb !== undefined) ? rb : (myHeading || 0);
+  try { map.easeTo({ center: [myPos.lng, myPos.lat], bearing: useBearing, pitch: 0, zoom: Math.max(map.getZoom(), 17), duration: 350, essential: false }); } catch (e) {}
+}
+function lrRecenterToRouteView() {
+  // Nut ◎: ve goc nhin chi duong (bam theo minh + nhin doc duong xanh).
+  try {
+    lrFollowMode = 'follow';
+    $('btnLocateMe')?.classList.remove('free-mode');
+    if (map) map.stop();
+    if (myPos && map) {
+      const rb = lrRouteBearingAhead(myPos);
+      const useBearing = (rb !== null && rb !== undefined) ? rb : (myHeading || 0);
+      map.easeTo({ center: [myPos.lng, myPos.lat], bearing: useBearing, pitch: 0, zoom: Math.max(map.getZoom(), 17), duration: 500, essential: true });
+    }
+  } catch (e) {}
+}
+function lrUpdateNavHud() {
+  // Chi dan re tiep theo (tieng Viet) tren HUD dan duong.
+  const el = $('navNext'); if (!el || !myPos) return;
+  try {
+    const steps = lrNavSteps || [];
+    let next = null, minD = Infinity;
+    for (const st of steps) {
+      const loc = st?.maneuver?.location; // [lng, lat] (dang Worker)
+      if (!loc) continue;
+      const d = calcDist(myPos.lat, myPos.lng, loc[1], loc[0]);
+      if (d > 5 && d < minD) { minD = d; next = st; }
+    }
+    if (next) {
+      const txt = lrTranslate(next.maneuver?.instruction || '');
+      el.textContent = `➡️ ${txt}${minD < 1000 ? ` — còn ${Math.round(minD)} m` : ` — còn ${(minD / 1000).toFixed(1)} km`}`;
+    } else el.textContent = '';
+  } catch (e) {}
+}
+function lrTranslate(text) {
+  try {
+    if (typeof window !== 'undefined' && window.DRIVEKIT_DICT && typeof window.DRIVEKIT_DICT.translate === 'function') return window.DRIVEKIT_DICT.translate(text);
+  } catch (e) {}
+  return String(text || '');
 }
 
 /* ========== Data bản đồ như app chính: POI, trạm dừng, cảnh báo ========== */
@@ -399,19 +678,386 @@ function renderDataMarkers() {
   }
 }
 
+/* ========== [v6] Data app chính trên map phòng: trạm thu phí + phí,
+   thư viện địa điểm, biển báo Mapillary ========== */
+function loadLrMapData() {
+  if (!map || mapDataLoaded) return;
+  mapDataLoaded = true;
+  loadLrTollStations();
+  loadLrMandatoryPlaces();
+  initLrSigns();
+}
+/* ---- Trạm thu phí: 515 trạm (map/toll_stations.json), icon ₫ vàng ---- */
+async function loadLrTollStations() {
+  if (allTollStations.length) { addLrTollLayer(); return; }
+  try {
+    const r = await fetch('../map/toll_stations.json');
+    const d = await r.json();
+    allTollStations = (d.stations || []).filter((s) => s && typeof s.lat === 'number' && typeof s.lng === 'number');
+    addLrTollLayer();
+  } catch (e) { console.warn('[LiveRoom] Toll stations:', e); }
+}
+function lrTollStationsGeoJSON() {
+  return { type: 'FeatureCollection', features: allTollStations.map((st) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [st.lng, st.lat] }, properties: { name: st.name || 'Trạm thu phí (chưa có tên)', lat: st.lat, lng: st.lng } })) };
+}
+function lrMakeTollIcon() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fillStyle = '#f59e0b'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('₫', 32, 34);
+  return ctx.getImageData(0, 0, size, size);
+}
+let lrTollClickBound = false;
+function addLrTollLayer() {
+  if (!map || !allTollStations.length) return;
+  try {
+    if (!map.getSource('lr-toll-src')) map.addSource('lr-toll-src', { type: 'geojson', data: lrTollStationsGeoJSON() });
+    else map.getSource('lr-toll-src').setData(lrTollStationsGeoJSON());
+    if (!map.hasImage('lr-toll-icon')) map.addImage('lr-toll-icon', lrMakeTollIcon(), { pixelRatio: 2 });
+    if (!map.getLayer('lr-toll')) {
+      map.addLayer({ id: 'lr-toll', type: 'symbol', source: 'lr-toll-src', minzoom: 14, layout: { 'icon-image': 'lr-toll-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+    }
+    if (!map.getLayer('lr-toll-label')) {
+      map.addLayer({ id: 'lr-toll-label', type: 'symbol', source: 'lr-toll-src', minzoom: 15, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#92400e', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+    if (!lrTollClickBound) {
+      lrTollClickBound = true;
+      map.on('click', 'lr-toll', (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        const pop = new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">${esc(p.name || 'Trạm thu phí')}</div><div style="font-size:.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div><button data-lr-toll-price style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">💰 Tra cứu phí cao tốc</button>`)
+          .addTo(map);
+        pop.getElement()?.querySelector('[data-lr-toll-price]')?.addEventListener('click', () => { pop.remove(); openLrTollPricePanel(''); });
+      });
+    }
+  } catch (e) { console.warn('[LiveRoom] Toll layer:', e); }
+}
+/* ---- Giá phí cao tốc: GAS + Google Sheet (như app chính). GAS chỉ có
+   giá theo cặp đầu–cuối / toàn tuyến, KHÔNG có giá từng trạm lẻ. ---- */
+function lrTollNormalize(s) {
+  try { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  catch (e) { return String(s || '').toLowerCase(); }
+}
+function lrFormatVND(n) {
+  const v = Number(n);
+  if (!isFinite(v)) return '—';
+  return v.toLocaleString('vi-VN') + 'đ';
+}
+async function lrLoadTollPrices() {
+  if (tollPricesCache && tollPricesCache.length) return tollPricesCache;
+  if (tollPricesPromise) return tollPricesPromise;
+  tollPricesPromise = (async () => {
+    try {
+      const raw = localStorage.getItem(TOLL_PRICE_CACHE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && Array.isArray(saved.data) && saved.data.length && Date.now() - saved.at < TOLL_PRICE_CACHE_MS) {
+          tollPricesCache = saved.data;
+          return tollPricesCache;
+        }
+      }
+    } catch (e) {}
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
+      let r;
+      try { r = await fetch(TOLL_GAS_URL, { signal: ctrl.signal }); }
+      finally { clearTimeout(timer); }
+      const d = await r.json();
+      if (!Array.isArray(d) || !d.length) throw new Error('empty');
+      tollPricesCache = d;
+      try { localStorage.setItem(TOLL_PRICE_CACHE_KEY, JSON.stringify({ at: Date.now(), data: d })); } catch (e) {}
+      return tollPricesCache;
+    } catch (e) {
+      try {
+        const raw = localStorage.getItem(TOLL_PRICE_CACHE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && Array.isArray(saved.data) && saved.data.length) { tollPricesCache = saved.data; return tollPricesCache; }
+        }
+      } catch (e2) {}
+      tollPricesCache = [];
+      return tollPricesCache;
+    }
+  })();
+  return tollPricesPromise;
+}
+function renderLrTollPrices(filter) {
+  const box = $('tollPriceList'); if (!box) return;
+  const rows = tollPricesCache || [];
+  const q = lrTollNormalize(filter || '');
+  const hits = rows.filter((r) => !q || lrTollNormalize(r.route || r.name || '').includes(q));
+  if (!hits.length) { box.innerHTML = '<div style="color:var(--muted);font-size:.9rem;padding:8px 4px;">Không có giá cho tuyến này (giá theo cặp đầu–cuối, không có giá từng trạm lẻ).</div>'; return; }
+  box.innerHTML = '';
+  hits.slice(0, 30).forEach((r) => {
+    const prices = Array.isArray(r.prices) ? r.prices : [];
+    const d = document.createElement('div');
+    d.className = 'toll-row';
+    d.innerHTML = `<b>${esc(r.route || r.name || 'Tuyến cao tốc')}</b><div class="prices">${[1, 2, 3, 4, 5].map((g) => `Nhóm ${g}: <b>${lrFormatVND(prices[g - 1])}</b>`).join(' • ')}</div>`;
+    box.appendChild(d);
+  });
+  if (hits.length > 30) {
+    const more = document.createElement('div');
+    more.style.cssText = 'color:var(--muted);font-size:.8rem;padding:8px 4px;';
+    more.textContent = `Còn ${hits.length - 30} tuyến — gõ thêm để lọc.`;
+    box.appendChild(more);
+  }
+}
+function openLrTollPricePanel(filter) {
+  closeSheets();
+  $('tollPricePanel').classList.remove('hidden');
+  const inp = $('tollPriceSearch');
+  if (inp) { inp.value = filter || ''; }
+  const box = $('tollPriceList');
+  if (box) box.innerHTML = '<div style="color:var(--muted);font-size:.9rem;padding:8px 4px;">Đang tải giá phí…</div>';
+  lrLoadTollPrices().then(() => renderLrTollPrices(inp ? inp.value : ''));
+}
+$('tollPriceSearch')?.addEventListener('input', () => renderLrTollPrices($('tollPriceSearch').value));
+$('btnCloseTollPrice')?.addEventListener('click', () => $('tollPricePanel').classList.add('hidden'));
+/* ---- Thư viện địa điểm: 174 chỗ (map/mandatory_places.json), pin ★ teal ---- */
+async function loadLrMandatoryPlaces() {
+  if (allMandatoryPlaces.length) { addLrMandatoryLayer(); return; }
+  try {
+    const r = await fetch('../map/mandatory_places.json');
+    const d = await r.json();
+    allMandatoryPlaces = (d.places || []).filter((p) => p && typeof p.lat === 'number' && typeof p.lon === 'number');
+    addLrMandatoryLayer();
+  } catch (e) { console.warn('[LiveRoom] Mandatory places:', e); }
+}
+function lrMandatoryGeoJSON() {
+  return { type: 'FeatureCollection', features: allMandatoryPlaces.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
+}
+function lrMakeMandatoryIcon() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fillStyle = '#0d9488'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('★', 32, 34);
+  return ctx.getImageData(0, 0, size, size);
+}
+let lrMandatoryClickBound = false;
+function addLrMandatoryLayer() {
+  if (!map || !allMandatoryPlaces.length) return;
+  try {
+    if (!map.getSource('lr-mandatory-src')) map.addSource('lr-mandatory-src', { type: 'geojson', data: lrMandatoryGeoJSON() });
+    else map.getSource('lr-mandatory-src').setData(lrMandatoryGeoJSON());
+    if (!map.hasImage('lr-mandatory-icon')) map.addImage('lr-mandatory-icon', lrMakeMandatoryIcon(), { pixelRatio: 2 });
+    if (!map.getLayer('lr-mandatory')) {
+      map.addLayer({ id: 'lr-mandatory', type: 'symbol', source: 'lr-mandatory-src', minzoom: 10, layout: { 'icon-image': 'lr-mandatory-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+    }
+    if (!map.getLayer('lr-mandatory-label')) {
+      map.addLayer({ id: 'lr-mandatory-label', type: 'symbol', source: 'lr-mandatory-src', minzoom: 12, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#0f766e', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+    if (!lrMandatoryClickBound) {
+      lrMandatoryClickBound = true;
+      map.on('click', 'lr-mandatory', (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openLrMandatoryDetail(p.id, p, coords);
+      });
+    }
+  } catch (e) { console.warn('[LiveRoom] Mandatory layer:', e); }
+}
+function openLrMandatoryDetail(id, props, coords) {
+  const place = (allMandatoryPlaces || []).find((p) => p.id === id)
+    || (allMandatoryPlaces || []).find((p) => p.name === (props && props.name));
+  if (!place) return;
+  $('mandTitle').textContent = place.name;
+  const imgs = Array.isArray(place.images) ? place.images.slice(0, 2) : [];
+  const photos = imgs.length
+    ? `<div class="mand-photos">${imgs.map((im) => `<img src="${esc(im.url || '')}" alt="${esc(place.name)}" loading="lazy">`).join('')}</div>`
+      + `<div class="mand-photo-credit">${imgs.map((im) => esc([im.credit, im.license].filter(Boolean).join(' • '))).filter(Boolean).join(' • ')}</div>`
+    : '';
+  $('mandBody').innerHTML = `
+    ${photos}
+    <div style="font-weight:900;font-size:1.05rem;margin-bottom:2px;">★ ${esc(place.name)}</div>
+    <div style="color:var(--muted);font-size:.82rem;margin-bottom:8px;">${esc(place.address || '')}${place.province ? ' • ' + esc(place.province) : ''}</div>
+    <div class="mand-place-desc">${esc(place.desc || '')}</div>
+    <button class="cta" id="lrMandGoBtn" style="width:100%;padding:13px;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-weight:800;font-size:.95rem;"><i class="fas fa-location-arrow"></i> Đi tới địa điểm này</button>`;
+  closeSheets();
+  $('mandPanel').classList.remove('hidden');
+  $('lrMandGoBtn')?.addEventListener('click', () => {
+    setDestination({ lat: place.lat, lng: place.lon, name: place.name });
+    $('mandPanel').classList.add('hidden');
+  });
+}
+$('btnCloseMand')?.addEventListener('click', () => $('mandPanel').classList.add('hidden'));
+/* ---- Biển báo giao thông: Mapillary vector tiles (như app chính) ----
+   Layer symbol minzoom 16, icon theo mã biển (object_value/value), nap
+   SVG theo nhu cau qua 'styleimagemissing' + preload trong viewport. */
+function lrMakeFallbackSignImage() {
+  const size = 32;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('?', size / 2, size / 2);
+  return ctx.getImageData(0, 0, size, size);
+}
+function lrRasterizeSvg(url, size = 48) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size);
+        resolve({ width: size, height: size, data: new Uint8Array(data.data.buffer) });
+      } catch (e) { reject(e); }
+    };
+    img.onerror = () => reject(new Error('load svg: ' + url));
+    img.src = url;
+  });
+}
+async function lrEnsureSignIcon(code) {
+  if (!code || typeof code !== 'string' || !map) return null;
+  if (map.hasImage(code)) return code;
+  if (_loadingSignIcons.has(code)) return _loadingSignIcons.get(code);
+  const promise = (async () => {
+    try {
+      const raster = await lrRasterizeSvg(`${MAPILLARY_SIGN_BASE}/${code}.svg`, 48);
+      if (!map.hasImage(code)) map.addImage(code, raster, { sdf: false });
+      return code;
+    } catch (err) {
+      if (!map.hasImage('sign-fallback')) {
+        try { map.addImage('sign-fallback', lrMakeFallbackSignImage()); } catch (e) {}
+      }
+      return 'sign-fallback';
+    } finally { _loadingSignIcons.delete(code); }
+  })();
+  _loadingSignIcons.set(code, promise);
+  return promise;
+}
+function lrPreloadVisibleSignIcons() {
+  if (!map || !map.getLayer('lr-signs')) return;
+  try {
+    const features = map.queryRenderedFeatures({ layers: ['lr-signs'] }) || [];
+    const codes = new Set();
+    for (const f of features) {
+      const code = f.properties && (f.properties.object_value || f.properties.value);
+      if (code && typeof code === 'string') codes.add(code);
+      if (codes.size >= 120) break;
+    }
+    codes.forEach((code) => lrEnsureSignIcon(code));
+  } catch (e) {}
+}
+function addLrSignsLayer() {
+  if (!map || !map.isStyleLoaded()) return false;
+  if (!map.hasImage('sign-fallback')) { try { map.addImage('sign-fallback', lrMakeFallbackSignImage()); } catch (e) {} }
+  if (map.getLayer('lr-signs')) return true;
+  if (!map.getSource('lr-signs-src')) return false;
+  try {
+    map.addLayer({
+      id: 'lr-signs', type: 'symbol', source: 'lr-signs-src', 'source-layer': 'traffic_sign', minzoom: 16,
+      layout: {
+        'icon-image': ['coalesce', ['get', 'object_value'], ['get', 'value'], 'sign-fallback'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.4, 18, 0.9],
+        'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 4, 'icon-anchor': 'center'
+      },
+      paint: { 'icon-opacity': 0.95 }
+    });
+  } catch (e) { return false; }
+  map.off('click', 'lr-signs');
+  map.on('click', 'lr-signs', (ev) => {
+    const f = ev.features && ev.features[0];
+    if (!f) return;
+    const code = (f.properties && (f.properties.object_value || f.properties.value)) || 'Không rõ';
+    const imgUrl = `${MAPILLARY_SIGN_BASE}/${code}.svg`;
+    new maplibregl.Popup({ offset: 12 }).setLngLat(ev.lngLat)
+      .setHTML(`<div style="text-align:center;min-width:120px;"><b>Biển báo ${esc(code)}</b><br><img src="${esc(imgUrl)}" style="width:64px;height:64px;margin-top:6px;" onerror="this.style.display='none'"><br><small style="color:#666">Biển báo giao thông (Mapillary)</small></div>`)
+      .addTo(map);
+  });
+  return true;
+}
+function initLrSigns() {
+  if (!map || signLayerReady) return;
+  signLayerReady = true;
+  if (!map.getSource('lr-signs-src')) {
+    try {
+      map.addSource('lr-signs-src', { type: 'vector', tiles: [MAPILLARY_VTP_URL('{z}', '{x}', '{y}')], minzoom: 14, maxzoom: 14 });
+    } catch (e) { console.warn('[LiveRoom] Signs source:', e); return; }
+  }
+  if (!map._lrSignImageMissingBound) {
+    map._lrSignImageMissingBound = true;
+    map.on('styleimagemissing', (e) => {
+      const id = e.id;
+      if (!id || id === 'sign-fallback') return;
+      if (map.hasImage(id)) return;
+      lrEnsureSignIcon(id);
+    });
+  }
+  map.on('sourcedata', (e) => {
+    if (e.sourceId !== 'lr-signs-src') return;
+    addLrSignsLayer();
+    if (!e.isSourceLoaded) return;
+    if (signPreloadTimer) clearTimeout(signPreloadTimer);
+    signPreloadTimer = setTimeout(lrPreloadVisibleSignIcons, 500);
+  });
+  addLrSignsLayer();
+}
+
 /* ========== Theo dõi phòng (thành viên + nav + kết thúc) ========== */
 function subscribeRoom(code) {
   if (roomUnsub) { roomUnsub(); roomUnsub = null; }
-  roomUnsub = onValue(ref(db, `live_rooms/${code}`), (snap) => {
+  roomUnsub = onValue(lrDbRef(`live_rooms/${code}`), (snap) => {
     const data = snap.val();
     if (!data) { // phòng đã bị xóa
-      if (roomCode) { toast('Phòng đã đóng'); leaveRoomLocal(false); }
+      if (roomCode && !hostOutHandled) { toast('Phòng đã đóng'); leaveRoomLocal(false); }
       return;
     }
+    lastRoomData = data;
     if (data.endedAt) { // host kết thúc phiên -> mọi người out về màn hình chính Live Room
       if (roomCode) { toast('Host đã kết thúc phiên'); leaveRoomLocal(true); }
       return;
     }
+    // [v6] Host out: host da tung co trong phong (hostSeenOnce) ma gio node
+    // host bien mat (onDisconnect xoa khi host tat app/mat mang) -> ca phong
+    // chet + lich trinh chet + popup 'Chu phong da thoat ra ngoai'.
+    const hostUid = data.host;
+    const hostMember = hostUid && data.members ? data.members[hostUid] : null;
+    if (hostMember) hostSeenOnce = true;
+    if (hostSeenOnce && !hostMember && !hostOutHandled && !isHost) {
+      hostOutHandled = true;
+      $('hostOutModal')?.classList.remove('hidden');
+      // Dung day GPS ngay — khong thi set 7s/lan se hoi sinh node phong vua xoa.
+      if (gpsInterval) { clearInterval(gpsInterval); gpsInterval = null; }
+      // Xoa ca phong (lich trinh chet theo) — onValue nhan data=null se bi
+      // chan boi hostOutHandled, khong toast 'Phong da dong' de.
+      lrRemoveRoom(`live_rooms/${code}`).catch(() => {});
+      return;
+    }
+    // [v6] Lich trinh phong (tam) + diem den AI goi y.
+    roomItinerary = data.itinerary || null;
+    suggestedDest = data.suggestedDest || null;
+    renderItineraryBtn(); renderSuggestChip();
     members = Object.values(data.members || {});
     renderMembers();
     // Luồng chỉ đường: nav node do host ghi
@@ -426,11 +1072,256 @@ function subscribeRoom(code) {
     if (navState === 'choosing' && isHost) {
       const act = activeMembers(), chosen = act.filter((m) => m.vehicle);
       if (act.length > 0 && chosen.length >= act.length) {
-        set(ref(db, `live_rooms/${code}/nav/state`), 'ready').catch(() => {});
+        lrSetRoom(`live_rooms/${code}/nav/state`, 'ready').catch(() => {});
       }
     }
-  }, (err) => console.warn('[LiveRoom] subscribe:', err));
+  }, (err) => { console.warn('[LiveRoom] subscribe:', err); lrMaybeFailover(err); });
 }
+$('btnHostOutOk')?.addEventListener('click', async () => {
+  $('hostOutModal')?.classList.add('hidden');
+  await leaveRoomLocal(false);
+});
+
+/* ========== [v6] Lịch trình phòng (TẠM) + điểm đến AI gợi ý ========== */
+// Lich trinh phong luu Y NHU app chinh luu savedTrips (cung field/format),
+// nhung nam o node phong live_rooms/<code>/itinerary nen chet cung phong:
+// host ket thuc / host out -> node phong bi xoa, lich trinh chet theo.
+function renderItineraryBtn() {
+  $('btnItinerary')?.classList.toggle('hidden', !roomItinerary);
+}
+function renderItineraryPanel() {
+  const body = $('itineraryBody');
+  if (!body) return;
+  if (!roomItinerary) { body.innerHTML = '<p style="color:var(--muted);font-size:.9rem;">Chưa có lịch trình phòng. Nhờ AI lập kế hoạch cho cả phòng nhé.</p>'; $('btnDeleteItinerary')?.classList.add('hidden'); return; }
+  const t = roomItinerary;
+  body.innerHTML = `
+    <div style="font-weight:900;font-size:1rem;margin-bottom:4px;">${esc(t.name || 'Lịch trình phòng')}</div>
+    <div style="color:var(--muted);font-size:.82rem;margin-bottom:10px;">${esc(t.city || '')}${t.checkin ? ' • ' + esc(t.checkin) : ''}${t.checkout ? ' – ' + esc(t.checkout) : ''} • bởi ${esc(t.createdByName || 'AI')}</div>
+    <div style="font-size:.9rem;line-height:1.6;white-space:pre-wrap;">${esc(t.planText || '')}</div>
+    <div style="color:var(--warn);font-size:.78rem;margin-top:12px;">Lịch trình tạm — kết thúc phòng là mất, không lưu vô hạn như app chính.</div>`;
+  $('btnDeleteItinerary')?.classList.toggle('hidden', !isHost);
+}
+async function lrSaveRoomItinerary(trip) {
+  if (!roomCode || !currentUser) return false;
+  try {
+    await lrSetRoom(`live_rooms/${roomCode}/itinerary`, {
+      name: trip.name || `Lịch trình phòng ${roomCode}`,
+      city: trip.city || (navDest?.name || destination?.name || ''),
+      checkin: trip.checkin || null, checkout: trip.checkout || null,
+      nights: trip.nights || null, adults: trip.adults || null, children: trip.children || null,
+      departFrom: trip.departFrom || null, hotelArea: trip.hotelArea || null, hotelName: trip.hotelName || null,
+      tripBudget: trip.tripBudget || null, hotelBudget: trip.hotelBudget || null,
+      planText: (trip.planText || '').slice(0, 8000),
+      timestamp: Date.now(), createdBy: currentUser.uid, createdByName: myName(),
+    });
+    toast('Đã lưu lịch trình phòng');
+    return true;
+  } catch (e) { toast('Lưu lịch trình không được: ' + (e.message || e)); return false; }
+}
+$('btnItinerary')?.addEventListener('click', () => { closeSheets(); renderItineraryPanel(); $('itineraryPanel').classList.remove('hidden'); });
+$('btnCloseItinerary')?.addEventListener('click', () => $('itineraryPanel').classList.add('hidden'));
+$('btnDeleteItinerary')?.addEventListener('click', async () => {
+  if (!isHost || !roomCode) return;
+  if (!confirm('Xóa lịch trình phòng?')) return;
+  try { await lrRemoveRoom(`live_rooms/${roomCode}/itinerary`); toast('Đã xóa lịch trình phòng'); } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+});
+// Diem den AI goi y: ghi vao node phong de ca phong thay; host bam
+// 'Đặt làm điểm đến' thi lay lam diem den chung roi bam Chi duong.
+function renderSuggestChip() {
+  const chip = $('suggestChip'); if (!chip) return;
+  if (!suggestedDest) { chip.classList.add('hidden'); return; }
+  $('suggestText').textContent = `AI gợi ý: ${suggestedDest.name || 'điểm đến'}`;
+  chip.classList.remove('hidden');
+  $('btnAdoptSuggest').textContent = isHost ? 'Đặt làm điểm đến' : 'Đề xuất với host';
+}
+async function lrSuggestDest(dest) {
+  if (!roomCode || !dest?.lat || !dest?.lng) return;
+  try {
+    await lrSetRoom(`live_rooms/${roomCode}/suggestedDest`, { lat: dest.lat, lng: dest.lng, name: dest.name || '', by: currentUser?.uid || '', byName: myName(), at: Date.now() });
+  } catch (e) { toast('Gợi ý không được: ' + (e.message || e)); }
+}
+$('btnAdoptSuggest')?.addEventListener('click', () => {
+  if (!suggestedDest) return;
+  setDestination({ lat: suggestedDest.lat, lng: suggestedDest.lng, name: suggestedDest.name });
+  toast(isHost ? 'Đã đặt làm điểm đến — bấm Chỉ đường để bắt đầu' : 'Đã lưu gợi ý — nhờ host bấm Chỉ đường');
+});
+$('btnViewSuggest')?.addEventListener('click', () => {
+  if (!suggestedDest || !map) return;
+  map.flyTo({ center: [suggestedDest.lng, suggestedDest.lat], zoom: 15 });
+});
+
+/* ========== [v6] Trợ lý AI chung (cùng Worker AI app chính) ========== */
+const LR_AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam. '
+  + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
+  + 'Bạn đang trả lời trong Live Room — một phòng chia sẻ vị trí theo thời gian thực của nhiều người. '
+  + 'Bạn được cung cấp dữ liệu phòng: danh sách thành viên + vị trí từng người, điểm đến chung, tuyến chung, lịch trình phòng. '
+  + 'Dùng dữ liệu đó để trả lời, đừng đoán vị trí.\n'
+  + 'Khi được nhờ gợi ý điểm hẹn cho cả phòng: chọn điểm gặp nhau hợp lý cho mọi người (thường là điểm giữa các thành viên, gần đường lớn, dễ tìm), '
+  + 'rồi kết thúc câu trả lời bằng <!--ROOM_DEST: vĩ độ,kinh độ, tên điểm --> trên một dòng riêng (ví dụ <!--ROOM_DEST: 10.96864,106.89619, Ngã tư Tân Biên -->), không giải thích gì về dòng này.\n'
+  + 'Khi được nhờ lập tuyến chung cho cả phòng: đề xuất 1 điểm đến chung rồi kết thúc bằng <!--ROOM_DEST: vĩ độ,kinh độ, tên điểm --> như trên.\n'
+  + 'Khi bạn đưa ra một lịch trình hoàn chỉnh cho cả phòng (có điểm đến, lịch trình từng ngày và chi phí ước tính), hãy kết thúc câu trả lời bằng <!--SAVE_ROOM_TRIP--> trên một dòng riêng, không giải thích gì về dòng này. '
+  + 'Chỉ thêm dòng này khi bài trả lời là một lịch trình hoàn chỉnh; không thêm cho câu hỏi thường hay khi chỉ gợi ý địa điểm.\n'
+  + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có. '
+  + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường.';
+let lrAiBusy = false, lrAiExclude = [], lrAiHistory = [];
+function lrAiHistKey() { return roomCode ? `drivekit_lr_ai_${roomCode}` : 'drivekit_lr_ai'; }
+function lrAiLoadHistory() {
+  try {
+    const raw = localStorage.getItem(lrAiHistKey());
+    lrAiHistory = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(lrAiHistory)) lrAiHistory = [];
+  } catch (e) { lrAiHistory = []; }
+  const box = $('lrAiChat'); if (box) { box.innerHTML = ''; lrAiHistory.slice(-40).forEach((m) => lrAiAddMsg(m.role, m.content, { silent: true })); }
+}
+function lrAiSaveHistory() {
+  try { localStorage.setItem(lrAiHistKey(), JSON.stringify(lrAiHistory.slice(-40))); } catch (e) {}
+}
+async function lrAiCallWorker(messages, exclude, opts) {
+  opts = opts || {};
+  const timeoutMs = (typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0) ? opts.timeoutMs : AI_TIMEOUT_MS;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const body = { messages, max_tokens: 4000, temperature: 0.7 };
+    if (exclude && exclude.length) body.exclude = exclude;
+    const r = await fetch(AI_WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.reply) throw new Error('WORKER_ERROR');
+    return j;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('AI_TIMEOUT');
+    if (e && e.message === 'WORKER_ERROR') throw new Error('AI hiện không trả lời được, vui lòng thử lại sau.');
+    throw new Error('Không kết nối được tới AI, kiểm tra mạng rồi thử lại.');
+  } finally { clearTimeout(timer); }
+}
+function lrAiRoomContext() {
+  const lines = [];
+  try {
+    if (roomCode) lines.push(`Phòng Live Room ${roomCode} — chủ phòng: ${members.find((m) => m.uid === lastRoomData?.host)?.name || ''}`);
+    const act = activeMembers();
+    if (act.length) {
+      lines.push('Thành viên trong phòng (' + act.length + '): ' + act.map((m) => {
+        let s = `${m.name || 'User'}${m.uid === currentUser?.uid ? ' (tôi)' : ''}${m.vehicle ? ' [' + m.vehicle + ']' : ''}`;
+        if (m.lat && m.lng) {
+          s += ` tại ${Number(m.lat).toFixed(5)}, ${Number(m.lng).toFixed(5)}`;
+          if (myPos && m.uid !== currentUser?.uid) s += ` (cách tôi ${(calcDist(myPos.lat, myPos.lng, m.lat, m.lng) / 1000).toFixed(1)} km)`;
+        }
+        return s;
+      }).join('; '));
+    }
+    if (myPos) lines.push(`Vị trí của tôi: ${myPos.lat.toFixed(5)}, ${myPos.lng.toFixed(5)}`);
+    if (destination) lines.push(`Điểm đến đã chọn: ${destination.name || ''} (${destination.lat}, ${destination.lng})`);
+    if (navDest) lines.push(`Điểm đến chung đang dẫn đường: ${navDest.name || ''} — trạng thái: ${navState}`);
+    if (roomItinerary) lines.push(`Lịch trình phòng hiện có: ${roomItinerary.name || ''} — ${roomItinerary.city || ''}`);
+    const wx = $('wxDesc')?.textContent;
+    if (wx) lines.push('Thời tiết tại chỗ tôi: ' + wx);
+  } catch (e) {}
+  return lines.join('\n');
+}
+function lrAiRenderReply(text) {
+  let t = esc(String(text || ''));
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  t = t.replace(/^[-•]\s+/gm, '• ');
+  return t.replace(/\n/g, '<br>');
+}
+function lrAiAddMsg(role, text, opts) {
+  opts = opts || {};
+  const box = $('lrAiChat'); if (!box) return null;
+  const div = document.createElement('div');
+  div.className = 'lr-ai-msg ' + (role === 'user' ? 'user' : 'ai');
+  div.innerHTML = lrAiRenderReply(text);
+  // [v6] Bai tra loi trong giong lich trinh -> nut luu lam lich trinh phong.
+  if (role === 'assistant' && !opts.silent && /ngày 1|lịch trình|ngay 1|lich trinh/i.test(text)) {
+    const wrap = document.createElement('div');
+    wrap.className = 'lr-ai-suggest';
+    wrap.innerHTML = `<div style="font-weight:800;font-size:.85rem;">Lịch trình này lưu cho cả phòng nhé?</div>`;
+    const btn = document.createElement('button');
+    btn.className = 'cta'; btn.textContent = '💾 Lưu làm lịch trình phòng';
+    btn.addEventListener('click', async () => {
+      const ok = await lrSaveRoomItinerary({ name: `Lịch trình phòng ${roomCode}`, city: navDest?.name || destination?.name || '', planText: text });
+      if (ok) { renderItineraryPanel(); }
+    });
+    wrap.appendChild(btn);
+    div.appendChild(wrap);
+  }
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+function lrAiParseMarkers(reply) {
+  // <!--ROOM_DEST: lat,lng, ten --> -> goi y diem den chung cho ca phong.
+  const m = String(reply || '').match(/<!--\s*ROOM_DEST:\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*([^>-]+?)\s*-->/i);
+  if (m) {
+    const dest = { lat: parseFloat(m[1]), lng: parseFloat(m[2]), name: m[3].trim() };
+    if (isFinite(dest.lat) && isFinite(dest.lng) && Math.abs(dest.lat) <= 90 && Math.abs(dest.lng) <= 180) {
+      lrSuggestDest(dest);
+      return { dest };
+    }
+  }
+  return null;
+}
+async function lrAiAsk(userText, opts) {
+  opts = opts || {};
+  if (lrAiBusy) { toast('AI đang trả lời, đợi chút nhé'); return; }
+  const text = String(userText || '').trim();
+  if (!text) return;
+  lrAiBusy = true;
+  lrAiAddMsg('user', text);
+  lrAiHistory.push({ role: 'user', content: text }); lrAiSaveHistory();
+  const typing = document.createElement('div');
+  typing.className = 'lr-typing'; typing.textContent = 'AI đang trả lời…';
+  $('lrAiChat')?.appendChild(typing);
+  try {
+    const ctx = lrAiRoomContext();
+    const system = LR_AI_SYSTEM_PROMPT + (ctx ? '\n\nDữ liệu phòng hiện tại:\n' + ctx : '');
+    const history = lrAiHistory.slice(-20).map((m) => ({ role: m.role, content: m.content }));
+    const messages = [{ role: 'system', content: system }, ...history];
+    let j = null, lastErr = null;
+    try { j = await lrAiCallWorker(messages, lrAiExclude); }
+    catch (e) {
+      lastErr = e;
+      // [v6] Het 120s khong reply: goi lai 1 lan, bo nha cung cap dau tien (100milionseek).
+      if (e && e.message === 'AI_TIMEOUT') {
+        const next = AI_PROVIDER_ORDER.find((p) => !lrAiExclude.includes(p));
+        lrAiExclude = next ? lrAiExclude.concat([next]) : [];
+        try { j = await lrAiCallWorker(messages, lrAiExclude); lastErr = null; } catch (e2) { lastErr = e2; }
+      }
+    }
+    typing.remove();
+    if (!j) throw lastErr || new Error('AI hiện không trả lời được, vui lòng thử lại sau.');
+    let reply = String(j.reply || '');
+    const hasSaveTrip = /<!--\s*SAVE_ROOM_TRIP\s*-->/.test(reply);
+    reply = reply.replace(/<!--\s*ROOM_DEST:[^>]*-->/gi, '').replace(/<!--\s*SAVE_ROOM_TRIP\s*-->/gi, '').trim();
+    const parsed = lrAiParseMarkers(j.reply);
+    lrAiAddMsg('assistant', reply);
+    lrAiHistory.push({ role: 'assistant', content: reply }); lrAiSaveHistory();
+    if (hasSaveTrip) {
+      await lrSaveRoomItinerary({ name: `Lịch trình phòng ${roomCode}`, city: navDest?.name || destination?.name || '', planText: reply });
+    }
+    if (parsed?.dest) toast(`AI gợi ý điểm đến: ${parsed.dest.name}`);
+  } catch (e) {
+    typing.remove();
+    lrAiAddMsg('assistant', 'Lỗi: ' + (e.message || e));
+  } finally { lrAiBusy = false; }
+}
+$('btnAi')?.addEventListener('click', () => {
+  closeSheets();
+  $('aiPanel').classList.remove('hidden');
+  lrAiLoadHistory();
+  $('lrAiInput')?.focus();
+});
+$('btnCloseAi')?.addEventListener('click', () => $('aiPanel').classList.add('hidden'));
+function lrAiSend() {
+  const inp = $('lrAiInput'); if (!inp) return;
+  const v = inp.value.trim(); if (!v) return;
+  inp.value = '';
+  lrAiAsk(v);
+}
+$('lrAiSend')?.addEventListener('click', lrAiSend);
+$('lrAiInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') lrAiSend(); });
+$('chipAiQa')?.addEventListener('click', () => $('lrAiInput')?.focus());
+$('chipAiMeet')?.addEventListener('click', () => lrAiAsk('Gợi ý điểm hẹn cho cả phòng mình gặp nhau. Tính từ vị trí các thành viên hiện tại.'));
+$('chipAiRoute')?.addEventListener('click', () => lrAiAsk('Lập tuyến chung cho cả phòng đi chơi. Đề xuất 1 điểm đến chung và lịch trình gọn trong ngày.'));
 function renderMembers() {
   const act = activeMembers();
   $('memberCount').textContent = act.length;
@@ -508,9 +1399,11 @@ function setView(uid) {
 }
 $('btnPrevView').addEventListener('click', () => cycleView(-1));
 $('btnNextView').addEventListener('click', () => cycleView(1));
-// Nút locate me: về vị trí của mình (đọc GPS như app chính) + về góc nhìn của mình
+// Nút locate me (icon ◎): khi dang dan duong thi ve goc nhin chi duong
+// (bam theo minh + nhin doc duong); khong dan duong thi ve vi tri cua minh.
 $('btnLocateMe').addEventListener('click', async () => {
   setView(null);
+  if (navigating) { lrRecenterToRouteView(); return; }
   if (myPos && map) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 });
   else await locateMe(true);
 });
@@ -533,14 +1426,22 @@ async function leaveRoomLocal(removeMe = true) {
   clearSearchResultMarkers();
   if (roomUnsub) { roomUnsub(); roomUnsub = null; }
   if (removeMe && currentUser && roomCode) {
-    await remove(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}`)).catch(() => {});
+    await lrRemoveRoom(`live_rooms/${roomCode}/members/${currentUser.uid}`).catch(() => {});
   }
   clearRoute();
   Object.values(memberMarkers).forEach((mk) => { try { mk.remove(); } catch (e) {} });
   memberMarkers = {};
   if (myMarker) { try { myMarker.remove(); } catch (e) {} myMarker = null; }
   if (destMarker) { try { destMarker.remove(); } catch (e) {} destMarker = null; }
+  if (touchMarker) { try { touchMarker.remove(); } catch (e) {} touchMarker = null; }
   roomCode = null; isHost = false; members = []; navState = 'idle'; navDest = null; navigating = false; viewUid = null;
+  // [v6] Reset trang thai phong: lich trinh, goi y, host-out, failover ve cu
+  // (lan vao phong sau thu lai tu dau; neu cu van het han muc se failover lai).
+  roomItinerary = null; suggestedDest = null; lastRoomData = null;
+  hostSeenOnce = false; hostOutHandled = false;
+  lrDb = db; lrDbMode = 'old'; lrSetFbChip();
+  document.body.classList.remove('lr-navigating');
+  $('hostOutModal')?.classList.add('hidden');
   closeSheets(); $('weatherCard').classList.add('hidden');
   showScreen('home');
 }
@@ -548,7 +1449,11 @@ $('btnLeaveRoom').addEventListener('click', async () => { await leaveRoomLocal(t
 $('btnEndSession').addEventListener('click', async () => {
   if (!isHost || !roomCode) return;
   if (!confirm('Kết thúc phiên cho cả phòng? Mọi người sẽ về màn hình chính Live Room.')) return;
-  try { await set(ref(db, `live_rooms/${roomCode}/endedAt`), Date.now()); } catch (e) { toast('Lỗi: ' + (e.message || e)); }
+  try {
+    await lrSetRoom(`live_rooms/${roomCode}/endedAt`, Date.now());
+    // [v6] Phong ket thuc -> lich trinh phong chet theo.
+    await lrRemoveRoom(`live_rooms/${roomCode}/itinerary`).catch(() => {});
+  } catch (e) { toast('Lỗi: ' + (e.message || e)); }
   await leaveRoomLocal(true);
 });
 
@@ -712,13 +1617,13 @@ $('btnDirections').addEventListener('click', async () => {
     const updates = {};
     activeMembers().forEach((m) => { updates[`live_rooms/${roomCode}/members/${m.uid}/vehicle`] = null; });
     updates[`live_rooms/${roomCode}/nav`] = { state: 'choosing', dest: destination, hostUid: currentUser.uid, startedAt: Date.now() };
-    await update(ref(db), updates);
+    await lrUpdateRoom(updates);
   } catch (e) { toast('Lỗi: ' + (e.message || e)); }
 });
 $('btnCloseVehicle').addEventListener('click', () => $('vehiclePanel').classList.add('hidden'));
 $('vehicleCancel').addEventListener('click', async () => {
   if (!isHost) { $('vehiclePanel').classList.add('hidden'); return; }
-  try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'idle' }); } catch (e) {}
+  try { await lrSetRoom(`live_rooms/${roomCode}/nav`, { state: 'idle' }); } catch (e) {}
   $('vehiclePanel').classList.add('hidden');
 });
 function renderVehiclePanel() {
@@ -738,14 +1643,92 @@ function renderVehiclePanel() {
     b.innerHTML = `<i class="fas ${v.icon}"></i>${esc(v.label)}${mine === v.mode ? '<small>✓ đã chọn</small>' : ''}`;
     b.addEventListener('click', async () => {
       try {
-        await set(ref(db, `live_rooms/${roomCode}/members/${currentUser.uid}/vehicle`), v.mode);
+        await lrSetRoom(`live_rooms/${roomCode}/members/${currentUser.uid}/vehicle`, v.mode);
         toast(`Bạn chọn: ${v.label}`);
       } catch (e) { toast('Lỗi: ' + (e.message || e)); }
     });
     list.appendChild(b);
   });
 }
+/* [v6] Geoapify tu frontend (nhu app chinh v149): Geoapify chan IP
+   Cloudflare Workers (403) nen Worker khong goi duoc; trinh duyet goi
+   thang thi duoc. Xoay 3 key, timeout 8s/key. Khong lang=vi (Geoapify
+   khong co tieng Viet, tra 400) — chi dan tieng Anh, dich qua
+   dictionary.js khi hien. Geometry la MultiLineString -> flatten.
+   Xe may: mode=motorcycle tu tranh cao toc theo thiet ke Geoapify. */
+function lrGeoapifyMode(mode) {
+  const m = String(mode || 'driving').toLowerCase();
+  if (m === 'motorcycle') return 'motorcycle';
+  if (m === 'hd') return 'scooter';
+  if (m === 'truck') return 'truck';
+  if (m === 'bus') return 'bus';
+  if (m === 'walking' || m === 'pedestrian') return 'walk';
+  if (m === 'bicycle' || m === 'bike') return 'bicycle';
+  return 'drive';
+}
+function lrMapGeoapifyManeuver(text) {
+  const t = String(text || '').toLowerCase();
+  if (t.includes('turn left') || t.includes(' left')) return { type: 'turn', modifier: 'left' };
+  if (t.includes('turn right') || t.includes(' right')) return { type: 'turn', modifier: 'right' };
+  if (t.includes('u-turn') || t.includes('uturn')) return { type: 'turn', modifier: 'uturn' };
+  if (t.includes('roundabout')) return { type: 'roundabout', modifier: '' };
+  if (t.includes('arrive') || t.includes('destination')) return { type: 'arrive', modifier: '' };
+  if (t.includes('depart') || t.includes('start')) return { type: 'depart', modifier: '' };
+  return { type: 'continue', modifier: '' };
+}
+async function lrFetchGeoapifyRouteFrontend(from, to, mode) {
+  const gMode = lrGeoapifyMode(mode);
+  for (const key of GEOAPIFY_FRONTEND_KEYS) {
+    try {
+      const u = 'https://api.geoapify.com/v1/routing?waypoints=' + from.lat + ',' + from.lng + '|' + to.lat + ',' + to.lng + '&mode=' + gMode + '&apiKey=' + key;
+      const r = await fetch(u, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const feats = Array.isArray(j.features) ? j.features : [];
+      if (!feats.length) return null;
+      const out = [];
+      for (const f of feats) {
+        const props = f.properties || {};
+        const geom = f.geometry || {};
+        // MultiLineString: coordinates = [ [[lon,lat],...], ... ] -> lam phang.
+        let rawCoords = [];
+        if (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {
+          for (const line of geom.coordinates) { if (Array.isArray(line)) rawCoords.push(...line); }
+        } else if (Array.isArray(geom.coordinates)) {
+          rawCoords = geom.coordinates;
+        }
+        if (rawCoords.length < 2) continue;
+        const coords = rawCoords.map((c) => [c[1], c[0]]); // GeoJSON [lon,lat] -> web [lat,lon] (nhu Worker)
+        const steps = [];
+        const legs = Array.isArray(props.legs) ? props.legs : [];
+        for (const leg of legs) {
+          for (const st of (Array.isArray(leg.steps) ? leg.steps : [])) {
+            const idx = Number.isInteger(st.from_index) ? st.from_index : 0;
+            const c = rawCoords[idx] || rawCoords[0];
+            const text = (st.instruction && st.instruction.text) || '';
+            const mapped = lrMapGeoapifyManeuver(text);
+            steps.push({ maneuver: { location: [c[0], c[1]], type: mapped.type, modifier: mapped.modifier, instruction: text }, distance: st.distance || 0, duration: st.duration || 0 });
+          }
+        }
+        out.push({ geometry: { coordinates: coords }, distance: Math.round(props.distance || 0), duration: Math.round(props.time || 0), legs: [{ steps }], provider: 'Geoapify', mode });
+      }
+      const good = out.filter((x) => x.distance > 0 && x.geometry.coordinates.length >= 2);
+      if (good.length) return good;
+      return null;
+    } catch (e) { continue; }
+  }
+  return null;
+}
 async function fetchRoute(origin, dest, mode) {
+  // [v6] Thu Geoapify tu frontend truoc (nhu app chinh v149); loi thi
+  // roi xuong Worker nhu cu (Valhalla -> Geoapify -> TomTom -> LocationIQ).
+  try {
+    const gRoutes = await lrFetchGeoapifyRouteFrontend(origin, dest, mode);
+    if (gRoutes && gRoutes.length) {
+      gRoutes.sort((a, b) => a.duration - b.duration);
+      return gRoutes[0];
+    }
+  } catch (e) { /* roi xuong Worker */ }
   let url = `${WORKER_URL}/api/route?fromLat=${origin.lat}&fromLng=${origin.lng}&toLat=${dest.lat}&toLng=${dest.lng}&mode=${encodeURIComponent(mode)}`;
   let r = null, lastErr = '';
   for (let a = 0; a < 3; a++) {
@@ -770,14 +1753,20 @@ async function startNavigation() {
   try {
     const route = await fetchRoute(myPos, navDest, mode);
     navRoute = route; navigating = true;
+    // [v6] Chi dan re (da dich tieng Viet khi hien) + goc nhin follow.
+    lrNavSteps = (route.legs && route.legs[0] && Array.isArray(route.legs[0].steps)) ? route.legs[0].steps : [];
+    lrFollowMode = 'follow';
+    $('btnLocateMe')?.classList.remove('free-mode');
+    document.body.classList.add('lr-navigating');
     drawRoute(route);
     $('navDest').textContent = `${navDest.name || 'Điểm đến'} • ${label}`;
-    $('navMeta').textContent = `${(route.distance / 1000).toFixed(1)} km • khoảng ${Math.round(route.duration / 60)} phút`;
+    $('navMeta').textContent = `${(route.distance / 1000).toFixed(1)} km • khoảng ${Math.round(route.duration / 60)} phút${route.provider ? ' • ' + route.provider : ''}`;
     $('navHud').classList.remove('hidden');
+    lrUpdateNavCamera();
     toast('Đã đủ ' + activeMembers().length + '/' + activeMembers().length + ' — bắt đầu dẫn đường');
   } catch (e) {
     toast('Không dẫn đường được: ' + (e.message || e));
-    if (isHost && roomCode) { try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'choosing', dest: navDest, hostUid: currentUser.uid, startedAt: Date.now() }); } catch (_) {} }
+    if (isHost && roomCode) { try { await lrSetRoom(`live_rooms/${roomCode}/nav`, { state: 'choosing', dest: navDest, hostUid: currentUser.uid, startedAt: Date.now() }); } catch (_) {} }
   }
 }
 function drawRoute(route) {
@@ -794,12 +1783,15 @@ function clearRoute() {
   if (!map) return;
   try { if (map.getLayer('lr-route-layer')) map.removeLayer('lr-route-layer'); } catch (e) {}
   try { if (map.getSource('lr-route-src')) map.removeSource('lr-route-src'); } catch (e) {}
-  navRoute = null; navigating = false;
+  navRoute = null; navigating = false; lrNavSteps = [];
+  document.body.classList.remove('lr-navigating');
+  $('btnLocateMe')?.classList.remove('free-mode');
+  $('navNext') && ($('navNext').textContent = '');
   $('navHud')?.classList.add('hidden');
 }
 $('btnEndNav').addEventListener('click', async () => {
   clearRoute();
-  if (isHost && roomCode) { try { await set(ref(db, `live_rooms/${roomCode}/nav`), { state: 'idle' }); } catch (e) {} }
+  if (isHost && roomCode) { try { await lrSetRoom(`live_rooms/${roomCode}/nav`, { state: 'idle' }); } catch (e) {} }
   toast('Đã kết thúc dẫn đường');
 });
 
@@ -831,16 +1823,19 @@ $('btnAddPoi').addEventListener('click', () => { closeSheets(); $('poiPanel').cl
 $('btnClosePoi').addEventListener('click', () => $('poiPanel').classList.add('hidden'));
 $('btnSavePoi').addEventListener('click', async () => {
   if (!currentUser) return toast('Chưa đăng nhập!');
-  if (!myPos) return toast('Chưa lấy được vị trí GPS!');
+  // [v6] Them tu popup click map: dung toa do diem cham; khong thi dung GPS.
+  const pos = lrPopupCoords || myPos;
+  if (!pos) return toast('Chưa lấy được vị trí GPS!');
   const name = $('poiNameInput').value.trim();
   if (name.length < 2) return toast('Tên địa điểm quá ngắn!');
   const tag = $('poiTypeSelect').value;
   try {
     await addDoc(collection(poiFsdb, tag === 'rest_stop' ? 'rest_stops' : 'community_pois'), {
-      lat: myPos.lat, lng: myPos.lng, name, tag, uid: currentUser.uid,
+      lat: pos.lat, lng: pos.lng, name, tag, uid: currentUser.uid,
       authorName: myName(), timestamp: Date.now(), upvotes: 0,
     });
     $('poiPanel').classList.add('hidden'); $('poiNameInput').value = '';
+    lrPopupCoords = null;
     toast('Đã thêm địa điểm!');
   } catch (e) { toast('Lỗi lưu: ' + (e.message || e)); }
 });

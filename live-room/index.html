@@ -57,8 +57,9 @@
   .toolbar{ position:absolute; left:0; right:0; bottom:0; z-index:10; display:flex; flex-direction:column; gap:8px;
     padding:10px 10px calc(10px + env(safe-area-inset-bottom));
     background:linear-gradient(to top, rgba(15,23,42,.92), rgba(15,23,42,0)); }
-  .tool-row{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
-  .tool-btn{ flex:1 1 auto; min-width:64px; max-width:110px; padding:10px 6px; border:1px solid var(--border); border-radius:12px;
+  .tool-row{ display:flex; gap:8px; justify-content:flex-start; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+  .tool-row::-webkit-scrollbar{ display:none; }
+  .tool-btn{ flex:0 0 auto; min-width:72px; max-width:110px; padding:10px 6px; border:1px solid var(--border); border-radius:12px;
     background:rgba(15,23,42,.94); color:var(--text); font-size:.72rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:4px; }
   .tool-btn i{ font-size:1.15rem; }
   .tool-btn.primary{ background:var(--primary); border-color:var(--primary); }
@@ -130,6 +131,45 @@
   .sug-section-title{ padding:10px 4px 6px; font-size:.75rem; font-weight:900; text-transform:uppercase; letter-spacing:.5px; color:var(--green); display:flex; align-items:center; gap:6px; }
   .sug-item{ display:flex; gap:10px; align-items:center; padding:12px 4px; border-bottom:1px solid var(--border); cursor:pointer; font-size:.92rem; }
   .sug-item > i{ color:var(--muted); font-size:1rem; }
+
+  /* ---------- Live Room v6: AI, lich trinh, goi y, host-out, data moi ---------- */
+  #fbChip{ font-size:.7rem; color:var(--muted); }
+  #fbChip b{ color:var(--green); }
+  #suggestChip{ display:flex; gap:8px; align-items:center; font-size:.8rem; font-weight:700; background:rgba(15,23,42,.92); border:1px solid var(--primary); border-radius:999px; padding:8px 12px; }
+  #suggestChip button{ background:var(--primary); border:none; color:#fff; border-radius:999px; padding:6px 10px; font-weight:800; font-size:.75rem; }
+  #suggestChip button.ghost{ background:transparent; border:1px solid var(--border); color:var(--text); }
+  #navNext{ font-size:.8rem; opacity:.95; font-weight:700; }
+  #btnLocateMe.free-mode{ animation:locatePulse 1.6s infinite; }
+  @keyframes locatePulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(15,118,110,.5); } 50%{ box-shadow:0 0 0 8px rgba(15,118,110,0); } }
+  body.lr-navigating .topbar{ display:none; }
+  body.lr-navigating #membersStrip{ top:76px; }
+  .lr-ai-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .lr-ai-chip{ padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:var(--bg); color:var(--text); font-size:.8rem; font-weight:700; }
+  .lr-ai-chip:active{ background:var(--primary); border-color:var(--primary); }
+  #lrAiChat{ display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+  .lr-ai-msg{ max-width:92%; padding:10px 12px; border-radius:14px; font-size:.9rem; line-height:1.5; white-space:pre-wrap; word-break:break-word; }
+  .lr-ai-msg.user{ align-self:flex-end; background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
+  .lr-ai-msg.ai{ align-self:flex-start; background:var(--bg); border:1px solid var(--border); border-bottom-left-radius:4px; }
+  .lr-ai-msg.ai b{ font-weight:800; }
+  .lr-ai-suggest{ margin-top:8px; border:1px solid var(--primary); border-radius:12px; padding:10px; background:rgba(15,118,110,.12); }
+  .lr-ai-suggest .cta{ margin-top:8px; }
+  .lr-ai-input-row{ display:flex; gap:8px; }
+  .lr-ai-input-row input{ flex:1; margin-bottom:0; }
+  .lr-ai-input-row button{ flex:0 0 auto; width:46px; border:none; border-radius:10px; background:var(--primary); color:#fff; font-size:1rem; }
+  .lr-typing{ color:var(--muted); font-size:.85rem; }
+  .mand-photos{ display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:8px; border-radius:12px; margin-bottom:10px; scrollbar-width:none; }
+  .mand-photos::-webkit-scrollbar{ display:none; }
+  .mand-photos img{ flex:0 0 100%; height:190px; object-fit:cover; border-radius:12px; scroll-snap-align:start; }
+  .mand-photo-credit{ font-size:.7rem; color:var(--muted); margin:-4px 0 10px; }
+  .mand-place-desc{ font-size:.9rem; line-height:1.5; color:var(--text); margin-bottom:12px; }
+  .toll-row{ padding:10px 4px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .toll-row b{ display:block; font-size:.9rem; }
+  .toll-row .prices{ font-size:.78rem; color:var(--muted); line-height:1.6; margin-top:2px; }
+  .toll-row .prices b{ display:inline; color:var(--text); }
+  #hostOutModal{ position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:24px; }
+  #hostOutModal .box{ background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px; text-align:center; max-width:340px; }
+  #hostOutModal h2{ font-size:1.1rem; margin-bottom:8px; }
+  #hostOutModal p{ color:var(--muted); font-size:.9rem; line-height:1.5; margin-bottom:16px; }
 </style>
 </head>
 <body>
@@ -166,6 +206,7 @@
     <div class="chip"><i class="fas fa-satellite-dish" style="color:#10b981;"></i> Phòng <span class="code" id="roomCodeText">------</span>
       <button id="btnCopyCode" title="Copy mã"><i class="fas fa-copy"></i></button></div>
     <div class="chip"><i class="fas fa-users"></i> <span id="memberCount">1</span></div>
+    <div class="chip" id="fbChip" title="Firebase đang dùng cho phòng">FB: <b>cũ</b></div>
     <div class="chip" id="weatherChip"><i class="fas fa-cloud-sun"></i> <span id="weatherText">--°</span></div>
   </div>
 
@@ -181,15 +222,18 @@
   <div id="membersStrip"></div>
 
   <div id="navHud" class="hidden">
-    <div class="t"><div class="dest" id="navDest">—</div><div class="meta" id="navMeta">—</div></div>
+    <div class="t"><div class="dest" id="navDest">—</div><div class="meta" id="navMeta">—</div><div class="meta" id="navNext"></div></div>
     <button id="btnEndNav">Kết thúc</button>
   </div>
 
   <div class="toolbar">
     <div id="destChip" class="hidden">Điểm đến: <span id="destName"></span></div>
+    <div id="suggestChip" class="hidden"><i class="fas fa-robot" style="color:var(--green);"></i><span id="suggestText" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><button id="btnAdoptSuggest">Đặt làm điểm đến</button><button class="ghost" id="btnViewSuggest">Xem</button></div>
     <div class="tool-row">
       <button class="tool-btn primary" id="btnDirections"><i class="fas fa-route"></i>Chỉ đường</button>
       <button class="tool-btn" id="btnSearch"><i class="fas fa-search"></i>Tìm kiếm</button>
+      <button class="tool-btn" id="btnAi"><i class="fas fa-robot"></i>AI</button>
+      <button class="tool-btn hidden" id="btnItinerary"><i class="fas fa-calendar-alt"></i>Lịch trình</button>
       <button class="tool-btn locked" id="btnCall"><i class="fas fa-phone"></i>Gọi 🔒</button>
       <button class="tool-btn" id="btnAddPoi"><i class="fas fa-map-pin"></i>Thêm POI</button>
       <button class="tool-btn" id="btnAddWarning"><i class="fas fa-triangle-exclamation"></i>Thêm cảnh báo</button>
@@ -256,9 +300,54 @@
     <button class="cta" id="btnSaveWarn">Gửi cảnh báo (tại vị trí của tôi)</button>
   </div>
 
+  <!-- Trợ lý AI (chung với app chính) -->
+  <div id="aiPanel" class="sheet hidden">
+    <h3><i class="fas fa-robot" style="color:var(--green);"></i> Trợ lý AI — Live Room <button id="btnCloseAi">✕</button></h3>
+    <div class="lr-ai-chips">
+      <button class="lr-ai-chip" id="chipAiQa"><i class="fas fa-comments"></i> Hỏi đáp</button>
+      <button class="lr-ai-chip" id="chipAiMeet"><i class="fas fa-users"></i> Gợi ý điểm hẹn</button>
+      <button class="lr-ai-chip" id="chipAiRoute"><i class="fas fa-route"></i> Lập tuyến chung</button>
+    </div>
+    <div id="lrAiChat"></div>
+    <div class="lr-ai-input-row">
+      <input id="lrAiInput" type="text" placeholder="Nhắn cho Trợ lý AI…" maxlength="500" autocomplete="off">
+      <button id="lrAiSend" aria-label="Gửi"><i class="fas fa-paper-plane"></i></button>
+    </div>
+  </div>
+
+  <!-- Lịch trình phòng (tạm — chết cùng phòng) -->
+  <div id="itineraryPanel" class="sheet hidden">
+    <h3><i class="fas fa-calendar-alt" style="color:var(--green);"></i> Lịch trình phòng <button id="btnCloseItinerary">✕</button></h3>
+    <div id="itineraryBody"></div>
+    <button class="ghost hidden" id="btnDeleteItinerary" style="border-color:var(--danger);color:var(--danger);">Xóa lịch trình</button>
+  </div>
+
+  <!-- Chi tiết địa điểm thư viện -->
+  <div id="mandPanel" class="sheet hidden">
+    <h3><span id="mandTitle">Địa điểm</span> <button id="btnCloseMand">✕</button></h3>
+    <div id="mandBody"></div>
+  </div>
+
+  <!-- Tra cứu phí cao tốc (GAS + Sheet) -->
+  <div id="tollPricePanel" class="sheet hidden">
+    <h3><i class="fas fa-money-bill-wave" style="color:#f59e0b;"></i> Giá phí cao tốc <button id="btnCloseTollPrice">✕</button></h3>
+    <input id="tollPriceSearch" type="text" placeholder="Tìm tuyến cao tốc… (vd Nội Bài – Lào Cai)" autocomplete="off">
+    <div id="tollPriceList"></div>
+  </div>
+
   <div id="toast" class="hidden"></div>
 </div>
 
-<script type="module" src="app.js?v=20261129v5"></script>
+<!-- Chủ phòng thoát: cả phòng chết -->
+<div id="hostOutModal" class="hidden">
+  <div class="box">
+    <h2><i class="fas fa-sign-out-alt" style="color:var(--warn);"></i> Chủ phòng đã thoát ra ngoài</h2>
+    <p>Phòng Live Room đã đóng cùng lịch trình của phòng. Bạn sẽ về màn hình chính.</p>
+    <button class="cta" id="btnHostOutOk" style="width:100%;padding:13px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:800;font-size:.95rem;">Về màn hình chính</button>
+  </div>
+</div>
+
+<script src="../map/dictionary.js"></script>
+<script type="module" src="app.js?v=20261203v6"></script>
 </body>
 </html>
