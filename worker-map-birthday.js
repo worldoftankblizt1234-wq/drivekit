@@ -30,6 +30,12 @@ function makeRouteKey(a, b, m, specs=null){
     if(specs.seats) k+=`_s${specs.seats}`;
     if(specs.axles) k+=`_a${specs.axles}`;
     if(specs.bus_type) k+=`_b${sanitizeKey(specs.bus_type)}`;
+    // [v147] Can nang / kich thuoc / container xe tai (anh huong tuyen TomTom).
+    if(specs.weight) k+=`_w${specs.weight}`;
+    if(specs.length) k+=`_l${specs.length}`;
+    if(specs.width) k+=`_wd${specs.width}`;
+    if(specs.height) k+=`_h${specs.height}`;
+    if(specs.container) k+=`_c${sanitizeKey(specs.container)}`;
   }
   return k;
 }
@@ -193,8 +199,15 @@ function buildCostingAndOptions(mode, specs={
   };
   if(mode==='truck'){
     costing='truck';
+    // [v147] Dung can nang / kich thuoc that neu co (Valhalla: weight = tan, height/width/length = m).
+    const _num = v => { const n = parseFloat(v); return (isFinite(n) && n > 0) ? n : null; };
+    const _w = _num(specs.weight), _h = _num(specs.height), _wd = _num(specs.width), _l = _num(specs.length);
     costingOptions.truck={
-      axle_count:parseInt(specs.axles)||2
+      axle_count:parseInt(specs.axles)||2,
+      ...( _w ? { weight:_w } : {} ),
+      ...( _h ? { height:_h } : {} ),
+      ...( _wd ? { width:_wd } : {} ),
+      ...( _l ? { length:_l } : {} )
     };
   }
   if(mode==='bus'){
@@ -326,13 +339,18 @@ async function fetchTomTomRoute(from, to, mode, env, specs=null){
   // dang chet) nen TomTom tinh tuyen xe tai nhu xe tai mac dinh.
   if (tomtomTravelMode(mode) === 'truck') {
     const axles = (specs && parseInt(specs.axles)) || 2;
-    const weightKg = vnTruckWeightKg(axles);
+    // [v147] Dung can nang / kich thuoc THAT neu frontend gui, khong thi suy tu so truc + mac dinh cu (v146).
+    const _num = v => { const n = parseFloat(v); return (isFinite(n) && n > 0) ? n : null; };
+    const weightKg = _num(specs && specs.weight) ? Math.round(_num(specs.weight) * 1000) : vnTruckWeightKg(axles);
+    const len = _num(specs && specs.length) || 12;
+    const wid = _num(specs && specs.width) || 2.5;
+    const hei = _num(specs && specs.height) || 4;
     u.searchParams.set('vehicleCommercial', 'true');
     u.searchParams.set('vehicleWeight', String(weightKg));
     u.searchParams.set('vehicleAxleWeight', String(Math.round(weightKg / axles)));
-    u.searchParams.set('vehicleLength', '12');
-    u.searchParams.set('vehicleWidth', '2.5');
-    u.searchParams.set('vehicleHeight', '4');
+    u.searchParams.set('vehicleLength', String(len));
+    u.searchParams.set('vehicleWidth', String(wid));
+    u.searchParams.set('vehicleHeight', String(hei));
   }
   // [v145] Xe may cam len cao toc o VN nhung TomTom motorcycle khong tu
   // tranh — test that xe may = o to 100% (ca tuyen CT.01). Bat buoc
@@ -1316,8 +1334,14 @@ export default {
         const seats=p.get('seats')?parseInt(p.get('seats')):null;
         const axles=p.get('axles')?parseInt(p.get('axles')):null;
         const bus_type=p.get('bus_type')||null;
-        const specs=(seats||axles||bus_type)?{
-          seats, axles, bus_type
+        // [v147] Can nang xe tai (tan) + kich thuoc (m) + container (none|under40|from40).
+        const weight=p.get('weight')?parseFloat(p.get('weight')):null;
+        const length=p.get('length')?parseFloat(p.get('length')):null;
+        const width=p.get('width')?parseFloat(p.get('width')):null;
+        const height=p.get('height')?parseFloat(p.get('height')):null;
+        const container=p.get('container')||null;
+        const specs=(seats||axles||bus_type||weight||length||width||height||container)?{
+          seats, axles, bus_type, weight, length, width, height, container
         }:null;
         if([from.lat, from.lng, to.lat, to.lng].some(isNaN)) return json({
           error:'invalid coords'

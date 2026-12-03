@@ -440,11 +440,25 @@
     <div class="vps-section" id="vpsTruckSection" style="display:none;">
       <div class="vps-label"><i class="fas fa-truck" style="color:#f59e0b;"></i> Số trục xe</div>
       <div class="vps-options" id="vpsTruckOptions"></div>
+      <div class="vps-label" style="margin-top:14px;"><i class="fas fa-weight-hanging" style="color:#f59e0b;"></i> Cân nặng xe (tấn)</div>
+      <input type="number" id="vpsTruckWeight" class="vps-input" inputmode="decimal" min="0" max="100" step="0.5" placeholder="VD: 16">
+      <p class="vps-hint">Cân nặng toàn bộ xe (cả hàng). Dùng để xếp nhóm phí + tính tuyến tránh cầu yếu / cấm tải.</p>
+      <div class="vps-label" style="margin-top:14px;"><i class="fas fa-ruler-combined" style="color:#f59e0b;"></i> Kích thước xe (m)</div>
+      <div class="vps-dims">
+        <label>Dài <input type="number" id="vpsTruckLength" class="vps-input" inputmode="decimal" min="0" max="30" step="0.1" placeholder="12"></label>
+        <label>Rộng <input type="number" id="vpsTruckWidth" class="vps-input" inputmode="decimal" min="0" max="4" step="0.1" placeholder="2.5"></label>
+        <label>Cao <input type="number" id="vpsTruckHeight" class="vps-input" inputmode="decimal" min="0" max="5" step="0.1" placeholder="4"></label>
+      </div>
+      <div class="vps-label" style="margin-top:14px;"><i class="fas fa-box" style="color:#f59e0b;"></i> Container</div>
+      <div class="vps-options vps-options-3" id="vpsTruckContainerOptions"></div>
       <div class="vps-warning"><i class="fas fa-exclamation-triangle"></i><div><b>Lưu ý:</b> Vui lòng tự quan sát biển báo cấm tải trên thực tế!</div></div>
     </div>
     <div class="vps-section" id="vpsBusSection" style="display:none;">
       <div class="vps-label"><i class="fas fa-bus" style="color:#8b5cf6;"></i> Loại xe buýt</div>
-      <div class="vps-options" id="vpsBusOptions"></div>
+      <div class="vps-options vps-options-3" id="vpsBusOptions"></div>
+      <div class="vps-label" style="margin-top:14px;"><i class="fas fa-chair" style="color:#8b5cf6;"></i> Số chỗ ngồi</div>
+      <input type="number" id="vpsBusSeats" class="vps-input" inputmode="numeric" min="1" max="100" step="1" placeholder="VD: 45">
+      <p class="vps-hint">Số ghế để xếp nhóm phí (12–30 ghế → Nhóm 2, từ 31 ghế → Nhóm 3). Xe buýt công cộng luôn là Nhóm 1.</p>
     </div>
   </div>
   <div class="vps-footer"><button type="button" class="vps-done-btn" onclick="closeVehicleParamsSheet()">Xong</button></div>
@@ -520,6 +534,6 @@
 </div>
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
-<script type="module" src="app.js?v=20261202v142"></script>
+<script type="module" src="app.js?v=20261202v147"></script>
 </body>
 </html>

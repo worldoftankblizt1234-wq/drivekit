@@ -912,6 +912,12 @@ async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
     if (specs.seats) url += `&seats=${specs.seats}`;
     if (specs.axles) url += `&axles=${specs.axles}`;
     if (specs.bus_type) url += `&bus_type=${encodeURIComponent(specs.bus_type)}`;
+    // [v147] Can nang xe tai (tan) + kich thuoc (m) + container.
+    if (specs.weight) url += `&weight=${specs.weight}`;
+    if (specs.length) url += `&length=${specs.length}`;
+    if (specs.width) url += `&width=${specs.width}`;
+    if (specs.height) url += `&height=${specs.height}`;
+    if (specs.container) url += `&container=${encodeURIComponent(specs.container)}`;
   }
   if (bypassCache) url += '&nocache=1';
   let r = null, lastErr = null;
@@ -1150,10 +1156,36 @@ function bearingBetween(lat1, lng1, lat2, lng2){
   }catch(e){ return 0; }
 }
 
-let userVehicleSpecs = { type: 'car', seats: 5, axles: 2 };
+// [v147] Xe tai: them can nang that (tan), kich thuoc that (m), container — de xep nhom phi + truyen TomTom thay mac dinh.
+// Xe buyt: them so ghe (de xep nhom phi theo AI maps) + loai 'public' (buyt cong cong → Nhom 1).
+let userVehicleSpecs = { type: 'car', seats: 5, axles: 2, truckWeight: null, truckLength: null, truckWidth: null, truckHeight: null, container: 'none' };
 let currentCarSeats = 5;
 let currentTruckAxles = 2;
 let currentBusType = 'regular';
+let currentBusSeats = 30;
+// [v147] Luu tham so xe vao localStorage de khoi nhap lai moi lan mo app.
+const VEHICLE_SPECS_KEY = 'drivekit_vehicle_specs';
+function saveVehicleSpecs(){
+  try{
+    localStorage.setItem(VEHICLE_SPECS_KEY, JSON.stringify({ seats: userVehicleSpecs.seats, axles: userVehicleSpecs.axles, truckWeight: userVehicleSpecs.truckWeight, truckLength: userVehicleSpecs.truckLength, truckWidth: userVehicleSpecs.truckWidth, truckHeight: userVehicleSpecs.truckHeight, container: userVehicleSpecs.container, busType: currentBusType, busSeats: currentBusSeats }));
+  }catch(e){}
+}
+function loadVehicleSpecs(){
+  try{
+    const s = JSON.parse(localStorage.getItem(VEHICLE_SPECS_KEY) || 'null');
+    if (!s || typeof s !== 'object') return;
+    if (s.seats != null && isFinite(+s.seats)){ userVehicleSpecs.seats = +s.seats; currentCarSeats = +s.seats; }
+    if (s.axles != null && isFinite(+s.axles)){ userVehicleSpecs.axles = +s.axles; currentTruckAxles = +s.axles; }
+    if (s.truckWeight != null && isFinite(+s.truckWeight) && +s.truckWeight > 0) userVehicleSpecs.truckWeight = +s.truckWeight;
+    if (s.truckLength != null && isFinite(+s.truckLength) && +s.truckLength > 0) userVehicleSpecs.truckLength = +s.truckLength;
+    if (s.truckWidth != null && isFinite(+s.truckWidth) && +s.truckWidth > 0) userVehicleSpecs.truckWidth = +s.truckWidth;
+    if (s.truckHeight != null && isFinite(+s.truckHeight) && +s.truckHeight > 0) userVehicleSpecs.truckHeight = +s.truckHeight;
+    if (s.container === 'under40' || s.container === 'from40' || s.container === 'none') userVehicleSpecs.container = s.container;
+    if (s.busType === 'regular' || s.busType === 'sleeper' || s.busType === 'public') currentBusType = s.busType;
+    if (s.busSeats != null && isFinite(+s.busSeats) && +s.busSeats > 0) currentBusSeats = Math.min(Math.max(Math.round(+s.busSeats), 1), 100);
+  }catch(e){}
+}
+try{ loadVehicleSpecs(); }catch(e){}
 
 let isNearbyPickingMode = false;
 let nearbyCenterMarker = null;
@@ -1321,8 +1353,9 @@ let routeOptionCount = 0;
 function getCurrentVehicleSpecs() {
   const t = userVehicleSpecs.type;
   if (t === 'car') return { seats: userVehicleSpecs.seats };
-  if (t === 'truck') return { axles: userVehicleSpecs.axles };
-  if (t === 'bus') return { bus_type: currentBusType };
+  // [v147] Xe tai gui them can nang that (tan) + kich thuoc that (m) + container de Worker truyen TomTom thay mac dinh.
+  if (t === 'truck') return { axles: userVehicleSpecs.axles, weight: userVehicleSpecs.truckWeight, length: userVehicleSpecs.truckLength, width: userVehicleSpecs.truckWidth, height: userVehicleSpecs.truckHeight, container: userVehicleSpecs.container };
+  if (t === 'bus') return { bus_type: currentBusType, seats: currentBusSeats };
   return null;
 }
 
@@ -1363,17 +1396,47 @@ window.setCarSeats = function(n, btn) {
   currentCarSeats = n;
   userVehicleSpecs.seats = n;
   markActiveSubOption('carSeatsSelector', btn);
+  try{ saveVehicleSpecs(); }catch(e){}
   refreshRouteOptionsIfOpen();
 };
 window.setTruckAxles = function(n, btn) {
   currentTruckAxles = n;
   userVehicleSpecs.axles = n;
   markActiveSubOption('truckAxlesSelector', btn);
+  try{ saveVehicleSpecs(); }catch(e){}
   refreshRouteOptionsIfOpen();
 };
 window.setBusType = function(type, btn) {
   currentBusType = type;
   markActiveSubOption('busTypeSelector', btn);
+  try{ saveVehicleSpecs(); }catch(e){}
+  refreshRouteOptionsIfOpen();
+};
+// [v147] Can nang that (tan) / kich thuoc that (m) / container xe tai + so ghe xe buyt (nhap tay, luu localStorage).
+window.setTruckWeight = function(tonnes){
+  const v = parseFloat(tonnes);
+  userVehicleSpecs.truckWeight = (isFinite(v) && v > 0) ? Math.min(v, 100) : null;
+  try{ saveVehicleSpecs(); }catch(e){}
+  refreshRouteOptionsIfOpen();
+};
+window.setTruckDim = function(field, val){
+  const v = parseFloat(val);
+  const key = field === 'length' ? 'truckLength' : field === 'width' ? 'truckWidth' : 'truckHeight';
+  const max = field === 'length' ? 30 : field === 'width' ? 4 : 5;
+  userVehicleSpecs[key] = (isFinite(v) && v > 0) ? Math.min(v, max) : null;
+  try{ saveVehicleSpecs(); }catch(e){}
+  refreshRouteOptionsIfOpen();
+};
+window.setTruckContainer = function(val, btn){
+  userVehicleSpecs.container = (val === 'under40' || val === 'from40') ? val : 'none';
+  markActiveSubOption('truckContainerSelector', btn);
+  try{ saveVehicleSpecs(); }catch(e){}
+  refreshRouteOptionsIfOpen();
+};
+window.setBusSeats = function(n){
+  const v = parseInt(n);
+  currentBusSeats = (isFinite(v) && v > 0) ? Math.min(Math.max(v, 1), 100) : 30;
+  try{ saveVehicleSpecs(); }catch(e){}
   refreshRouteOptionsIfOpen();
 };
 
@@ -2900,14 +2963,48 @@ async function loadTollPrices(){
   })();
   return tollPricesPromise;
 }
+// [v147] Xep nhom phi theo dung bang AI maps (5 nhom):
+// - Xe buyt: buyt cong cong → N1; con lai theo so ghe (31+ → N3, 12–30 → N2, <12 → N1).
+// - Xe tai: theo can nang that (tan) + container (<40 feet → N4, ≥40 feet → N5); lay nhom cao hon neu ca 2 co.
+//   Chua nhap can nang + khong co container → tra null (hien nut nhap can nang).
+// - O to: sua nguong Nhom 3 tu 30 → 31 ghe (AI maps: Nhom 2 la 12–30 ghe, Nhom 3 tu 31 ghe).
 function tollGroupForCurrentVehicle(){
   try{
     const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
     if (mode === 'motorcycle' || mode === 'walking' || mode === 'bicycle') return { group: 0, label: 'Xe máy / đi bộ / xe đạp — không mất phí cao tốc' };
-    if (mode === 'bus') return { group: 3, label: 'Xe buýt — Nhóm 3' };
-    if (mode === 'truck') return { group: null, label: 'Xe tải — chưa rõ nhóm (app không có khối lượng xe)' };
+    if (mode === 'bus'){
+      if (typeof currentBusType !== 'undefined' && currentBusType === 'public') return { group: 1, label: 'Xe buýt công cộng — Nhóm 1' };
+      const seats = (typeof currentBusSeats !== 'undefined' && currentBusSeats) || 30;
+      if (seats >= 31) return { group: 3, label: 'Xe buýt ' + seats + ' chỗ — Nhóm 3' };
+      if (seats >= 12) return { group: 2, label: 'Xe buýt ' + seats + ' chỗ — Nhóm 2' };
+      return { group: 1, label: 'Xe buýt ' + seats + ' chỗ — Nhóm 1' };
+    }
+    if (mode === 'truck'){
+      const w = parseFloat(userVehicleSpecs.truckWeight);
+      let gW = null;
+      if (isFinite(w) && w > 0){
+        if (w >= 18) gW = 5;
+        else if (w >= 10) gW = 4;
+        else if (w >= 4) gW = 3;
+        else if (w >= 2) gW = 2;
+        else gW = 1;
+      }
+      let gC = null;
+      const cont = userVehicleSpecs.container;
+      if (cont === 'under40') gC = 4;
+      else if (cont === 'from40') gC = 5;
+      const g = Math.max(gW || 0, gC || 0);
+      if (g){
+        const parts = [];
+        if (isFinite(w) && w > 0) parts.push(w + ' tấn');
+        if (cont === 'under40') parts.push('container <40 feet');
+        else if (cont === 'from40') parts.push('container ≥40 feet');
+        return { group: g, label: 'Xe tải' + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' — Nhóm ' + g };
+      }
+      return { group: null, label: 'Xe tải — chưa rõ nhóm (nhập cân nặng xe để tự tính phí)' };
+    }
     const seats = (typeof currentCarSeats !== 'undefined' && currentCarSeats) || (typeof userVehicleSpecs !== 'undefined' && userVehicleSpecs.seats) || 5;
-    if (seats >= 30) return { group: 3, label: 'Ô tô ' + seats + ' chỗ — Nhóm 3' };
+    if (seats >= 31) return { group: 3, label: 'Ô tô ' + seats + ' chỗ — Nhóm 3' };
     if (seats >= 12) return { group: 2, label: 'Ô tô ' + seats + ' chỗ — Nhóm 2' };
     return { group: 1, label: 'Ô tô ' + seats + ' chỗ — Nhóm 1' };
   }catch(e){ return { group: 1, label: 'Nhóm 1' }; }
@@ -3040,7 +3137,8 @@ async function renderPreviewToll(route){
     return;
   }
   if (g.group === null){
-    el.innerHTML = '<span class="rp-toll-none"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Xe tải: app không có khối lượng xe nên chưa xếp được nhóm phí</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Chọn nhóm 1–5 để tra cứu</button>';
+    // [v147] Chua co can nang xe → mo sheet tham so xe tai de nhap (van co nut chon nhom tay trong may tinh phi).
+    el.innerHTML = '<span class="rp-toll-none"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Xe tải: nhập cân nặng xe để tự tính phí</span> <button type="button" class="rp-toll-btn" onclick="window.openVehicleParamsSheet && window.openVehicleParamsSheet(\'truck\')">Nhập cân nặng xe</button> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Chọn nhóm 1–5 để tra cứu</button>';
     return;
   }
   el.innerHTML = '<span class="rp-toll-loading"><i class="fas fa-money-bill-wave rp-toll-ico"></i> Đang tải giá phí…</span>';
@@ -9638,8 +9736,24 @@ try{
     if (mode === 'driving' || mode === 'driving-traffic' || mode === 'hd') return 'car';
     return mode;
   }
+  // [v147] Gan su kien cho o nhap can nang / kich thuoc / so ghe (chi gan 1 lan, dataset.wired).
+  function wireVpsInputs(sheet){
+    try{
+      const bindNum = (id, fn)=>{
+        const el = sheet.querySelector(id); if (!el || el.dataset.wired) return;
+        el.dataset.wired = '1';
+        el.addEventListener('change', ()=>{ try{ fn(el.value); }catch(e){} try{ syncVpsActive(); updateVpsSubtitle(); }catch(e){} });
+      };
+      bindNum('#vpsTruckWeight', v=>{ if (typeof window.setTruckWeight === 'function') window.setTruckWeight(v); });
+      bindNum('#vpsTruckLength', v=>{ if (typeof window.setTruckDim === 'function') window.setTruckDim('length', v); });
+      bindNum('#vpsTruckWidth', v=>{ if (typeof window.setTruckDim === 'function') window.setTruckDim('width', v); });
+      bindNum('#vpsTruckHeight', v=>{ if (typeof window.setTruckDim === 'function') window.setTruckDim('height', v); });
+      bindNum('#vpsBusSeats', v=>{ if (typeof window.setBusSeats === 'function') window.setBusSeats(v); });
+    }catch(e){}
+  }
   function buildVpsOptions(sheet){
     try{
+      wireVpsInputs(sheet);
       const carBox = sheet.querySelector('#vpsCarOptions');
       if (carBox && carBox.children.length) return;
       [3,4,5,6,7,8,9,10,11,12].forEach(n=>{
@@ -9655,10 +9769,21 @@ try{
         b.addEventListener('click', ()=>{ try{ if (typeof window.setTruckAxles === 'function') window.setTruckAxles(n, b); }catch(e){} syncVpsActive(); updateVpsSubtitle(); });
         truckBox.appendChild(b);
       });
+      // [v147] Container xe tai: Khong / Duoi 40 feet (N4) / Tu 40 feet (N5).
+      const contBox = sheet.querySelector('#vpsTruckContainerOptions');
+      if (contBox && !contBox.children.length){
+        [['none','Không'],['under40','Dưới 40 feet'],['from40','Từ 40 feet']].forEach(([val,label])=>{
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'vps-option-btn'; b.textContent = label; b.dataset.container = val;
+          b.addEventListener('click', ()=>{ try{ if (typeof window.setTruckContainer === 'function') window.setTruckContainer(val, b); }catch(e){} syncVpsActive(); updateVpsSubtitle(); });
+          contBox.appendChild(b);
+        });
+      }
       const busBox = sheet.querySelector('#vpsBusOptions');
-      [['regular','🚌 Thường'],['sleeper','🛏 Giường nằm']].forEach(([val,label])=>{
+      // [v147] Them 'public' (buyt cong cong → Nhom 1). Bo vps-option-wide, dung luoi 3 cot (vps-options-3).
+      [['regular','🚌 Thường'],['sleeper','🛏 Giường nằm'],['public','🏙 Công cộng']].forEach(([val,label])=>{
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'vps-option-btn vps-option-wide'; b.textContent = label; b.dataset.busType = val;
+        b.type = 'button'; b.className = 'vps-option-btn'; b.textContent = label; b.dataset.busType = val;
         b.addEventListener('click', ()=>{ try{ if (typeof window.setBusType === 'function') window.setBusType(val, b); }catch(e){} syncVpsActive(); updateVpsSubtitle(); });
         busBox.appendChild(b);
       });
@@ -9695,11 +9820,25 @@ try{
         <div class="vps-section" id="vpsTruckSection" style="display:none;">
           <div class="vps-label"><i class="fas fa-truck" style="color:#f59e0b;"></i> Số trục xe</div>
           <div class="vps-options" id="vpsTruckOptions"></div>
+          <div class="vps-label" style="margin-top:14px;"><i class="fas fa-weight-hanging" style="color:#f59e0b;"></i> Cân nặng xe (tấn)</div>
+          <input type="number" id="vpsTruckWeight" class="vps-input" inputmode="decimal" min="0" max="100" step="0.5" placeholder="VD: 16">
+          <p class="vps-hint">Cân nặng toàn bộ xe (cả hàng). Dùng để xếp nhóm phí + tính tuyến tránh cầu yếu / cấm tải.</p>
+          <div class="vps-label" style="margin-top:14px;"><i class="fas fa-ruler-combined" style="color:#f59e0b;"></i> Kích thước xe (m)</div>
+          <div class="vps-dims">
+            <label>Dài <input type="number" id="vpsTruckLength" class="vps-input" inputmode="decimal" min="0" max="30" step="0.1" placeholder="12"></label>
+            <label>Rộng <input type="number" id="vpsTruckWidth" class="vps-input" inputmode="decimal" min="0" max="4" step="0.1" placeholder="2.5"></label>
+            <label>Cao <input type="number" id="vpsTruckHeight" class="vps-input" inputmode="decimal" min="0" max="5" step="0.1" placeholder="4"></label>
+          </div>
+          <div class="vps-label" style="margin-top:14px;"><i class="fas fa-box" style="color:#f59e0b;"></i> Container</div>
+          <div class="vps-options vps-options-3" id="vpsTruckContainerOptions"></div>
           <div class="vps-warning"><i class="fas fa-exclamation-triangle"></i><div><b>Lưu ý:</b> Vui lòng tự quan sát biển báo cấm tải trên thực tế!</div></div>
         </div>
         <div class="vps-section" id="vpsBusSection" style="display:none;">
           <div class="vps-label"><i class="fas fa-bus" style="color:#8b5cf6;"></i> Loại xe buýt</div>
-          <div class="vps-options" id="vpsBusOptions"></div>
+          <div class="vps-options vps-options-3" id="vpsBusOptions"></div>
+          <div class="vps-label" style="margin-top:14px;"><i class="fas fa-chair" style="color:#8b5cf6;"></i> Số chỗ ngồi</div>
+          <input type="number" id="vpsBusSeats" class="vps-input" inputmode="numeric" min="1" max="100" step="1" placeholder="VD: 45">
+          <p class="vps-hint">Số ghế để xếp nhóm phí (12–30 ghế → Nhóm 2, từ 31 ghế → Nhóm 3). Xe buýt công cộng luôn là Nhóm 1.</p>
         </div>
       </div>
       <div class="vps-footer"><button type="button" class="vps-done-btn" id="vpsDoneBtn">Xong</button></div>
@@ -9728,6 +9867,19 @@ try{
       sheet.querySelectorAll('#vpsBusOptions .vps-option-btn').forEach(b=>{
         b.classList.toggle('active', b.dataset.busType === bt);
       });
+      // [v147] Dong bo o nhap + nut container (khong ghi de khi user dang go).
+      try{
+        const setVal = (id, v)=>{ const el = sheet.querySelector(id); if (el && document.activeElement !== el) el.value = (v == null ? '' : String(v)); };
+        setVal('#vpsTruckWeight', (typeof userVehicleSpecs !== 'undefined' ? userVehicleSpecs.truckWeight : null));
+        setVal('#vpsTruckLength', (typeof userVehicleSpecs !== 'undefined' ? userVehicleSpecs.truckLength : null));
+        setVal('#vpsTruckWidth', (typeof userVehicleSpecs !== 'undefined' ? userVehicleSpecs.truckWidth : null));
+        setVal('#vpsTruckHeight', (typeof userVehicleSpecs !== 'undefined' ? userVehicleSpecs.truckHeight : null));
+        setVal('#vpsBusSeats', (typeof currentBusSeats !== 'undefined' ? currentBusSeats : 30));
+        const cont = (typeof userVehicleSpecs !== 'undefined' && userVehicleSpecs.container) || 'none';
+        sheet.querySelectorAll('#vpsTruckContainerOptions .vps-option-btn').forEach(b=>{
+          b.classList.toggle('active', b.dataset.container === cont);
+        });
+      }catch(e){}
     }catch(e){}
   }
   function updateVpsSubtitle(){
@@ -9741,10 +9893,12 @@ try{
         sub.textContent = label + ' • ' + seats + (seats >= 12 ? '+' : '') + ' chỗ';
       } else if (type === 'truck'){
         const ax = (typeof currentTruckAxles !== 'undefined' ? currentTruckAxles : 2);
-        sub.textContent = 'Xe tải • ' + ax + ' trục';
+        const w = (typeof userVehicleSpecs !== 'undefined' ? userVehicleSpecs.truckWeight : null);
+        sub.textContent = 'Xe tải • ' + ax + ' trục' + (w ? ' • ' + w + ' tấn' : '');
       } else if (type === 'bus'){
         const bt = (typeof currentBusType !== 'undefined' ? currentBusType : 'regular');
-        sub.textContent = 'Xe buýt • ' + (bt === 'sleeper' ? 'Giường nằm' : 'Thường');
+        const seats = (typeof currentBusSeats !== 'undefined' ? currentBusSeats : 30);
+        sub.textContent = 'Xe buýt • ' + (bt === 'sleeper' ? 'Giường nằm' : bt === 'public' ? 'Công cộng' : 'Thường') + ' • ' + seats + ' chỗ';
       }
     }catch(e){}
   }
@@ -9807,6 +9961,11 @@ try{
         .vps-option-btn{ padding:12px 6px; border-radius:12px; border:1px solid var(--border, #e2e8f0); background:var(--bg-2, #f8fafc); color:var(--text, #0f172a); font-size:14px; font-weight:800; cursor:pointer; }
         .vps-option-btn.active{ background:#0f766e; color:#fff; border-color:#0f766e; box-shadow:0 4px 14px rgba(15,118,110,.35); }
         .vps-option-wide{ grid-column:span 2; }
+        /* [v147] O nhap so + luoi 3 cot (container, loai buyt) */
+        .vps-options-3{ grid-template-columns:repeat(3, 1fr); }
+        .vps-input{ width:100%; padding:12px; border-radius:12px; border:1px solid var(--border, #e2e8f0); background:var(--bg-2, #f8fafc); color:var(--text, #0f172a); font-size:15px; font-weight:700; box-sizing:border-box; }
+        .vps-dims{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+        .vps-dims label{ font-size:12px; font-weight:700; color:var(--text-muted, #64748b); display:flex; flex-direction:column; gap:6px; }
         .vps-hint{ margin:10px 0 0; font-size:12px; color:var(--text-muted, #64748b); }
         .vps-warning{ margin-top:14px; display:flex; gap:8px; align-items:flex-start; background:rgba(245,158,11,.15); border:1px solid var(--warning, #f59e0b); border-radius:10px; padding:10px; font-size:12px; line-height:1.4; color:var(--text, #0f172a); }
         .vps-footer{ padding:12px 16px 0; }
@@ -9840,7 +9999,7 @@ try{
   }catch(e){}
   // Dong bo khi setCarSeats / setTruckAxles / setBusType duoc goi tu sheet cu / noi khac
   try{
-    ['setCarSeats','setTruckAxles','setBusType'].forEach(fn=>{
+    ['setCarSeats','setTruckAxles','setBusType','setTruckWeight','setTruckDim','setTruckContainer','setBusSeats'].forEach(fn=>{
       const o = window[fn];
       if (o && !o._v10Wrapped){
         const w = function(){ const r = o.apply(this, arguments); try{ syncVpsActive(); updateVpsSubtitle(); hideInlineParams(); }catch(e){} return r; };
@@ -11931,7 +12090,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v142';
+  const AI_APP_VERSION = 'v147';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -13330,6 +13489,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (specs.bus_type){
           try{ currentBusType = specs.bus_type; }catch(e){}
         }
+        // [v147] Khoi phuc can nang / kich thuoc / container xe tai + so ghe xe buyt (neu AI gui kem).
+        if (specs.weight != null){ try{ userVehicleSpecs.truckWeight = specs.weight; }catch(e){} }
+        if (specs.length != null){ try{ userVehicleSpecs.truckLength = specs.length; }catch(e){} }
+        if (specs.width != null){ try{ userVehicleSpecs.truckWidth = specs.width; }catch(e){} }
+        if (specs.height != null){ try{ userVehicleSpecs.truckHeight = specs.height; }catch(e){} }
+        if (specs.container){ try{ userVehicleSpecs.container = specs.container; }catch(e){} }
+        if (specs.bus_seats != null){ try{ currentBusSeats = specs.bus_seats; }catch(e){} }
       }
     }catch(e){}
     try{
