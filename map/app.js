@@ -2985,6 +2985,26 @@ function mandatoryPlacesForCity(city){
   }
   return hits.slice(0, 10);
 }
+/* [v154] AI doc du lieu: tim dia diem trong thu vien theo ten (hoac ten goi khac)
+   xuat hien trong cau hoi — de AI tra loi bang du lieu that thay vi doan.
+   Bo dau + bo khoang trang nen 'sapa', 'kinhthanh' deu bat duoc. */
+function mandatoryPlacesByName(text) {
+  if (!text || !allMandatoryPlaces.length) return [];
+  const q = normalizeVi(text);
+  const qNoSpace = q.replace(/\s+/g, '');
+  const hits = [];
+  for (const p of allMandatoryPlaces) {
+    const names = [p.name, ...((p.aliases || []))];
+    for (const n of names) {
+      const nn = normalizeVi(n);
+      if (nn.length < 4) continue;
+      const nnNoSpace = nn.replace(/\s+/g, '');
+      if (q.includes(nn) || qNoSpace.includes(nnNoSpace)) { hits.push(p); break; }
+    }
+    if (hits.length >= 3) break;
+  }
+  return hits;
+}
 
 /* ========== GIA PHI CAO TOC TU GAS + GOOGLE SHEET (2026-12-01) ==========
    Nguon gia: GAS exec (Sheet 'Gia', 127 dong da duyet) — KHONG hard-code gia
@@ -3569,6 +3589,36 @@ function renderSearchResultMarkers(results, originalQuery) {
   });
 }
 
+/* [v154] Tim kiem khong dau: go 'hue' van ra 'Huế', 'kinh thanh' ra 'Kinh thành'. */
+function normalizeVi(s) {
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+/* [v154] Bam ket qua tim kiem thu vien dia diem: bay toi cho + mo bottom sheet (anh + nut Di toi). */
+function selectMandatoryPlace(place) {
+  if (!place) return;
+  searchResultMarkers.forEach(m => m.remove());
+  searchResultMarkers = [];
+  if (touchMarker) { try { touchMarker.remove(); } catch(e) {} touchMarker = null; }
+  const input = document.getElementById('topSearchInput');
+  if (input) { input.value = place.name; input.readOnly = true; }
+  const clearBtn = document.getElementById('searchClearBtn');
+  if (clearBtn) clearBtn.classList.remove('hidden');
+  closeSearch();
+  map.flyTo({ center: [place.lon, place.lat], zoom: 16 });
+  if (searchContext === 'start') {
+    startPoint = { lat: place.lat, lng: place.lon, name: place.name };
+    document.getElementById('dirInputStart').value = place.name;
+    document.getElementById('btnClearStart').classList.remove('hidden');
+  } else if (searchContext === 'end') {
+    endPoint = { lat: place.lat, lng: place.lon, name: place.name };
+    document.getElementById('dirInputEnd').value = place.name;
+    if (input) input.value = place.name;
+    document.getElementById('btnClearEnd').classList.remove('hidden');
+  } else {
+    openMandatoryPlaceDetail(place.id, { name: place.name }, [place.lon, place.lat]);
+  }
+}
+
 async function doSearch(query) {
   const box = document.getElementById('suggestionsBox');
   // Go toa do vao o search -> hien dia diem luon (2026-12-01): tra nguoc
@@ -3617,6 +3667,31 @@ async function doSearch(query) {
   box.innerHTML = '';
   box.classList.add('show');
 
+  /* [v154] Thu vien dia diem: tim theo ten / tinh / dia chi / mo ta / ten goi khac,
+     khong can go dau, khong can go dung khoang trang ('sapa' ra 'Sa Pa', 'kinh thanh' ra 'Đại Nội Huế'). */
+  const qNorm = normalizeVi(q);
+  const qNoSpace = qNorm.replace(/\s+/g, '');
+  const mandatoryMatches = allMandatoryPlaces.filter(p => {
+    if (!p.name) return false;
+    const fields = [p.name, p.province || '', p.address || '', p.desc || '', ...((p.aliases || []))];
+    return fields.some(f => {
+      const fn = normalizeVi(f);
+      return fn.includes(qNorm) || fn.replace(/\s+/g, '').includes(qNoSpace);
+    });
+  });
+  if (mandatoryMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'sug-section-title';
+    title.innerHTML = `<i class="fas fa-star"></i> Thư viện địa điểm (${mandatoryMatches.length})`;
+    box.appendChild(title);
+    mandatoryMatches.slice(0, 8).forEach(place => {
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      div.innerHTML = `<i class="fas fa-star" style="color:#0d9488;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;"><i class="fas fa-star"></i> Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
+      div.onclick = () => selectMandatoryPlace(place);
+      box.appendChild(div);
+    });
+  }
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (restStopMatches.length > 0) {
     const title = document.createElement('div');
@@ -3667,7 +3742,7 @@ async function doSearch(query) {
   try {
     const { results, counts } = await apiSearch(query);
     loadingDiv.remove();
-    const currentCount = restStopMatches.length + poiMatches.length + tollMatches.length;
+    const currentCount = restStopMatches.length + poiMatches.length + tollMatches.length + mandatoryMatches.length;
     const remainingSlots = Math.max(0, 20 - currentCount);
     const displayResults = results.slice(0, remainingSlots);
     if (displayResults.length > 0) {
@@ -3690,12 +3765,12 @@ async function doSearch(query) {
         box.appendChild(div);
       });
       renderSearchResultMarkers(displayResults, query);
-    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0) {
+    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
     }
   } catch (e) {
     loadingDiv.remove();
-    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0) {
+    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0) {
       box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
     }
   }
@@ -12259,7 +12334,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v153';
+  const AI_APP_VERSION = 'v154';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14056,6 +14131,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           const mandTxt = 'Địa điểm du lịch nổi bật ở ' + aiTrip.city + ' (dữ liệu của ứng dụng, dùng để gợi ý khi lập kế hoạch): ' + mandCity.map(p => p.name + ' — ' + (p.desc || '').split('.')[0]).join('; ') + '.';
           systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mandTxt;
           try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+        }
+      }
+    }catch(e){}
+    // Dia diem bat buoc theo ten trong cau hoi (v154): AI doc du lieu that thay vi
+    // doan — vd hoi 'Kinh thành Huế có gì' thi co ca Đại Nội Huế (ke ca cho approx).
+    try{
+      if (!opts.isRetry && typeof mandatoryPlacesByName === 'function'){
+        const mandName = mandatoryPlacesByName(userText);
+        if (mandName.length){
+          const fresh = mandName.filter(p => !systemExtra || systemExtra.indexOf(p.name) === -1);
+          if (fresh.length){
+            const mandTxt = 'Địa điểm trong thư viện khớp với câu hỏi (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + fresh.map(p => p.name + ' (' + (p.province || '') + ', ' + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5) + ') — ' + (p.desc || '').split('.')[0]).join('; ') + '.';
+            systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mandTxt;
+            try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+          }
         }
       }
     }catch(e){}
