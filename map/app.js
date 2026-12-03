@@ -1175,6 +1175,7 @@ let currentDetailPoi = null;
 let allRestStops = [];
 let allTollStations = [];
 let allMandatoryPlaces = [];
+let allMarkets = [];
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1299,14 +1300,13 @@ const POI_TAG_CONFIG = {
   parking: { icon: 'fa-square-parking', label: 'Bãi đỗ xe', color: '#0ea5e9' },
   ev_charging: { icon: 'fa-charging-station', label: 'Trạm sạc EV', color: '#84cc16' },
   market: { icon: 'fa-store', label: 'Chợ / Cửa hàng', color: '#f97316' },
-  convenience: { icon: 'fa-bag-shopping', label: 'Cửa hàng tiện lợi', color: '#7c3aed' },
   wc: { icon: 'fa-restroom', label: 'Nhà vệ sinh', color: '#14b8a6' },
   car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, market: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2270,91 +2270,7 @@ function initDataSubscriptions() {
   }, err => console.warn('FS savedTrips:', err));
 }
 function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); renderRestStopMarkers(); }
-function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); recomputeMarkets(); }
-// [market.js] Cho / sieu thi / cua hang tien loi tinh (Google Maps/Places, 2142 diem).
-// Nap qua <script src="market.js"> truoc app.js; hien bang lop GeoJSON + symbol (GPU ve),
-// giong tram thu phi — KHONG dung marker DOM (2142 marker DOM se lam do web).
-// Loc trung voi POI cong dong: cung ten chuan hoa (hoac 1 ben khong ten) trong 60m thi giu 1.
-let allMarkets = [];
-let marketLayerClickBound = false;
-const MARKET_SRC_ID = 'markets-src';
-const MARKET_LAYERS = { supermarket: 'markets-supermarket', market: 'markets-market', convenience: 'markets-convenience' };
-function dkMarketNormName(n){ try{ if(typeof normalizeVi === 'function') return normalizeVi(n || ''); }catch(e){} return String(n || '').toLowerCase().trim(); }
-function dkStaticMarkets(){
-  try{
-    const arr = (typeof window !== 'undefined' && window.DRIVEKIT_MARKETS) || [];
-    if(!Array.isArray(arr)) return [];
-    return arr.filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number').map((s, i) => ({ _id: 'market-' + i, id: 'market-' + i, source: 'static', name: (s.name || ''), lat: s.lat, lng: s.lng, tag: (s.kind === 'market' ? 'market' : s.kind === 'convenience' ? 'convenience' : 'supermarket') }));
-  }catch(e){ return []; }
-}
-function recomputeMarkets(){
-  try{
-    const list = dkStaticMarkets();
-    const out = [];
-    for(const p of list){
-      let dup = false;
-      const nm = dkMarketNormName(p.name);
-      const comm = (typeof allCommunityPois !== 'undefined' ? allCommunityPois : []).filter(q => q && ['supermarket', 'market', 'convenience'].includes(q.tag));
-      for(const q of comm){
-        if(typeof q.lat !== 'number' || typeof q.lng !== 'number') continue;
-        const qn = dkMarketNormName(q.name);
-        if(nm && qn && nm !== qn) continue;
-        try{ if(typeof calcDist === 'function' && calcDist(p.lat, p.lng, q.lat, q.lng) <= 60){ dup = true; break; } }catch(e){}
-      }
-      if(!dup) out.push(p);
-    }
-    allMarkets = out;
-  }catch(e){ allMarkets = dkStaticMarkets(); }
-  addMarketLayer();
-}
-function marketsGeoJSON(){
-  return { type: 'FeatureCollection', features: allMarkets.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { _id: p._id, name: p.name || '', kind: p.tag, lat: p.lat, lng: p.lng } })) };
-}
-function makeMarketIcon(kind){
-  const conf = POI_TAG_CONFIG[kind] || POI_TAG_CONFIG.supermarket;
-  const glyph = kind === 'market' ? 'C' : kind === 'convenience' ? 'T' : 'S';
-  const size = 64;
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
-  ctx.fillStyle = conf.color; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 34px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(glyph, 32, 34);
-  return ctx.getImageData(0, 0, size, size);
-}
-function addMarketLayer(){
-  if (!map || !allMarkets.length) return;
-  try{
-    if (!map.getSource(MARKET_SRC_ID)) {
-      map.addSource(MARKET_SRC_ID, { type: 'geojson', data: marketsGeoJSON() });
-    } else {
-      map.getSource(MARKET_SRC_ID).setData(marketsGeoJSON());
-    }
-    for(const kind of Object.keys(MARKET_LAYERS)){
-      const img = 'market-icon-' + kind;
-      if (!map.hasImage(img)) map.addImage(img, makeMarketIcon(kind), { pixelRatio: 2 });
-      const layerId = MARKET_LAYERS[kind];
-      if (!map.getLayer(layerId)) {
-        map.addLayer({ id: layerId, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, filter: ['==', ['get', 'kind'], kind], layout: { 'icon-image': img, 'icon-size': 1, 'icon-allow-overlap': true } });
-      }
-    }
-    if (!marketLayerClickBound) {
-      marketLayerClickBound = true;
-      for(const kind of Object.keys(MARKET_LAYERS)){
-        map.on('click', MARKET_LAYERS[kind], (e) => {
-          const f = e.features && e.features[0];
-          if (!f) return;
-          const p = f.properties || {};
-          if (p._id) openPoiDetail('static', p._id);
-        });
-      }
-    }
-  }catch(e){ console.warn('Markets layer:', e); }
-}
+function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
 function recomputeReports() { allReports = { ..._rtdbReports }; renderReportsOnMap(); }
 function recomputeSavedPlaces() { allSavedPlaces = { ..._fsSavedPlaces }; renderSavedPlacesOnMap(); }
 function recomputeHistory() {
@@ -2637,8 +2553,8 @@ function initMap() {
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
     loadTollStations();
-    recomputeMarkets();
     loadMandatoryPlaces();
+    loadMarkets();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     renderAvoidZonesOnMap();
@@ -3029,6 +2945,104 @@ function addMandatoryPlacesLayer() {
     }
   } catch (e) { console.warn('Mandatory layer:', e); }
 }
+/* ========== CHO / SIEU THI / CUA HANG TIEN LOI (market.js, du lieu tinh) ==========
+   Du lieu tinh trong map/market.js (classic script, load TRUOC app.js nen
+   window.DRIVEKIT_MARKETS co san dong bo): 2142 diem {name, lat, lng, kind,
+   src, id}; kind = supermarket | market | convenience. Hien LUON tren ban
+   do, khong nut bat/tat, khong vao tim kiem. Neu file chua load duoc (vd
+   Pages chua deploy) thi bo qua em, khong loi. */
+const MARKET_SRC_ID = 'markets-src';
+const MARKET_ICON_LAYER = 'markets-icon';
+const MARKET_LABEL_LAYER = 'markets-label';
+const MARKET_KIND_CONFIG = {
+  supermarket: { label: 'Siêu thị', color: '#10b981', icon: 'fa-shopping-cart', emoji: '🛒' },
+  market: { label: 'Chợ', color: '#ef4444', icon: 'fa-store', emoji: '🛍️' },
+  convenience: { label: 'Cửa hàng tiện lợi', color: '#0ea5e9', icon: 'fa-bag-shopping', emoji: '🏪' }
+};
+let marketLayerClickBound = false;
+function loadMarkets() {
+  if (allMarkets.length) { addMarketsLayer(); return; }
+  const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
+  allMarkets = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name);
+  if (allMarkets.length) addMarketsLayer();
+}
+function marketsGeoJSON() {
+  return { type: 'FeatureCollection', features: allMarkets.map(p => {
+    const kind = MARKET_KIND_CONFIG[p.kind] ? p.kind : 'supermarket';
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind, icon: 'market-icon-' + kind } };
+  }) };
+}
+function makeMarketIcon(kind) {
+  const conf = MARKET_KIND_CONFIG[kind] || MARKET_KIND_CONFIG.supermarket;
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fillStyle = conf.color; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.font = '30px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(conf.emoji, 32, 34);
+  return ctx.getImageData(0, 0, size, size);
+}
+function addMarketsLayer() {
+  if (!map || !allMarkets.length) return;
+  try {
+    if (!map.getSource(MARKET_SRC_ID)) {
+      map.addSource(MARKET_SRC_ID, { type: 'geojson', data: marketsGeoJSON() });
+    } else {
+      map.getSource(MARKET_SRC_ID).setData(marketsGeoJSON());
+    }
+    for (const kind of Object.keys(MARKET_KIND_CONFIG)) {
+      const imgName = 'market-icon-' + kind;
+      if (!map.hasImage(imgName)) map.addImage(imgName, makeMarketIcon(kind), { pixelRatio: 2 });
+    }
+    if (!map.getLayer(MARKET_ICON_LAYER)) {
+      map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } });
+    }
+    if (!marketLayerClickBound) {
+      marketLayerClickBound = true;
+      map.on('click', MARKET_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openMarketDetail(p, coords);
+      });
+    }
+    if (!map.getLayer(MARKET_LABEL_LAYER)) {
+      map.addLayer({ id: MARKET_LABEL_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.marketLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#334155', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Market layer:', e); }
+}
+/* [v160] Bam pin cho/sieu thi/cua hang tien loi -> bottom sheet (tai dung
+   poiDetailSheet + nut "Di toi dia diem nay" nhu thu vien dia diem). */
+window.openMarketDetail = function(props, coords) {
+  const conf = MARKET_KIND_CONFIG[props.kind] || MARKET_KIND_CONFIG.supermarket;
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);"><i class="fas ${conf.icon}"></i></div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};"><i class="fas ${conf.icon}"></i> ${conf.label}</span>
+      </div>
+    </div>
+    <div class="poi-detail-coords">
+      <i class="fas fa-map-pin"></i>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><i class="fas fa-copy"></i></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><i class="fas fa-location-arrow"></i> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
 // Tim dia diem bat buoc gan 1 diem (dung cho AI): tra ve [{p, d}] sap theo km (d = met).
 function mandatoryPlacesNear(lat, lon, maxKm, maxN){
   if (!allMandatoryPlaces.length || lat == null || lon == null) return [];
@@ -3830,29 +3844,6 @@ async function doSearch(query) {
     };
     tollMatches.slice(0, 8).forEach(st => box.appendChild(renderTollItem(st)));
     appendShowMoreBtn(box, tollMatches.slice(8), renderTollItem);
-  }
-  const marketMatches = (typeof allMarkets !== 'undefined' ? allMarkets : []).filter(p => p.name && p.name.toLowerCase().includes(q));
-  try{
-    const qN = (typeof normalizeVi === 'function') ? normalizeVi(q) : q;
-    if (['sieu thi', 'cho', 'cua hang tien loi', 'tien loi', 'mini mart'].includes(qN) && typeof lastUserPos !== 'undefined' && lastUserPos && typeof calcDist === 'function') {
-      marketMatches.sort((a, b) => calcDist(lastUserPos.lat, lastUserPos.lng, a.lat, a.lng) - calcDist(lastUserPos.lat, lastUserPos.lng, b.lat, b.lng));
-    }
-  }catch(e){}
-  if (marketMatches.length > 0) {
-    const title = document.createElement('div');
-    title.className = 'sug-section-title';
-    title.innerHTML = `<i class="fas fa-shopping-cart"></i> Chợ & Siêu thị (${marketMatches.length})`;
-    box.appendChild(title);
-    const renderMarketItem = (poi) => {
-      const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
-      const div = document.createElement('div');
-      div.className = 'sug-item';
-      div.innerHTML = `<i class="fas ${conf.icon}" style="color:${conf.color};font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;"><i class="fas ${conf.icon}"></i> ${conf.label}</div></div>`;
-      div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
-      return div;
-    };
-    marketMatches.slice(0, 8).forEach(poi => box.appendChild(renderMarketItem(poi)));
-    appendShowMoreBtn(box, marketMatches.slice(8), renderMarketItem);
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
@@ -4780,7 +4771,7 @@ window.openAvoidZoneDetail = function(zone) {
 };
 
 window.openPoiDetail = function(source, id) {
-  const poi = [...allCommunityPois, ...allRestStops, ...allMarkets].find(p => p._id === id && p.source === source);
+  const poi = [...allCommunityPois, ...allRestStops].find(p => p._id === id && p.source === source);
   if (!poi) return;
   currentDetailPoi = { ...poi };
   const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
@@ -12645,7 +12636,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v159';
+  const AI_APP_VERSION = 'v160';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14219,10 +14210,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{
         const stops = near((typeof allRestStops !== 'undefined' && allRestStops) || [], 5, 5);
         if (stops.length) lines.push('- Trạm dừng nghỉ gần bạn (≤5 km): ' + stops.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
-      }catch(e){}
-      try{
-        const mkts = near((typeof allMarkets !== 'undefined' && allMarkets) || [], 5, 8);
-        if (mkts.length) lines.push('- Chợ & siêu thị gần bạn (≤5 km): ' + mkts.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
       }catch(e){}
       try{
         const mand = (typeof mandatoryPlacesNear === 'function' && hasPos) ? mandatoryPlacesNear(lastUserPos.lat, lastUserPos.lng, 5, 8) : [];
