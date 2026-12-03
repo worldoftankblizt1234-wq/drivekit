@@ -2067,6 +2067,7 @@ function initAppUI() {
   initTheme();
   initMap();
   initDataSubscriptions();
+  try{ recomputeRestStops(); }catch(e){} // hien tram tinh ngay ca khi chua dang nhap (Firestore chi nap khi co user)
   setupSearchInputs();
   updateVoiceSettingsUI();
 
@@ -2268,8 +2269,36 @@ function initDataSubscriptions() {
     recomputeSavedTrips();
   }, err => console.warn('FS savedTrips:', err));
 }
-function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); renderRestStopMarkers(); }
-function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
+// [rest_area.js] Tram dung nghi tinh (OSM + Places) gop voi Firestore + loc trung.
+// Loc trung: cung ten chuan hoa (hoac 1 ben khong ten) trong 60m thi giu 1 cai —
+// de 1 cho khoi co 3 POI chong len nhau; cap 2 ben duong (cach nhau >60m) van giu du.
+function dkRestNormName(n){ try{ if(typeof normalizeVi === 'function') return normalizeVi(n || ''); }catch(e){} return String(n || '').toLowerCase().trim(); }
+function dkDedupeNearbyPois(list){
+  const out = [];
+  for(const p of list){
+    if(!p) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number'){ out.push(p); continue; }
+    const nm = dkRestNormName(p.name);
+    let dup = false;
+    for(const q of out){
+      if(typeof q.lat !== 'number' || typeof q.lng !== 'number') continue;
+      const qn = dkRestNormName(q.name);
+      if(nm && qn && nm !== qn) continue;
+      try{ if(typeof calcDist === 'function' && calcDist(p.lat, p.lng, q.lat, q.lng) <= 60){ dup = true; break; } }catch(e){}
+    }
+    if(!dup) out.push(p);
+  }
+  return out;
+}
+function dkStaticRestStops(){
+  try{
+    const arr = (typeof window !== 'undefined' && window.DRIVEKIT_REST_AREAS) || [];
+    if(!Array.isArray(arr)) return [];
+    return arr.filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number').map((s, i) => ({ _id: 'static-' + i, id: 'static-' + i, source: 'static', name: (s.name || 'Trạm dừng nghỉ'), lat: s.lat, lng: s.lng, tag: 'rest_stop' }));
+  }catch(e){ return []; }
+}
+function recomputeRestStops() { allRestStops = dkDedupeNearbyPois([..._fsRestStops, ...dkStaticRestStops()]); renderCommunityPoisOnMap(); renderRestStopMarkers(); }
+function recomputeCommunityPois() { allCommunityPois = dkDedupeNearbyPois([..._fsCommunityPois]); renderCommunityPoisOnMap(); }
 function recomputeReports() { allReports = { ..._rtdbReports }; renderReportsOnMap(); }
 function recomputeSavedPlaces() { allSavedPlaces = { ..._fsSavedPlaces }; renderSavedPlacesOnMap(); }
 function recomputeHistory() {
@@ -3009,6 +3038,42 @@ function mandatoryPlacesByName(text) {
     if (hits.length >= 3) break;
   }
   return hits;
+}
+
+/* ========== TRAM DUNG NGHI CHO AI (rest_area.js) ========== */
+// AI tra loi ve tram dung nghi bang du lieu that: khop ten trong cau hoi truoc,
+// roi them tram gan nhat theo GPS. Dung chung allRestStops (da gop tinh +
+// Firestore + loc trung). Tra ve [{p, d}] voi d = khoang cach (m) hoac null.
+function restStopsForAI(text){
+  const out = [];
+  try{
+    const list = (typeof allRestStops !== 'undefined' && Array.isArray(allRestStops)) ? allRestStops : [];
+    if(!list.length) return out;
+    const q = (typeof normalizeVi === 'function' ? normalizeVi(text || '') : String(text || '').toLowerCase());
+    const qNoSpace = q.replace(/\s+/g, '');
+    const hasPos = (typeof lastUserPos !== 'undefined' && lastUserPos && typeof lastUserPos.lat === 'number' && typeof lastUserPos.lng === 'number');
+    const distOf = p => (hasPos && typeof calcDist === 'function' && typeof p.lat === 'number' && typeof p.lng === 'number') ? calcDist(lastUserPos.lat, lastUserPos.lng, p.lat, p.lng) : null;
+    for(const p of list){
+      if(out.length >= 3) break;
+      const nm = (typeof normalizeVi === 'function' ? normalizeVi(p.name || '') : String(p.name || '').toLowerCase());
+      if(nm.length < 4) continue;
+      const nmKey = nm.replace(/\s+/g, ' ').trim();
+      const nmWords = nmKey.split(' ').filter(Boolean);
+      const genericWord = { tram: 1, dung: 1, nghi: 1, chan: 1, tam: 1, diem: 1 };
+      if(nmWords.length && nmWords.every(w => genericWord[w])) continue; // ten chi gom tu chung chung ("Trạm Dừng", "Trạm dừng nghỉ tạm"...): chi tinh theo khoang cach, khong khop ten
+      const nmNoSpace = nm.replace(/\s+/g, '');
+      if(q.includes(nm) || (nmNoSpace && qNoSpace.includes(nmNoSpace))) out.push({ p, d: distOf(p) });
+    }
+    const keys = ['dung nghi', 'dung chan', 'tram dung', 'tram nghi', 'nghi chan', 'rest area', 'rest stop', 'service area'];
+    const aboutStops = keys.some(k => q.includes(k));
+    if(aboutStops && hasPos && typeof calcDist === 'function'){
+      const near = list.map(p => ({ p, d: distOf(p) }))
+        .filter(x => x.d != null && x.d <= 150000 && !out.some(o => o.p === x.p))
+        .sort((a, b) => a.d - b.d).slice(0, 8);
+      near.forEach(x => out.push(x));
+    }
+  }catch(e){}
+  return out;
 }
 
 /* ========== GIA PHI CAO TOC TU GAS + GOOGLE SHEET (2026-12-01) ==========
@@ -14376,6 +14441,26 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const wx = await aiWeatherText();
       if (wx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + wx;
+    }catch(e){}
+    // Tram dung nghi cho AI (rest_area.js): cau hoi ve tram dung nghi thi gui
+    // tram khop ten + tram gan nhat theo GPS, dung du lieu that, khong bia.
+    try{
+      if(!opts.isRetry && typeof restStopsForAI === 'function'){
+        const rs = restStopsForAI(userText);
+        const totalRs = (typeof allRestStops !== 'undefined' && Array.isArray(allRestStops)) ? allRestStops.length : 0;
+        if(rs.length){
+          const rsTxt = 'Trạm dừng nghỉ (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + rs.map(x => (x.p.name || 'Trạm dừng nghỉ') + (x.d != null ? ' (' + (x.d / 1000).toFixed(1) + ' km)' : '') + ' [' + x.p.lat.toFixed(5) + ', ' + x.p.lng.toFixed(5) + ']').join('; ') + '.';
+          systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + rsTxt;
+          try{ if(aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+        } else if(totalRs){
+          const qn = (typeof normalizeVi === 'function' ? normalizeVi(userText || '') : String(userText || '').toLowerCase());
+          if(/dung nghi|dung chan|tram dung|tram nghi|rest area|rest stop/.test(qn)){
+            const rsTxt = 'Ứng dụng có ' + totalRs + ' trạm dừng nghỉ trong dữ liệu cả nước; chưa có vị trí GPS nên chưa xếp theo khoảng cách, đừng bịa vị trí cụ thể.';
+            systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + rsTxt;
+            try{ if(aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+          }
+        }
+      }
     }catch(e){}
     // Gui kem toan bo du lieu app (tom tat gon) cho moi cau hoi — xem aiBuildAppContext.
     try{
