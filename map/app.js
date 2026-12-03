@@ -2067,7 +2067,6 @@ function initAppUI() {
   initTheme();
   initMap();
   initDataSubscriptions();
-  try{ recomputeRestStops(); }catch(e){} // hien tram tinh ngay ca khi chua dang nhap (Firestore chi nap khi co user)
   setupSearchInputs();
   updateVoiceSettingsUI();
 
@@ -2269,36 +2268,8 @@ function initDataSubscriptions() {
     recomputeSavedTrips();
   }, err => console.warn('FS savedTrips:', err));
 }
-// [rest_area.js] Tram dung nghi tinh (OSM + Places) gop voi Firestore + loc trung.
-// Loc trung: cung ten chuan hoa (hoac 1 ben khong ten) trong 60m thi giu 1 cai —
-// de 1 cho khoi co 3 POI chong len nhau; cap 2 ben duong (cach nhau >60m) van giu du.
-function dkRestNormName(n){ try{ if(typeof normalizeVi === 'function') return normalizeVi(n || ''); }catch(e){} return String(n || '').toLowerCase().trim(); }
-function dkDedupeNearbyPois(list){
-  const out = [];
-  for(const p of list){
-    if(!p) continue;
-    if(typeof p.lat !== 'number' || typeof p.lng !== 'number'){ out.push(p); continue; }
-    const nm = dkRestNormName(p.name);
-    let dup = false;
-    for(const q of out){
-      if(typeof q.lat !== 'number' || typeof q.lng !== 'number') continue;
-      const qn = dkRestNormName(q.name);
-      if(nm && qn && nm !== qn) continue;
-      try{ if(typeof calcDist === 'function' && calcDist(p.lat, p.lng, q.lat, q.lng) <= 60){ dup = true; break; } }catch(e){}
-    }
-    if(!dup) out.push(p);
-  }
-  return out;
-}
-function dkStaticRestStops(){
-  try{
-    const arr = (typeof window !== 'undefined' && window.DRIVEKIT_REST_AREAS) || [];
-    if(!Array.isArray(arr)) return [];
-    return arr.filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number').map((s, i) => ({ _id: 'static-' + i, id: 'static-' + i, source: 'static', name: (s.name || 'Trạm dừng nghỉ'), lat: s.lat, lng: s.lng, tag: 'rest_stop' }));
-  }catch(e){ return []; }
-}
-function recomputeRestStops() { allRestStops = dkDedupeNearbyPois([..._fsRestStops, ...dkStaticRestStops()]); renderCommunityPoisOnMap(); renderRestStopMarkers(); }
-function recomputeCommunityPois() { allCommunityPois = dkDedupeNearbyPois([..._fsCommunityPois]); renderCommunityPoisOnMap(); }
+function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); renderRestStopMarkers(); }
+function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
 function recomputeReports() { allReports = { ..._rtdbReports }; renderReportsOnMap(); }
 function recomputeSavedPlaces() { allSavedPlaces = { ..._fsSavedPlaces }; renderSavedPlacesOnMap(); }
 function recomputeHistory() {
@@ -3038,42 +3009,6 @@ function mandatoryPlacesByName(text) {
     if (hits.length >= 3) break;
   }
   return hits;
-}
-
-/* ========== TRAM DUNG NGHI CHO AI (rest_area.js) ========== */
-// AI tra loi ve tram dung nghi bang du lieu that: khop ten trong cau hoi truoc,
-// roi them tram gan nhat theo GPS. Dung chung allRestStops (da gop tinh +
-// Firestore + loc trung). Tra ve [{p, d}] voi d = khoang cach (m) hoac null.
-function restStopsForAI(text){
-  const out = [];
-  try{
-    const list = (typeof allRestStops !== 'undefined' && Array.isArray(allRestStops)) ? allRestStops : [];
-    if(!list.length) return out;
-    const q = (typeof normalizeVi === 'function' ? normalizeVi(text || '') : String(text || '').toLowerCase());
-    const qNoSpace = q.replace(/\s+/g, '');
-    const hasPos = (typeof lastUserPos !== 'undefined' && lastUserPos && typeof lastUserPos.lat === 'number' && typeof lastUserPos.lng === 'number');
-    const distOf = p => (hasPos && typeof calcDist === 'function' && typeof p.lat === 'number' && typeof p.lng === 'number') ? calcDist(lastUserPos.lat, lastUserPos.lng, p.lat, p.lng) : null;
-    for(const p of list){
-      if(out.length >= 3) break;
-      const nm = (typeof normalizeVi === 'function' ? normalizeVi(p.name || '') : String(p.name || '').toLowerCase());
-      if(nm.length < 4) continue;
-      const nmKey = nm.replace(/\s+/g, ' ').trim();
-      const nmWords = nmKey.split(' ').filter(Boolean);
-      const genericWord = { tram: 1, dung: 1, nghi: 1, chan: 1, tam: 1, diem: 1 };
-      if(nmWords.length && nmWords.every(w => genericWord[w])) continue; // ten chi gom tu chung chung ("Trạm Dừng", "Trạm dừng nghỉ tạm"...): chi tinh theo khoang cach, khong khop ten
-      const nmNoSpace = nm.replace(/\s+/g, '');
-      if(q.includes(nm) || (nmNoSpace && qNoSpace.includes(nmNoSpace))) out.push({ p, d: distOf(p) });
-    }
-    const keys = ['dung nghi', 'dung chan', 'tram dung', 'tram nghi', 'nghi chan', 'rest area', 'rest stop', 'service area'];
-    const aboutStops = keys.some(k => q.includes(k));
-    if(aboutStops && hasPos && typeof calcDist === 'function'){
-      const near = list.map(p => ({ p, d: distOf(p) }))
-        .filter(x => x.d != null && x.d <= 150000 && !out.some(o => o.p === x.p))
-        .sort((a, b) => a.d - b.d).slice(0, 8);
-      near.forEach(x => out.push(x));
-    }
-  }catch(e){}
-  return out;
 }
 
 /* ========== GIA PHI CAO TOC TU GAS + GOOGLE SHEET (2026-12-01) ==========
@@ -12601,7 +12536,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v157';
+  const AI_APP_VERSION = 'v158';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -12707,18 +12642,25 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // tin cu hon co gui cung bi xoa). Neu khong cat, backlog >100 tin thi
     // moi lan luu deu 400 mai mai, khong bao gio luu duoc nua.
     const toSend = unsaved.length > 100 ? unsaved.slice(-100) : unsaved;
-    try{
-      // [v159] 30s: Worker cold start + khoi tao D1 co the cham qua 10s.
-      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(30000) });
-      if (r.ok && aiChatLog === logRef) aiChatLogSaved = logRef.length;
-      else if (!r.ok && !aiSaveErrShown){
-        aiSaveErrShown = true;
-        try{ showCustomToast('Lưu lịch sử online lỗi (HTTP ' + r.status + ') — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
-      }
-    }catch(e){
-      if (!aiSaveErrShown){
-        aiSaveErrShown = true;
-        try{ showCustomToast('Lưu lịch sử online lỗi (mạng/timeout) — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
+    // [v158] Timeout luu 60s + thu lai 1 lan (sau 3s) neu loi — tranh bao
+    // loi oan khi Worker/D1 cham mot nhip. Luu chay ngam, khong chan UI.
+    for (let attempt = 0; attempt < 2; attempt++){
+      try{
+        const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
+        if (r.ok){ if (aiChatLog === logRef) aiChatLogSaved = logRef.length; return; }
+        if (attempt === 0){ await new Promise(res => setTimeout(res, 3000)); continue; }
+        if (!aiSaveErrShown){
+          aiSaveErrShown = true;
+          try{ showCustomToast('Lưu lịch sử online lỗi (HTTP ' + r.status + ') — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
+        }
+        return;
+      }catch(e){
+        if (attempt === 0){ await new Promise(res => setTimeout(res, 3000)); continue; }
+        if (!aiSaveErrShown){
+          aiSaveErrShown = true;
+          try{ showCustomToast('Lưu lịch sử online lỗi (mạng/timeout) — lịch sử chỉ lưu trên máy này.', 'error'); }catch(e){}
+        }
+        return;
       }
     }
   }
@@ -12736,7 +12678,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const url = storedConv
         ? AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
         : AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
-      const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return false;
       const j = await r.json();
       const msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -12745,7 +12687,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
         // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
-        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(30000) }); }catch(e){}
+        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
       if (!msgs.length) return false;
       const list = aiEl('aiChatList');
@@ -12760,7 +12702,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiClearHistory(){
     if (!confirm('Xóa toàn bộ lịch sử trò chuyện với AI trên mọi máy?')) return;
     const uid = aiChatUid();
-    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(30000) }); }catch(e){}
+    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
     try{ aiLocalClearAll(); }catch(e){}
     aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
     const list = aiEl('aiChatList');
@@ -12816,7 +12758,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đang tải...</div>';
       let d1convs = [];
       try{
-        const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(30000) });
+        const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
         const j = r.ok ? await r.json() : {};
         d1convs = Array.isArray(j.convs) ? j.convs : [];
       }catch(e){ d1convs = []; }
@@ -12849,7 +12791,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let msgs = [];
       if (uid){
         try{
-          const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(30000) });
+          const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
           if (r.ok){
             const j = await r.json();
             msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -14442,26 +14384,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const wx = await aiWeatherText();
       if (wx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + wx;
-    }catch(e){}
-    // Tram dung nghi cho AI (rest_area.js): cau hoi ve tram dung nghi thi gui
-    // tram khop ten + tram gan nhat theo GPS, dung du lieu that, khong bia.
-    try{
-      if(!opts.isRetry && typeof restStopsForAI === 'function'){
-        const rs = restStopsForAI(userText);
-        const totalRs = (typeof allRestStops !== 'undefined' && Array.isArray(allRestStops)) ? allRestStops.length : 0;
-        if(rs.length){
-          const rsTxt = 'Trạm dừng nghỉ (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + rs.map(x => (x.p.name || 'Trạm dừng nghỉ') + (x.d != null ? ' (' + (x.d / 1000).toFixed(1) + ' km)' : '') + ' [' + x.p.lat.toFixed(5) + ', ' + x.p.lng.toFixed(5) + ']').join('; ') + '.';
-          systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + rsTxt;
-          try{ if(aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
-        } else if(totalRs){
-          const qn = (typeof normalizeVi === 'function' ? normalizeVi(userText || '') : String(userText || '').toLowerCase());
-          if(/dung nghi|dung chan|tram dung|tram nghi|rest area|rest stop/.test(qn)){
-            const rsTxt = 'Ứng dụng có ' + totalRs + ' trạm dừng nghỉ trong dữ liệu cả nước; chưa có vị trí GPS nên chưa xếp theo khoảng cách, đừng bịa vị trí cụ thể.';
-            systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + rsTxt;
-            try{ if(aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
-          }
-        }
-      }
     }catch(e){}
     // Gui kem toan bo du lieu app (tom tat gon) cho moi cau hoi — xem aiBuildAppContext.
     try{
