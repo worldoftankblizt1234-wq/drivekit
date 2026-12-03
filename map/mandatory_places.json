@@ -443,10 +443,10 @@
     {
       "id": "ninhbinh-hang-mua",
       "name": "Hang Múa",
-      "lat": 20.2295,
-      "lon": 105.9375,
+      "lat": 20.23016,
+      "lon": 105.9362,
       "address": "Xã Ninh Xuân, Huyện Hoa Lư, Ninh Bình",
-      "desc": "Leo gần 500 bậc đá lên đỉnh ngắm toàn cảnh Tam Cốc và sông Ngô Đồng; nên đi sáng sớm hoặc chiều muộn tránh nắng. (Tọa độ approx: đỉnh Hang Múa.)",
+      "desc": "Leo gần 500 bậc đá lên đỉnh ngắm toàn cảnh Tam Cốc và sông Ngô Đồng; nên đi sáng sớm hoặc chiều muộn tránh nắng.",
       "province": "Ninh Bình",
       "region": "bac",
       "images": [
@@ -523,10 +523,10 @@
     {
       "id": "hagiang-pho-co-dong-van",
       "name": "Phố cổ Đồng Văn",
-      "lat": 23.279,
-      "lon": 105.361,
+      "lat": 23.28025,
+      "lon": 105.35933,
       "address": "Thị trấn Đồng Văn, Huyện Đồng Văn, Hà Giang",
-      "desc": "Phố cổ trên cao nguyên đá, nhà trình tường và chợ phiên cuối tuần; dừng chân ăn tối và nghỉ đêm khi đi Hà Giang. (Tọa độ approx: trung tâm phố cổ Đồng Văn.)",
+      "desc": "Phố cổ trên cao nguyên đá, nhà trình tường và chợ phiên cuối tuần; dừng chân ăn tối và nghỉ đêm khi đi Hà Giang.",
       "province": "Hà Giang",
       "region": "bac",
       "images": [
@@ -623,10 +623,10 @@
     {
       "id": "vinhphuc-tam-dao",
       "name": "Tam Đảo",
-      "lat": 21.456,
-      "lon": 105.643,
+      "lat": 21.45379,
+      "lon": 105.64229,
       "address": "Thị trấn Tam Đảo, Huyện Tam Đảo, Vĩnh Phúc",
-      "desc": "Thị trấn trên núi mát quanh năm, có nhà thờ đá, thác Bạc và quán Gió; đi xe máy lên đèo, ngắm mây và nghỉ đêm cuối tuần. (Tọa độ approx: trung tâm thị trấn Tam Đảo.)",
+      "desc": "Thị trấn trên núi mát quanh năm, có nhà thờ đá, thác Bạc và quán Gió; đi xe máy lên đèo, ngắm mây và nghỉ đêm cuối tuần.",
       "province": "Vĩnh Phúc",
       "region": "bac",
       "images": [
@@ -1391,10 +1391,10 @@
     {
       "id": "quangbinh-thien-duong",
       "name": "Động Thiên Đường",
-      "lat": 17.523,
-      "lon": 106.215,
+      "lat": 17.53048,
+      "lon": 106.22825,
       "address": "Huyện Bố Trạch, Quảng Bình",
-      "desc": "Hang động dài với thạch nhũ đẹp, được gọi là 'thiên đường dưới lòng đất'; đi bộ và xe điện vào hang. (Tọa độ approx.)",
+      "desc": "Hang động dài với thạch nhũ đẹp, được gọi là 'thiên đường dưới lòng đất'; đi bộ và xe điện vào hang.",
       "province": "Quảng Bình",
       "region": "trung",
       "images": [
@@ -2591,10 +2591,10 @@
     {
       "id": "tayninh-toa-thanh-cao-dai",
       "name": "Tòa Thánh Cao Đài",
-      "lat": 11.3144,
-      "lon": 106.1317,
+      "lat": 11.30419,
+      "lon": 106.13282,
       "address": "Tòa Thánh, Tây Ninh",
-      "desc": "Trung tâm đạo Cao Đài, kiến trúc độc đáo nhiều màu, lễ cúng 4 lần/ngày; vào tham quan khi không có lễ, giữ yên lặng và ăn mặc kín đáo. (approx)",
+      "desc": "Trung tâm đạo Cao Đài, kiến trúc độc đáo nhiều màu, lễ cúng 4 lần/ngày; vào tham quan khi không có lễ, giữ yên lặng và ăn mặc kín đáo.",
       "province": "Tây Ninh",
       "region": "nam",
       "images": [
