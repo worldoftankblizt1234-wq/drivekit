@@ -36,7 +36,7 @@ const CF_ACCOUNTS = {
 };
 
 const PROVIDERS = [
-  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 60000 },
+  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 35000, skipOnTimeout: true }, // [2026-12-03] tong toi da 35s: timeout thi bo key con lai, giu quota Gemini
   { name: 'gemini', keys: ['Gemini_api1', 'Gemini_api2', 'Gemini_api3', 'Gemini_api4', 'Gemini_api5', 'Gemini_api6', 'Gemini_api7', 'Gemini_api8', 'Gemini_api9', 'Gemini_api10', 'Gemini_api11'], model: 'gemini-2.5-flash', timeout: 30000 },
   { name: 'groq', keys: ['Groq_api1', 'Groq_api2', 'Groq_api3'], model: 'qwen/qwen3.8-27b', timeout: 30000 },
   { name: 'github', keys: ['Api_AI_github1', 'API_AI_github2', 'API_AI_github3'], model: 'openai/gpt-4o-mini', timeout: 30000 },
@@ -244,6 +244,8 @@ export default {
           return new Response(JSON.stringify({ reply, provider: provider.name, model: provider.model, key: keyName, attempts, excluded: exclude }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
         } catch (e) {
           attempts.push(provider.name + '/' + keyName + ':' + (e && e.message ? e.message : 'error'));
+          // [2026-12-03] Timeout = dich vu treo: bo key con lai cua provider nay, chuyen sang provider sau ngay.
+          if (provider.skipOnTimeout && e && (e.name === 'TimeoutError' || /timed out/i.test(e.message || ''))) break;
         }
       }
     }

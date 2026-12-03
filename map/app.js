@@ -12708,7 +12708,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // moi lan luu deu 400 mai mai, khong bao gio luu duoc nua.
     const toSend = unsaved.length > 100 ? unsaved.slice(-100) : unsaved;
     try{
-      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(10000) });
+      // [v159] 30s: Worker cold start + khoi tao D1 co the cham qua 10s.
+      const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(30000) });
       if (r.ok && aiChatLog === logRef) aiChatLogSaved = logRef.length;
       else if (!r.ok && !aiSaveErrShown){
         aiSaveErrShown = true;
@@ -12735,7 +12736,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const url = storedConv
         ? AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
         : AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
-      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
       if (!r.ok) return false;
       const j = await r.json();
       const msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -12744,7 +12745,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
         // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
-        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
+        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(30000) }); }catch(e){}
       }
       if (!msgs.length) return false;
       const list = aiEl('aiChatList');
@@ -12759,7 +12760,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiClearHistory(){
     if (!confirm('Xóa toàn bộ lịch sử trò chuyện với AI trên mọi máy?')) return;
     const uid = aiChatUid();
-    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(30000) }); }catch(e){}
     try{ aiLocalClearAll(); }catch(e){}
     aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
     const list = aiEl('aiChatList');
@@ -12815,7 +12816,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đang tải...</div>';
       let d1convs = [];
       try{
-        const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
+        const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(30000) });
         const j = r.ok ? await r.json() : {};
         d1convs = Array.isArray(j.convs) ? j.convs : [];
       }catch(e){ d1convs = []; }
@@ -12848,7 +12849,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let msgs = [];
       if (uid){
         try{
-          const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+          const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(30000) });
           if (r.ok){
             const j = await r.json();
             msgs = Array.isArray(j.messages) ? j.messages : [];
