@@ -3593,6 +3593,20 @@ function renderSearchResultMarkers(results, originalQuery) {
 function normalizeVi(s) {
   return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }
+/* [v155] Nut 'Hiện thêm — còn X kết quả': khi 1 chủ đề còn kết quả chưa hiện hết,
+   bấm vào thì hiện nốt số kết quả còn lại của chủ đề đó. */
+function appendShowMoreBtn(box, remainingItems, renderItem) {
+  if (!remainingItems.length) return;
+  const btn = document.createElement('div');
+  btn.className = 'sug-item sug-more-btn';
+  btn.innerHTML = `<i class="fas fa-chevron-down" style="color:var(--primary);"></i><div style="flex:1;font-weight:700;color:var(--primary);">Hiện thêm — còn ${remainingItems.length} kết quả</div>`;
+  btn.onclick = () => {
+    remainingItems.forEach(it => box.appendChild(renderItem(it)));
+    btn.remove();
+  };
+  box.appendChild(btn);
+}
+
 /* [v154] Bam ket qua tim kiem thu vien dia diem: bay toi cho + mo bottom sheet (anh + nut Di toi). */
 function selectMandatoryPlace(place) {
   if (!place) return;
@@ -3684,13 +3698,15 @@ async function doSearch(query) {
     title.className = 'sug-section-title';
     title.innerHTML = `<i class="fas fa-star"></i> Thư viện địa điểm (${mandatoryMatches.length})`;
     box.appendChild(title);
-    mandatoryMatches.slice(0, 8).forEach(place => {
+    const renderMandatoryItem = (place) => {
       const div = document.createElement('div');
       div.className = 'sug-item';
       div.innerHTML = `<i class="fas fa-star" style="color:#0d9488;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;"><i class="fas fa-star"></i> Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
       div.onclick = () => selectMandatoryPlace(place);
-      box.appendChild(div);
-    });
+      return div;
+    };
+    mandatoryMatches.slice(0, 8).forEach(place => box.appendChild(renderMandatoryItem(place)));
+    appendShowMoreBtn(box, mandatoryMatches.slice(8), renderMandatoryItem);
   }
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (restStopMatches.length > 0) {
@@ -3698,13 +3714,15 @@ async function doSearch(query) {
     title.className = 'sug-section-title rest-stop-title';
     title.innerHTML = `<i class="fas fa-bed"></i> Trạm dừng nghỉ (${restStopMatches.length})`;
     box.appendChild(title);
-    restStopMatches.forEach(poi => {
+    const renderRestItem = (poi) => {
       const div = document.createElement('div');
       div.className = 'sug-item';
       div.innerHTML = `<i class="fas fa-bed" style="color:#3b82f6;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:#3b82f6;font-weight:700;margin-top:2px;"><i class="fas fa-bed"></i> Trạm dừng nghỉ</div></div>`;
       div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
-      box.appendChild(div);
-    });
+      return div;
+    };
+    restStopMatches.slice(0, 8).forEach(poi => box.appendChild(renderRestItem(poi)));
+    appendShowMoreBtn(box, restStopMatches.slice(8), renderRestItem);
   }
   const tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
   if (tollMatches.length > 0) {
@@ -3712,13 +3730,15 @@ async function doSearch(query) {
     title.className = 'sug-section-title';
     title.innerHTML = `<i class="fas fa-money-bill-wave"></i> Trạm thu phí (${tollMatches.length})`;
     box.appendChild(title);
-    tollMatches.slice(0, 8).forEach(st => {
+    const renderTollItem = (st) => {
       const div = document.createElement('div');
       div.className = 'sug-item';
       div.innerHTML = `<i class="fas fa-money-bill-wave" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill-wave"></i> Trạm thu phí</div></div>`;
       div.onclick = () => selectLocation(st.lat, st.lng, st.name);
-      box.appendChild(div);
-    });
+      return div;
+    };
+    tollMatches.slice(0, 8).forEach(st => box.appendChild(renderTollItem(st)));
+    appendShowMoreBtn(box, tollMatches.slice(8), renderTollItem);
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
@@ -3726,14 +3746,16 @@ async function doSearch(query) {
     title.className = 'sug-section-title community';
     title.innerHTML = `<i class="fas fa-users"></i> Địa điểm cộng đồng (${poiMatches.length})`;
     box.appendChild(title);
-    poiMatches.forEach(poi => {
+    const renderPoiItem = (poi) => {
       const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
       const div = document.createElement('div');
       div.className = 'sug-item';
       div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;"><i class="fas ${conf.icon}"></i> ${conf.label}</div></div>`;
       div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
-      box.appendChild(div);
-    });
+      return div;
+    };
+    poiMatches.slice(0, 8).forEach(poi => box.appendChild(renderPoiItem(poi)));
+    appendShowMoreBtn(box, poiMatches.slice(8), renderPoiItem);
   }
   const loadingDiv = document.createElement('div');
   loadingDiv.className = 'sug-item';
@@ -3751,7 +3773,7 @@ async function doSearch(query) {
       const debugCounts = (isSearchDebugMode && counts) ? `<span style="margin-left:auto; font-size:0.6rem; color:var(--primary); text-transform:none;">[T:${counts.tomtom} D:${counts.duckdb} P:${counts.photon} M:${counts.maptiler} →${counts.merged ?? '?'}]</span>` : '';
       title2.innerHTML = `<i class="fas fa-map-marked-alt"></i> Địa điểm khác ${debugCounts}`;
       box.appendChild(title2);
-      displayResults.forEach(r => {
+      const renderExtItem = (r) => {
         const div = document.createElement('div');
         div.className = 'sug-item';
         const isPoi = r.type === 'poi';
@@ -3762,8 +3784,10 @@ async function doSearch(query) {
         const sourceBadge = (isSearchDebugMode && r._source) ? `<span style="display:inline-block; font-size:0.55rem; font-weight:900; padding:1px 4px; border-radius:4px; background:${sourceColors[r._source] || '#64748b'}; color:white; margin-left:6px; vertical-align:middle;">${r._source.toUpperCase()}</span>` : '';
         div.innerHTML = `<i class="fas ${typeIcon}" style="color:${typeColor}; font-size:1rem;"></i><div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;"><i class="fas ${typeIcon}"></i> ${escapeHtml(typeLabel)}</div></div>`;
         div.onclick = () => selectLocation(r.lat, r.lng, r.name);
-        box.appendChild(div);
-      });
+        return div;
+      };
+      displayResults.forEach(r => box.appendChild(renderExtItem(r)));
+      appendShowMoreBtn(box, results.slice(displayResults.length), renderExtItem);
       renderSearchResultMarkers(displayResults, query);
     } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
@@ -12334,7 +12358,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v154';
+  const AI_APP_VERSION = 'v155';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
