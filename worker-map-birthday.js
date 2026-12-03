@@ -448,7 +448,7 @@ async function fetchGeoapifyRoute(from, to, mode, env){
   const gMode=geoapifyRouteMode(mode);
   for(const key of keys){
     try{
-      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&lang=vi&apiKey=${encodeURIComponent(key)}`;
+      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&apiKey=${encodeURIComponent(key)}`;
       const r=await fetch(u, { headers:{ 'Accept':'application/json', 'User-Agent':'DriveKit/1.0 (drive-kit.pages.dev)' }, signal:AbortSignal.timeout(8000) });
       if(!r.ok) continue;
       const j=await r.json();
@@ -458,7 +458,13 @@ async function fetchGeoapifyRoute(from, to, mode, env){
       for(const f of feats){
         const props=f.properties||{};
         const geom=f.geometry||{};
-        const rawCoords=Array.isArray(geom.coordinates)?geom.coordinates:[];
+        // Geoapify tra ve MultiLineString: coordinates = [ [[lon,lat],...], ... ] -> lam phang thanh 1 mang diem.
+        let rawCoords=[];
+        if(geom.type==='MultiLineString'&&Array.isArray(geom.coordinates)){
+          for(const line of geom.coordinates){ if(Array.isArray(line)) rawCoords.push(...line); }
+        }else if(Array.isArray(geom.coordinates)){
+          rawCoords=geom.coordinates;
+        }
         if(rawCoords.length<2) continue;
         const coords=rawCoords.map(c=>[c[1], c[0]]); // GeoJSON [lon,lat] -> web [lat,lon]
         const steps=[];

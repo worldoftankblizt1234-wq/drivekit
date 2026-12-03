@@ -906,7 +906,98 @@ async function apiSearch(query, lat = null, lng = null, radius = null) {
   } catch (e) { return { results: [], counts: null }; }
 }
 
+/* ========== GEOAPIFY ROUTING TU FRONTEND (v149) ========== */
+/* Geoapify chan IP Cloudflare Workers (HTTP 403) nen Worker khong goi
+   duoc (v148). Goi thang tu trinh duyet (IP nha mang + Referer
+   drive-kit.pages.dev) thi duoc. Key nam trong code web (chap nhan nhu
+   Birthday-1), da khoa theo Referer drive-kit.pages.dev + github.io
+   tren dashboard Geoapify nen key chi xai duoc tu web DriveKit.
+   Xoay vong 3 key khi 429/loi. Tra ve dung dinh dang web nhu Worker. */
+const GEOAPIFY_FRONTEND_KEYS = [
+  '93268deaaaf9489d879ec181f1384e9b',
+  '4e7d216f24a14d54a8e667e28ca80989',
+  'a676ffec760f48fe9a64c35989e4d0ab'
+];
+function geoapifyRouteModeFrontend(mode){
+  const m=String(mode||'driving').toLowerCase();
+  if(m==='motorcycle') return 'motorcycle';
+  if(m==='hd') return 'scooter';
+  if(m==='truck') return 'truck';
+  if(m==='bus') return 'bus';
+  if(m==='walking'||m==='pedestrian') return 'walk';
+  if(m==='bicycle'||m==='bike') return 'bicycle';
+  return 'drive';
+}
+function mapGeoapifyManeuverFrontend(text){
+  const t=String(text||'').toLowerCase();
+  if(t.includes('rẽ trái')||t.includes('turn left')||t.includes(' left')) return {type:'turn', modifier:'left'};
+  if(t.includes('rẽ phải')||t.includes('turn right')||t.includes(' right')) return {type:'turn', modifier:'right'};
+  if(t.includes('quay đầu')||t.includes('u-turn')||t.includes('uturn')) return {type:'turn', modifier:'uturn'};
+  if(t.includes('vòng xuyến')||t.includes('vòng xoay')||t.includes('roundabout')) return {type:'roundabout', modifier:''};
+  if(t.includes('đến nơi')||t.includes('đích đến')||t.includes('arrive')||t.includes('destination')) return {type:'arrive', modifier:''};
+  if(t.includes('xuất phát')||t.includes('bắt đầu')||t.includes('depart')||t.includes('start')) return {type:'depart', modifier:''};
+  return {type:'continue', modifier:''};
+}
+async function fetchGeoapifyRouteFrontend(from, to, mode){
+  const gMode=geoapifyRouteModeFrontend(mode);
+  for(const key of GEOAPIFY_FRONTEND_KEYS){
+    try{
+      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&apiKey=${encodeURIComponent(key)}`;
+      const r=await fetch(u, { headers:{ 'Accept':'application/json' }, signal:AbortSignal.timeout(8000) });
+      if(!r.ok) continue;
+      const j=await r.json();
+      const feats=Array.isArray(j.features)?j.features:[];
+      if(!feats.length) return null;
+      const out=[];
+      for(const f of feats){
+        const props=f.properties||{};
+        const geom=f.geometry||{};
+        // Geoapify tra ve MultiLineString: coordinates = [ [[lon,lat],...], ... ] -> lam phang thanh 1 mang diem.
+        let rawCoords=[];
+        if(geom.type==='MultiLineString'&&Array.isArray(geom.coordinates)){
+          for(const line of geom.coordinates){ if(Array.isArray(line)) rawCoords.push(...line); }
+        }else if(Array.isArray(geom.coordinates)){
+          rawCoords=geom.coordinates;
+        }
+        if(rawCoords.length<2) continue;
+        const coords=rawCoords.map(c=>[c[1], c[0]]); // GeoJSON [lon,lat] -> web [lat,lon]
+        const steps=[];
+        const legs=Array.isArray(props.legs)?props.legs:[];
+        for(const leg of legs){
+          for(const st of (Array.isArray(leg.steps)?leg.steps:[])){
+            const idx=Number.isInteger(st.from_index)?st.from_index:0;
+            const c=rawCoords[idx]||rawCoords[0];
+            const text=(st.instruction&&st.instruction.text)||'';
+            const mapped=mapGeoapifyManeuverFrontend(text);
+            steps.push({
+              maneuver:{ location:[c[0], c[1]], type:mapped.type, modifier:mapped.modifier, instruction:text },
+              distance:st.distance||0, duration:st.duration||0
+            });
+          }
+        }
+        out.push({
+          geometry:{coordinates:coords},
+          distance:Math.round(props.distance||0),
+          duration:Math.round(props.time||0),
+          legs:[{steps}],
+          provider:'Geoapify', mode
+        });
+      }
+      const good=out.filter(x=>x.distance>0&&x.geometry.coordinates.length>=2);
+      if(good.length) return good;
+      return null;
+    }catch(e){ continue; }
+  }
+  return null;
+}
+
 async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
+  // [v149] Thu Geoapify tu frontend truoc (trinh duyet goi duoc, Worker bi chan 403).
+  // Neu duoc thi tiet kiem quota TomTom; neu loi thi roi xuong Worker nhu cu.
+  try{
+    const gRoutes=await fetchGeoapifyRouteFrontend(origin, dest, mode);
+    if(gRoutes && gRoutes.length) return gRoutes;
+  }catch(e){ /* roi xuong Worker */ }
   let url = `${WORKER_URL}/api/route?fromLat=${origin.lat}&fromLng=${origin.lng}&toLat=${dest.lat}&toLng=${dest.lng}&mode=${encodeURIComponent(mode)}`;
   if (specs) {
     if (specs.seats) url += `&seats=${specs.seats}`;
@@ -12090,7 +12181,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v147';
+  const AI_APP_VERSION = 'v149';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
