@@ -1923,23 +1923,15 @@ function jsSafe(str) {
 }
 
 function translateFallback(text) {
-  // DICH QUA dictionary.js - khong de ban dich cung trong app.js nua
+  // DICH QUA dictionary.js (file rieng) - khong de ban dich cung trong app.js.
+  // dictionary.js duoc load truoc app.js trong index.html.
   try{
     if(typeof window !== 'undefined' && window.DRIVEKIT_DICT && typeof window.DRIVEKIT_DICT.translate === 'function'){
       return window.DRIVEKIT_DICT.translate(text);
     }
   }catch(e){}
-  // Fallback toi thieu neu dictionary.js chua load (de app khong vo)
-  if(!text) return '';
-  if(String(text).trim().toLowerCase()==='leave') return 'Xuất phát';
-  var s = String(text);
-  s = s.replace(/Your destination is on the right/gi, 'Điểm đến của bạn ở bên phải');
-  s = s.replace(/Your destination is on the left/gi, 'Điểm đến của bạn ở bên trái');
-  s = s.replace(/You have arrived/gi, 'Bạn đã đến nơi');
-  s = s.replace(/Turn left/gi, 'Rẽ trái');
-  s = s.replace(/Turn right/gi, 'Rẽ phải');
-  s = s.replace(/Continue/gi, 'Tiếp tục');
-  return s;
+  // dictionary.js chua load: tra ve nguyen van (khong dich cung o day).
+  return text || '';
 }
 
 /* ========== LOADING & AUTH ========== */
@@ -12181,7 +12173,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v149';
+  const AI_APP_VERSION = 'v150';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

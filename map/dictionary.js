@@ -49,6 +49,25 @@
     { re: /Head east/gi, vi: 'Đi về hướng đông' },
     { re: /Head west/gi, vi: 'Đi về hướng tây' },
 
+    // --- Geoapify dung 'Drive ...' / 'Walk ...' thay vi 'Head ...' (v150) ---
+    // Thu tu: huong dai (northeast...) truoc, huong ngan (north...) sau.
+    { re: /Drive northeast/gi, vi: 'Đi về hướng đông bắc' },
+    { re: /Drive northwest/gi, vi: 'Đi về hướng tây bắc' },
+    { re: /Drive southeast/gi, vi: 'Đi về hướng đông nam' },
+    { re: /Drive southwest/gi, vi: 'Đi về hướng tây nam' },
+    { re: /Drive north/gi, vi: 'Đi về hướng bắc' },
+    { re: /Drive south/gi, vi: 'Đi về hướng nam' },
+    { re: /Drive east/gi, vi: 'Đi về hướng đông' },
+    { re: /Drive west/gi, vi: 'Đi về hướng tây' },
+    { re: /Walk northeast/gi, vi: 'Đi bộ về hướng đông bắc' },
+    { re: /Walk northwest/gi, vi: 'Đi bộ về hướng tây bắc' },
+    { re: /Walk southeast/gi, vi: 'Đi bộ về hướng đông nam' },
+    { re: /Walk southwest/gi, vi: 'Đi bộ về hướng tây nam' },
+    { re: /Walk north/gi, vi: 'Đi bộ về hướng bắc' },
+    { re: /Walk south/gi, vi: 'Đi bộ về hướng nam' },
+    { re: /Walk east/gi, vi: 'Đi bộ về hướng đông' },
+    { re: /Walk west/gi, vi: 'Đi bộ về hướng tây' },
+
     // --- Rẽ / quay đầu ---
     { re: /Make a U-turn/gi, vi: 'Quay đầu' },
     { re: /Turn sharp left/gi, vi: 'Rẽ ngoặt sang trái' },
