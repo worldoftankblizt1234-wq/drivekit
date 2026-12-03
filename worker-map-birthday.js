@@ -442,7 +442,8 @@ function mapGeoapifyManeuver(text){
   return {type:'continue', modifier:''};
 }
 async function fetchGeoapifyRoute(from, to, mode, env){
-  const keys=[env.GEOAPIFY_KEY1, env.GEOAPIFY_KEY2].filter(Boolean);
+  // [v148] 3 key Geoapify (user dua 2026-12-03, ca 3 deu song) — xoay vong khi 1 key het quota/loi.
+  const keys=[env.GEOAPIFY_KEY1, env.GEOAPIFY_KEY2, env.GEOAPIFY_KEY3].filter(Boolean);
   if(!keys.length) return null;
   const gMode=geoapifyRouteMode(mode);
   for(const key of keys){
