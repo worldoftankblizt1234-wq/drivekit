@@ -2892,7 +2892,7 @@ async function loadMandatoryPlaces() {
   } catch (e) { console.warn('Mandatory places:', e); }
 }
 function mandatoryPlacesGeoJSON() {
-  return { type: 'FeatureCollection', features: allMandatoryPlaces.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
+  return { type: 'FeatureCollection', features: allMandatoryPlaces.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
 }
 function makeMandatoryPlaceIcon() {
   const size = 64;
@@ -2930,10 +2930,7 @@ function addMandatoryPlacesLayer() {
         const p = f.properties || {};
         const coords = f.geometry && f.geometry.coordinates;
         if (!coords) return;
-        new maplibregl.Popup({ offset: 18 })
-          .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Địa điểm')}</div><div style="font-size:0.75rem;color:#666">${escapeHtml(p.address || '')}</div><div style="font-size:0.8rem;margin-top:4px">${escapeHtml(p.desc || '')}</div>`)
-          .addTo(map);
+        openMandatoryPlaceDetail(p.id, p, coords);
       });
     }
     if (!map.getLayer(MANDATORY_LABEL_LAYER)) {
@@ -3405,8 +3402,8 @@ function renderAvoidZonesOnMap() {
     el.className = 'avoid-zone-pin';
     el.innerHTML = `<i class="fas fa-ban"></i>`;
     if (!isActive) el.style.opacity = '0.5';
-    const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`<b>🚫 ${escapeHtml(zone.name || 'Tuyến đường cấm')}</b><br><small>${isActive ? 'Đang cấm' : 'Chưa tới giờ cấm'}</small>`);
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([midLng, midLat]).setPopup(popup).addTo(map);
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); openAvoidZoneDetail(zone); });
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([midLng, midLat]).addTo(map);
     avoidZoneMarkers.push(marker);
   });
   if (features.length === 0) return;
@@ -4311,6 +4308,89 @@ window.submitCommunityPoi = async function() {
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-check"></i> Lưu địa điểm';
   }
+};
+
+/* [v153] Thu vien dia diem: bam pin mo bottom sheet (anh + thong tin + nut Di toi). */
+window.openMandatoryPlaceDetail = function(id, props, coords) {
+  const place = (allMandatoryPlaces || []).find(p => p.id === id)
+    || (allMandatoryPlaces || []).find(p => p.name === (props && props.name));
+  if (!place) return;
+  currentDetailPoi = { lat: place.lat, lng: place.lon, name: place.name };
+  const content = document.getElementById('poiDetailContent');
+  const imgs = Array.isArray(place.images) ? place.images.filter(x => x && x.url) : [];
+  const photosHtml = imgs.length ? `
+    <div class="mand-photos">${imgs.map(im => `<img src="${escapeHtml(im.url)}" alt="${escapeHtml(place.name)}" loading="lazy">`).join('')}</div>
+    <div class="mand-photo-credit">Ảnh: ${escapeHtml(imgs.map(im => im.credit || 'Wikimedia Commons').join(' • '))}</div>` : '';
+  content.innerHTML = `
+    ${photosHtml}
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, #0d9488, #0d9488dd);"><i class="fas fa-star"></i></div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(place.name)}</div>
+        <span class="poi-detail-tag-badge" style="background:#0d9488;"><i class="fas fa-map-marker-alt"></i> Thư viện địa điểm</span>
+      </div>
+    </div>
+    ${place.address ? `<div class="poi-detail-coords"><i class="fas fa-map-pin"></i><div class="poi-detail-coords-text">${escapeHtml(place.address)}</div></div>` : ''}
+    ${place.desc ? `<div class="mand-place-desc">${escapeHtml(place.desc)}</div>` : ''}
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><i class="fas fa-location-arrow"></i> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
+
+/* [v153] Vung cam: bam nut do mo bottom sheet ghi ro xe nao bi cam + thoi gian cam. */
+function avoidZoneBanLines(zone) {
+  const lines = [];
+  const bv = Array.isArray(zone.bannedVehicles) ? zone.bannedVehicles : [];
+  const fmtDate = (s) => {
+    if (!s) return '';
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s);
+  };
+  if (bv.includes('bus')) {
+    const seats = Array.isArray(zone.busSeats) ? zone.busSeats : [];
+    if (seats.includes('31')) lines.push({ icon: 'fa-bus', text: 'Xe buýt trên 30 chỗ (31+ chỗ)' });
+    if (seats.includes('9')) lines.push({ icon: 'fa-bus', text: 'Xe buýt từ 9 chỗ trở lên' });
+    if (!seats.length) lines.push({ icon: 'fa-bus', text: 'Tất cả xe buýt' });
+  }
+  if (bv.includes('truck')) {
+    const ax = Array.isArray(zone.truckAxles) ? zone.truckAxles : [];
+    if (ax.length) {
+      const min = Math.min(...ax.map(x => parseInt(x, 10)).filter(n => !isNaN(n)));
+      lines.push({ icon: 'fa-truck', text: `Xe tải từ ${min} trục trở lên` });
+    } else lines.push({ icon: 'fa-truck', text: 'Tất cả xe tải' });
+  }
+  if (bv.includes('car')) {
+    const cs = Array.isArray(zone.carSeats) ? zone.carSeats : [];
+    if (cs.includes('9')) lines.push({ icon: 'fa-car', text: 'Ô tô từ 9 chỗ trở lên' });
+    else if (!cs.length) lines.push({ icon: 'fa-car', text: 'Tất cả ô tô' });
+    else lines.push({ icon: 'fa-car', text: `Ô tô (${cs.join(', ')} chỗ)` });
+  }
+  return { lines, fmtDate };
+}
+window.openAvoidZoneDetail = function(zone) {
+  if (!zone) return;
+  const isActive = isZoneCurrentlyActive(zone);
+  const { lines, fmtDate } = avoidZoneBanLines(zone);
+  const period = zone.startDate || zone.endDate
+    ? `Từ ${fmtDate(zone.startDate) || '…'} đến ${zone.endDate ? fmtDate(zone.endDate) : 'chưa có ngày hết (đang có hiệu lực)'}`
+    : 'Chưa rõ thời gian';
+  const timeRange = (zone.timeStart && zone.timeEnd) ? `Hàng ngày ${zone.timeStart} – ${zone.timeEnd}` : '';
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, #ef4444, #ef4444dd);"><i class="fas fa-ban"></i></div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">🚫 ${escapeHtml(zone.name || 'Tuyến đường cấm')}</div>
+        <span class="poi-detail-tag-badge" style="background:${isActive ? '#ef4444' : '#64748b'};">${isActive ? 'Đang cấm' : 'Chưa tới giờ cấm'}</span>
+      </div>
+    </div>
+    <div class="mand-avoid-title">Xe bị cấm:</div>
+    ${lines.length ? lines.map(l => `<div class="mand-avoid-row"><i class="fas ${l.icon}"></i><span>${escapeHtml(l.text)}</span></div>`).join('') : '<div class="mand-avoid-row"><span>Chưa rõ loại xe</span></div>'}
+    <div class="poi-detail-coords" style="margin-top:12px;"><i class="fas fa-calendar-alt"></i><div class="poi-detail-coords-text">${escapeHtml(period)}${timeRange ? `<br>${escapeHtml(timeRange)}` : ''}</div></div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 
 window.openPoiDetail = function(source, id) {
@@ -12179,7 +12259,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v152';
+  const AI_APP_VERSION = 'v153';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

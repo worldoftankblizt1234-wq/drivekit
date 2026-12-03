@@ -8,7 +8,17 @@
       "address": "Hồ Hoàn Kiếm, Quận Hoàn Kiếm, Hà Nội",
       "desc": "Hồ trung tâm Hà Nội, có Tháp Rùa và cầu Thê Húc ra đền Ngọc Sơn; điểm đi dạo, chụp ảnh và tập trung nhóm trước khi vào phố cổ.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "kohji (CC BY 1.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Hanoi_Vietnam_Shrine-at-Ho%C3%A0n-Ki%E1%BA%BFm-Lake-01.jpg/960px-Hanoi_Vietnam_Shrine-at-Ho%C3%A0n-Ki%E1%BA%BFm-Lake-01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "CEphoto, Uwe Aranas (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hanoi-van-mieu",
@@ -18,7 +28,17 @@
       "address": "58 Quốc Tử Giám, Quận Đống Đa, Hà Nội",
       "desc": "Trường đại học đầu tiên của Việt Nam (1070), 82 bia Tiến sĩ; tham quan kiến trúc cổ và chụp ảnh, khoảng 1-1.5 tiếng.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/6/64/Junction_of_Qu%E1%BB%91c_T%E1%BB%AD_Gi%C3%A1m_and_V%C4%83n_Mi%E1%BA%BFu_21-10-2020.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "3dsmaxtienthinh (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/V%C4%83n_Mi%E1%BA%BFu_%E2%80%93_Qu%E1%BB%91c_T%E1%BB%AD_Gi%C3%A1m_%285%29.jpg/960px-V%C4%83n_Mi%E1%BA%BFu_%E2%80%93_Qu%E1%BB%91c_T%E1%BB%AD_Gi%C3%A1m_%285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chuhai07 (CC0)"
+        }
+      ]
     },
     {
       "id": "hanoi-lang-bac",
@@ -28,7 +48,17 @@
       "address": "2 Hùng Vương, Quận Ba Đình, Hà Nội",
       "desc": "Lăng Bác trên quảng trường Ba Đình, đối diện Phủ Chủ tịch; vào viếng buổi sáng, ăn mặc lịch sự, gửi đồ trước khi vào.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/L%C4%83ng_ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh_v%E1%BB%81_%C4%91%C3%AAm.jpg/960px-L%C4%83ng_ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh_v%E1%BB%81_%C4%91%C3%AAm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoangvantoanajc (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh.jpg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "https://www.flickr.com/photos/jlascar/4550322359/sizes/o/in/set-72157625235274706/ Jorge Láscar (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "hanoi-ho-tay",
@@ -38,7 +68,17 @@
       "address": "Quận Tây Hồ, Hà Nội",
       "desc": "Hồ lớn nhất Hà Nội, đường ven hồ dài để đi dạo, đạp xe, ngắm hoàng hôn; quanh hồ có chùa Trấn Quốc và nhiều quán cà phê.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/West_Lake_%28Hanoi%29.jpg/960px-West_Lake_%28Hanoi%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Rungbachduong (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/H%E1%BB%93_T%C3%A2y%2C_H%C3%A0_N%E1%BB%99i.png/960px-H%E1%BB%93_T%C3%A2y%2C_H%C3%A0_N%E1%BB%99i.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chris Lewis (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "hanoi-pho-co",
@@ -48,7 +88,17 @@
       "address": "Chợ Đồng Xuân, Quận Hoàn Kiếm, Hà Nội",
       "desc": "Khu 36 phố phường cổ, chợ Đồng Xuân, phố Tạ Hiện; đi bộ ăn vặt, mua đồ lưu niệm, buổi tối đông vui. (Tọa độ lấy tại chợ Đồng Xuân, trung tâm phố cổ.)",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Chi%E1%BA%BFc_c%E1%BB%95ng_c%E1%BB%95_k%C3%ADnh_c%E1%BB%A7a_ng%C3%B4i_nh%C3%A0_s%E1%BB%91_29_ph%E1%BB%91_L%C3%AA_Ng%E1%BB%8Dc_H%C3%A2n_%28tr%C6%B0%E1%BB%9Bc_kia_l%C3%A0_ph%E1%BB%91_L%E1%BB%AF_Gia%29%2C_qu%E1%BA%ADn_Hai_B%C3%A0_Tr%C6%B0ng%2C_H%C3%A0_N%E1%BB%99i_%2802%29.jpg/960px-Chi%E1%BA%BFc_c%E1%BB%95ng_c%E1%BB%95_k%C3%ADnh_c%E1%BB%A7a_ng%C3%B4i_nh%C3%A0_s%E1%BB%91_29_ph%E1%BB%91_L%C3%AA_Ng%E1%BB%8Dc_H%C3%A2n_%28tr%C6%B0%E1%BB%9Bc_kia_l%C3%A0_ph%E1%BB%91_L%E1%BB%AF_Gia%29%2C_qu%E1%BA%ADn_Hai_B%C3%A0_Tr%C6%B0ng%2C_H%C3%A0_N%E1%BB%99i_%2802%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "I Love Triệu Đà (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/%C4%90i%C3%AAu_kh%E1%BA%AFc_h%E1%BB%95_tr%C3%AAn_ng%C3%B4i_%C4%91%C3%ACnh_%E1%BB%9F_Ph%E1%BB%91_c%E1%BB%95_H%C3%A0_N%E1%BB%99i_n%C4%83m_2017_%287%29.jpg/960px-%C4%90i%C3%AAu_kh%E1%BA%AFc_h%E1%BB%95_tr%C3%AAn_ng%C3%B4i_%C4%91%C3%ACnh_%E1%BB%9F_Ph%E1%BB%91_c%E1%BB%95_H%C3%A0_N%E1%BB%99i_n%C4%83m_2017_%287%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "hanoi-chua-mot-cot",
@@ -58,7 +108,17 @@
       "address": "Phố Chùa Một Cột, Quận Ba Đình, Hà Nội",
       "desc": "Ngôi chùa độc đáo trên một cột đá giữa hồ sen, cạnh Lăng Bác; tham quan nhanh 15-30 phút, hợp đi chung tuyến Lăng Bác.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/V%E1%BB%89a_h%C3%A8_ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-V%E1%BB%89a_h%C3%A8_ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phan Minh Tuấn (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phan Minh Tuấn (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "hanoi-hoang-thanh-thang-long",
@@ -68,7 +128,17 @@
       "address": "19C Hoàng Diệu, Quận Ba Đình, Hà Nội",
       "desc": "Di sản UNESCO, trung tâm quyền lực các triều đại; tham quan Đoan Môn, điện Kính Thiên và khu khảo cổ 18 Hoàng Diệu.",
       "province": "Hà Nội",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/B%C3%A1nh_xe_c%E1%BB%ADa_%C4%90oan_M%C3%B4n%2C_Ho%C3%A0ng_th%C3%A0nh_Th%C4%83ng_Long%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-B%C3%A1nh_xe_c%E1%BB%ADa_%C4%90oan_M%C3%B4n%2C_Ho%C3%A0ng_th%C3%A0nh_Th%C4%83ng_Long%2C_H%C3%A0_N%E1%BB%99i_001.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phan Minh Tuấn (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/B%E1%BA%A3ng_t%C3%AAn%2C_Ho%C3%A0ng_th%C3%A0nh_Th%C4%83ng_Long%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-B%E1%BA%A3ng_t%C3%AAn%2C_Ho%C3%A0ng_th%C3%A0nh_Th%C4%83ng_Long%2C_H%C3%A0_N%E1%BB%99i_001.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phan Minh Tuấn (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "quangninh-vinh-ha-long",
@@ -78,7 +148,17 @@
       "address": "Thành phố Hạ Long, Quảng Ninh",
       "desc": "Di sản UNESCO với hàng nghìn đảo đá vôi; đi tàu 4-6 tiếng hoặc ngủ tàu qua đêm, ngắm hang Sửng Sốt và đảo Ti Tốp.",
       "province": "Quảng Ninh",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Halong_Bay_in_Vietnam.jpg/960px-Halong_Bay_in_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thomas Hirsch / User:Ravn (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Halong_ensemble_%28colour_corrected%29.jpg/960px-Halong_ensemble_%28colour_corrected%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thierry Boriecolour adjusted by Lycaon (Public domain)"
+        }
+      ]
     },
     {
       "id": "quangninh-dao-tuan-chau",
@@ -88,7 +168,17 @@
       "address": "Đảo Tuần Châu, Thành phố Hạ Long, Quảng Ninh",
       "desc": "Đảo du lịch có bãi tắm, khu vui chơi và bến tàu đi vịnh; điểm lên tàu tham quan Hạ Long, hợp nghỉ dưỡng nhóm đông.",
       "province": "Quảng Ninh",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Halong_Bay_in_Vietnam.jpg/960px-Halong_Bay_in_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thomas Hirsch / User:Ravn (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Tu%E1%BA%A7n_Ch%C3%A2u.jpg/960px-Tu%E1%BA%A7n_Ch%C3%A2u.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Takeshi aka. Momotaro from Tokyo, Japan (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "quangninh-yen-tu",
@@ -98,7 +188,17 @@
       "address": "Xã Thượng Yên Công, Thành phố Uông Bí, Quảng Ninh",
       "desc": "Núi thiêng, nơi Phật hoàng Trần Nhân Tông tu hành; leo bộ hoặc đi cáp treo lên chùa Đồng trên đỉnh, ngắm toàn cảnh.",
       "province": "Quảng Ninh",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/C%C3%A1p_treo_n%C3%BAi_Y%C3%AAn_T%E1%BB%AD.jpg/960px-C%C3%A1p_treo_n%C3%BAi_Y%C3%AAn_T%E1%BB%AD.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thang Nguyen from Nottingham, United Kingdom (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/%C4%90%C6%B0%E1%BB%9Dng_l%C3%AAn_Y%C3%AAn_T%E1%BB%AD.jpg/960px-%C4%90%C6%B0%E1%BB%9Dng_l%C3%AAn_Y%C3%AAn_T%E1%BB%AD.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thang Nguyen from Nottingham, United Kingdom (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "quangninh-bai-chay",
@@ -108,7 +208,17 @@
       "address": "Phường Bãi Cháy, Thành phố Hạ Long, Quảng Ninh",
       "desc": "Bãi biển nhân tạo lớn ở Hạ Long, gần cầu Bãi Cháy và chợ đêm; tắm biển, đi dạo buổi tối, nhiều nhà hàng hải sản.",
       "province": "Quảng Ninh",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/C%E1%BA%A7u_B%C3%A3i_Ch%C3%A1y.jpg/960px-C%E1%BA%A7u_B%C3%A3i_Ch%C3%A1y.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "shi zhao (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/B%C3%A3i_Ch%C3%A1y_Bridge%2C_H%E1%BA%A1_Long_City%2C_Vi%E1%BB%87t_Nam.jpg/960px-B%C3%A3i_Ch%C3%A1y_Bridge%2C_H%E1%BA%A1_Long_City%2C_Vi%E1%BB%87t_Nam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phó Nháy (Public domain)"
+        }
+      ]
     },
     {
       "id": "haiphong-cat-ba",
@@ -118,7 +228,17 @@
       "address": "Thị trấn Cát Bà, Huyện Cát Hải, Hải Phòng",
       "desc": "Đảo lớn nhất vịnh Bắc Bộ, có Vườn quốc gia Cát Bà, vịnh Lan Hạ và bãi Cát Cò; đi phà từ Hải Phòng, tắm biển và leo núi. (Tọa độ approx: trung tâm thị trấn Cát Bà.)",
       "province": "Hải Phòng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Beach_in_Cat_Ba.JPG/960px-Beach_in_Cat_Ba.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Binh Giang (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Cat_Ba_1.JPG/960px-Cat_Ba_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh (Public domain)"
+        }
+      ]
     },
     {
       "id": "haiphong-do-son",
@@ -128,7 +248,17 @@
       "address": "Quận Đồ Sơn, Hải Phòng",
       "desc": "Khu du lịch biển lâu đời của Hải Phòng, bãi tắm và đền Bà Đế; hợp đi trong ngày từ trung tâm thành phố.",
       "province": "Hải Phòng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Do_Son_-_Plage_du_Pagodon_en_2007.jpg/960px-Do_Son_-_Plage_du_Pagodon_en_2007.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Qjafcc (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Do_Son_-_Le_Casino_en_2007.jpg/960px-Do_Son_-_Le_Casino_en_2007.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Qjafcc (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "haiphong-vinh-lan-ha",
@@ -138,7 +268,17 @@
       "address": "Quần đảo Cát Bà, Huyện Cát Hải, Hải Phòng",
       "desc": "Vịnh với hàng trăm đảo đá vôi, làng chài nổi và bãi tắm hoang sơ; đi thuyền kayak và ngủ tàu, yên tĩnh hơn Hạ Long. (Tọa độ lấy tại điểm ngắm vịnh trên đảo Cát Bà.)",
       "province": "Hải Phòng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Lan_Ha_Bay.JPG/960px-Lan_Ha_Bay.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Binh Giang (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Hang_lu%E1%BB%93n_v%E1%BB%8Bnh_Lan_H%E1%BA%A1_C%C3%A1t_B%C3%A0.jpg/960px-Hang_lu%E1%BB%93n_v%E1%BB%8Bnh_Lan_H%E1%BA%A1_C%C3%A1t_B%C3%A0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tuyencabr (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "laocai-sapa",
@@ -148,7 +288,17 @@
       "address": "Thị trấn Sa Pa, Tỉnh Lào Cai",
       "desc": "Thị trấn núi mù sương, nhà thờ đá, chợ tình và chợ Sa Pa; điểm dừng chân trước khi đi Fansipan và các bản làng.",
       "province": "Lào Cai",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Nh%C3%A0_th%E1%BB%9D_%C4%91%C3%A1_Sa_Pa.jpg/960px-Nh%C3%A0_th%E1%BB%9D_%C4%91%C3%A1_Sa_Pa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/M%E1%BB%99t_%C4%91%C6%B0%E1%BB%9Dng_ph%E1%BB%91_%E1%BB%9F_Sa_Pa.jpg/960px-M%E1%BB%99t_%C4%91%C6%B0%E1%BB%9Dng_ph%E1%BB%91_%E1%BB%9F_Sa_Pa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "laocai-fansipan",
@@ -158,7 +308,17 @@
       "address": "Dãy Hoàng Liên Sơn, Thị xã Sa Pa, Lào Cai",
       "desc": "Nóc nhà Đông Dương (3.143m); đi cáp treo từ ga Hoàng Liên rồi leo bậc đá lên đỉnh, ngắm biển mây, nên đi buổi sáng.",
       "province": "Lào Cai",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Vuon_QG_Hoang_Lien.JPG/960px-Vuon_QG_Hoang_Lien.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh at vi.wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Fansipan_summit_new.jpg/960px-Fansipan_summit_new.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thái Nhi at Vietnamese Wikipedia (Public domain)"
+        }
+      ]
     },
     {
       "id": "laocai-ban-cat-cat",
@@ -168,7 +328,17 @@
       "address": "Xã Hoàng Liên, Thị xã Sa Pa, Lào Cai",
       "desc": "Bản người H'Mông dưới chân Fansipan, có thác, cối xay nước và nhà truyền thống; đi bộ xuống bản, thuê đồ dân tộc chụp ảnh. (Tọa độ approx: khu vực bản Cát Cát.)",
       "province": "Lào Cai",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Trong_b%E1%BA%A3n_C%C3%A1t_C%C3%A1t.png/960px-Trong_b%E1%BA%A3n_C%C3%A1t_C%C3%A1t.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/B%E1%BA%A3n_C%C3%A1t_C%C3%A1t.jpg/960px-B%E1%BA%A3n_C%C3%A1t_C%C3%A1t.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Liftold (thảo luận) (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "laocai-deo-o-quy-ho",
@@ -178,7 +348,17 @@
       "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai",
       "desc": "Một trong tứ đại đỉnh đèo, nối Lào Cai - Lai Châu; ngắm hoàng hôn và biển mây, có cổng trời và quán cà phê trên đèo.",
       "province": "Lào Cai",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/O_quy_ho_tourist.jpg/960px-O_quy_ho_tourist.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Đoàn Hữu Kiên (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Sunset_on_O_Quy_Ho_pass.jpg/960px-Sunset_on_O_Quy_Ho_pass.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Dansapa (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "laocai-thac-bac",
@@ -188,7 +368,17 @@
       "address": "Quốc lộ 4D, Thị xã Sa Pa, Lào Cai",
       "desc": "Thác cao trên đường đi Ô Quy Hồ, nước đổ trắng xóa từ độ cao khoảng 200m; dừng chân chụp ảnh nhanh trên đường đèo.",
       "province": "Lào Cai",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Th%C3%A1c_B%E1%BA%A1c.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Heiko Carstens (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Th%C3%A1c_b%E1%BA%A1c_-_panoramio.jpg/960px-Th%C3%A1c_b%E1%BA%A1c_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "ChieuTimViet (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "ninhbinh-trang-an",
@@ -198,7 +388,17 @@
       "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình",
       "desc": "Di sản UNESCO, đi thuyền qua hang động và núi đá vôi; có 3 tuyến thuyền, nên đi tuyến 2 hoặc 3 để qua nhiều hang đẹp.",
       "province": "Ninh Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Trang_An_Scenic_Landscape_Complex%2C_northern_Vietnam_%28354%29_%2838540830421%29.jpg/960px-Trang_An_Scenic_Landscape_Complex%2C_northern_Vietnam_%28354%29_%2838540830421%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Richard Mortel from Riyadh, Saudi Arabia (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Trang_An_Landscape_Complex%2C_Ninh_Binh_Province%2C_Vietnam%2C_20240202_1456_5313.jpg/960px-Trang_An_Landscape_Complex%2C_Ninh_Binh_Province%2C_Vietnam%2C_20240202_1456_5313.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Jakub Hałun (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "ninhbinh-tam-coc",
@@ -208,7 +408,17 @@
       "address": "Xã Ninh Hải, Huyện Hoa Lư, Ninh Bình",
       "desc": "Đi thuyền nan qua 3 hang xuyên núi, ngắm ruộng lúa hai bên sông Ngô Đồng; mùa lúa chín (tháng 5-6) đẹp nhất. (Tọa độ approx: khu vực bến thuyền Tam Cốc.)",
       "province": "Ninh Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Tam_Coc_20.jpg/960px-Tam_Coc_20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Shyamal (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Tam_Coc_22.jpg/960px-Tam_Coc_22.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Shyamal (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "ninhbinh-bai-dinh",
@@ -218,7 +428,17 @@
       "address": "Xã Gia Sinh, Huyện Gia Viễn, Ninh Bình",
       "desc": "Quần thể chùa lớn nhất Việt Nam, có tượng Phật Di Lặc lớn và tháp chuông; đi xe điện trong khuôn viên, tham quan 2-3 tiếng.",
       "province": "Ninh Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Ch%C3%B9a_B%C3%A1i_%C4%90%C3%ADnh%2C_t%C6%B0%E1%BB%A3ng_c%C3%A1c_A-la-h%C3%A1n.JPG/960px-Ch%C3%B9a_B%C3%A1i_%C4%90%C3%ADnh%2C_t%C6%B0%E1%BB%A3ng_c%C3%A1c_A-la-h%C3%A1n.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Ch%C3%B9a_B%C3%A1i_%C4%90%C3%ADnh%2C_t%C6%B0%E1%BB%A3ng_Quan_%C3%82m.JPG/960px-Ch%C3%B9a_B%C3%A1i_%C4%90%C3%ADnh%2C_t%C6%B0%E1%BB%A3ng_Quan_%C3%82m.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "ninhbinh-hang-mua",
@@ -228,7 +448,17 @@
       "address": "Xã Ninh Xuân, Huyện Hoa Lư, Ninh Bình",
       "desc": "Leo gần 500 bậc đá lên đỉnh ngắm toàn cảnh Tam Cốc và sông Ngô Đồng; nên đi sáng sớm hoặc chiều muộn tránh nắng. (Tọa độ approx: đỉnh Hang Múa.)",
       "province": "Ninh Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/View_from_Hang_Mua.jpg/960px-View_from_Hang_Mua.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Shyamal (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/View_from_Hang_Mua_2.jpg/960px-View_from_Hang_Mua_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Shyamal (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "ninhbinh-co-do-hoa-lu",
@@ -238,7 +468,17 @@
       "address": "Xã Trường Yên, Huyện Hoa Lư, Ninh Bình",
       "desc": "Kinh đô đầu tiên của Việt Nam (thế kỷ 10), có đền thờ vua Đinh và vua Lê; tham quan lịch sử, hợp đi chung tuyến Tràng An.",
       "province": "Ninh Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Codohoalu2010k1.jpg/960px-Codohoalu2010k1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Kien1980v at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Co_do_Hoa_Lu_112.JPG/960px-Co_do_Hoa_Lu_112.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Kien1980v (thảo luận) 02:31, ngày 3 tháng 9 năm 2017 (UTC) (Public domain)"
+        }
+      ]
     },
     {
       "id": "hagiang-cot-co-lung-cu",
@@ -248,7 +488,17 @@
       "address": "Xã Lũng Cú, Huyện Đồng Văn, Hà Giang",
       "desc": "Điểm cực Bắc Việt Nam, cột cờ trên đỉnh núi Rồng; leo 839 bậc lên đỉnh, ngắm biên giới và ruộng bậc thang.",
       "province": "Hà Giang",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/C%E1%BB%99t_c%E1%BB%9D_L%C5%A9ng_C%C3%BA.JPG/960px-C%E1%BB%99t_c%E1%BB%9D_L%C5%A9ng_C%C3%BA.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Leminhel at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/L%C3%A1_c%E1%BB%9D_Vi%E1%BB%87t_Nam_tr%C3%AAn_%C4%91%E1%BB%89nh_C%E1%BB%99t_c%E1%BB%9D_L%C5%A9ng_C%C3%BA.JPG/960px-L%C3%A1_c%E1%BB%9D_Vi%E1%BB%87t_Nam_tr%C3%AAn_%C4%91%E1%BB%89nh_C%E1%BB%99t_c%E1%BB%9D_L%C5%A9ng_C%C3%BA.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Leminhel at Vietnamese Wikipedia (Public domain)"
+        }
+      ]
     },
     {
       "id": "hagiang-deo-ma-pi-leng",
@@ -258,7 +508,17 @@
       "address": "Quốc lộ 4C, Huyện Mèo Vạc, Hà Giang",
       "desc": "Một trong tứ đại đỉnh đèo, ôm theo sông Nho Quế và hẻm vực Tu Sản; điểm ngắm cảnh trên đèo và đi thuyền sông Nho Quế.",
       "province": "Hà Giang",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/%C4%90%C3%A8o_M%C3%A3_P%C3%AC_L%C3%A8ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "haithanh (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/M%C3%A3_P%C3%AD_L%C3%A8ng_Pass%2C_Vietnam.jpg/960px-M%C3%A3_P%C3%AD_L%C3%A8ng_Pass%2C_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoach Le Dinh (CC0)"
+        }
+      ]
     },
     {
       "id": "hagiang-pho-co-dong-van",
@@ -268,7 +528,17 @@
       "address": "Thị trấn Đồng Văn, Huyện Đồng Văn, Hà Giang",
       "desc": "Phố cổ trên cao nguyên đá, nhà trình tường và chợ phiên cuối tuần; dừng chân ăn tối và nghỉ đêm khi đi Hà Giang. (Tọa độ approx: trung tâm phố cổ Đồng Văn.)",
       "province": "Hà Giang",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Pho_Co_Coffee_in_Dong_Van.jpg/960px-Pho_Co_Coffee_in_Dong_Van.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vuong Tri Binh (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Trang_b%C3%ACa_cu%E1%BB%91n_Ch%C6%B0%C6%A1ng_tr%C3%ACnh_c%E1%BB%A7a_%C4%90%E1%BB%93ng_t%C3%B4n_t%C6%B0%C6%A1ng_t%E1%BA%BF_ph%E1%BB%95_do_nh%C3%A0_in_%C4%90%E1%BA%AFc_L%E1%BA%ADp_%28Hu%E1%BA%BF%29_%E1%BA%A5n_h%C3%A0nh_v%C3%A0o_n%C4%83m_1930.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "The Đồng tôn tương tế phổ (Hán-Nôm: 同尊相濟譜; French: Association Secours Assistance Mutuels Famille Royale Annam). (Public domain)"
+        }
+      ]
     },
     {
       "id": "hagiang-cao-nguyen-da-dong-van",
@@ -278,7 +548,17 @@
       "address": "Huyện Đồng Văn, Hà Giang",
       "desc": "Công viên địa chất UNESCO, núi đá tai mèo và ruộng bậc thang; đi xe qua các cung đường đèo, ngắm cảnh dọc đường. (Tọa độ approx: khu vực cao nguyên đá quanh Đồng Văn.)",
       "province": "Hà Giang",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/%C4%90%C3%A8o_M%C3%A3_P%C3%AC_L%C3%A8ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "haithanh (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Cao_nguy%C3%AAn_%C4%91%C3%A1.JPG/960px-Cao_nguy%C3%AAn_%C4%91%C3%A1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoangvantoanajc (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hoabinh-mai-chau",
@@ -288,7 +568,17 @@
       "address": "Bản Lác, Thị trấn Mai Châu, Huyện Mai Châu, Hòa Bình",
       "desc": "Thung lũng lúa của người Thái, bản Lác và bản Pom Coọng; đi xe đạp qua ruộng, ở nhà sàn và xem múa xòe buổi tối. (Tọa độ approx: bản Lác, Mai Châu.)",
       "province": "Hòa Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Mai_Chau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Jos Dielis (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Laundry-Lady-in-Mai-Chau%2C-Vietnam.jpg/960px-Laundry-Lady-in-Mai-Chau%2C-Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Steven C. Price (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "hoabinh-thung-nai",
@@ -298,7 +588,17 @@
       "address": "Xã Thung Nai, Huyện Cao Phong, Hòa Bình",
       "desc": "Hồ Hòa Bình với đảo và vịnh, được gọi là vịnh Hạ Long trên núi; đi thuyền ngắm hồ, ăn cá và nghỉ homestay ven hồ. (Tọa độ approx: khu vực Thung Nai trên hồ Hòa Bình.)",
       "province": "Hòa Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Ubon_Ratchathani%2C_Nai_Mueang%2C_Mueang_Ubon_Ratchathani_District%2C_Ubon_Ratchathani%2C_Thailand_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "T-Nakamura (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%97%E0%B8%B8%E0%B9%88%E0%B8%87%E0%B8%A8%E0%B8%A3%E0%B8%B5%E0%B9%80%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B8%87_-_panoramio.jpg/960px-%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%97%E0%B8%B8%E0%B9%88%E0%B8%87%E0%B8%A8%E0%B8%A3%E0%B8%B5%E0%B9%80%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B8%87_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "::::=UT=:::: (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hoabinh-thuy-dien-hoabinh",
@@ -308,7 +608,17 @@
       "address": "Thành phố Hòa Bình, Hòa Bình",
       "desc": "Nhà máy thủy điện lớn trên sông Đà, có tượng đài Bác Hồ trên đồi; tham quan đập và ngắm hồ Hòa Bình từ trên cao.",
       "province": "Hòa Bình",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Th%E1%BB%A7y_%C4%91i%E1%BB%87n_H%C3%B2a_B%C3%ACnh.JPG/960px-Th%E1%BB%A7y_%C4%91i%E1%BB%87n_H%C3%B2a_B%C3%ACnh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Liftold at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Nh%C3%A0_m%C3%A1y_Th%E1%BB%A7y_%C4%91i%E1%BB%87n_H%C3%B2a_B%C3%ACnh.jpg/960px-Nh%C3%A0_m%C3%A1y_Th%E1%BB%A7y_%C4%91i%E1%BB%87n_H%C3%B2a_B%C3%ACnh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "vinhphuc-tam-dao",
@@ -318,7 +628,17 @@
       "address": "Thị trấn Tam Đảo, Huyện Tam Đảo, Vĩnh Phúc",
       "desc": "Thị trấn trên núi mát quanh năm, có nhà thờ đá, thác Bạc và quán Gió; đi xe máy lên đèo, ngắm mây và nghỉ đêm cuối tuần. (Tọa độ approx: trung tâm thị trấn Tam Đảo.)",
       "province": "Vĩnh Phúc",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Tam_%C4%90%E1%BA%A3o_banner.jpg/960px-Tam_%C4%90%E1%BA%A3o_banner.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho]  talk , http://shansov.net (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Phong_c%E1%BA%A3nh_Tam_%C4%90%E1%BA%A3o.JPG/960px-Phong_c%E1%BA%A3nh_Tam_%C4%90%E1%BA%A3o.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "CC BY 3.0"
+        }
+      ]
     },
     {
       "id": "vinhphuc-ho-dai-lai",
@@ -328,7 +648,17 @@
       "address": "Xã Ngọc Thanh, Thành phố Phúc Yên, Vĩnh Phúc",
       "desc": "Hồ nhân tạo dưới chân Tam Đảo, có đảo Ngọc và khu nghỉ dưỡng; đi thuyền, tắm hồ và cắm trại, hợp đi nhóm đông. (Tọa độ lấy tại khu Flamingo Đại Lải ven hồ.)",
       "province": "Vĩnh Phúc",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/H%E1%BB%93_%C4%90%E1%BA%A1i_L%E1%BA%A3i_3.jpg/960px-H%E1%BB%93_%C4%90%E1%BA%A1i_L%E1%BA%A3i_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/H%E1%BB%93_%C4%90%E1%BA%A1i_L%E1%BA%A3i.jpg/960px-H%E1%BB%93_%C4%90%E1%BA%A1i_L%E1%BA%A3i.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "vinhphuc-tay-thien",
@@ -338,7 +668,17 @@
       "address": "Xã Đại Đình, Huyện Tam Đảo, Vĩnh Phúc",
       "desc": "Quần thể chùa trên núi Tam Đảo, có cáp treo lên đền Thượng; hành hương và ngắm cảnh rừng, yên tĩnh. (Tọa độ approx: khu vực Tây Thiên.)",
       "province": "Vĩnh Phúc",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Zen_Monastery_Truc_Lam_Tay_Thien.JPG/960px-Zen_Monastery_Truc_Lam_Tay_Thien.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phó Nháy (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/TrucLam_TayThien.JPG/960px-TrucLam_TayThien.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thế Tâm (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "yenbai-mu-cang-chai",
@@ -348,7 +688,17 @@
       "address": "Huyện Mù Cang Chải, Yên Bái",
       "desc": "Ruộng bậc thang nổi tiếng nhất Tây Bắc, mùa lúa chín tháng 9-10 vàng rực; đi xe qua đèo Khau Phạ và ngắm mâm xôi. (Tọa độ approx: trung tâm huyện Mù Cang Chải.)",
       "province": "Yên Bái",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Mu_Cang_Chai.jpg/960px-Mu_Cang_Chai.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/S%C3%81NG_S%E1%BB%9AM_%E1%BB%9E_M%C3%99_CANG_CH%E1%BA%A2I_-_panoramio.jpg/960px-S%C3%81NG_S%E1%BB%9AM_%E1%BB%9E_M%C3%99_CANG_CH%E1%BA%A2I_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "VŨ HÙNG (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "yenbai-la-pan-tan",
@@ -358,7 +708,13 @@
       "address": "Xã La Pán Tẩn, Huyện Mù Cang Chải, Yên Bái",
       "desc": "Ruộng bậc thang hình mâm xôi, điểm ngắm lúa chín đẹp nhất Mù Cang Chải; đi bộ vào bản, chụp ảnh buổi sáng. (Tọa độ approx: khu vực La Pán Tẩn.)",
       "province": "Yên Bái",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Lapantan.jpg/960px-Lapantan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "jihadv (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "yenbai-ho-thac-ba",
@@ -368,7 +724,17 @@
       "address": "Huyện Yên Bình, Yên Bái",
       "desc": "Hồ thủy điện lớn với hàng nghìn đảo nhỏ, đi thuyền ngắm hồ và thăm động Thủy Tiên; hợp đi trong ngày từ thành phố Yên Bái.",
       "province": "Yên Bái",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Th%C3%A1c_B%C3%A0_Lake.jpg/960px-Th%C3%A1c_B%C3%A0_Lake.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/H%E1%BB%93_Khai_th%C3%A1c_%C4%91%C3%A1_n%C3%BAi_Dinh_-_panoramio.jpg/960px-H%E1%BB%93_Khai_th%C3%A1c_%C4%91%C3%A1_n%C3%BAi_Dinh_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "sonla-moc-chau",
@@ -378,7 +744,17 @@
       "address": "Thị trấn Mộc Châu, Huyện Mộc Châu, Sơn La",
       "desc": "Cao nguyên chè và hoa, có đồi chè trái tim và vườn dâu; đi xe qua đèo, hái dâu và chụp ảnh đồi chè.",
       "province": "Sơn La",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Th%E1%BB%8B_tr%E1%BA%A5n_M%E1%BB%99c_Ch%C3%A2u%2C_S%C6%A1n_La.jpg/960px-Th%E1%BB%8B_tr%E1%BA%A5n_M%E1%BB%99c_Ch%C3%A2u%2C_S%C6%A1n_La.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "vi:user:Viethavvh (Public domain)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/8/86/M%E1%BB%99c_Ch%C3%A2u.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "haithanh (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "sonla-doi-che-moc-chau",
@@ -388,7 +764,17 @@
       "address": "Thị trấn Nông Trường Mộc Châu, Huyện Mộc Châu, Sơn La",
       "desc": "Đồi chè trái tim nổi tiếng, xanh mướt quanh năm; chụp ảnh và tham quan nông trường chè, hợp đi buổi sáng.",
       "province": "Sơn La",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Hmong%27s_girls.jpg/960px-Hmong%27s_girls.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tranhuutukkt (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/%C4%90%E1%BB%93i_Ch%C3%A8_Tr%C3%A1i_Tim_-_M%E1%BB%99c_Ch%C3%A2u.png/960px-%C4%90%E1%BB%93i_Ch%C3%A8_Tr%C3%A1i_Tim_-_M%E1%BB%99c_Ch%C3%A2u.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Motbit (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "sonla-thac-dai-yem",
@@ -398,7 +784,17 @@
       "address": "Xã Mường Sang, Huyện Mộc Châu, Sơn La",
       "desc": "Thác 9 tầng trên suối Vặt, mùa nước đẹp nhất tháng 4-9; đi bộ xuống thác, chụp ảnh và tắm suối.",
       "province": "Sơn La",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Thacdaiyem.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "ePi.Longo (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Thacdaiyem1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "jihadv (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "caobang-thac-ban-gioc",
@@ -408,7 +804,17 @@
       "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng",
       "desc": "Thác lớn nhất Việt Nam, nằm trên biên giới Việt - Trung; mùa nước tháng 9-10 đẹp nhất, đi bè ra gần chân thác.",
       "province": "Cao Bằng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Ban_Gioc_-_Detian_Falls2.jpg/960px-Ban_Gioc_-_Detian_Falls2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "jankgo (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Ban_Gioc_-_Detian_Falls8.jpg/960px-Ban_Gioc_-_Detian_Falls8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "kenner116 (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "caobang-pac-bo",
@@ -418,7 +824,17 @@
       "address": "Xã Trường Hà, Huyện Hà Quảng, Cao Bằng",
       "desc": "Khu di tích nơi Bác Hồ về nước năm 1941, có suối Lê-nin và núi Các Mác; tham quan lịch sử, đi bộ dọc suối.",
       "province": "Cao Bằng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/P%C3%A1c_B%C3%B3.jpg/960px-P%C3%A1c_B%C3%B3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho]  talk , http://shansov.net (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/WWE_Live_2016-09-07_20-03-58_ILCE-6300_0408_DxO_%2822842531668%29.jpg/960px-WWE_Live_2016-09-07_20-03-58_ILCE-6300_0408_DxO_%2822842531668%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Miguel Discart from Bruxelles, Belgique (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "caobang-dong-nguom-ngao",
@@ -428,7 +844,17 @@
       "address": "Xã Đàm Thủy, Huyện Trùng Khánh, Cao Bằng",
       "desc": "Hang động đá vôi lớn gần thác Bản Giốc, có nhũ đá và măng đá; tham quan 30-45 phút, hợp đi chung tuyến Bản Giốc.",
       "province": "Cao Bằng",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/%C4%90%E1%BB%99ng_Ng%C6%B0%E1%BB%9Dm_Ngao.jpg/960px-%C4%90%E1%BB%99ng_Ng%C6%B0%E1%BB%9Dm_Ngao.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Nguom_Ngao_Cave_-_Cao_Bang_Province_-_Vietnam_-_02_%2848119821703%29.jpg/960px-Nguom_Ngao_Cave_-_Cao_Bang_Province_-_Vietnam_-_02_%2848119821703%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Adam Jones from Kelowna, BC, Canada (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "backan-ho-ba-be",
@@ -438,7 +864,17 @@
       "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
       "desc": "Hồ nước ngọt tự nhiên lớn nhất Việt Nam, có đảo Bà Góa và động Puông; đi thuyền ngắm hồ, ở homestay bản Pác Ngòi. (Tọa độ approx: khu vực hồ Ba Bể.)",
       "province": "Bắc Kạn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Ba_Be_Lake_6464.jpg/960px-Ba_Be_Lake_6464.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Daniel Vaulot (CC BY-SA 2.5)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Babenp_2007_01_3.jpg/960px-Babenp_2007_01_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Rolf Müller (User:Rolfmueller) (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "backan-dong-puong",
@@ -448,7 +884,17 @@
       "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
       "desc": "Hang động trên sông Năng, đi thuyền qua hang dài khoảng 300m; có dơi và nhũ đá, hợp đi chung tuyến hồ Ba Bể. (Tọa độ approx: khu vực động Puông trên sông Năng.)",
       "province": "Bắc Kạn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Puong_Cave.jpg/960px-Puong_Cave.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyen Thanh Long (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Ba_Be_Lake_-_Puong_cave.JPG/960px-Ba_Be_Lake_-_Puong_cave.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ba Be National Park (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "backan-thac-dau-dang",
@@ -458,7 +904,17 @@
       "address": "Xã Nam Mẫu, Huyện Ba Bể, Bắc Kạn",
       "desc": "Thác trên sông Năng, có 3 tầng đá, nằm trong Vườn quốc gia Ba Bể; đi thuyền và đi bộ vào thác, nước chảy mạnh mùa mưa. (Tọa độ approx: khu vực thác Đầu Đẳng.)",
       "province": "Bắc Kạn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/SuoiBabe.jpg/960px-SuoiBabe.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "phgaillard2001 (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Dau_Dank_Waterfall_2014.jpg/960px-Dau_Dank_Waterfall_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ekrem Canli (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "langson-chua-tam-thanh",
@@ -468,7 +924,17 @@
       "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn",
       "desc": "Chùa trong hang đá vôi, có tượng Phật và vách đá khắc thơ; tham quan nhanh, nằm ngay trong thành phố Lạng Sơn.",
       "province": "Lạng Sơn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/%C4%90%E1%BB%99ng_Tam_Thanh.JPG/960px-%C4%90%E1%BB%99ng_Tam_Thanh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho] (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Ch%C3%B9a_Tam_Thanh.jpg/960px-Ch%C3%B9a_Tam_Thanh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "langson-mau-son",
@@ -478,7 +944,17 @@
       "address": "Huyện Lộc Bình, Lạng Sơn",
       "desc": "Đỉnh núi cao nhất Lạng Sơn, có thể có tuyết mùa đông; ngắm mây, thăm bản người Dao và hái đào rừng. (Tọa độ approx: khu vực Mẫu Sơn.)",
       "province": "Lạng Sơn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/R%C6%B0%E1%BB%A3u_M%E1%BA%ABu_S%C6%A1n.JPG/960px-R%C6%B0%E1%BB%A3u_M%E1%BA%ABu_S%C6%A1n.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Binh Giang (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Mau_Son.JPG/960px-Mau_Son.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh at vi.wikipedia (Public domain)"
+        }
+      ]
     },
     {
       "id": "langson-dong-nhi-thanh",
@@ -488,7 +964,17 @@
       "address": "Phường Tam Thanh, Thành phố Lạng Sơn, Lạng Sơn",
       "desc": "Hang động trong thành phố, có chùa và suối Ngọc Tuyền chảy qua; tham quan 30 phút, hợp đi chung tuyến Tam Thanh. (Tọa độ approx: đường Nhị Thanh, gần động.)",
       "province": "Lạng Sơn",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Thi%C3%AAn_M%E1%BB%A5_Chung_Thanh_%28c%E1%BA%A3nh_ch%C3%B9a_Thi%C3%AAn_M%E1%BB%A5%29_result.jpg/960px-Thi%C3%AAn_M%E1%BB%A5_Chung_Thanh_%28c%E1%BA%A3nh_ch%C3%B9a_Thi%C3%AAn_M%E1%BB%A5%29_result.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thuận Hải Qui Phàm (cảnh cửa biển Thuận An)., www.hinhanhlichsu.org.\nHương Giang Hiểu Phiếm (cảnh sông Hương)., www.hinhanhlichsu.org.\nBình Lãnh Đăng Cao (cảnh núi Ngự Bình)., www.hinhanhlichsu.org.\nLinh Quán Khánh Vận (cảnh quán Linh Hựu trong Kinh thành Huế)., www.hinhanhlichsu.org.\nThiên Mụ Chung Thanh (cảnh chùa Thiên Mụ)., www.hinhanhlichsu.org.\nTrạch Nguyên Tao Lộc (cảnh đầu nguồn sông Hương)., www.hinhanhlichsu.org.\nHải Nhi Quan Ngư (cảnh phá Hà Trung)., www.hinhanhlichsu.org.\nGiác Hoàng Phạm Ngữ (cảnh chùa Giác Hoàng trong Kinh thành Huế)., www.hinhanhlichsu.org.\nHuỳnh Tự Thư Thanh (cảnh trường Quốc Tử Giám)., www.hinhanhlichsu.org.\nĐông Lâm Dực Điểu (cảnh rừng Đông Lâm huyện Hương Thủy)., www.hinhanhlichsu.org.\nTây Lãnh Thang Hoằng (cảnh suối nước nóng huyện Hương Trà) , www.hinhanhlichsu.org.\nThe Thần kinh nhị thập cảnh (tiếng Hán: 神京二十景) is credited to the Thiệu Trị Emperor. (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Hu%E1%BB%B3nh_T%E1%BB%B1_Th%C6%B0_Thanh_%28c%E1%BA%A3nh_tr%C6%B0%E1%BB%9Dng_Qu%E1%BB%91c_T%E1%BB%AD_Gi%C3%A1m%29_result.jpg/960px-Hu%E1%BB%B3nh_T%E1%BB%B1_Th%C6%B0_Thanh_%28c%E1%BA%A3nh_tr%C6%B0%E1%BB%9Dng_Qu%E1%BB%91c_T%E1%BB%AD_Gi%C3%A1m%29_result.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thuận Hải Qui Phàm (cảnh cửa biển Thuận An)., www.hinhanhlichsu.org.\nHương Giang Hiểu Phiếm (cảnh sông Hương)., www.hinhanhlichsu.org.\nBình Lãnh Đăng Cao (cảnh núi Ngự Bình)., www.hinhanhlichsu.org.\nLinh Quán Khánh Vận (cảnh quán Linh Hựu trong Kinh thành Huế)., www.hinhanhlichsu.org.\nThiên Mụ Chung Thanh (cảnh chùa Thiên Mụ)., www.hinhanhlichsu.org.\nTrạch Nguyên Tao Lộc (cảnh đầu nguồn sông Hương)., www.hinhanhlichsu.org.\nHải Nhi Quan Ngư (cảnh phá Hà Trung)., www.hinhanhlichsu.org.\nGiác Hoàng Phạm Ngữ (cảnh chùa Giác Hoàng trong Kinh thành Huế)., www.hinhanhlichsu.org.\nHuỳnh Tự Thư Thanh (cảnh trường Quốc Tử Giám)., www.hinhanhlichsu.org.\nĐông Lâm Dực Điểu (cảnh rừng Đông Lâm huyện Hương Thủy)., www.hinhanhlichsu.org.\nTây Lãnh Thang Hoằng (cảnh suối nước nóng huyện Hương Trà) , www.hinhanhlichsu.org.\nThe Thần kinh nhị thập cảnh (tiếng Hán: 神京二十景) is credited to the Thiệu Trị Emperor. (Public domain)"
+        }
+      ]
     },
     {
       "id": "dienbien-dien-bien-phu",
@@ -498,7 +984,13 @@
       "address": "Thành phố Điện Biên Phủ, Điện Biên",
       "desc": "Di tích chiến thắng Điện Biên Phủ 1954, có đồi A1 và cầu Mường Thanh; tham quan lịch sử, ngắm toàn cảnh thành phố từ đồi A1.",
       "province": "Điện Biên",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Tr%C6%B0%E1%BB%9Fng_Ban_Qu%C3%A2n_y_chi%E1%BA%BFn_d%E1%BB%8Bch_l%C3%A0_b%C3%A1c_s%C4%A9_V%C5%A9_V%C4%83n_C%E1%BA%A9n%2C_C%E1%BB%A5c_tr%C6%B0%E1%BB%9Fng_C%E1%BB%A5c_Qu%C3%A2n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "TTXVN (Public domain)"
+        }
+      ]
     },
     {
       "id": "dienbien-ham-do-cat",
@@ -508,7 +1000,17 @@
       "address": "Phường Thanh Trường, Thành phố Điện Biên Phủ, Điện Biên",
       "desc": "Hầm chỉ huy của tướng Đờ Cát, nơi đặt sở chỉ huy Pháp; tham quan hầm và xe tăng, hợp đi chung tuyến Điện Biên Phủ.",
       "province": "Điện Biên",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/YuanEmperorAlbumGenghisPortrait.jpg/960px-YuanEmperorAlbumGenghisPortrait.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Unknown authorUnknown author (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Bust_of_Genghis_Khan_in_Mongolia.jpg/960px-Bust_of_Genghis_Khan_in_Mongolia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Jim Garamone, American Forces Press Service (Public domain)"
+        }
+      ]
     },
     {
       "id": "dienbien-bao-tang-dien-bien-phu",
@@ -518,7 +1020,17 @@
       "address": "Phường Mường Thanh, Thành phố Điện Biên Phủ, Điện Biên",
       "desc": "Bảo tàng hình nón lá, trưng bày hiện vật chiến dịch Điện Biên Phủ; tham quan 1-2 tiếng, có bức tranh panorama 360 độ.",
       "province": "Điện Biên",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Phao_phong_khong_To_Vinh_Dien.JPG/960px-Phao_phong_khong_To_Vinh_Dien.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "The original uploader was Bình Giang at Vietnamese Wikipedia. (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/The_Museum_of_Dien_Bien_Phu_Victory_%28front%29.png/960px-The_Museum_of_Dien_Bien_Phu_Victory_%28front%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ioe2015 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phutho-den-hung",
@@ -528,7 +1040,17 @@
       "address": "Xã Hy Cương, Thành phố Việt Trì, Phú Thọ",
       "desc": "Đền thờ các vua Hùng trên núi Nghĩa Lĩnh, lễ hội Giỗ Tổ 10/3 âm lịch; leo bậc lên đền Thượng, ngắm toàn cảnh Việt Trì. (Tọa độ approx: khu vực Đền Hùng.)",
       "province": "Phú Thọ",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/%C4%90%E1%BB%81n_H%C3%B9ng%2C_%C4%91%E1%BB%81n_Trung.jpg/960px-%C4%90%E1%BB%81n_H%C3%B9ng%2C_%C4%91%E1%BB%81n_Trung.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thang Nguyen from Nottingham, United Kingdom (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/%C4%90%E1%BB%81n_H%C3%B9ng%2C_%C4%91%E1%BB%81n_H%E1%BA%A1.jpg/960px-%C4%90%E1%BB%81n_H%C3%B9ng%2C_%C4%91%E1%BB%81n_H%E1%BA%A1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thang Nguyen from Nottingham, United Kingdom (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "phutho-den-mau-au-co",
@@ -538,7 +1060,17 @@
       "address": "Xã Hiền Lương, Huyện Hạ Hòa, Phú Thọ",
       "desc": "Đền thờ Mẫu Âu Cơ, mẹ của các vua Hùng; tham quan và hành hương, nằm trên đường đi Đền Hùng.",
       "province": "Phú Thọ",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/T%C6%B0%E1%BB%A3ng_Qu%E1%BB%91c_M%E1%BA%ABu_%C3%82u_C%C6%A1_b%E1%BA%B1ng_%C4%91%C3%A1_%C4%91en_t%E1%BA%A1i_Ch%C3%B9a_K%E1%BB%B3_Quang_n2022_%2814%29.jpg/960px-T%C6%B0%E1%BB%A3ng_Qu%E1%BB%91c_M%E1%BA%ABu_%C3%82u_C%C6%A1_b%E1%BA%B1ng_%C4%91%C3%A1_%C4%91en_t%E1%BA%A1i_Ch%C3%B9a_K%E1%BB%B3_Quang_n2022_%2814%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/T%C6%B0%E1%BB%A3ng_Qu%E1%BB%91c_M%E1%BA%ABu_%C3%82u_C%C6%A1_b%E1%BA%B1ng_%C4%91%C3%A1_%C4%91en_t%E1%BA%A1i_Ch%C3%B9a_K%E1%BB%B3_Quang_n2022_%2815%29.jpg/960px-T%C6%B0%E1%BB%A3ng_Qu%E1%BB%91c_M%E1%BA%ABu_%C3%82u_C%C6%A1_b%E1%BA%B1ng_%C4%91%C3%A1_%C4%91en_t%E1%BA%A1i_Ch%C3%B9a_K%E1%BB%B3_Quang_n2022_%2815%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phutho-vuon-quoc-gia-xuan-son",
@@ -548,7 +1080,17 @@
       "address": "Xã Xuân Sơn, Huyện Tân Sơn, Phú Thọ",
       "desc": "Rừng nguyên sinh và hang động đá vôi, có thác và suối; đi bộ rừng, tắm suối và ở homestay bản người Dao, Mường.",
       "province": "Phú Thọ",
-      "region": "bac"
+      "region": "bac",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Xuan_Son.JPG/960px-Xuan_Son.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Xuan_Son_3.jpg/960px-Xuan_Son_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh (Public domain)"
+        }
+      ]
     },
     {
       "id": "hatinh-huong-tich",
@@ -558,7 +1100,17 @@
       "address": "Xã Thiên Lộc, huyện Can Lộc, Hà Tĩnh",
       "desc": "Chùa cổ trên núi Hương Tích, điểm hành hương nổi tiếng của Hà Tĩnh; leo núi hoặc đi cáp treo, ngắm cảnh núi rừng.",
       "province": "Hà Tĩnh",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Ch%C3%B9a_H%C6%B0%C6%A1ng_T%C3%ADch_H%C3%A0_T%C4%A9nh_N%C6%A1i_C%C3%B4ng_Ch%C3%BAa_Di%E1%BB%87u_Thi%E1%BB%87n_H%C3%B3a_Ph%E1%BA%ADt.jpg/960px-Ch%C3%B9a_H%C6%B0%C6%A1ng_T%C3%ADch_H%C3%A0_T%C4%A9nh_N%C6%A1i_C%C3%B4ng_Ch%C3%BAa_Di%E1%BB%87u_Thi%E1%BB%87n_H%C3%B3a_Ph%E1%BA%ADt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Anh Họ Nguyễn (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Am_Ph%E1%BA%ADt_B%C3%A0%2C_ch%C3%B9a_H%C6%B0%C6%A1ng_T%C3%ADch%2C_H%C3%A0_T%C4%A9nh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "NDS at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hatinh-thien-cam",
@@ -568,7 +1120,17 @@
       "address": "Thị trấn Thiên Cầm, huyện Cẩm Xuyên, Hà Tĩnh",
       "desc": "Bãi biển đẹp, cát trắng mịn, nước trong; tắm biển và ăn hải sản tươi.",
       "province": "Hà Tĩnh",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/B%C3%A0n_th%E1%BB%9D_Th%C3%ADch_Thi%E1%BB%87n_Quang.jpg/960px-B%C3%A0n_th%E1%BB%9D_Th%C3%ADch_Thi%E1%BB%87n_Quang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Ph%C3%B9_%C4%91i%C3%AAu_Th%C3%ADch_Thi%E1%BB%87n_Quang.jpg/960px-Ph%C3%B9_%C4%91i%C3%AAu_Th%C3%ADch_Thi%E1%BB%87n_Quang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hatinh-dong-loc",
@@ -578,7 +1140,17 @@
       "address": "Xã Đồng Lộc, huyện Can Lộc, Hà Tĩnh",
       "desc": "Di tích lịch sử ngã ba Đồng Lộc, nơi 10 nữ thanh niên xung phong hy sinh năm 1968; dâng hương tưởng niệm.",
       "province": "Hà Tĩnh",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Lighting_incense_at_the_Dong_Loc_Junction_memorial.jpg/960px-Lighting_incense_at_the_Dong_Loc_Junction_memorial.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Newone at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Nga_Ba_Dong_Loc.jpg/960px-Nga_Ba_Dong_Loc.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Khoitran1957 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "hatinh-nguyen-du",
@@ -588,7 +1160,17 @@
       "address": "Xã Tiên Điền, huyện Nghi Xuân, Hà Tĩnh",
       "desc": "Quê hương đại thi hào Nguyễn Du, tác giả Truyện Kiều; tham quan nhà thờ họ Nguyễn và khu lưu niệm.",
       "province": "Hà Tĩnh",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/B%E1%BA%A3n_d%E1%BB%A5_c%E1%BB%A7a_Ho%C3%A0ng_%C4%91%E1%BA%BF_Minh_M%E1%BB%87nh_v%E1%BB%81_vi%E1%BB%87c_b%E1%BB%95_nhi%E1%BB%87m_c%C3%A1c_quan_gi%E1%BB%8Fi_ch%E1%BB%AF_ngh%C4%A9a_-_Ng%C3%A0y_1_th%C3%A1ng_1_n%C4%83m_Minh_M%E1%BB%87nh_11_%281830%29_02.jpg/960px-B%E1%BA%A3n_d%E1%BB%A5_c%E1%BB%A7a_Ho%C3%A0ng_%C4%91%E1%BA%BF_Minh_M%E1%BB%87nh_v%E1%BB%81_vi%E1%BB%87c_b%E1%BB%95_nhi%E1%BB%87m_c%C3%A1c_quan_gi%E1%BB%8Fi_ch%E1%BB%AF_ngh%C4%A9a_-_Ng%C3%A0y_1_th%C3%A1ng_1_n%C4%83m_Minh_M%E1%BB%87nh_11_%281830%29_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "The imperial government of the Nguyễn Dynasty (Empire of Đại-Nam). (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/N%E1%BB%99i_c%C3%A1c_ph%E1%BB%A5ng_th%C6%B0%E1%BB%A3ng_d%E1%BB%A5_v%E1%BB%81_vi%E1%BB%87c_giao_l%E1%BA%A1i_%E1%BA%A5n_tri%E1%BB%87n_Ty_Th%C3%B4ng_ch%C3%ADnh_cho_Th%E1%BB%B1_H%E1%BB%AFu_Tham_tri_B%E1%BB%99_H%E1%BB%99_Do%C3%A3n_U%E1%BA%A9n_ki%C3%AAm_qu%E1%BA%A3n_-_Ng%C3%A0y_14_th%C3%A1ng_4_n%C4%83m_Thi%E1%BB%87u_Tr%E1%BB%8B_1_%281841%29_01.jpg/960px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "The imperial government of the Nguyễn Dynasty (Empire of Đại-Nam). (Public domain)"
+        }
+      ]
     },
     {
       "id": "hatinh-xuan-thanh",
@@ -598,7 +1180,17 @@
       "address": "Xã Xuân Thành, huyện Nghi Xuân, Hà Tĩnh",
       "desc": "Bãi biển hoang sơ gần khu di tích Nguyễn Du; tắm biển, ngắm hoàng hôn.",
       "province": "Hà Tĩnh",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Th%C6%B0_Uy%E1%BB%83n_Xu%C3%A2n_Quang_%28c%E1%BA%A3nh_v%C6%B0%E1%BB%9Dn_Th%C6%B0_Quang_trong_Kinh_th%C3%A0nh_Hu%E1%BA%BF%29_result.jpg/960px-Th%C6%B0_Uy%E1%BB%83n_Xu%C3%A2n_Quang_%28c%E1%BA%A3nh_v%C6%B0%E1%BB%9Dn_Th%C6%B0_Quang_trong_Kinh_th%C3%A0nh_Hu%E1%BA%BF%29_result.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Thuận Hải Qui Phàm (cảnh cửa biển Thuận An)., www.hinhanhlichsu.org.\nHương Giang Hiểu Phiếm (cảnh sông Hương)., www.hinhanhlichsu.org.\nBình Lãnh Đăng Cao (cảnh núi Ngự Bình)., www.hinhanhlichsu.org.\nLinh Quán Khánh Vận (cảnh quán Linh Hựu trong Kinh thành Huế)., www.hinhanhlichsu.org.\nThiên Mụ Chung Thanh (cảnh chùa Thiên Mụ)., www.hinhanhlichsu.org.\nTrạch Nguyên Tao Lộc (cảnh đầu nguồn sông Hương)., www.hinhanhlichsu.org.\nHải Nhi Quan Ngư (cảnh phá Hà Trung)., www.hinhanhlichsu.org.\nGiác Hoàng Phạm Ngữ (cảnh chùa Giác Hoàng trong Kinh thành Huế)., www.hinhanhlichsu.org.\nHuỳnh Tự Thư Thanh (cảnh trường Quốc Tử Giám)., www.hinhanhlichsu.org.\nĐông Lâm Dực Điểu (cảnh rừng Đông Lâm huyện Hương Thủy)., www.hinhanhlichsu.org.\nTây Lãnh Thang Hoằng (cảnh suối nước nóng huyện Hương Trà) , www.hinhanhlichsu.org.\nThe Thần kinh nhị thập cảnh (tiếng Hán: 神京二十景) is credited to the Thiệu Trị Emperor. (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Ng%E1%BB%8Dn_c%C3%A2y_xu%C3%A2n_hoa.jpg/960px-Ng%E1%BB%8Dn_c%C3%A2y_xu%C3%A2n_hoa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hải Vũ Thanh (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "thanhhoa-sam-son",
@@ -608,7 +1200,17 @@
       "address": "Phường Trường Sơn, TP Sầm Sơn, Thanh Hóa",
       "desc": "Bãi biển nổi tiếng nhất Thanh Hóa, đông vui, nhiều khách sạn và hải sản; tắm biển và dạo biển đêm.",
       "province": "Thanh Hóa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/B%C3%A3i_bi%E1%BB%83n_S%E1%BA%A7m_S%C6%A1n.JPG/960px-B%C3%A3i_bi%E1%BB%83n_S%E1%BA%A7m_S%C6%A1n.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/B%C3%A3i_bi%E1%BB%83n_S%E1%BA%A7m_S%C6%A1n_2.jpg/960px-B%C3%A3i_bi%E1%BB%83n_S%E1%BA%A7m_S%C6%A1n_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "thanhhoa-pu-luong",
@@ -618,7 +1220,17 @@
       "address": "Huyện Bá Thước, Thanh Hóa",
       "desc": "Khu bảo tồn thiên nhiên với ruộng bậc thang và bản làng người Thái; trekking, ngắm lúa chín, homestay.",
       "province": "Thanh Hóa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/P%C3%B9_Lu%C3%B4ng_-_02.jpg/960px-P%C3%B9_Lu%C3%B4ng_-_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Benjamin Smith (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/P%C3%B9_Lu%C3%B4ng_-_07.jpg/960px-P%C3%B9_Lu%C3%B4ng_-_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Benjamin Smith (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "thanhhoa-lam-kinh",
@@ -628,7 +1240,17 @@
       "address": "Xã Xuân Lam, huyện Thọ Xuân, Thanh Hóa",
       "desc": "Quê hương và nơi yên nghỉ của vua Lê Lợi; tham quan lăng mộ và đền thờ nhà Lê.",
       "province": "Thanh Hóa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Statue_of_a_tiger%2C_L%C3%AA_L%E1%BB%A3i_mausoleum%2C_Thanh_H%C3%B3a_Province_%281433%29%2C_Vietnam_National_Museum_of_Fine_Arts%2C_Hanoi%2C_Vietnam_-_20131030.JPG/960px-Statue_of_a_tiger%2C_L%C3%AA_L%E1%BB%A3i_mausoleum%2C_Thanh_H%C3%B3a_Province_%281433%29%2C_Vietnam_National_Museum_of_Fine_Arts%2C_Hanoi%2C_Vietnam_-_20131030.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Unknown authorUnknown author. (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Elephant%2C_rhino%2C_and_horse%2C_Le_Loi_mausoleum%2C_Thanh_Hoa_province%2C_1433_AD%2C_stone_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC04853.JPG/960px-Elephant%2C_rhino%2C_and_horse%2C_Le_Loi_mausoleum%2C_Thanh_Hoa_province%2C_1433_AD%2C_stone_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC04853.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Daderot (CC0)"
+        }
+      ]
     },
     {
       "id": "thanhhoa-thanh-nha-ho",
@@ -638,7 +1260,17 @@
       "address": "Xã Vĩnh Long, huyện Vĩnh Lộc, Thanh Hóa",
       "desc": "Di sản thế giới UNESCO, thành đá cổ của nhà Hồ (thế kỷ 14); tham quan cổng thành và khu di tích.",
       "province": "Thanh Hóa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Nh%C3%A0_h%C3%A1t_l%E1%BB%9Bn_Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh.jpg/960px-Nh%C3%A0_h%C3%A1t_l%E1%BB%9Bn_Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ledainhan (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Nh%C3%A0_h%C3%A1t_l%E1%BB%9Bn_th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh.jpg/960px-Nh%C3%A0_h%C3%A1t_l%E1%BB%9Bn_th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lưu Ly (thảo luận) (Public domain)"
+        }
+      ]
     },
     {
       "id": "nghean-cua-lo",
@@ -648,7 +1280,17 @@
       "address": "Thị xã Cửa Lò, Nghệ An",
       "desc": "Bãi biển lớn nhất Nghệ An, cát mịn, sóng êm; tắm biển và ăn hải sản.",
       "province": "Nghệ An",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Sun_rise_at_CuaLo.jpg/960px-Sun_rise_at_CuaLo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Handyhuy (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/B%C3%A3i_bi%E1%BB%83n_C%E1%BB%ADa_L%C3%B2..jpg/960px-B%C3%A3i_bi%E1%BB%83n_C%E1%BB%ADa_L%C3%B2..jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "nghean-kim-lien",
@@ -658,7 +1300,13 @@
       "address": "Xã Kim Liên, huyện Nam Đàn, Nghệ An",
       "desc": "Quê hương Chủ tịch Hồ Chí Minh; tham quan nhà Bác ở làng Sen và Hoàng Trù.",
       "province": "Nghệ An",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/fd/Mau_L%C3%AAn_Incognito.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Ho Chi Minh (Public domain)"
+        }
+      ]
     },
     {
       "id": "nghean-hon-ngu",
@@ -668,7 +1316,17 @@
       "address": "Thị xã Cửa Lò, Nghệ An",
       "desc": "Đảo nhỏ cách bờ Cửa Lò khoảng 4km, có chùa và bãi đá; đi thuyền ra đảo ngắm cảnh. (Tọa độ approx — đảo ngoài khơi.)",
       "province": "Nghệ An",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/H%C3%B2n_T%E1%BA%B1m.JPG/960px-H%C3%B2n_T%E1%BA%B1m.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Liftold (thảo luận) (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Nam-Tri%E1%BB%81u_Qu%E1%BB%91c-Ng%E1%BB%AF_C%C3%B4ng-B%C3%A1o_%28%E5%8D%97%E6%9C%9D%E5%9C%8B%E8%AA%9E%E5%85%AC%E5%A0%B1%29_s%E1%BB%91_8_%281938%29_-_D%C3%A2n_L%C3%A0m_B%C3%A1o.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "The government of the Southern Dynasty, French Indo-China. (Public domain)"
+        }
+      ]
     },
     {
       "id": "quangbinh-phong-nha",
@@ -678,7 +1336,17 @@
       "address": "Huyện Bố Trạch, Quảng Bình",
       "desc": "Di sản thế giới UNESCO với hệ thống hang động kỳ vĩ; đi thuyền vào động Phong Nha, tham quan.",
       "province": "Quảng Bình",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Ban_do_Phong_Nha-Ke_Bang.jpg/960px-Ban_do_Phong_Nha-Ke_Bang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Phong_Nha-Ke_Bang_cave3.jpg/960px-Phong_Nha-Ke_Bang_cave3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho]  talk , http://shansov.net (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangbinh-son-doong",
@@ -688,7 +1356,17 @@
       "address": "Huyện Bố Trạch, Quảng Bình",
       "desc": "Hang động lớn nhất thế giới, có rừng và sông ngầm bên trong; chỉ đi tour thám hiểm đặt trước, giá cao. (Tọa độ approx — cửa hang trong rừng sâu.)",
       "province": "Quảng Bình",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Son_Doong_Cave_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Doug Knuth from Woodstock, IL (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/3/36/Son_Doong_Cave_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Doug Knuth from Woodstock, IL (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "quangbinh-nhat-le",
@@ -698,7 +1376,17 @@
       "address": "TP Đồng Hới, Quảng Bình",
       "desc": "Bãi biển trung tâm Đồng Hới, cát trắng, nước trong; tắm biển và dạo bộ buổi tối.",
       "province": "Quảng Bình",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/1/19/Nhat_Le_Beach.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Toanvungtau (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Rau_mu%E1%BB%91ng_bi%E1%BB%83n_%E1%BB%9F_Nh%E1%BA%ADt_L%E1%BB%87.jpg/960px-Rau_mu%E1%BB%91ng_bi%E1%BB%83n_%E1%BB%9F_Nh%E1%BA%ADt_L%E1%BB%87.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangbinh-thien-duong",
@@ -708,7 +1396,17 @@
       "address": "Huyện Bố Trạch, Quảng Bình",
       "desc": "Hang động dài với thạch nhũ đẹp, được gọi là 'thiên đường dưới lòng đất'; đi bộ và xe điện vào hang. (Tọa độ approx.)",
       "province": "Quảng Bình",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/ThienDuongCave1.jpg/960px-ThienDuongCave1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Genghiskhan (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Trong_%C4%91%E1%BB%99ng_Thi%C3%AAn_%C4%90%C6%B0%E1%BB%9Dng_1.jpg/960px-Trong_%C4%91%E1%BB%99ng_Thi%C3%AAn_%C4%90%C6%B0%E1%BB%9Dng_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "quangtri-thanh-co",
@@ -718,7 +1416,17 @@
       "address": "Thị xã Quảng Trị, Quảng Trị",
       "desc": "Di tích lịch sử thành cổ, nơi diễn ra trận chiến 81 ngày đêm năm 1972; dâng hương tưởng niệm.",
       "province": "Quảng Trị",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Th%C3%A0nh_c%E1%BB%95_Qu%E1%BA%A3ng_Tr%E1%BB%8B_2.jpg/960px-Th%C3%A0nh_c%E1%BB%95_Qu%E1%BA%A3ng_Tr%E1%BB%8B_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Th%C3%A0nh_c%E1%BB%95_Qu%E1%BA%A3ng_Tr%E1%BB%8B_3.jpg/960px-Th%C3%A0nh_c%E1%BB%95_Qu%E1%BA%A3ng_Tr%E1%BB%8B_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangtri-hien-luong",
@@ -728,7 +1436,17 @@
       "address": "Huyện Vĩnh Linh, Quảng Trị",
       "desc": "Cây cầu lịch sử trên sông Bến Hải, từng chia cắt hai miền Nam - Bắc; tham quan cầu và khu di tích đôi bờ.",
       "province": "Quảng Trị",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/C%E1%BA%A7u_Hi%E1%BB%81n_L%C6%B0%C6%A1ng_%28nh%C3%ACn_t%E1%BB%AB_b%E1%BB%9D_Nam%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Bút Chiến at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/C%E1%BA%A7u_Hi%E1%BB%81n_L%C6%B0%C6%A1ng%2C_Qu%E1%BA%A3ng_Tr%E1%BB%8B.jpeg/960px-C%E1%BA%A7u_Hi%E1%BB%81n_L%C6%B0%C6%A1ng%2C_Qu%E1%BA%A3ng_Tr%E1%BB%8B.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Linhcandng (thảo luận) (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangtri-truong-son",
@@ -738,7 +1456,17 @@
       "address": "Huyện Gio Linh, Quảng Trị",
       "desc": "Nghĩa trang liệt sĩ lớn nhất cả nước, nơi yên nghỉ của hơn 10.000 liệt sĩ Trường Sơn; dâng hương tưởng niệm.",
       "province": "Quảng Trị",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Truong_Son_National_Cemetery_-_panoramio.jpg/960px-Truong_Son_National_Cemetery_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Gonzo Gooner (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Truong_Son_National_Cemetery_-_panoramio_%281%29.jpg/960px-Truong_Son_National_Cemetery_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Gonzo Gooner (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "quangtri-cua-tung",
@@ -748,7 +1476,17 @@
       "address": "Huyện Vĩnh Linh, Quảng Trị",
       "desc": "Bãi biển được mệnh danh 'nữ hoàng bãi tắm', cát mịn, nước trong; tắm biển và ăn hải sản.",
       "province": "Quảng Trị",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Bi%E1%BB%83n_C%E1%BB%ADa_Vi%E1%BB%87t_th4n2023_%28b%C3%A3i_bi%E1%BB%83n%2C_t%E1%BB%ABng_con_s%C3%B3ng_v%E1%BB%97_b%E1%BB%9D%29_%282%29.jpg/960px-Bi%E1%BB%83n_C%E1%BB%ADa_Vi%E1%BB%87t_th4n2023_%28b%C3%A3i_bi%E1%BB%83n%2C_t%E1%BB%ABng_con_s%C3%B3ng_v%E1%BB%97_b%E1%BB%9D%29_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Bi%E1%BB%83n_C%E1%BB%ADa_Vi%E1%BB%87t_th4n2023_%28b%C3%A3i_bi%E1%BB%83n%2C_t%E1%BB%ABng_con_s%C3%B3ng_v%E1%BB%97_b%E1%BB%9D%29_%285%29.jpg/960px-Bi%E1%BB%83n_C%E1%BB%ADa_Vi%E1%BB%87t_th4n2023_%28b%C3%A3i_bi%E1%BB%83n%2C_t%E1%BB%ABng_con_s%C3%B3ng_v%E1%BB%97_b%E1%BB%9D%29_%285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC0)"
+        }
+      ]
     },
     {
       "id": "hue-dai-noi",
@@ -758,7 +1496,17 @@
       "address": "TP Huế, Thừa Thiên Huế",
       "desc": "Hoàng thành của triều Nguyễn, di sản thế giới UNESCO; tham quan Ngọ Môn, điện Thái Hòa và Tử Cấm Thành.",
       "province": "Thừa Thiên Huế",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Hi%E1%BB%83n_L%C3%A2m_C%C3%A1c_-_%C4%90%E1%BA%A1i_N%E1%BB%99i_Hu%E1%BA%BF%281%29.jpg/960px-Hi%E1%BB%83n_L%C3%A2m_C%C3%A1c_-_%C4%90%E1%BA%A1i_N%E1%BB%99i_Hu%E1%BA%BF%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Pham hieu 94 (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/%C4%90i%E1%BB%87n_Th%C3%A1i_H%C3%B2a_-_%C4%90%E1%BA%A1i_n%E1%BB%99i_Hu%E1%BA%BF%281%29.jpg/960px-%C4%90i%E1%BB%87n_Th%C3%A1i_H%C3%B2a_-_%C4%90%E1%BA%A1i_n%E1%BB%99i_Hu%E1%BA%BF%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Pham hieu 94 (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hue-lang-tu-duc",
@@ -768,7 +1516,17 @@
       "address": "Phường Thủy Xuân, TP Huế, Thừa Thiên Huế",
       "desc": "Lăng tẩm đẹp nhất của vua Tự Đức, kiến trúc hài hòa với thiên nhiên; tham quan và chụp ảnh.",
       "province": "Thừa Thiên Huế",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Xung_Khi%C3%AAm_t%E1%BA%A1_-_l%C4%83ng_T%E1%BB%B1_%C4%90%E1%BB%A9c%281%29.jpg/960px-Xung_Khi%C3%AAm_t%E1%BA%A1_-_l%C4%83ng_T%E1%BB%B1_%C4%90%E1%BB%A9c%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Pham hieu 94 (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Xung_Khi%C3%AAm_T%E1%BA%A1_%28L%C4%83ng_T%E1%BB%B1_%C4%90%E1%BB%A9c%29.JPG/960px-Xung_Khi%C3%AAm_T%E1%BA%A1_%28L%C4%83ng_T%E1%BB%B1_%C4%90%E1%BB%A9c%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "LÊ TẤN LỘC at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hue-thien-mu",
@@ -778,7 +1536,17 @@
       "address": "Phường Hương Long, TP Huế, Thừa Thiên Huế",
       "desc": "Ngôi chùa cổ bên sông Hương, biểu tượng của Huế; tháp Phước Duyên 7 tầng và chuông đồng lớn.",
       "province": "Thừa Thiên Huế",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Hue_Vietnam_Thien-Mu-Temple-and-Pagoda-03.jpg/960px-Hue_Vietnam_Thien-Mu-Temple-and-Pagoda-03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "CEphoto, Uwe Aranas (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Ch%C3%B9a_Thi%C3%AAn_M%E1%BB%A5_-_Hu%E1%BA%BF_%282024%29_-_img_09.jpg/960px-Ch%C3%B9a_Thi%C3%AAn_M%E1%BB%A5_-_Hu%E1%BA%BF_%282024%29_-_img_09.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chainwit. (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "hue-song-huong",
@@ -788,7 +1556,17 @@
       "address": "TP Huế, Thừa Thiên Huế",
       "desc": "Dòng sông thơ mộng chảy qua Huế; đi thuyền rồng nghe ca Huế buổi tối, ngắm cầu Trường Tiền.",
       "province": "Thừa Thiên Huế",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/S%C3%B4ng_H%C6%B0%C6%A1ng_v%E1%BB%9Bi_hoa_ph%C6%B0%E1%BB%A3ng.jpg/960px-S%C3%B4ng_H%C6%B0%C6%A1ng_v%E1%BB%9Bi_hoa_ph%C6%B0%E1%BB%A3ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "dr floyd (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Hue_Vietnam_Perfume-River-01.jpg/960px-Hue_Vietnam_Perfume-River-01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "CEphoto, Uwe Aranas (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "hue-lang-co",
@@ -798,7 +1576,17 @@
       "address": "Thị trấn Lăng Cô, huyện Phú Lộc, Thừa Thiên Huế",
       "desc": "Vịnh biển đẹp dưới chân đèo Hải Vân, cát trắng, nước trong; tắm biển và ăn hải sản.",
       "province": "Thừa Thiên Huế",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/B%C3%A3i_bi%E1%BB%83n_L%C4%83ng_C%C3%B4.jpg/960px-B%C3%A3i_bi%E1%BB%83n_L%C4%83ng_C%C3%B4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Margrethe Store from Norway (CC BY 2.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/B%C3%A3i_bi%E1%BB%83n_L%C4%83ng_C%C3%B4_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Quang Tung (Public domain)"
+        }
+      ]
     },
     {
       "id": "danang-ba-na",
@@ -808,7 +1596,17 @@
       "address": "Huyện Hòa Vang, Đà Nẵng",
       "desc": "Khu du lịch trên núi với cáp treo dài, cầu Vàng nổi tiếng và làng Pháp; đi cáp treo lên đỉnh chơi cả ngày.",
       "province": "Đà Nẵng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Golden_Bridge_Ba_Na_Hills_aerial_sunset_Da_Nang_Vietnam.jpg/960px-Golden_Bridge_Ba_Na_Hills_aerial_sunset_Da_Nang_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vivu Vietnam (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Cable_Car_at_Sun_World_Ba_Na_Hills_in_the_sunset.jpg/960px-Cable_Car_at_Sun_World_Ba_Na_Hills_in_the_sunset.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vivu Vietnam (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "danang-cau-rong",
@@ -818,7 +1616,17 @@
       "address": "Quận Hải Châu, Đà Nẵng",
       "desc": "Cầu hình rồng bắc qua sông Hàn, phun lửa và nước vào tối cuối tuần; check-in và ngắm sông Hàn buổi tối.",
       "province": "Đà Nẵng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/C%E1%BA%A7u_R%E1%BB%93ng.jpg/960px-C%E1%BA%A7u_R%E1%BB%93ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/C%E1%BA%A7u_R%E1%BB%93ng_2.jpg/960px-C%E1%BA%A7u_R%E1%BB%93ng_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "danang-ngu-hanh-son",
@@ -828,7 +1636,17 @@
       "address": "Quận Ngũ Hành Sơn, Đà Nẵng",
       "desc": "Cụm 5 ngọn núi đá vôi với nhiều hang động và chùa; leo núi, tham quan chùa và ngắm cảnh.",
       "province": "Đà Nẵng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/M%E1%BB%B9_An%2C_Ng%C5%A9_H%C3%A0nh_S%C6%A1n%2C_%C4%90%C3%A0_N%E1%BA%B5ng%2C_Vietnam_-_panoramio.jpg/960px-M%E1%BB%B9_An%2C_Ng%C5%A9_H%C3%A0nh_S%C6%A1n%2C_%C4%90%C3%A0_N%E1%BA%B5ng%2C_Vietnam_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "yuichiro anazawa (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/M%E1%BB%B9_An%2C_Ng%C5%A9_H%C3%A0nh_S%C6%A1n%2C_%C4%90%C3%A0_N%E1%BA%B5ng%2C_Vietnam_-_panoramio_%281%29.jpg/960px-M%E1%BB%B9_An%2C_Ng%C5%A9_H%C3%A0nh_S%C6%A1n%2C_%C4%90%C3%A0_N%E1%BA%B5ng%2C_Vietnam_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "yuichiro anazawa (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "danang-my-khe",
@@ -838,7 +1656,17 @@
       "address": "Quận Sơn Trà, Đà Nẵng",
       "desc": "Một trong những bãi biển đẹp nhất hành tinh; cát trắng mịn, sóng êm, tắm biển và thể thao nước.",
       "province": "Đà Nẵng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Bai_bien_My_Khe.jpg/960px-Bai_bien_My_Khe.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/My_Khe_Beach_9.jpg/960px-My_Khe_Beach_9.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Christophe95 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "danang-son-tra",
@@ -848,7 +1676,17 @@
       "address": "Quận Sơn Trà, Đà Nẵng",
       "desc": "Bán đảo xanh với chùa Linh Ứng và tượng Phật Quan Âm cao; ngắm toàn cảnh Đà Nẵng từ trên cao. (Điểm đại diện: chùa Linh Ứng.)",
       "province": "Đà Nẵng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/B%C3%A1n_%C4%91%E1%BA%A3o_S%C6%A1n_Tr%C3%A0_th10n2023_%28c%C3%A2y_c%E1%BB%91i%29_%283%29.jpg/960px-B%C3%A1n_%C4%91%E1%BA%A3o_S%C6%A1n_Tr%C3%A0_th10n2023_%28c%C3%A2y_c%E1%BB%91i%29_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/B%C3%A1n_%C4%91%E1%BA%A3o_S%C6%A1n_Tr%C3%A0_th10n2023_%28c%C3%A2y_c%E1%BB%91i%29_%288%29.jpg/960px-B%C3%A1n_%C4%91%E1%BA%A3o_S%C6%A1n_Tr%C3%A0_th10n2023_%28c%C3%A2y_c%E1%BB%91i%29_%288%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC0)"
+        }
+      ]
     },
     {
       "id": "quangnam-hoi-an",
@@ -858,7 +1696,17 @@
       "address": "TP Hội An, Quảng Nam",
       "desc": "Di sản thế giới UNESCO, phố cổ với đèn lồng và nhà cổ; dạo phố, thả hoa đăng và ăn cao lầu.",
       "province": "Quảng Nam",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Ph%E1%BB%91_c%E1%BB%95_H%E1%BB%99i_An.jpg/960px-Ph%E1%BB%91_c%E1%BB%95_H%E1%BB%99i_An.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hcxtd (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Ph%E1%BB%91_c%E1%BB%95_H%E1%BB%99i_An_3.JPG/960px-Ph%E1%BB%91_c%E1%BB%95_H%E1%BB%99i_An_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "LÊ TẤN LỘC (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangnam-chua-cau",
@@ -868,7 +1716,17 @@
       "address": "TP Hội An, Quảng Nam",
       "desc": "Cây cầu chùa Nhật Bản cổ, biểu tượng của Hội An; chụp ảnh và tham quan phố cổ.",
       "province": "Quảng Nam",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/H%E1%BB%99i_An%2C_Ch%C3%B9a_C%E1%BA%A7u%2C_2020-01_CN-01.jpg/960px-H%E1%BB%99i_An%2C_Ch%C3%B9a_C%E1%BA%A7u%2C_2020-01_CN-01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Steffen Schmitz (more photos) (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/H%E1%BB%99i_An%2C_Ch%C3%B9a_C%E1%BA%A7u%2C_2020-01_CN-02.jpg/960px-H%E1%BB%99i_An%2C_Ch%C3%B9a_C%E1%BA%A7u%2C_2020-01_CN-02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Steffen Schmitz (more photos) (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "quangnam-my-son",
@@ -878,7 +1736,17 @@
       "address": "Huyện Duy Xuyên, Quảng Nam",
       "desc": "Di sản thế giới UNESCO, quần thể tháp Chăm cổ của vương quốc Champa; tham quan tháp và xem múa Chăm.",
       "province": "Quảng Nam",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Th%C3%A1nh_%C4%91%E1%BB%8Ba_M%E1%BB%B9_S%C6%A1n%2C_khu_C-B-D.JPG/960px-Th%C3%A1nh_%C4%91%E1%BB%8Ba_M%E1%BB%B9_S%C6%A1n%2C_khu_C-B-D.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Đông Sơn at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/M%E1%BB%B9_T%C3%A2m_at_M%E1%BB%B9_S%C6%A1n_Sanctuary_8.JPG/960px-M%E1%BB%B9_T%C3%A2m_at_M%E1%BB%B9_S%C6%A1n_Sanctuary_8.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "LÊ TẤN LỘC at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangnam-cu-lao-cham",
@@ -888,7 +1756,17 @@
       "address": "TP Hội An, Quảng Nam",
       "desc": "Cụm đảo ngoài khơi Hội An, biển trong, lặn ngắm san hô; đi tàu cao tốc ra đảo. (Tọa độ approx — đảo Hòn Lao.)",
       "province": "Quảng Nam",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Cu_Lao_Cham.JPG/960px-Cu_Lao_Cham.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Original uploaded by Lê Thy (Transfered by Phó Nháy) (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Ph%C6%A1i_m%E1%BB%B1c_t%E1%BA%A1i_c%C3%B9_lao_Ch%C3%A0m_%282006%29.JPG/960px-Ph%C6%A1i_m%E1%BB%B1c_t%E1%BA%A1i_c%C3%B9_lao_Ch%C3%A0m_%282006%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "User:Blon (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "quangngai-ly-son",
@@ -898,7 +1776,17 @@
       "address": "Huyện Lý Sơn, Quảng Ngãi",
       "desc": "Đảo núi lửa với biển xanh và tỏi nổi tiếng; tham quan cổng Tò Vò, chùa Hang và đỉnh Thới Lới.",
       "province": "Quảng Ngãi",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Ly_Son3.jpg/960px-Ly_Son3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "BertholdD (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/M%E1%BB%99t_g%C3%B3c_%C4%91%E1%BA%A3o_b%C3%A9_l%C3%BD_s%C6%A1n.jpg/960px-M%E1%BB%99t_g%C3%B3c_%C4%91%E1%BA%A3o_b%C3%A9_l%C3%BD_s%C6%A1n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Đôi Ta Đi (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "quangngai-sa-huynh",
@@ -908,7 +1796,17 @@
       "address": "Thị xã Đức Phổ, Quảng Ngãi",
       "desc": "Bãi biển dài với cát vàng và làng muối; tắm biển và tham quan di tích văn hóa Sa Huỳnh.",
       "province": "Quảng Ngãi",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/%C4%90%E1%BA%A7m_N%C6%B0%E1%BB%9Bc_M%E1%BA%B7n%2C_Sa_Hu%E1%BB%B3nh.jpg/960px-%C4%90%E1%BA%A7m_N%C6%B0%E1%BB%9Bc_M%E1%BA%B7n%2C_Sa_Hu%E1%BB%B3nh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Eternal Dragon (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Sa_Huynh_%2815428527555%29.jpg/960px-Sa_Huynh_%2815428527555%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Gary Todd from Xinzheng, China (CC0)"
+        }
+      ]
     },
     {
       "id": "quangngai-thien-an",
@@ -918,7 +1816,17 @@
       "address": "TP Quảng Ngãi, Quảng Ngãi",
       "desc": "Ngôi chùa cổ trên núi Thiên Ấn, 'đệ nhất danh lam' của Quảng Ngãi; ngắm toàn cảnh thành phố.",
       "province": "Quảng Ngãi",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Ch%C3%B9a_Thi%C3%AAn_%C3%82n_-_panoramio_%282%29.jpg/960px-Ch%C3%B9a_Thi%C3%AAn_%C3%82n_-_panoramio_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyen Tam (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/C%E1%BB%95ng_ch%C3%B9a_Thi%C3%AAn_%E1%BA%A4n.jpg/960px-C%E1%BB%95ng_ch%C3%B9a_Thi%C3%AAn_%E1%BA%A4n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Daoduyan09 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "binhdinh-quy-nhon",
@@ -928,7 +1836,17 @@
       "address": "TP Quy Nhơn, Bình Định",
       "desc": "Bãi biển trung tâm Quy Nhơn, cát mịn, sóng êm; tắm biển và dạo bộ ven biển.",
       "province": "Bình Định",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Bi%E1%BB%83n_Quy_Nh%C6%A1n.jpg/960px-Bi%E1%BB%83n_Quy_Nh%C6%A1n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/B%C3%A3i_bi%E1%BB%83n_Quy_Nh%C6%A1n.JPG/960px-B%C3%A3i_bi%E1%BB%83n_Quy_Nh%C6%A1n.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "NDS at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "binhdinh-eo-gio",
@@ -938,7 +1856,17 @@
       "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định",
       "desc": "Eo biển với vách đá và con đường gỗ ven biển đẹp; ngắm biển và chụp ảnh hoàng hôn.",
       "province": "Bình Định",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Middelgrunden_wind_farm_2009-07-01_edit_filtered.jpg/960px-Middelgrunden_wind_farm_2009-07-01_edit_filtered.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Photo by Kim Hansen. Postprocessing (crop, rotation, color adjustment, dust spot removal and noise reduction) by Richard Bartz and Kim Hansen. (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Eo_Gi%C3%B3_-_Nh%C6%A1n_L%C3%BD.jpg/960px-Eo_Gi%C3%B3_-_Nh%C6%A1n_L%C3%BD.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hưng Hồ Bá (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "binhdinh-thap-doi",
@@ -948,7 +1876,17 @@
       "address": "TP Quy Nhơn, Bình Định",
       "desc": "Tháp Chăm cổ song sinh, kiến trúc Champa độc đáo; tham quan và chụp ảnh.",
       "province": "Bình Định",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Th%C3%A1p_%C4%90%C3%B4i%2C_Quy_Nh%C6%A1n%2C_B%C3%ACnh_%C4%90%E1%BB%8Bnh.JPG/960px-Th%C3%A1p_%C4%90%C3%B4i%2C_Quy_Nh%C6%A1n%2C_B%C3%ACnh_%C4%90%E1%BB%8Bnh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Dongson*vmvn at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Linga-Yoni_trong_th%C3%A1p_%C4%90%C3%B4i%2C_B%C3%ACnh_%C4%90%E1%BB%8Bnh.JPG/960px-Linga-Yoni_trong_th%C3%A1p_%C4%90%C3%B4i%2C_B%C3%ACnh_%C4%90%E1%BB%8Bnh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Đông Sơn at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "binhdinh-ky-co",
@@ -958,7 +1896,17 @@
       "address": "Xã Nhơn Lý, TP Quy Nhơn, Bình Định",
       "desc": "Bãi biển hoang sơ với nước xanh ngọc và bãi cát trắng; đi cano ra tắm biển và lặn ngắm san hô.",
       "province": "Bình Định",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Colorado_River_edit.jpg/960px-Colorado_River_edit.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Adrille (edit by Aqwis) (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Ky_Co_beach%2C_Quy_Nhon_city%2C_Binh_Dinh_province%2C_Vietnam.jpg/960px-Ky_Co_beach%2C_Quy_Nhon_city%2C_Binh_Dinh_province%2C_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lê Hồ Bắc (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phuyen-ghenh-da-dia",
@@ -968,7 +1916,17 @@
       "address": "Huyện Tuy An, Phú Yên",
       "desc": "Bãi đá bazan hình đĩa độc đáo, thắng cảnh quốc gia; ngắm đá và chụp ảnh.",
       "province": "Phú Yên",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Gh%E1%BB%81nh_%C4%90%C3%A1_%C4%90%C4%A9a_2.JPG/960px-Gh%E1%BB%81nh_%C4%90%C3%A1_%C4%90%C4%A9a_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Odessey (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Sign_of_G%C3%A0nh_%C4%90%C3%A1_%C4%90%C4%A9a.jpg/960px-Sign_of_G%C3%A0nh_%C4%90%C3%A1_%C4%90%C4%A9a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Odessey (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "phuyen-mui-dien",
@@ -978,7 +1936,17 @@
       "address": "Huyện Đông Hòa, Phú Yên",
       "desc": "Điểm đón bình minh sớm nhất đất liền Việt Nam, có ngọn hải đăng cổ; leo lên hải đăng ngắm biển. (Tọa độ approx.)",
       "province": "Phú Yên",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/M%C5%A9i_%C4%90i%E1%BB%87n_%2831708505788%29.jpg/960px-M%C5%A9i_%C4%90i%E1%BB%87n_%2831708505788%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tran Anh Khoa (zorrotran) (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/M%C5%A9i_%C4%90i%E1%BB%87n_%2844666807935%29.jpg/960px-M%C5%A9i_%C4%90i%E1%BB%87n_%2844666807935%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tran Anh Khoa (zorrotran) (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "phuyen-thap-nhan",
@@ -988,7 +1956,17 @@
       "address": "TP Tuy Hòa, Phú Yên",
       "desc": "Tháp Chăm cổ trên núi Nhạn, biểu tượng của Tuy Hòa; ngắm toàn cảnh thành phố và sông Đà Rằng.",
       "province": "Phú Yên",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Th%C3%A1p_Nh%E1%BA%A1n%2C_Tuy_H%C3%B2a%2C_Ph%C3%BA_Y%C3%AAn.JPG/960px-Th%C3%A1p_Nh%E1%BA%A1n%2C_Tuy_H%C3%B2a%2C_Ph%C3%BA_Y%C3%AAn.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Original uploader was Dongson*vmvn at vi.wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Nhan_Tower_2.jpg/960px-Nhan_Tower_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Christophe95 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "khanhhoa-nha-trang",
@@ -998,7 +1976,17 @@
       "address": "TP Nha Trang, Khánh Hòa",
       "desc": "Bãi biển trung tâm Nha Trang, cát trắng, nước trong; tắm biển, dạo bộ và thể thao nước.",
       "province": "Khánh Hòa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Bi%E1%BB%83n_Nha_Trang_n%C4%83m_2015_%281%29.jpg/960px-Bi%E1%BB%83n_Nha_Trang_n%C4%83m_2015_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Bi%E1%BB%83n_Nha_Trang_n%C4%83m_2015_%282%29.jpg/960px-Bi%E1%BB%83n_Nha_Trang_n%C4%83m_2015_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "khanhhoa-vinpearl",
@@ -1008,7 +1996,17 @@
       "address": "Đảo Hòn Tre, TP Nha Trang, Khánh Hòa",
       "desc": "Khu vui chơi và nghỉ dưỡng trên đảo Hòn Tre; đi cáp treo qua biển, chơi công viên nước và xem show.",
       "province": "Khánh Hòa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Vinpearl_Hotel_-_Nha_Trang.jpg/960px-Vinpearl_Hotel_-_Nha_Trang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "James Nguyễn (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Pado_en_Vinpearl_Nha_Trang_01.jpg/960px-Pado_en_Vinpearl_Nha_Trang_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "RG72 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "khanhhoa-ponagar",
@@ -1018,7 +2016,17 @@
       "address": "TP Nha Trang, Khánh Hòa",
       "desc": "Quần thể tháp Chăm cổ thờ nữ thần Ponagar; tham quan tháp và xem múa Chăm.",
       "province": "Khánh Hòa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/B%C3%ACnh_%C4%91%C3%A0i_%E1%BB%9F_th%C3%A1p_Ponagar%2C_Nha_Trang.JPG/960px-B%C3%ACnh_%C4%91%C3%A0i_%E1%BB%9F_th%C3%A1p_Ponagar%2C_Nha_Trang.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Dongson*vmvn at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Th%C3%A1p_b%C3%A0_Ponagar.JPG/960px-Th%C3%A1p_b%C3%A0_Ponagar.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Đông Sơn at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "khanhhoa-hon-tre",
@@ -1028,7 +2036,17 @@
       "address": "TP Nha Trang, Khánh Hòa",
       "desc": "Đảo lớn nhất vịnh Nha Trang, có Vinpearl và bãi biển đẹp; đi cáp treo hoặc tàu ra đảo.",
       "province": "Khánh Hòa",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/H%C3%B2n_Tre_%28Ki%C3%AAn_Giang%29.JPG/960px-H%C3%B2n_Tre_%28Ki%C3%AAn_Giang%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/H%C3%B2n_Tre_%28Ki%C3%AAn_Giang%29%2C_01.JPG/960px-H%C3%B2n_Tre_%28Ki%C3%AAn_Giang%29%2C_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "ninhthuan-po-klong-garai",
@@ -1038,7 +2056,17 @@
       "address": "TP Phan Rang - Tháp Chàm, Ninh Thuận",
       "desc": "Quần thể tháp Chăm cổ thờ vua Po Klong Garai; tham quan tháp và lễ hội Kate của người Chăm.",
       "province": "Ninh Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Po_Klong_Garai.jpg/960px-Po_Klong_Garai.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Andre Lettau (GFDL 1.2)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Th%C3%A1p_Po_Klong_Garai_Phan_Rang_-_panoramio.jpg/960px-Th%C3%A1p_Po_Klong_Garai_Phan_Rang_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "ninhthuan-vinh-hy",
@@ -1048,7 +2076,17 @@
       "address": "Huyện Ninh Hải, Ninh Thuận",
       "desc": "Vịnh biển đẹp với nước xanh ngọc, lặn ngắm san hô; đi tàu đáy kính và ăn hải sản.",
       "province": "Ninh Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Vinh_hy_bay.jpg/960px-Vinh_hy_bay.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Karel Bilek (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/V%E1%BB%8Bnh_V%C4%A9nh_Hy_%E1%BB%9F_Ninh_Thu%E1%BA%ADn%2C_th%C3%A1ng_7_n%C4%83m_2012_%2828%29.jpg/960px-V%E1%BB%8Bnh_V%C4%A9nh_Hy_%E1%BB%9F_Ninh_Thu%E1%BA%ADn%2C_th%C3%A1ng_7_n%C4%83m_2012_%2828%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "ninhthuan-ninh-chu",
@@ -1058,7 +2096,17 @@
       "address": "Huyện Ninh Hải, Ninh Thuận",
       "desc": "Bãi biển dài, cát trắng mịn, sóng êm; tắm biển và nghỉ dưỡng.",
       "province": "Ninh Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/B%C3%A3i_bi%E1%BB%83n_Ninh_Ch%E1%BB%AF.JPG/960px-B%C3%A3i_bi%E1%BB%83n_Ninh_Ch%E1%BB%AF.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Ninh_Chu_Beach_%28B%C3%A3i_bi%E1%BB%83n_ninh_ch%E1%BB%AF_Ninh_Thu%E1%BA%ADn_%29_-_panoramio.jpg/960px-Ninh_Chu_Beach_%28B%C3%A3i_bi%E1%BB%83n_ninh_ch%E1%BB%AF_Ninh_Thu%E1%BA%ADn_%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "binhthuan-mui-ne",
@@ -1068,7 +2116,17 @@
       "address": "TP Phan Thiết, Bình Thuận",
       "desc": "Bãi biển nổi tiếng với đồi cát và resort; tắm biển, trượt cát và ăn hải sản.",
       "province": "Bình Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Vietnam%2C_Mui_Ne_harbor%2C_Vietnamese_woman.jpg/960px-Vietnam%2C_Mui_Ne_harbor%2C_Vietnamese_woman.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vyacheslav Argenberg (CC BY 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Vietnam%2C_Mui_Ne_sand_dunes%2C_trees_on_the_sand.jpg/960px-Vietnam%2C_Mui_Ne_sand_dunes%2C_trees_on_the_sand.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vyacheslav Argenberg (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "binhthuan-bau-trang",
@@ -1078,7 +2136,17 @@
       "address": "Huyện Bắc Bình, Bình Thuận",
       "desc": "Đồi cát trắng với hồ nước ngọt giữa sa mạc, cảnh đẹp như phim; đi xe jeep và trượt cát.",
       "province": "Bình Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Eclipse_Solaire_20_03_2015_%2816683593948%29.jpg/960px-Eclipse_Solaire_20_03_2015_%2816683593948%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Benjamin Gillet from Bordeaux, France (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/UBND_x%C3%A3_%C4%90%E1%BA%A1i_Th%E1%BA%AFng.jpg/960px-UBND_x%C3%A3_%C4%90%E1%BA%A1i_Th%E1%BA%AFng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Taxigiadinh (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "binhthuan-phan-thiet",
@@ -1088,7 +2156,17 @@
       "address": "TP Phan Thiết, Bình Thuận",
       "desc": "Thành phố biển trung tâm Bình Thuận; tham quan chợ, ăn hải sản và đi Mũi Né.",
       "province": "Bình Thuận",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/%C4%90%E1%BB%A9c_Ngh%C4%A9a%2C_tp._Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn%2C_Vietnam_-_panoramio.jpg/960px-%C4%90%E1%BB%A9c_Ngh%C4%A9a%2C_tp._Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn%2C_Vietnam_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/B%C3%ACnh_H%C6%B0ng%2C_tp._Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn%2C_Vietnam_-_panoramio.jpg/960px-B%C3%ACnh_H%C6%B0ng%2C_tp._Phan_Thi%E1%BA%BFt%2C_B%C3%ACnh_Thu%E1%BA%ADn%2C_Vietnam_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "daklak-buon-ma-thuot",
@@ -1098,7 +2176,17 @@
       "address": "TP Buôn Ma Thuột, Đắk Lắk",
       "desc": "Thủ phủ cà phê của Việt Nam; tham quan bảo tàng cà phê và uống cà phê chồn.",
       "province": "Đắk Lắk",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/B%E1%BB%87nh_vi%E1%BB%87n_%C4%91a_khoa_Thi%E1%BB%87n_h%E1%BA%A1nh.JPG/960px-B%E1%BB%87nh_vi%E1%BB%87n_%C4%91a_khoa_Thi%E1%BB%87n_h%E1%BA%A1nh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Trungbs (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Bi%E1%BB%87t_%C4%90i%E1%BB%87n_B%E1%BA%A3o_%C4%90%E1%BA%A1i.jpg/960px-Bi%E1%BB%87t_%C4%90i%E1%BB%87n_B%E1%BA%A3o_%C4%90%E1%BA%A1i.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "daklak-dray-nur",
@@ -1108,7 +2196,17 @@
       "address": "Huyện Krông Ana, Đắk Lắk",
       "desc": "Thác nước lớn và đẹp nhất Tây Nguyên, nước đổ từ độ cao; ngắm thác và chụp ảnh.",
       "province": "Đắk Lắk",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Dray_nur_waterfall.jpg/960px-Dray_nur_waterfall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Y Kpia Mlo (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Draynur_falls.jpg/960px-Draynur_falls.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Y Kpia Mlo (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "daklak-ho-lak",
@@ -1118,7 +2216,17 @@
       "address": "Huyện Lắk, Đắk Lắk",
       "desc": "Hồ nước ngọt lớn thứ hai Việt Nam, cảnh đẹp với buôn làng M'Nông; đi thuyền độc mộc và cưỡi voi.",
       "province": "Đắk Lắk",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Kaindy_lake_south-east_Kazakhstan.jpg/960px-Kaindy_lake_south-east_Kazakhstan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Jonas Satkauskas (Attribution)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/LakLake.jpg/960px-LakLake.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "User:Doron (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "gialai-bien-ho",
@@ -1128,7 +2236,17 @@
       "address": "TP Pleiku, Gia Lai",
       "desc": "Hồ nước trên miệng núi lửa cổ, được gọi là 'đôi mắt Pleiku'; ngắm hồ và rừng thông.",
       "province": "Gia Lai",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Bi%E1%BB%83n_H%E1%BB%93-_Gia_Lai.jpg/960px-Bi%E1%BB%83n_H%E1%BB%93-_Gia_Lai.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Pxchanh ( Phan Xuân Chánh ) (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Bien_Hoa_1881.jpg/960px-Bien_Hoa_1881.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Boilloux (18..-19.. ; inspecteur des domaines). Auteur du texte; Geisendörfer, J. (18..-19..? ; graveur). Graveur (Public domain)"
+        }
+      ]
     },
     {
       "id": "kontum-mang-den",
@@ -1138,7 +2256,17 @@
       "address": "Huyện Kon Plông, Kon Tum",
       "desc": "Thị trấn trên cao nguyên với khí hậu mát, rừng thông và thác nước; nghỉ dưỡng và trekking.",
       "province": "Kon Tum",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Mang_den.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Weendang (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Th%E1%BB%8B_tr%E1%BA%A5n_M%C4%83ng_%C4%90en.jpg/960px-Th%E1%BB%8B_tr%E1%BA%A5n_M%C4%83ng_%C4%90en.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Trile Media (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "kontum-nha-tho-go",
@@ -1148,7 +2276,17 @@
       "address": "TP Kon Tum, Kon Tum",
       "desc": "Nhà thờ gỗ cổ hơn 100 năm, kiến trúc độc đáo kết hợp phương Tây và nhà rông Tây Nguyên; tham quan và chụp ảnh.",
       "province": "Kon Tum",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Kontum_wooden_catholic_church.jpg/960px-Kontum_wooden_catholic_church.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Rdavout (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Nh%C3%A0_th%E1%BB%9D_g%E1%BB%97_Kon_Tum.jpg/960px-Nh%C3%A0_th%E1%BB%9D_g%E1%BB%97_Kon_Tum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "saigon-cho-ben-thanh",
@@ -1158,7 +2296,17 @@
       "address": "Lê Lợi, Phường Bến Thành, Quận 1, TP.HCM",
       "desc": "Chợ trung tâm Sài Gòn từ năm 1914, biểu tượng của thành phố; mua sắm, ăn vặt và mặc cả, đông nhất buổi sáng. Điểm hẹn tập trung nhóm trước khi đi các điểm khác ở Quận 1.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Ben_Thanh%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_01.JPG/960px-Ben_Thanh%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Diego Delso (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/B%E1%BA%BFn_Th%C3%A0nh_market%2C_Ph%C6%B0%E1%BB%9Dng_B%E1%BA%BFn_Th%C3%A0nh%2C_Qu%E1%BA%ADn_1%2C_TPHCM%2C_Vi%E1%BB%87t_Nam_Ch%E1%BB%A3_B%E1%BA%BFn_Th%C3%A0nh_-_panoramio.jpg/960px-B%E1%BA%BFn_Th%C3%A0nh_market%2C_Ph%C6%B0%E1%BB%9Dng_B%E1%BA%BFn_Th%C3%A0nh%2C_Qu%E1%BA%ADn_1%2C_TPHCM%2C_Vi%E1%BB%87t_Nam_Ch%E1%BB%A3_B%E1%BA%BFn_Th%C3%A0nh_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "saigon-nha-tho-duc-ba",
@@ -1168,7 +2316,17 @@
       "address": "Công trường Công xã Paris, Quận 1, TP.HCM",
       "desc": "Nhà thờ Công giáo kiểu Pháp xây 1880, gạch đỏ nhập từ Marseille, ngay trung tâm Quận 1; chụp ảnh mặt tiền và quảng trường, đối diện Bưu điện Trung tâm.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Frauenkirche_Munich_-_View_from_Peterskirche_Tower.jpg/960px-Frauenkirche_Munich_-_View_from_Peterskirche_Tower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Diliff (CC BY 2.5)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Nh%C3%A0_th%E1%BB%9D_%C4%90%E1%BB%A9c_B%C3%A0_2.jpg/960px-Nh%C3%A0_th%E1%BB%9D_%C4%90%E1%BB%A9c_B%C3%A0_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Viethavvh at Vietnamese Wikipedia (Public domain)"
+        }
+      ]
     },
     {
       "id": "saigon-buu-dien-trung-tam",
@@ -1178,7 +2336,17 @@
       "address": "2 Công trường Công xã Paris, Quận 1, TP.HCM",
       "desc": "Tòa nhà bưu điện cổ kiểu Pháp (1891) do Gustave Eiffel thiết kế, mái vòm và bản đồ cổ bên trong; ghé chụp ảnh rồi sang Nhà thờ Đức Bà ngay bên cạnh.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Saigon_et_ses_environs_%281892%29%2C_Saigon_Central_Post_Office.JPG/960px-Saigon_et_ses_environs_%281892%29%2C_Saigon_Central_Post_Office.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Clock_and_exterior_of_Saigon_Central_Post_Office.JPG/960px-Clock_and_exterior_of_Saigon_Central_Post_Office.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "saigon-dinh-doc-lap",
@@ -1188,7 +2356,17 @@
       "address": "135 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM",
       "desc": "Dinh thự lịch sử nơi xe tăng tiến vào 30/4/1975, kiến trúc hiện đại, nội thất nguyên bản; tham quan khoảng 1-1,5 tiếng, có thuyết minh.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Palacio_de_la_Reunificaci%C3%B3n%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_03.JPG/960px-Palacio_de_la_Reunificaci%C3%B3n%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_03.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Diego Delso (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Palacio_de_la_Reunificaci%C3%B3n%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_37.JPG/960px-Palacio_de_la_Reunificaci%C3%B3n%2C_Ciudad_Ho_Chi_Minh%2C_Vietnam%2C_2013-08-14%2C_DD_37.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Diego Delso (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "saigon-pho-di-bo-nguyen-hue",
@@ -1198,7 +2376,17 @@
       "address": "Nguyễn Huệ, Quận 1, TP.HCM",
       "desc": "Phố đi bộ trung tâm Sài Gòn, rộng thoáng, nhiều quán cà phê và nhạc đường phố; buổi tối đông vui, hợp đi dạo và chụp ảnh nhóm.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Ho_Chi_Minh_City%2C_Nguyen_Hue_Street%2C_2020-01_CN-02.jpg/960px-Ho_Chi_Minh_City%2C_Nguyen_Hue_Street%2C_2020-01_CN-02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Steffen Schmitz (more photos) (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Ph%E1%BB%91_%C4%91i_b%E1%BB%99_Nguy%E1%BB%85n_Hu%E1%BB%87_trong_s%E1%BB%B1_ki%E1%BB%87n_HIFF_2024.jpg/960px-Ph%E1%BB%91_%C4%91i_b%E1%BB%99_Nguy%E1%BB%85n_Hu%E1%BB%87_trong_s%E1%BB%B1_ki%E1%BB%87n_HIFF_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Khangdora2809 (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "saigon-landmark-81",
@@ -1208,7 +2396,17 @@
       "address": "720A Điện Biên Phủ, Bình Thạnh, TP.HCM",
       "desc": "Tòa nhà cao nhất Việt Nam (461m), tầng 79-81 có đài quan sát ngắm toàn cảnh Sài Gòn và sông; đi thang máy lên ngắm hoàng hôn, đặt vé trước cuối tuần.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/The_Landmark_81_at_night.jpg/960px-The_Landmark_81_at_night.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Toanvungtau (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Landmark_81_%2832099609868%29.jpg/960px-Landmark_81_%2832099609868%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Christine und Hagen Graf (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "saigon-chua-vinh-nghiem",
@@ -1218,7 +2416,17 @@
       "address": "339 Nam Kỳ Khởi Nghĩa, Quận 3, TP.HCM",
       "desc": "Chùa lớn kiểu Bắc tông ở Quận 3, tháp Quan Âm 7 tầng và tượng Phật; yên tĩnh, thắp nhang và ngắm kiến trúc.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Ch%C3%B9a_V%C4%A9nh_Nghi%C3%AAm_-_Y%C3%AAn_D%C5%A9ng_-_B%E1%BA%AFc_Giang_-_panoramio_%2824%29.jpg/960px-Ch%C3%B9a_V%C4%A9nh_Nghi%C3%AAm_-_Y%C3%AAn_D%C5%A9ng_-_B%E1%BA%AFc_Giang_-_panoramio_%2824%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "ngocchat1014 (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Ch%C3%B9a_V%C4%A9nh_Nghi%C3%AAm_n%C4%83m_2014_%28c%E1%BB%95ng_ch%C3%B9a%29_%281%29.jpg/960px-Ch%C3%B9a_V%C4%A9nh_Nghi%C3%AAm_n%C4%83m_2014_%28c%E1%BB%95ng_ch%C3%B9a%29_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "saigon-bao-tang-chung-tich-chien-tranh",
@@ -1228,7 +2436,17 @@
       "address": "28 Võ Văn Tần, Quận 3, TP.HCM",
       "desc": "Bảo tàng trưng bày hiện vật và ảnh chiến tranh, có máy bay, xe tăng ngoài sân; tham quan khoảng 1-2 tiếng, nội dung nặng nên cân nhắc khi đi cùng trẻ nhỏ.",
       "province": "TP.HCM",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/B%E1%BA%A3o_t%C3%A0ng_ch%E1%BB%A9ng_t%C3%ADch_chi%E1%BA%BFn_tranh.JPG/960px-B%E1%BA%A3o_t%C3%A0ng_ch%E1%BB%A9ng_t%C3%ADch_chi%E1%BA%BFn_tranh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "TDA at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/B%E1%BA%A3o_t%C3%A0ng_ch%E1%BB%A9ng_t%C3%ADch_chi%E1%BA%BFn_tranh109.JPG/960px-B%E1%BA%A3o_t%C3%A0ng_ch%E1%BB%A9ng_t%C3%ADch_chi%E1%BA%BFn_tranh109.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "TDA at Vietnamese Wikipedia (Public domain)"
+        }
+      ]
     },
     {
       "id": "vungtau-bai-sau",
@@ -1238,7 +2456,17 @@
       "address": "Đường Thùy Vân, Vũng Tàu, Bà Rịa - Vũng Tàu",
       "desc": "Bãi biển chính Vũng Tàu, cát dài, sóng vừa, nhiều quán ăn và chỗ thuê ghế; tắm biển buổi sáng hoặc chiều, đông nhất cuối tuần.",
       "province": "Bà Rịa - Vũng Tàu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/RybnoeDistrict_06-13_Konstantinovo_village_05.jpg/960px-RybnoeDistrict_06-13_Konstantinovo_village_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "A.Savin (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/B%C3%A3i_sau%2C_V%C5%A9ng_T%C3%A0u%2C_02_2014.JPG/960px-B%C3%A3i_sau%2C_V%C5%A9ng_T%C3%A0u%2C_02_2014.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "vungtau-tuong-chua-kito",
@@ -1248,7 +2476,17 @@
       "address": "Núi Nhỏ, Vũng Tàu, Bà Rịa - Vũng Tàu",
       "desc": "Tượng Chúa giang tay trên núi Nhỏ, cao 32m; leo 811 bậc lên vai tượng ngắm toàn cảnh Vũng Tàu, đi buổi sáng cho mát.",
       "province": "Bà Rịa - Vũng Tàu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Statue_of_Jesus_in_Vung_Tau.jpg/960px-Statue_of_Jesus_in_Vung_Tau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chris Phan from Eugene, Oregon, United States (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Vung_Tau_Thanh_Gioc_3.JPG/960px-Vung_Tau_Thanh_Gioc_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "BrightRaven (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "vungtau-bach-dinh",
@@ -1258,7 +2496,17 @@
       "address": "10 Trần Phú, Vũng Tàu, Bà Rịa - Vũng Tàu",
       "desc": "Biệt thự trắng kiểu Pháp (1898) trên sườn núi Lớn, từng là nơi nghỉ của Toàn quyền; tham quan nội thất cổ và ngắm biển từ sân.",
       "province": "Bà Rịa - Vũng Tàu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/B%E1%BA%A1ch_dinh-ng%C3%A0_voi_ch%C3%A2u_Phi.JPG/960px-B%E1%BA%A1ch_dinh-ng%C3%A0_voi_ch%C3%A2u_Phi.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoangvantoanajc (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/B%E1%BA%A1ch_dinh_-_C%E1%BA%A7u_Thang.JPG/960px-B%E1%BA%A1ch_dinh_-_C%E1%BA%A7u_Thang.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoangvantoanajc (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "vungtau-mui-nghinh-phong",
@@ -1268,7 +2516,17 @@
       "address": "Mũi Nghinh Phong, Vũng Tàu, Bà Rịa - Vũng Tàu",
       "desc": "Mũi đá nhô ra biển ở chân núi Nhỏ, gió mạnh, view biển và Bãi Sau; điểm check-in chụp ảnh, cẩn thận sóng và đá trơn.",
       "province": "Bà Rịa - Vũng Tàu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/M%C5%A9i_Nghinh_Phong.JPG/960px-M%C5%A9i_Nghinh_Phong.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hoangvantoanajc (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/M%C5%A9i_Nghinh_Phong_05022026.jpg/960px-M%C5%A9i_Nghinh_Phong_05022026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chuhai07 (CC0)"
+        }
+      ]
     },
     {
       "id": "dongnai-buu-long",
@@ -1278,7 +2536,17 @@
       "address": "Đường Huỳnh Văn Nghệ, Biên Hòa, Đồng Nai",
       "desc": "Khu du lịch sinh thái ở Biên Hòa, hồ Long Ẩn và chùa Bửu Phong trên đồi; đi bộ, chụp ảnh, hợp đi trong ngày từ Sài Gòn.",
       "province": "Đồng Nai",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/B%E1%BB%ADu_Long%2C_Bien_Hoa%2C_Dong_Nai%2C_Vietnam_-_panoramio_%282%29.jpg/960px-B%E1%BB%ADu_Long%2C_Bien_Hoa%2C_Dong_Nai%2C_Vietnam_-_panoramio_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/B%E1%BB%ADu_Long%2C_Bien_Hoa%2C_Dong_Nai%2C_Vietnam_-_panoramio_%285%29.jpg/960px-B%E1%BB%ADu_Long%2C_Bien_Hoa%2C_Dong_Nai%2C_Vietnam_-_panoramio_%285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dongnai-thac-giang-dien",
@@ -1288,7 +2556,17 @@
       "address": "Giang Điền, Trảng Bom, Đồng Nai",
       "desc": "Thác nước và khu du lịch sinh thái ở Trảng Bom, có hồ tắm và cầu treo; hợp picnic nhóm, đi buổi sáng, mùa mưa nước lớn.",
       "province": "Đồng Nai",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/ThacGiangDien_TrangBom.jpg/960px-ThacGiangDien_TrangBom.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chuhien (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Giang_Dien_Waterfall.JPG/960px-Giang_Dien_Waterfall.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "tayninh-nui-ba-den",
@@ -1298,7 +2576,17 @@
       "address": "Núi Bà Đen, Tây Ninh",
       "desc": "Núi cao nhất Nam Bộ (986m), cáp treo lên đỉnh ngắm toàn cảnh Tây Ninh; có chùa Bà và lễ hội, nên đi sáng sớm tránh nắng.",
       "province": "Tây Ninh",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/T%C6%B0%E1%BB%A3ng_%C4%91%C3%A0i_D%C5%A9ng_s%C4%A9_N%C3%BAi_B%C3%A0_%C4%90en%2C_KDL_N%C3%BAi_B%C3%A0_%C4%90en.JPG/960px-T%C6%B0%E1%BB%A3ng_%C4%91%C3%A0i_D%C5%A9ng_s%C4%A9_N%C3%BAi_B%C3%A0_%C4%90en%2C_KDL_N%C3%BAi_B%C3%A0_%C4%90en.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Leo_n%C3%BAi_%E1%BB%9F_n%C3%BAi_B%C3%A0_%C4%90en%2C_T%C3%A2y_Ninh.JPG/960px-Leo_n%C3%BAi_%E1%BB%9F_n%C3%BAi_B%C3%A0_%C4%90en%2C_T%C3%A2y_Ninh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tokeisan (thảo luận) (Public domain)"
+        }
+      ]
     },
     {
       "id": "tayninh-toa-thanh-cao-dai",
@@ -1308,7 +2596,17 @@
       "address": "Tòa Thánh, Tây Ninh",
       "desc": "Trung tâm đạo Cao Đài, kiến trúc độc đáo nhiều màu, lễ cúng 4 lần/ngày; vào tham quan khi không có lễ, giữ yên lặng và ăn mặc kín đáo. (approx)",
       "province": "Tây Ninh",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/T%C3%B2a_Th%C3%A1nh_T%C3%A2y_Ninh_1214.JPG/960px-T%C3%B2a_Th%C3%A1nh_T%C3%A2y_Ninh_1214.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Anthony Leekien (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/T%C3%B2a_Th%C3%A1nh_Cao_%C4%90%C3%A0i_%E1%BB%9F_T%C3%A2y_Ninh.jpeg/960px-T%C3%B2a_Th%C3%A1nh_Cao_%C4%90%C3%A0i_%E1%BB%9F_T%C3%A2y_Ninh.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "ZebraX (thảo luận) (Public domain)"
+        }
+      ]
     },
     {
       "id": "binhduong-chua-hoi-khanh",
@@ -1318,7 +2616,17 @@
       "address": "Chùa Hội Khánh, Thủ Dầu Một, Bình Dương",
       "desc": "Chùa cổ ở Thủ Dầu Một, có tượng Phật nằm dài 52m lớn nhất Việt Nam; yên tĩnh, thắp nhang và ngắm kiến trúc gỗ.",
       "province": "Bình Dương",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Buddha_Statue_at_the_H%E1%BB%99i_Kh%C3%A1nh_Temple_in_B%C3%ACnh_D%C6%B0%C6%A1ng%2C_Vietnam.jpg/960px-Buddha_Statue_at_the_H%E1%BB%99i_Kh%C3%A1nh_Temple_in_B%C3%ACnh_D%C6%B0%C6%A1ng%2C_Vietnam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Gary Cycles (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/B%C3%AAn_%C3%B4_c%E1%BB%ADa.JPG/960px-B%C3%AAn_%C3%B4_c%E1%BB%ADa.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Trọng Độ (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "binhphuoc-bu-gia-map",
@@ -1328,7 +2636,17 @@
       "address": "Vườn quốc gia Bù Gia Mập, Bù Gia Mập, Bình Phước",
       "desc": "Rừng nguyên sinh ở Bình Phước, thác Đắk Mai và suối, trekking; cần đặt tour kiểm lâm trước, đi 1-2 ngày.",
       "province": "Bình Phước",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Nomascus-gabriellae.jpg/960px-Nomascus-gabriellae.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Sancassania at English Wikipedia (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Xanthonycticebus.png/960px-Xanthonycticebus.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Blair M. E., Cao G. T. H., López-Nandam E. H., Veronese-Paniagua D. A., Birchette M. G., Kenyon M., Md-Zain B. M., Munds R. A., Nekaris K. A.-I., Nijman V., Roos C., Thach H. M., Sterling E. J., Le M. D. (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "longan-lang-noi-tan-lap",
@@ -1338,7 +2656,17 @@
       "address": "Làng nổi Tân Lập, Mộc Hóa, Long An",
       "desc": "Khu du lịch sinh thái rừng tràm ở Mộc Hóa, đi xuồng len lỏi giữa rừng tràm; hợp đi nhóm, buổi sáng mát và chim nhiều.",
       "province": "Long An",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/L%C3%A0ng_n%E1%BB%95i_T%C3%A2n_L%E1%BA%ADp.jpg/960px-L%C3%A0ng_n%E1%BB%95i_T%C3%A2n_L%E1%BA%ADp.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "1814lbt (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/20180123_T%C3%A2n_L%E1%BA%ADp%2C_M%E1%BB%99c_Ho%C3%A1.jpg/960px-20180123_T%C3%A2n_L%E1%BA%ADp%2C_M%E1%BB%99c_Ho%C3%A1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Yanee134 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "tiengiang-cho-noi-cai-be",
@@ -1348,7 +2676,17 @@
       "address": "Chợ nổi Cái Bè, Cái Bè, Tiền Giang",
       "desc": "Chợ nổi trên sông Tiền, họp từ sáng sớm, ghe bán trái cây và đồ ăn; đi thuyền ngắm chợ, nên đi trước 8h sáng.",
       "province": "Tiền Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/fb/V%C4%83n_B%E1%BA%B1ng_t%E1%BB%91t_nghi%E1%BB%87p_tr%C6%B0%E1%BB%9Dng_Cao_%C4%90%E1%BA%B3ng_S%C6%B0_Ph%E1%BA%A1m_%C4%90%C3%B4ng_D%C6%B0%C6%A1ng%2C_H%C3%A0_N%E1%BB%99i_1928.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "The government of French Indo-China. (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Cho-noi-cai-be.jpg/960px-Cho-noi-cai-be.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "sưu tầm (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "tiengiang-con-thoi-son",
@@ -1358,7 +2696,17 @@
       "address": "Cồn Thới Sơn, Mỹ Tho, Tiền Giang",
       "desc": "Cồn trên sông Tiền gần Mỹ Tho, vườn trái cây, đờn ca tài tử và đi xuồng ba lá; tour nửa ngày từ Mỹ Tho. (approx)",
       "province": "Tiền Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/B%E1%BA%A3n_v%E1%BA%BD_th%C3%A0nh_S%C6%A1n_T%C3%A2y.jpg/960px-B%E1%BA%A3n_v%E1%BA%BD_th%C3%A0nh_S%C6%A1n_T%C3%A2y.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bản vẽ thành Nam Định 1912., www.hinhanhlichsu.org.\nBản vẽ thành Ninh Bình., www.hinhanhlichsu.org.\nBản vẽ thành Phú Yên, Hòa Đinh Đông, Tuy Hòa, Phú Yên., www.hinhanhlichsu.org.\nBản vẽ thành Quãng Ngãi., www.hinhanhlichsu.org.\nBản vẽ thành Quãng Ngãi năm 1901., www.hinhanhlichsu.org.\nBản vẽ thành Quãng Trị năm 1913. Thành Quảng Trị được xây vào năm Gia Long thứ 1., www.hinhanhlichsu.org.\nBản vẽ thành Sơn Tây., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Chiêm (Dinh trấn Thanh Chiêm), Quảng Nam., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Chiêm (Dinh trấn Thanh Chiêm), Quảng Nam., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Chiêm (Dinh trấn Thanh Chiêm) do Trần Đình Đạt thực hiện năm 1913., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Hóa., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Hóa., www.hinhanhlichsu.org.\nBản vẽ thành Thanh Hóa năm 1913., www.hinhanhlichsu.org.\nBản vẽ quy hoạch thành Thanh Hóa., www.hinhanhlichsu.org.\nBản vẽ thành Phụng (thành Gia Định), Sài Gòn., www.hinhanhlichsu.org.\nBản vẽ thành Phụng (thành Gia Định), Sài Gòn., www.hinhanhlichsu.org.\nBản vẽ thành Phụng (thành Gia Định), Sài Gòn, sau trận Gia Định, ngày 8 tháng 3 năm 1859., www.hinhanhlichsu.org.\nBản vẽ thành Phụng (thành Gia Định), Sài Gòn, sau trận Gia Định, ngày 8 tháng 3 năm 1859., www.hinhanhlichsu.org.\nBản vẽ thành Tuyên Quang., www.hinhanhlichsu.org.\nBản vẽ thành Vinh, Nghệ An., www.hinhanhlichsu.org.\nBản vẽ thành Vĩnh Long., www.hinhanhlichsu.org.\nBản vẽ thành Vĩnh Long năm 1872., www.hinhanhlichsu.org. (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/B%E1%BA%A3o_t%C3%A0ng_LsTp%2C_C%E1%BB%95_v%E1%BA%ADt_th%E1%BB%9Di_%C4%90%C3%B4ng_S%C6%A1n_v%C3%A0_B%E1%BA%AFc_thu%E1%BB%99c_%28ch%C3%A2n_%C4%91%C3%A8n_con_v%E1%BB%8Bt%29_%281%29.jpg/960px-B%E1%BA%A3o_t%C3%A0ng_LsTp%2C_C%E1%BB%95_v%E1%BA%ADt_th%E1%BB%9Di_%C4%90%C3%B4ng_S%C6%A1n_v%C3%A0_B%E1%BA%AFc_thu%E1%BB%99c_%28ch%C3%A2n_%C4%91%C3%A8n_con_v%E1%BB%8Bt%29_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC0)"
+        }
+      ]
     },
     {
       "id": "bentre-con-phung",
@@ -1368,7 +2716,17 @@
       "address": "Cồn Phụng, Châu Thành, Bến Tre",
       "desc": "Cồn trên sông Tiền, di tích đạo Dừa và vườn trái cây; đi thuyền, nghe đờn ca tài tử, hợp tour miền Tây nửa ngày. (approx)",
       "province": "Bến Tre",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Ch%C3%B9a_Ph%E1%BB%A5ng_s%C6%A1n.jpg/960px-Ch%C3%B9a_Ph%E1%BB%A5ng_s%C6%A1n.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/N%E1%BB%81n_%C4%91i%E1%BB%87n_Ph%E1%BB%A5ng_Ti%C3%AAn.jpg/960px-N%E1%BB%81n_%C4%91i%E1%BB%87n_Ph%E1%BB%A5ng_Ti%C3%AAn.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "bentre-lang-dua-cai-mon",
@@ -1378,7 +2736,13 @@
       "address": "Làng dừa Cái Mơn, Chợ Lách, Bến Tre",
       "desc": "Làng dừa và cây giống ở Chợ Lách, vườn dừa bạt ngàn, kẹo dừa và các sản phẩm dừa; ghé mua đặc sản. (approx)",
       "province": "Bến Tre",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/UBND_x%C3%A3_%C4%90%E1%BA%A1i_Th%E1%BA%AFng.jpg/960px-UBND_x%C3%A3_%C4%90%E1%BA%A1i_Th%E1%BA%AFng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Taxigiadinh (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "bentre-cho-noi-ham-luong",
@@ -1388,7 +2752,13 @@
       "address": "Sông Hàm Luông, Bến Tre",
       "desc": "Chợ nổi trên sông Hàm Luông, ghe bán trái cây và nông sản buổi sáng; đi thuyền từ Bến Tre. (approx)",
       "province": "Bến Tre",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Quanh_vi%E1%BB%87c_di%E1%BB%85n_k%E1%BB%8Bch_gi%C3%BAp_n%E1%BA%A1n-d%C3%A2n_Trung-k%E1%BB%B3._B%C3%A0-con_Had%C3%B4ng_mu%E1%BB%91n_bi%E1%BA%BFt_r%C3%B5_k%E1%BA%BFt-qu%E1%BA%A3_hai_t%E1%BB%91i_h%C3%A1t_%E1%BA%A5y._HTNB_16-03-1935.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "M. Ph. (Hà Thành Ngọ Báo, 16-03-1935) (Public domain)"
+        }
+      ]
     },
     {
       "id": "vinhlong-cu-lao-an-binh",
@@ -1398,7 +2768,17 @@
       "address": "Cù lao An Bình, Long Hồ, Vĩnh Long",
       "desc": "Cù lao trên sông Tiền ở Vĩnh Long, vườn trái cây và nhà cổ; đi thuyền, hái trái cây tại vườn. (approx)",
       "province": "Vĩnh Long",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/M%E1%BB%99t_g%C3%B3c_c%C3%B9_lao_B%C3%ACnh_Th%E1%BB%A7y.jpg/960px-M%E1%BB%99t_g%C3%B3c_c%C3%B9_lao_B%C3%ACnh_Th%E1%BB%A7y.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/H%C3%ACnh_%E1%BA%A3nh_c%C3%B9_lao_Thanh_B%C3%ACnh_Qu%E1%BB%9Bi_Thi%E1%BB%87n_V%C5%A9ng_Li%C3%AAm_V%C4%A9nh_Long_-_panoramio.jpg/960px-H%C3%ACnh_%E1%BA%A3nh_c%C3%B9_lao_Thanh_B%C3%ACnh_Qu%E1%BB%9Bi_Thi%E1%BB%87n_V%C5%A9ng_Li%C3%AAm_V%C4%A9nh_Long_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Lam Tr Th (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "travinh-chua-ang",
@@ -1408,7 +2788,17 @@
       "address": "Chùa Âng, Trà Vinh",
       "desc": "Chùa Khmer cổ ở Trà Vinh, kiến trúc Khmer và cây cổ thụ; gần Ao Bà Om, hợp đi cùng nhau. (approx)",
       "province": "Trà Vinh",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Messier-42-10.12.2004-filtered.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "Rochus Hess (Attribution)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Ch%C3%B9a_%C3%82ng.jpg/960px-Ch%C3%B9a_%C3%82ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "travinh-ao-ba-om",
@@ -1418,7 +2808,17 @@
       "address": "Ao Bà Om, Trà Vinh",
       "desc": "Ao nước trong vắt bên chùa Âng, hàng cây sao cổ thụ; đi dạo, chụp ảnh, lễ hội Ok Om Bok của người Khmer.",
       "province": "Trà Vinh",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Humanitarian_aid_OCPA-2005-10-28-090517a.jpg/960px-Humanitarian_aid_OCPA-2005-10-28-090517a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Technical Sergeant Mike Buytas of the United States Air Force (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Loxodonta_africana_-_drinking.jpg/960px-Loxodonta_africana_-_drinking.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Hans Hillewaert (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dongthap-lang-hoa-sa-dec",
@@ -1428,7 +2828,13 @@
       "address": "Đường Hoa Sa Đéc, Phường Tân Quy Đông, Sa Đéc, Đồng Tháp",
       "desc": "Làng hoa lớn nhất miền Tây, hoa trồng trên giàn ven sông; đi thuyền hoặc đi bộ giữa vườn hoa, đẹp nhất gần Tết.",
       "province": "Đồng Tháp",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/L%C3%A0ng_hoa_T%C3%A2n_Quy_%C4%90%C3%B4ng.jpg/960px-L%C3%A0ng_hoa_T%C3%A2n_Quy_%C4%90%C3%B4ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dongthap-tram-chim",
@@ -1438,7 +2844,17 @@
       "address": "Vườn quốc gia Tràm Chim, Tam Nông, Đồng Tháp",
       "desc": "Khu Ramsar ở Tam Nông, đồng sen và sếu đầu đỏ mùa nước nổi; đi xuồng ngắm chim, mùa khô ít nước.",
       "province": "Đồng Tháp",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Vuon_quoc_gia_Tr%C3%A0m_Chim%2Cxa_Ph%C3%BA_%C4%90%E1%BB%A9c%2C_huyen_Tam_N%C3%B4ng_%2Ctinh_%C4%90%E1%BB%93ng_th%C3%A1p%2CVietnam%2C06-10-13-Dyt_-_panoramio.jpg/960px-Vuon_quoc_gia_Tr%C3%A0m_Chim%2Cxa_Ph%C3%BA_%C4%90%E1%BB%A9c%2C_huyen_Tam_N%C3%B4ng_%2Ctinh_%C4%90%E1%BB%93ng_th%C3%A1p%2CVietnam%2C06-10-13-Dyt_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Khu_ch%C3%B2i_canh_vuon_quoc_gia_Tram_Chim%2C_Tam_Nong%2C_Dong_thap_-_panoramio.jpg/960px-Khu_ch%C3%B2i_canh_vuon_quoc_gia_Tram_Chim%2C_Tam_Nong%2C_Dong_thap_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "dongthap-chua-la-sen",
@@ -1448,7 +2864,17 @@
       "address": "Chùa Lá Sen (Phước Kiển), Châu Thành, Đồng Tháp",
       "desc": "Chùa Phước Kiển nổi tiếng với lá sen khổng lồ chịu được 60kg; ngắm sen và chụp ảnh, đi buổi sáng. (approx)",
       "province": "Đồng Tháp",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Ch%C3%B9a_Hu%E1%BB%87_Nghi%C3%AAm_n%C4%83m_2022%2C_ao_sen_%28l%C3%A1_sen_nh%E1%BB%8F%29_%284%29.jpg/960px-Ch%C3%B9a_Hu%E1%BB%87_Nghi%C3%AAm_n%C4%83m_2022%2C_ao_sen_%28l%C3%A1_sen_nh%E1%BB%8F%29_%284%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Ch%C3%B9a_Hu%E1%BB%87_Nghi%C3%AAm_n%C4%83m_2022%2C_h%E1%BB%93_sen_%28l%C3%A1_sen%29_%281%29.jpg/960px-Ch%C3%B9a_Hu%E1%BB%87_Nghi%C3%AAm_n%C4%83m_2022%2C_h%E1%BB%93_sen_%28l%C3%A1_sen%29_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "angiang-nui-sam",
@@ -1458,7 +2884,17 @@
       "address": "Núi Sam, Châu Đốc, An Giang",
       "desc": "Núi ở Châu Đốc, có chùa Tây An và lăng Thoại Ngọc Hầu trên sườn; leo núi hoặc đi xe lên, ngắm đồng lúa. (tọa độ chùa Tây An trên núi)",
       "province": "An Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/K%C3%AAnh_V%C4%A9nh_T%E1%BA%BF_tr%C3%AAn_Cao_%C4%91%E1%BB%89nh.jpg/960px-K%C3%AAnh_V%C4%A9nh_T%E1%BA%BF_tr%C3%AAn_Cao_%C4%91%E1%BB%89nh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/K%C3%AAnh_V%C4%A9nh_T%E1%BA%BF_%28%C4%91o%E1%BA%A1n_T%E1%BB%8Bnh_Bi%C3%AAn%29.jpg/960px-K%C3%AAnh_V%C4%A9nh_T%E1%BA%BF_%28%C4%91o%E1%BA%A1n_T%E1%BB%8Bnh_Bi%C3%AAn%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "angiang-mieu-ba-chua-xu",
@@ -1468,7 +2904,17 @@
       "address": "Miếu Bà Chúa Xứ, Núi Sam, Châu Đốc, An Giang",
       "desc": "Miếu thờ Bà Chúa Xứ linh thiêng dưới chân núi Sam, lễ hội Vía Bà tháng 4 âm lịch đông nhất; thắp nhang và mua lộc.",
       "province": "An Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Mi%E1%BA%BFu_B%C3%A0_Ch%C3%BAa_X%E1%BB%A9%2C_b%C3%AAn_trong.JPG/960px-Mi%E1%BA%BFu_B%C3%A0_Ch%C3%BAa_X%E1%BB%A9%2C_b%C3%AAn_trong.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Mi%E1%BA%BFu_b%C3%A0_Ch%C3%BAa_X%E1%BB%A9_%E1%BB%9F_Th%C6%B0%E1%BB%9Dng_Th%E1%BA%A1nh.jpg/960px-Mi%E1%BA%BFu_b%C3%A0_Ch%C3%BAa_X%E1%BB%A9_%E1%BB%9F_Th%C6%B0%E1%BB%9Dng_Th%E1%BA%A1nh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "angiang-rung-tram-tra-su",
@@ -1478,7 +2924,17 @@
       "address": "Rừng tràm Trà Sư, Tịnh Biên, An Giang",
       "desc": "Rừng tràm ngập nước ở Tịnh Biên, đi xuồng giữa bèo xanh; mùa nước nổi đẹp nhất, chim cò nhiều buổi sáng.",
       "province": "An Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/R%E1%BB%ABng_tr%C3%A0m_Tr%C3%A0_S%C6%B0.jpg/960px-R%E1%BB%ABng_tr%C3%A0m_Tr%C3%A0_S%C6%B0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/R%E1%BB%ABng_tr%C3%A0m_Tr%C3%A0_S%C6%B0_%2823859410408%29.jpg/960px-R%E1%BB%ABng_tr%C3%A0m_Tr%C3%A0_S%C6%B0_%2823859410408%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tran Anh Khoa (zorrotran) (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "angiang-cho-chau-doc",
@@ -1488,7 +2944,17 @@
       "address": "Chợ Châu Đốc, Châu Đốc, An Giang",
       "desc": "Chợ biên giới ở Châu Đốc, mắm và khô cá nổi tiếng; mua đặc sản An Giang, đi sáng sớm.",
       "province": "An Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/S%C3%B4ng_Ch%C3%A2u_%C4%90%E1%BB%91c%2C_ch%E1%BB%97_c%E1%BA%A7u_C%E1%BB%93n_Ti%C3%AAn.jpg/960px-S%C3%B4ng_Ch%C3%A2u_%C4%90%E1%BB%91c%2C_ch%E1%BB%97_c%E1%BA%A7u_C%E1%BB%93n_Ti%C3%AAn.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Ch%E1%BB%A3_Ch%C3%A2u_%C4%90%E1%BB%91c_2013-08-23_18-46.jpg/960px-Ch%E1%BB%A3_Ch%C3%A2u_%C4%90%E1%BB%91c_2013-08-23_18-46.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "User:Kreen Nguyen (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "phuquoc-bai-sao",
@@ -1498,7 +2964,17 @@
       "address": "Bãi Sao, Phú Quốc, Kiên Giang",
       "desc": "Bãi biển cát trắng mịn nhất Phú Quốc, nước trong, sóng êm; tắm biển và chụp ảnh, đông nhất mùa khô.",
       "province": "Kiên Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Star_Beach_%28B%C3%A3i_Sao%29.jpg/960px-Star_Beach_%28B%C3%A3i_Sao%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Vnecofriendly (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Bai-sao-phu-quoc-tuonglamphotos.jpg/960px-Bai-sao-phu-quoc-tuonglamphotos.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[//commons.wikimedia.org/wiki/User:Trantuonglam Trantuonglam] (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phuquoc-vinwonders",
@@ -1508,7 +2984,17 @@
       "address": "VinWonders Phú Quốc, Gành Dầu, Phú Quốc, Kiên Giang",
       "desc": "Công viên chủ đề lớn ở Gành Dầu, trò chơi và thủy cung; đi cả ngày, mua vé online rẻ hơn.",
       "province": "Kiên Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/VinWonders_Phu_Quoc_from_ferris_wheel.jpg/960px-VinWonders_Phu_Quoc_from_ferris_wheel.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "lol1VNIO (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Ph%C3%BA_Qu%E1%BB%91c_2022_%28C%C3%B4ng_vi%C3%AAn_ch%E1%BB%A7_%C4%91%E1%BB%81%2C_%C4%91u_quay_nh%C3%ACn_xa%29_%283%29.jpg/960px-Ph%C3%BA_Qu%E1%BB%91c_2022_%28C%C3%B4ng_vi%C3%AAn_ch%E1%BB%A7_%C4%91%E1%BB%81%2C_%C4%91u_quay_nh%C3%ACn_xa%29_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phuquoc-cap-treo-hon-thom",
@@ -1518,7 +3004,17 @@
       "address": "Cáp treo Hòn Thơm, An Thới, Phú Quốc, Kiên Giang",
       "desc": "Cáp treo vượt biển dài gần 8km từ An Thới ra Hòn Thơm, ngắm biển từ trên cao; đi khứ hồi, kết hợp tắm biển Hòn Thơm.",
       "province": "Kiên Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/C%C3%A1p_treo_H%C3%B2n_Th%C6%A1m_tickets.jpg/960px-C%C3%A1p_treo_H%C3%B2n_Th%C6%A1m_tickets.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Amikeco (В. Иванов) (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/C%C3%A1p_treo_H%C3%B2n_Th%C6%A1m_Italian_Town.jpg/960px-C%C3%A1p_treo_H%C3%B2n_Th%C6%A1m_Italian_Town.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Amikeco (В. Иванов) (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "phuquoc-cho-dem",
@@ -1528,7 +3024,13 @@
       "address": "Chợ đêm Dương Đông (Dinh Cậu), Phú Quốc, Kiên Giang",
       "desc": "Chợ đêm ở Dương Đông, hải sản và đồ lưu niệm; ăn tối và mua quà, đông nhất 19-22h.",
       "province": "Kiên Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Ch%E1%BB%A3_%C4%90%C3%AAm_Ph%C3%BA_qu%E1%BB%91c%2C_Duong_Dong_Vietnam_-_panoramio.jpg/960px-Ch%E1%BB%A3_%C4%90%C3%AAm_Ph%C3%BA_qu%E1%BB%91c%2C_Duong_Dong_Vietnam_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "trungydang (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "hatien-mui-nai",
@@ -1538,7 +3040,17 @@
       "address": "Mũi Nai, Hà Tiên, Kiên Giang",
       "desc": "Bãi biển ở Hà Tiên, cát đen và núi đá; tắm biển và ngắm hoàng hôn, gần cửa khẩu Xà Xía.",
       "province": "Kiên Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Khu_du_l%E1%BB%8Bch_M%C5%A8I_NAI_-_H%C3%80_TI%C3%8AN_01.jpg/960px-Khu_du_l%E1%BB%8Bch_M%C5%A8I_NAI_-_H%C3%80_TI%C3%8AN_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "TRƯƠNG THÀNH Ý (CC BY 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Khu_du_l%E1%BB%8Bch_M%C5%A8I_NAI_-_H%C3%80_TI%C3%8AN_04.jpg/960px-Khu_du_l%E1%BB%8Bch_M%C5%A8I_NAI_-_H%C3%80_TI%C3%8AN_04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "TRƯƠNG THÀNH Ý (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "camau-mui-ca-mau",
@@ -1548,7 +3060,17 @@
       "address": "Mũi Cà Mau, Đất Mũi, Cà Mau",
       "desc": "Điểm cực Nam Việt Nam, cột mốc tọa độ và rừng đước; chụp ảnh cột mốc, đi thuyền xuyên rừng.",
       "province": "Cà Mau",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Mui_Ca_Mau_005.JPG/960px-Mui_Ca_Mau_005.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ctvn wikiviet (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/M%C5%A9iC%C3%A0Mau.jpg/960px-M%C5%A9iC%C3%A0Mau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "HaMinh1997 at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "camau-u-minh-ha",
@@ -1558,7 +3080,13 @@
       "address": "Vườn quốc gia U Minh Hạ, U Minh, Cà Mau",
       "desc": "Rừng tràm và đước ở U Minh, đi xuồng xuyên rừng; ngắm thiên nhiên hoang dã, cần thuê xuồng địa phương.",
       "province": "Cà Mau",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Chu%E1%BB%91i_t%E1%BA%A1i_r%E1%BB%ABng_U_Minh_h%E1%BA%A1.jpg/960px-Chu%E1%BB%91i_t%E1%BA%A1i_r%E1%BB%ABng_U_Minh_h%E1%BA%A1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "TuanUt (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "cantho-cho-noi-cai-rang",
@@ -1568,7 +3096,17 @@
       "address": "Chợ nổi Cái Răng, Cái Răng, Cần Thơ",
       "desc": "Chợ nổi lớn nhất miền Tây trên sông Hậu, họp từ 5h sáng; đi thuyền ngắm ghe trái cây, nên đi sớm.",
       "province": "Cần Thơ",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Ch%E1%BB%A3_n%E1%BB%95i_C%C3%A1i_R%C4%83ng%2C_ng%C3%A0y_23_th%C3%A1ng_5_n%C4%83m_2014_%282%29.jpg/960px-Ch%E1%BB%A3_n%E1%BB%95i_C%C3%A1i_R%C4%83ng%2C_ng%C3%A0y_23_th%C3%A1ng_5_n%C4%83m_2014_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Ch%E1%BB%A3_n%E1%BB%95i_C%C3%A1i_R%C4%83ng%2C_ng%C3%A0y_23_th%C3%A1ng_5_n%C4%83m_2014_%285%29.jpg/960px-Ch%E1%BB%A3_n%E1%BB%95i_C%C3%A1i_R%C4%83ng%2C_ng%C3%A0y_23_th%C3%A1ng_5_n%C4%83m_2014_%285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "cantho-ben-ninh-kieu",
@@ -1578,7 +3116,17 @@
       "address": "Bến Ninh Kiều, Cần Thơ",
       "desc": "Bến sông trung tâm Cần Thơ, cầu đi bộ và chợ đêm; đi dạo tối, ngắm sông Hậu và cầu Cần Thơ.",
       "province": "Cần Thơ",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/B%E1%BA%BFn_Ninh_Ki%E1%BB%81u%2C_C%E1%BA%A7n_Th%C6%A1.JPG/960px-B%E1%BA%BFn_Ninh_Ki%E1%BB%81u%2C_C%E1%BA%A7n_Th%C6%A1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Phương Huy at Vietnamese Wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/B%E1%BA%BFn_Ninh_Ki%E1%BB%81u%2C_C%E1%BA%A7n_Th%C6%A1_02.jpg/960px-B%E1%BA%BFn_Ninh_Ki%E1%BB%81u%2C_C%E1%BA%A7n_Th%C6%A1_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "NDS at Vietnamese Wikipedia (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "cantho-chua-ong",
@@ -1588,7 +3136,17 @@
       "address": "Chùa Ông, Ninh Kiều, Cần Thơ",
       "desc": "Chùa người Hoa cổ ở Ninh Kiều, kiến trúc Hoa và khói nhang; ngay gần bến Ninh Kiều, ghé thắp nhang.",
       "province": "Cần Thơ",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Quan_C%C3%B4ng_Mi%E1%BA%BFu_%28Ch%C3%B9a_%C3%94ng%29_01.jpg/960px-Quan_C%C3%B4ng_Mi%E1%BA%BFu_%28Ch%C3%B9a_%C3%94ng%29_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chainwit. (CC BY 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Quan_C%C3%B4ng_Mi%E1%BA%BFu_%28Ch%C3%B9a_%C3%94ng%29_02.jpg/960px-Quan_C%C3%B4ng_Mi%E1%BA%BFu_%28Ch%C3%B9a_%C3%94ng%29_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Chainwit. (CC BY 4.0)"
+        }
+      ]
     },
     {
       "id": "soctrang-chua-doi",
@@ -1598,7 +3156,17 @@
       "address": "Chùa Dơi, Sóc Trăng",
       "desc": "Chùa Khmer ở Sóc Trăng, hàng nghìn con dơi treo trên cây; đi buổi chiều khi dơi bay về, giữ yên lặng.",
       "province": "Sóc Trăng",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Ch%C3%B9a_D%C6%A1i%2C_tranh_t%C6%B0%E1%BB%9Dng.JPG/960px-Ch%C3%B9a_D%C6%A1i%2C_tranh_t%C6%B0%E1%BB%9Dng.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Ch%C3%B9a_D%C6%A1i%2C_c%E1%BB%95ng_ch%C3%ADnh.JPG/960px-Ch%C3%B9a_D%C6%A1i%2C_c%E1%BB%95ng_ch%C3%ADnh.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Nguyễn Thanh Quang (Public domain)"
+        }
+      ]
     },
     {
       "id": "soctrang-chua-dat-set",
@@ -1608,7 +3176,17 @@
       "address": "Chùa Đất Sét (Bửu Sơn Tự), Sóc Trăng",
       "desc": "Chùa Bửu Sơn Tự, tượng và đồ thờ làm từ đất sét độc đáo; tham quan và nghe kể về quá trình làm tượng.",
       "province": "Sóc Trăng",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Ch%C3%B9a_%C4%90%E1%BA%A5t_S%C3%A9t.jpg/960px-Ch%C3%B9a_%C4%90%E1%BA%A5t_S%C3%A9t.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Ch%C3%B9a_%C4%90%E1%BA%A5t_S%C3%A9t_S%C3%B3c_Tr%C4%83ng.jpg/960px-Ch%C3%B9a_%C4%90%E1%BA%A5t_S%C3%A9t_S%C3%B3c_Tr%C4%83ng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "baclieu-nha-cong-tu",
@@ -1618,7 +3196,17 @@
       "address": "Nhà Công tử Bạc Liêu, Bạc Liêu",
       "desc": "Nhà của Công tử Bạc Liêu nổi tiếng, kiến trúc Pháp cổ; tham quan nội thất và nghe chuyện về vị công tử.",
       "province": "Bạc Liêu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/D%E1%BB%A5ng_c%E1%BB%A5_trong_gia_%C4%91%C3%ACnh_c%C3%B4ng_t%E1%BB%AD_B%E1%BA%A1c_Li%C3%AAu.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "TuanUt (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Nh%C3%A0_C%C3%B4ng_t%E1%BB%AD_B%E1%BA%A1c_Li%C3%AAu%2C_TX.B%E1%BA%A1c_Li%C3%AAu.jpg/960px-Nh%C3%A0_C%C3%B4ng_t%E1%BB%AD_B%E1%BA%A1c_Li%C3%AAu%2C_TX.B%E1%BA%A1c_Li%C3%AAu.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Dongson.vmvn (thảo luận) (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "baclieu-dien-gio",
@@ -1628,7 +3216,17 @@
       "address": "Cánh đồng điện gió Bạc Liêu (ngoài khơi), Bạc Liêu",
       "desc": "Tuabin gió khổng lồ ngoài khơi Bạc Liêu, view biển và cánh đồng gió; chụp ảnh hoàng hôn. (approx)",
       "province": "Bạc Liêu",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/B%E1%BA%A1c_Li%C3%AAu_windpower_farm.jpg/960px-B%E1%BA%A1c_Li%C3%AAu_windpower_farm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho]  talk , http://shansov.net (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/B%E1%BA%A1c_Li%C3%AAu_banner_Offshore_renewable_energy.jpg/960px-B%E1%BA%A1c_Li%C3%AAu_banner_Offshore_renewable_energy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "[Tycho]  talk , http://shansov.net (CC BY 3.0)"
+        }
+      ]
     },
     {
       "id": "haugiang-cho-noi-nga-bay",
@@ -1638,7 +3236,17 @@
       "address": "Chợ nổi Ngã Bảy, Ngã Bảy, Hậu Giang",
       "desc": "Chợ nổi ở Ngã Bảy, giao nhau 7 nhánh sông; đi thuyền buổi sáng, mua trái cây và ăn sáng trên ghe. (approx)",
       "province": "Hậu Giang",
-      "region": "nam"
+      "region": "nam",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/2016-10-06_09_24_15_View_west_along_Virginia_State_Route_338_%28Hillwood_Avenue%29_at_Virginia_State_Route_7_%28Leesburg_Pike%29_in_Seven_Corners%2C_Fairfax_County%2C_Virginia.jpg/960px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Famartin (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Seven_Corners_office_towers.jpg/960px-Seven_Corners_office_towers.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ser Amantio di Nicolao (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dalat-ho-xuan-huong",
@@ -1648,7 +3256,17 @@
       "address": "Đường Hồ Xuân Hương, Phường 9, Đà Lạt",
       "desc": "Hồ trung tâm Đà Lạt, đi dạo - đạp vịt - chụp ảnh; điểm hẹn tập trung nhóm 14 người trước khi đi các điểm khác.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/0/05/Ho_Xuan_Huong.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "credit": "胡春香，東州阮友進收集，河內，東京印館出版，1916年。(Đông Châu Nguyễn Hữu Tiến:《Giai nhân di mặc》 Hà Nội, 1916).\n\nOriginal uploader was Iflwlou at zh.wikipedia (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Durand_cover_Ho_Xuan_Huong_1968.png/960px-Durand_cover_Ho_Xuan_Huong_1968.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Myself (Public domain)"
+        }
+      ]
     },
     {
       "id": "dalat-quang-truong-lam-vien",
@@ -1658,7 +3276,17 @@
       "address": "Đường Yersin, Phường 10, Đà Lạt",
       "desc": "Quảng trường bên hồ Xuân Hương, có bông atiso và hoa dã quỳ khổng lồ; chỗ check-in đông người, hợp chụp ảnh nhóm.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/L%C3%A2m_Vi%C3%AAn_square_%28August_7%2C_2018%29_%2843968583912%29.jpg/960px-L%C3%A2m_Vi%C3%AAn_square_%28August_7%2C_2018%29_%2843968583912%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Damian Vo (CC BY-SA 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/L%C3%A2m_Vi%C3%AAn_square_%28August_7%2C_2018%29_%2829079784687%29.jpg/960px-L%C3%A2m_Vi%C3%AAn_square_%28August_7%2C_2018%29_%2829079784687%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Damian Vo (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "dalat-cho-da-lat",
@@ -1668,7 +3296,17 @@
       "address": "Đường Nguyễn Thị Minh Khai, Phường 1, Đà Lạt",
       "desc": "Chợ đêm và chợ ngày trung tâm; ăn vặt, mua đặc sản (mứt, trà, cà phê) làm quà; buổi tối đông, đi nhóm nên hẹn điểm tập kết.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/V%C3%B2ng_xoay_ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t.jpg/960px-V%C3%B2ng_xoay_ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "wileypics (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t.jpg/960px-Ch%E1%BB%A3_%C4%90%C3%A0_L%E1%BA%A1t.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "DHN (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dalat-ga-da-lat",
@@ -1678,7 +3316,17 @@
       "address": "Đường Quang Trung, Phường 10, Đà Lạt",
       "desc": "Ga xe lửa cổ kiểu Pháp (1938), đầu máy hơi nước trưng bày; có tuyến tàu ngắn đi Trại Mát, hợp đi nhóm đông.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Da_Lat_train_station_02.JPG/960px-Da_Lat_train_station_02.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Diane Selwyn (talk) (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Ga_%C4%90%C3%A0_L%E1%BA%A1t_2022.jpg/960px-Ga_%C4%90%C3%A0_L%E1%BA%A1t_2022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Huynhdat1909 (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "dalat-vuon-hoa-thanh-pho",
@@ -1688,7 +3336,17 @@
       "address": "2 Đường Trần Quốc Toản, Phường 8, Đà Lạt",
       "desc": "Vườn hoa lớn ven hồ Xuân Hương, nhiều tiểu cảnh hoa theo mùa; đi bộ nhẹ, hợp buổi sáng.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Hoa_%C4%90%C3%A0_L%E1%BA%A1t.jpg/960px-Hoa_%C4%90%C3%A0_L%E1%BA%A1t.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Bùi Thụy Đào Nguyên (CC BY-SA 4.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/C%C3%B4ng_vi%C3%AAn_hoa_%C4%90%C3%A0_L%E1%BA%A1t.JPG/960px-C%C3%B4ng_vi%C3%AAn_hoa_%C4%90%C3%A0_L%E1%BA%A1t.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dalat-dinh-bao-dai-3",
@@ -1698,7 +3356,17 @@
       "address": "Đường Triệu Việt Vương, Phường 4, Đà Lạt",
       "desc": "Dinh thự của vua Bảo Đại, kiến trúc Pháp, vườn thông; tham quan nội thất và chụp ảnh, khoảng 30-45 phút.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i%2C_%C4%90%C3%A0_L%E1%BA%A1t.JPG/960px-Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i%2C_%C4%90%C3%A0_L%E1%BA%A1t.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i%2C_%C4%90%C3%A0_L%E1%BA%A1t_%282%29.JPG/960px-Dinh_B%E1%BA%A3o_%C4%90%E1%BA%A1i%2C_%C4%90%C3%A0_L%E1%BA%A1t_%282%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dalat-thung-lung-tinh-yeu",
@@ -1708,7 +3376,17 @@
       "address": "Đường Mai Anh Đào, Phường 8, Đà Lạt",
       "desc": "Khu du lịch hồ - đồi thông phía bắc thành phố; đi bộ, đạp vịt, chụp ảnh; hợp nhóm đông, nên đi buổi sáng.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Thung_L%C5%A9ng_T%C3%ACnh_Y%C3%AAu.JPG/960px-Thung_L%C5%A9ng_T%C3%ACnh_Y%C3%AAu.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Ho Tuan KIet (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Thung_l%C5%A9ng_T%C3%ACnh_Y%C3%AAu_%2829502522344%29.jpg/960px-Thung_l%C5%A9ng_T%C3%ACnh_Y%C3%AAu_%2829502522344%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Anh Khoa (CC BY-SA 2.0)"
+        }
+      ]
     },
     {
       "id": "dalat-langbiang",
@@ -1718,7 +3396,17 @@
       "address": "Đường Langbiang, Thị trấn Lạc Dương, Huyện Lạc Dương",
       "desc": "Núi cao biểu tượng Đà Lạt, cách trung tâm ~12km; lên đỉnh ngắm toàn cảnh bằng xe Jeep; nhóm 14 người đi xe 16 chỗ tới chân núi rồi thuê Jeep. (Tọa độ approx — cần xác nhận điểm chân núi / bãi Jeep.)",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Langbiang_Mountain.JPG/960px-Langbiang_Mountain.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Tilamdong (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Lang_biang_au_mois_d%27ao%C3%BBt.jpg/960px-Lang_biang_au_mois_d%27ao%C3%BBt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Liangu (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "dalat-thien-vien-truc-lam",
@@ -1728,7 +3416,17 @@
       "address": "Đường Trần Thánh Tông, Phường 3, Đà Lạt (bên Hồ Tuyền Lâm)",
       "desc": "Thiền viện trên đồi nhìn xuống Hồ Tuyền Lâm; yên tĩnh, chụp ảnh hồ - rừng thông; có cáp treo từ đồi Robin xuống gần đây.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Truc_Lam_Thien_Vien_01.jpg/960px-Truc_Lam_Thien_Vien_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Dung005 (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Tr%C3%BAc_L%C3%A2m_Thi%E1%BB%81n_Vi%E1%BB%87n_-_Villebon-sur-Yvette_-_Essonne_-_France_%283%29.jpg/960px-Tr%C3%BAc_L%C3%A2m_Thi%E1%BB%81n_Vi%E1%BB%87n_-_Villebon-sur-Yvette_-_Essonne_-_France_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "ndoduc (CC BY-SA 4.0)"
+        }
+      ]
     },
     {
       "id": "dalat-thac-datanla",
@@ -1738,7 +3436,17 @@
       "address": "Đường Đèo Prenn, Phường 3, Đà Lạt",
       "desc": "Thác trên đèo Prenn, có máng trượt xuyên rừng; hợp nhóm đông, đi khoảng 1-1.5 tiếng; cẩn thận trơn trượt mùa mưa.",
       "province": "Lâm Đồng",
-      "region": "trung"
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Datanla_Waterfall_1.jpg/960px-Datanla_Waterfall_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Du Tran (CC BY 2.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Th%C3%A1c_Datanla%2C_%C4%90%C3%A0_L%E1%BA%A1t_%283%29.JPG/960px-Th%C3%A1c_Datanla%2C_%C4%90%C3%A0_L%E1%BA%A1t_%283%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+          "credit": "Prenn (CC BY-SA 3.0)"
+        }
+      ]
     }
   ]
 }
