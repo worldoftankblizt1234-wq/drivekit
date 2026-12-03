@@ -233,6 +233,7 @@
           <label class="vehicle-chip"><input type="checkbox" value="car" class="zone-vehicle" id="chk-car" onchange="toggleVehicleSpecs()"><i class="fas fa-car"></i> Ô tô</label>
           <label class="vehicle-chip"><input type="checkbox" value="motorcycle" class="zone-vehicle"><i class="fas fa-motorcycle"></i> Xe máy</label>
           <label class="vehicle-chip"><input type="checkbox" value="truck" class="zone-vehicle" id="chk-truck" onchange="toggleVehicleSpecs()"><i class="fas fa-truck"></i> Xe tải</label>
+          <label class="vehicle-chip"><input type="checkbox" value="bus" class="zone-vehicle" id="chk-bus" onchange="toggleVehicleSpecs()"><i class="fas fa-bus"></i> Xe buýt</label>
           <label class="vehicle-chip"><input type="checkbox" value="hd" class="zone-vehicle"><i class="fas fa-motorcycle"></i> Xe CN</label>
           <label class="vehicle-chip"><input type="checkbox" value="bicycle" class="zone-vehicle"><i class="fas fa-bicycle"></i> Xe đạp</label>
           <label class="vehicle-chip"><input type="checkbox" value="walking" class="zone-vehicle"><i class="fas fa-walking"></i> Đi bộ</label>
@@ -265,6 +266,14 @@
             <label class="vehicle-chip" style="padding: 4px 10px; font-size: 0.75rem;"><input type="checkbox" value="6" class="truck-axle"><i class="fas fa-truck"></i> 6 trục</label>
             <label class="vehicle-chip" style="padding: 4px 10px; font-size: 0.75rem;"><input type="checkbox" value="7" class="truck-axle"><i class="fas fa-truck"></i> 7 trục</label>
             <label class="vehicle-chip" style="padding: 4px 10px; font-size: 0.75rem;"><input type="checkbox" value="8" class="truck-axle"><i class="fas fa-truck"></i> 8 trục</label>
+          </div>
+        </div>
+
+        <!-- THÔNG SỐ XE BUÝT [v151] -->
+        <div id="bus-specs" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(239,68,68,0.3);">
+          <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; display: block;">Số chỗ ngồi (Bỏ trống = Tất cả)</label>
+          <div class="vehicle-checkbox-group">
+            <label class="vehicle-chip" style="padding: 4px 10px; font-size: 0.75rem;"><input type="checkbox" value="9" class="bus-seat"><i class="fas fa-bus"></i> 9+ chỗ</label>
           </div>
         </div>
       </div>
@@ -489,12 +498,15 @@ window.switchTab = function(tabId) {
 window.toggleVehicleSpecs = function() {
   const isCar = document.getElementById('chk-car').checked;
   const isTruck = document.getElementById('chk-truck').checked;
+  const isBus = document.getElementById('chk-bus') ? document.getElementById('chk-bus').checked : false;
   
   document.getElementById('car-specs').style.display = isCar ? 'block' : 'none';
   document.getElementById('truck-specs').style.display = isTruck ? 'block' : 'none';
+  if (document.getElementById('bus-specs')) document.getElementById('bus-specs').style.display = isBus ? 'block' : 'none';
   
   if (!isCar) document.querySelectorAll('.car-seat').forEach(cb => cb.checked = false);
   if (!isTruck) document.querySelectorAll('.truck-axle').forEach(cb => cb.checked = false);
+  if (!isBus) document.querySelectorAll('.bus-seat').forEach(cb => cb.checked = false);
 };
 
 function updateMapCursorClass() {
@@ -808,6 +820,7 @@ window.saveAvoidZone = async function() {
   const bannedVehicles = Array.from(document.querySelectorAll('.zone-vehicle:checked')).map(cb => cb.value);
   const carSeats = Array.from(document.querySelectorAll('.car-seat:checked')).map(cb => cb.value);
   const truckAxles = Array.from(document.querySelectorAll('.truck-axle:checked')).map(cb => cb.value);
+  const busSeats = Array.from(document.querySelectorAll('.bus-seat:checked')).map(cb => cb.value); // [v151] Xe buyt: '9' = 9+ cho
   
   let firstPoint, lastPoint;
   if (Array.isArray(currentRouteWaypoints[0][0])) {
@@ -827,7 +840,7 @@ window.saveAvoidZone = async function() {
       lat1: firstPoint[0], lng1: firstPoint[1], 
       lat2: lastPoint[0], lng2: lastPoint[1], 
       waypoints: JSON.stringify(currentRouteWaypoints), 
-      bannedVehicles, carSeats, truckAxles,
+      bannedVehicles, carSeats, truckAxles, busSeats,
       timestamp: Date.now() 
     };
     const docRef = await addDoc(collection(db, "avoid_zones"), payload);
