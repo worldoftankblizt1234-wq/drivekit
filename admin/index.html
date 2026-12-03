@@ -875,11 +875,11 @@ window.migratePoiToNewFirebase = async function(){
     for (const coll of POI_MIGRATE_FS){
       try{
         const snap = await getDocs(collection(oldDb, coll));
-        let copied = 0, failed = 0;
+        let copied = 0, failed = 0, firstErr = '';
         for (const d of snap.docs){
-          try{ await setDoc(doc(db, coll, d.id), d.data()); copied++; }catch(e){ failed++; }
+          try{ await setDoc(doc(db, coll, d.id), d.data()); copied++; }catch(e){ failed++; if (!firstErr) firstErr = (e && (e.code || e.message)) || String(e); }
         }
-        log(`Firestore ${coll}: ${copied}/${snap.size} đã copy${failed ? ` (${failed} lỗi)` : ''}.`);
+        log(`Firestore ${coll}: ${copied}/${snap.size} đã copy${failed ? ` (${failed} lỗi${firstErr ? ' — ' + firstErr : ''})` : ''}.`);
         if (failed === 0 && snap.size > 0){
           let deleted = 0;
           for (const d of snap.docs){
@@ -907,7 +907,7 @@ window.migratePoiToNewFirebase = async function(){
         await remove(ref(oldRtdb, path));
         log(`RTDB ${path}: đã xóa ở Firebase cũ.`);
       }catch(e){
-        log(`RTDB ${path}: LỖI — ${e.message}`);
+        log(`RTDB ${path}: LỖI — ${(e && (e.code || e.message)) || String(e)}`);
       }
     }
     log('<b>Xong.</b> Kiểm tra lại dữ liệu ở Firebase mới rồi hãy dùng app.');
