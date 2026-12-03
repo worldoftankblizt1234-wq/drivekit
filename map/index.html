@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261202v156" />
+<link rel="stylesheet" href="styles.css?v=20261202v157" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -124,6 +124,7 @@
       <div class="arrow" id="hudNextArrow">↑</div>
       <div class="info"><div class="dist" id="hudNextDist">—</div><div class="instr" id="hudNextInstr">Đang tải...</div></div>
     </div>
+    <div class="hud-gps" id="hudGps"><span id="hudGpsAcc">GPS ±—</span><span id="hudGpsLost" class="hidden">📡 Đang mất GPS — ước tính vị trí</span></div>
     <div class="hud-bottom">
       <div class="hud-next-stop"><div class="name" id="hudNextStopName">—</div><div class="dist" id="hudNextStopDist">—</div></div>
       <div class="hud-btn-group">
@@ -536,6 +537,6 @@
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
 <!-- [v150] dictionary.js: ban dich chi dan tieng Anh -> tieng Viet (file rieng), load TRUOC app.js. app.js dung DRIVEKIT_DICT.translate -->
 <script src="dictionary.js?v=20261202v150"></script>
-<script type="module" src="app.js?v=20261202v156"></script>
+<script type="module" src="app.js?v=20261202v157"></script>
 </body>
 </html>

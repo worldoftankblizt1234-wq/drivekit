@@ -146,6 +146,13 @@ body.light-mode #map { background: #f1f5f9; }
 .hud-next .arrow { font-size: 1.8rem; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.2); border-radius: 8px; }
 .hud-next .dist { font-size: 0.7rem; font-weight: 800; color: rgba(255,255,255,0.9); }
 .hud-next .instr { font-size: 0.95rem; font-weight: 700; line-height: 1.2; }
+/* [GPS-PRECISION v157] Dong trang thai GPS tren HUD: do chinh xac + bao mat GPS (dead reckoning). */
+.hud-gps { position: fixed; top: calc(132px + var(--safe-top)); left: 12px; z-index: 500; display: flex; gap: 8px; align-items: center; pointer-events: none; font-size: 0.7rem; font-weight: 800; }
+.hud-gps #hudGpsAcc { background: rgba(15,23,42,0.9); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; color: var(--text); font-family: var(--font-mono); }
+.hud-gps #hudGpsAcc.acc-good { color: #34d399; }
+.hud-gps #hudGpsAcc.acc-fair { color: #fbbf24; }
+.hud-gps #hudGpsAcc.acc-poor { color: #f87171; }
+.hud-gps #hudGpsLost { background: rgba(245,158,11,0.95); color: #1f2937; border-radius: 999px; padding: 4px 10px; }
 
 /* ---------- HUD BOTTOM ---------- */
 .hud-bottom { position: fixed; bottom: 0; left: 0; right: 0; z-index: 500; padding: 10px 12px calc(10px + var(--safe-bottom)); background: var(--card); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; pointer-events: auto; overflow: hidden; }

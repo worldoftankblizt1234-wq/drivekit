@@ -1227,6 +1227,7 @@ let _isUserDraggingMap = false;
 var updateNavCamera = null; // [PATCH7] khai bao: module strict, gan bien chua khai bao se throw -> camera follow chet
 var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
+var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -1700,6 +1701,10 @@ function startNavigationHUD() {
     document.getElementById('hudRemainDist').textContent = (dist / 1000).toFixed(1) + ' km';
     document.getElementById('hudRemainTime').textContent = Math.round(dur / 60) + ' phút';
     document.getElementById('hudNextStopName').textContent = (endPoint && endPoint.name) || 'Điểm đến';
+    // [GPS-PRECISION v157] Xin quyen la ban IMU (iOS can goi tu thao tac nguoi dung - nut Bat dau dan duong);
+    // dong thoi reset moc thoi gian fix GPS de dead reckoning khong kich hoat nham luc moi bat dau.
+    try{ if(typeof requestCompassPermission === 'function') requestCompassPermission(); }catch(e){}
+    try{ _gpsLastAcceptedAt = Date.now(); }catch(e){}
     startWatching();
     startVoice();
     saveHistoryToFirestore(startPoint, endPoint, dist);
@@ -4123,8 +4128,156 @@ function kalmanFilterPos(lat, lng, acc, ts){
 }
 // === END BO LOC KALMAN GPS ===
 
+// ================= GPS-PRECISION v157: MAP MATCHING + DEAD RECKONING + LA BAN + DO CHINH XAC =================
+// lastSnappedPos: vi tri da bam len tuyen (dung cho marker/camera/HUD). lastUserPos van giu fix tho (Kalman)
+// de checkOffRoute do dung khoang cach that den tuyen.
+let lastSnappedPos = null; // {lat, lng, heading, distToRoute, ts} | null
+let _drActive = false, _drExpired = false, _drStartTs = 0, _drLastTickTs = 0, _drSegIdx = 0, _drSpeed = 0, _drPos = null, _drWatchdogId = null;
+let _compassHeading = null, _compassListenerOn = false;
+
+// Bam 1 fix GPS len tuyen hien tai. Tra {lat, lng, dist} hoac null.
+// Dung chung gate voi marker (dkSnapGate: theo accuracy, 40..150m) de marker va HUD khop nhau.
+function snapPosToRoute(lat, lng){
+  try{
+    if(typeof isNavigating === 'undefined' || !isNavigating) return null;
+    if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
+    const gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
+    const pt = dkSnapPointOnRoute(lat, lng, gate);
+    if(!pt) return null;
+    return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
+  }catch(e){ return null; }
+}
+
+// --- La ban IMU: huong tu cam bien khi GPS khong co heading / toc do thap. ---
+function _compassOnEvent(e){
+  try{
+    let h = null;
+    if(e && typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+    else if(e && e.absolute && typeof e.alpha === 'number' && isFinite(e.alpha)) h = (360 - e.alpha) % 360;
+    if(h === null || !isFinite(h)) return;
+    if(_compassHeading === null) _compassHeading = h;
+    else { const d = ((h - _compassHeading + 540) % 360) - 180; _compassHeading = (_compassHeading + d * 0.3 + 360) % 360; }
+  }catch(err){}
+}
+function requestCompassPermission(){
+  try{
+    if(_compassListenerOn) return;
+    if(typeof DeviceOrientationEvent === 'undefined') return;
+    const start = () => { try{ window.addEventListener('deviceorientation', _compassOnEvent, true); _compassListenerOn = true; }catch(err){} };
+    if(typeof DeviceOrientationEvent.requestPermission === 'function'){
+      DeviceOrientationEvent.requestPermission().then(s => { if(s === 'granted') start(); }).catch(()=>{});
+    } else start();
+  }catch(err){}
+}
+function compassHeading(){
+  try{ return (typeof _compassHeading === 'number' && isFinite(_compassHeading)) ? _compassHeading : null; }catch(e){ return null; }
+}
+
+// --- Dead reckoning: chay doc tuyen khi mat GPS (ham/cau vuot). ---
+function _drRouteSpeed(){
+  try{
+    if(typeof smoothedSpeed === 'number' && smoothedSpeed > 2) return smoothedSpeed;
+    const d = (typeof currentRouteData !== 'undefined' && currentRouteData && currentRouteData.distance) || 0;
+    const t = (typeof currentRouteData !== 'undefined' && currentRouteData && currentRouteData.duration) || 0;
+    if(d > 0 && t > 0){ const v = d / t; if(v > 1 && v < 40) return v; }
+  }catch(e){}
+  return 8;
+}
+function _drAdvance(dtSec){
+  try{
+    if(!_drPos || !currentRouteCoords || currentRouteCoords.length < 2) return null;
+    let remain = Math.max(0, _drSpeed) * Math.max(0, dtSec);
+    let idx = Math.max(0, Math.min(_drSegIdx, currentRouteCoords.length - 2));
+    let cur = { lat: _drPos.lat, lng: _drPos.lng };
+    let guard = 0;
+    while(remain > 0 && idx < currentRouteCoords.length - 1 && guard++ < 2000){
+      const b = { lat: currentRouteCoords[idx+1][0], lng: currentRouteCoords[idx+1][1] };
+      const segLen = calcDist(cur.lat, cur.lng, b.lat, b.lng);
+      if(segLen <= 0.5){ idx++; cur = { lat: b.lat, lng: b.lng }; continue; }
+      if(remain < segLen){
+        const f = remain / segLen;
+        cur = { lat: cur.lat + (b.lat - cur.lat) * f, lng: cur.lng + (b.lng - cur.lng) * f };
+        remain = 0;
+      } else {
+        cur = { lat: b.lat, lng: b.lng };
+        remain -= segLen;
+        idx++;
+      }
+    }
+    _drSegIdx = Math.min(idx, currentRouteCoords.length - 2);
+    _drPos = cur;
+    return { lat: cur.lat, lng: cur.lng };
+  }catch(e){ return null; }
+}
+function _drShowLost(show, expired){
+  try{
+    const el = document.getElementById('hudGpsLost');
+    if(!el) return;
+    if(!show){ el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.textContent = expired ? '📡 Mất GPS — đã dừng ước tính' : '📡 Đang mất GPS — ước tính vị trí';
+  }catch(e){}
+}
+function _drStop(){
+  try{
+    if(_drActive || _drExpired){ _drActive = false; _drExpired = false; _drPos = null; _drShowLost(false, false); }
+  }catch(e){}
+}
+function _drTick(){
+  try{
+    if(typeof isNavigating === 'undefined' || !isNavigating){ _drStop(); return; }
+    if(!currentRouteCoords || currentRouteCoords.length < 2){ _drStop(); return; }
+    if(!_gpsLastAcceptedAt) return;
+    const gap = (Date.now() - _gpsLastAcceptedAt) / 1000;
+    if(gap <= 5){ _drStop(); return; }
+    if(!_drActive){
+      const base = (lastSnappedPos && typeof lastSnappedPos.lat === 'number') ? lastSnappedPos : lastUserPos;
+      if(!base || typeof base.lat !== 'number') return;
+      _drActive = true; _drExpired = false;
+      _drStartTs = Date.now(); _drLastTickTs = Date.now();
+      _drPos = { lat: base.lat, lng: base.lng };
+      _drSegIdx = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+      _drSpeed = _drRouteSpeed();
+      _drShowLost(true, false);
+    }
+    const now = Date.now();
+    if((now - _drStartTs) / 1000 > 60){ _drExpired = true; _drShowLost(true, true); return; }
+    const dt = (now - _drLastTickTs) / 1000;
+    _drLastTickTs = now;
+    const p = _drAdvance(dt);
+    if(!p) return;
+    const drPos = { lat: p.lat, lng: p.lng, speed: _drSpeed, accuracy: 25, heading: (lastUserPos && lastUserPos.heading) || 0, ts: now };
+    try{ animateMarkerTo(drPos); }catch(e){}
+    try{
+      const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
+      if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function' && !_isUserDraggingMap){
+        updateNavCamera(drPos, drPos.heading || 0);
+      }
+    }catch(e){}
+    try{ updateNextManeuverHUD(p.lat, p.lng); }catch(e){}
+  }catch(e){}
+}
+function _drStartWatchdog(){
+  try{ if(_drWatchdogId) return; _drWatchdogId = setInterval(_drTick, 1000); }catch(e){}
+}
+
+// --- Hien do chinh xac GPS tren HUD: ±Xm + Tot/Kha/Kem. ---
+function updateGpsAccuracyHUD(acc){
+  try{
+    const el = document.getElementById('hudGpsAcc');
+    if(!el) return;
+    if(acc === null || acc === undefined || !isFinite(acc)){ el.textContent = 'GPS ±—'; el.className = ''; return; }
+    const a = Math.round(acc);
+    const lvl = (a < 10) ? 'Tốt' : (a <= 25 ? 'Khá' : 'Kém');
+    el.textContent = 'GPS ±' + a + 'm · ' + lvl;
+    el.className = (a < 10) ? 'acc-good' : (a <= 25 ? 'acc-fair' : 'acc-poor');
+  }catch(e){}
+}
+// ================= END GPS-PRECISION v157 =================
+
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
+  try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
   let lastPosForSpeed = null, lastTimeForSpeed = null;
   watchId = navigator.geolocation.watchPosition(pos => {
     const now = Date.now();
@@ -4156,33 +4309,58 @@ function startWatching() {
     // va du doan vi tri bang van toc -> cham dung yen, khong nhay.
     const kf = kalmanFilterPos(newPos.lat, newPos.lng, newPos.accuracy, now);
     if(kf){ newPos.lat = kf.lat; newPos.lng = kf.lng; }
+    // [GPS-PRECISION v157] GPS tro lai sau dead reckoning -> tat che do uoc tinh.
+    try{ if(_drActive || _drExpired) _drStop(); }catch(e){}
     _gpsLastAcceptedAt = now;
     _gpsLastAcceptedPos = { lat: newPos.lat, lng: newPos.lng, accuracy: newPos.accuracy };
     saveLastPos(newPos.lat, newPos.lng);
     smoothedSpeed = (0.2 * newPos.speed) + (0.8 * smoothedSpeed);
     const hs = document.getElementById('hudSpeed');
     if (hs) hs.textContent = Math.round(smoothedSpeed * 3.6) + ' km/h';
+    // [GPS-PRECISION v157] Heading: GPS heading chi tin khi chay >=2m/s; toc do thap/khong co heading -> la ban IMU.
+    try{
+      const _spdH = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
+      if((newPos.heading === null || newPos.heading === undefined || isNaN(newPos.heading)) || _spdH < 2){
+        const ch = (typeof compassHeading === 'function') ? compassHeading() : null;
+        if(ch !== null) newPos.heading = ch;
+      }
+    }catch(e){}
     if (lastUserPos && !newPos.heading) {
       const dy = newPos.lat - lastUserPos.lat, dx = newPos.lng - lastUserPos.lng;
       if (Math.abs(dy) + Math.abs(dx) > 0.00001) newPos.heading = 90 - (Math.atan2(dy, dx) * 180 / Math.PI);
     }
+    // [GPS-PRECISION v157] MAP MATCHING: bam len tuyen khi dang dan duong.
+    // displayPos (da bam) dung cho marker/camera/HUD; lastUserPos (tho, Kalman) giu cho checkOffRoute.
+    let displayPos = newPos;
+    try{
+      const snap = snapPosToRoute(newPos.lat, newPos.lng);
+      if(snap){
+        lastSnappedPos = { lat: snap.lat, lng: snap.lng, heading: newPos.heading, distToRoute: snap.dist, ts: now };
+        displayPos = { lat: snap.lat, lng: snap.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
+      } else {
+        lastSnappedPos = null;
+      }
+    }catch(e){}
     lastUserPos = newPos;
+    try{ updateGpsAccuracyHUD(newPos.accuracy); }catch(e){}
     try{ _dkLastAcc=newPos.accuracy||null; }catch(e){}
-    animateMarkerTo(lastUserPos);
+    animateMarkerTo(displayPos);
     // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
     // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
     if(!_isUserDraggingMap && !isFastUpdate){
       try{
         const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
-          updateNavCamera(lastUserPos, lastUserPos.heading || 0);
+          updateNavCamera(displayPos, displayPos.heading || 0);
         }
       }catch(e){}
     }
-    checkReportProximity(lastUserPos.lat, lastUserPos.lng);
+    checkReportProximity(displayPos.lat, displayPos.lng);
+    // [GPS-PRECISION v157] checkOffRoute NHAN VI TRI THO (chua bam) - no tu do khoang cach that den tuyen;
+    // neu dua vi tri da bam vao thi luc nao cung thay dang o tren tuyen, mat chuc nang phat hien lac duong.
     checkOffRoute(lastUserPos.lat, lastUserPos.lng);
-    checkArrival(lastUserPos.lat, lastUserPos.lng);
-    updateNextManeuverHUD(lastUserPos.lat, lastUserPos.lng);
+    checkArrival(displayPos.lat, displayPos.lng);
+    updateNextManeuverHUD(displayPos.lat, displayPos.lng);
     // [FIX 2026-11-25] Mui ten trang: cap nhat theo GPS (throttle 700ms, hoac ngay khi doi buoc re)
     try{
       if(isNavigating && typeof updateWhiteTurnArrow === 'function'){
@@ -4193,8 +4371,8 @@ function startWatching() {
         }
       }
     }catch(e){}
-    checkPoiProximity(lastUserPos.lat, lastUserPos.lng);
-    checkAvoidZoneProximity(lastUserPos.lat, lastUserPos.lng);
+    checkPoiProximity(displayPos.lat, displayPos.lng);
+    checkAvoidZoneProximity(displayPos.lat, displayPos.lng);
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
   }, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
@@ -12358,7 +12536,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v156';
+  const AI_APP_VERSION = 'v157';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
