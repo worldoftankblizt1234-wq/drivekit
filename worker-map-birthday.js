@@ -303,7 +303,17 @@ function mapTomTomManeuver(code){
   if(c.includes('MERGE')) return {type:'merge', modifier:''};
   return {type:'continue', modifier:''};
 }
-async function fetchTomTomRoute(from, to, mode, env){
+// [v146] Trong luong xe tai toi da theo so truc (Thong tu 46/2015/BGTVT):
+// 2 truc 16 tan, 3 truc 24 tan, 4 truc 30 tan, >=5 truc 34 tan.
+// Dung de truyen vehicleWeight cho TomTom (xe tai).
+function vnTruckWeightKg(axles){
+  const a = parseInt(axles) || 2;
+  if (a <= 2) return 16000;
+  if (a === 3) return 24000;
+  if (a === 4) return 30000;
+  return 34000;
+}
+async function fetchTomTomRoute(from, to, mode, env, specs=null){
   const key=env.TOMTOM_KEY;
   if(!key) throw new Error('Missing TOMTOM_KEY secret');
   // TomTom dung thu tu lat,lon trong URL (nguoc voi GeoJSON).
@@ -311,6 +321,19 @@ async function fetchTomTomRoute(from, to, mode, env){
   const u=new URL(`https://api.tomtom.com/routing/1/calculateRoute/${loc}/json`);
   u.searchParams.set('key', key);
   u.searchParams.set('travelMode', tomtomTravelMode(mode));
+  // [v146] Xe tai: truyen tham so xe nhu TomTom ho tro (can nang, kich
+  // thuoc, so truc). Truoc day chi co Valhalla nhan specs (ma Valhalla
+  // dang chet) nen TomTom tinh tuyen xe tai nhu xe tai mac dinh.
+  if (tomtomTravelMode(mode) === 'truck') {
+    const axles = (specs && parseInt(specs.axles)) || 2;
+    const weightKg = vnTruckWeightKg(axles);
+    u.searchParams.set('vehicleCommercial', 'true');
+    u.searchParams.set('vehicleWeight', String(weightKg));
+    u.searchParams.set('vehicleAxleWeight', String(Math.round(weightKg / axles)));
+    u.searchParams.set('vehicleLength', '12');
+    u.searchParams.set('vehicleWidth', '2.5');
+    u.searchParams.set('vehicleHeight', '4');
+  }
   // [v145] Xe may cam len cao toc o VN nhung TomTom motorcycle khong tu
   // tranh — test that xe may = o to 100% (ca tuyen CT.01). Bat buoc
   // avoid=motorways cho xe may de khong chi len cao toc.
@@ -828,7 +851,7 @@ async function handleRoute(from, to, mode, env, nocache=false, specs=null){
   // Fallback 3: TomTom.
   if(!routes){
     try{
-      const tt=await fetchTomTomRoute(from, to, mode, env);
+      const tt=await fetchTomTomRoute(from, to, mode, env, specs);
       const tRoutes=tomtomToWebRoutes(tt, mode);
       if(tRoutes&&tRoutes.length){ routes=tRoutes; provider='TomTom'; }
     }catch(e){ lastErr=e; }
