@@ -1,5 +1,8 @@
 // DriveKit AI router — tries providers in order, falls back on failure.
-// Order: 100milionseek -> Gemini -> Groq -> GitHub Models -> Cloudflare Workers AI
+// Order: Gemini -> Groq -> GitHub Models -> Cloudflare Workers AI -> 100milionseek
+// 100milionseek o cuoi lam bia do dan: chi dung khi cac nha khac het tai nguyen
+// (het quota / 429 / loi); moi cau hoi moi deu thu lai tu dau nen khi cac nha
+// khac co tai nguyen tro lai thi tu dong dung lai chung.
 // Secrets are bound in Worker settings (never in code).
 // Chat history (D1 'historyai', binding CHAT_D1, acc adofminh123):
 //   GET  /chat-history?uid=...&limit=50 -> {messages:[{role, content, provider, ts}]}
@@ -10,9 +13,9 @@
 //   POST /chat-history {uid, conv, messages:[], adoptOld:true} -> gan tin cu (conv NULL) vao conv
 //   DELETE /chat-history?uid=... -> xoa het lich su cua uid
 //   DELETE /chat-history?uid=...&conv=<id> -> xoa 1 doan chat (conv=__old__ = tin cu)
-// POST {messages, max_tokens?, temperature?, exclude?: ['100milionseek', ...]}
-// exclude = skip those providers (frontend sends this when a provider is too
-// slow: after 2 min without a reply it retries without the first provider).
+// POST {messages, max_tokens?, temperature?, exclude?: ['gemini', ...]}
+// exclude = skip those providers (frontend gui khi phan loai nhanh, hoac nut
+// thu lai bo dan tung nha cung cap).
 // Each provider call has its own timeout (see PROVIDERS[].timeout), so a slow
 // provider fails over to the next one instead of hanging the whole request.
 // Cloudflare account mapping (verified 2026-11-30):
@@ -36,11 +39,11 @@ const CF_ACCOUNTS = {
 };
 
 const PROVIDERS = [
-  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 35000, skipOnTimeout: true }, // [2026-12-03] tong toi da 35s: timeout thi bo key con lai, giu quota Gemini
   { name: 'gemini', keys: ['Gemini_api1', 'Gemini_api2', 'Gemini_api3', 'Gemini_api4', 'Gemini_api5', 'Gemini_api6', 'Gemini_api7', 'Gemini_api8', 'Gemini_api9', 'Gemini_api10', 'Gemini_api11'], model: 'gemini-2.5-flash', timeout: 30000 },
   { name: 'groq', keys: ['Groq_api1', 'Groq_api2', 'Groq_api3'], model: 'qwen/qwen3.8-27b', timeout: 30000 },
   { name: 'github', keys: ['Api_AI_github1', 'API_AI_github2', 'API_AI_github3'], model: 'openai/gpt-4o-mini', timeout: 30000 },
   { name: 'cloudflare', keys: ['WorkerAI_api', 'WorkerAI_api2'], model: '@cf/meta/llama-3.1-8b-instruct', timeout: 30000 },
+  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 60000 },
 ];
 
 function toGeminiBody(messages, maxTokens, temperature) {
@@ -244,8 +247,6 @@ export default {
           return new Response(JSON.stringify({ reply, provider: provider.name, model: provider.model, key: keyName, attempts, excluded: exclude }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
         } catch (e) {
           attempts.push(provider.name + '/' + keyName + ':' + (e && e.message ? e.message : 'error'));
-          // [2026-12-03] Timeout = dich vu treo: bo key con lai cua provider nay, chuyen sang provider sau ngay.
-          if (provider.skipOnTimeout && e && (e.name === 'TimeoutError' || /timed out/i.test(e.message || ''))) break;
         }
       }
     }
