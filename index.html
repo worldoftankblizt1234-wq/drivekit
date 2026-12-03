@@ -268,6 +268,7 @@
     <div class="stat"><b id="statRestStops">36</b><span>trạm dừng nghỉ do cộng đồng đóng góp</span></div>
     <div class="stat"><b id="statPois">…</b><span>địa điểm cộng đồng</span></div>
     <div class="stat"><b id="statTotalPlaces">…</b><span>địa điểm do cộng đồng đóng góp</span></div>
+    <div class="stat"><b id="statAllPlaces">…</b><span>dữ liệu địa điểm</span></div>
     <div class="stat"><b>15</b><span>loại địa điểm cộng đồng</span></div>
     <div class="stat"><b>~1 triệu</b><span>biển báo giao thông (ước tính)</span></div>
   </div>
@@ -598,6 +599,7 @@
     </span>
   </div>
 </footer>
+<script src="map/rest_area.js?v=20261203v2"></script>
 <script type="module">
   // Dem that so tram dung nghi tu Firebase, KHONG dang nhap (rules dang mo); loi thi giu so 36 ghi san.
   (async () => {
@@ -663,6 +665,39 @@
         getCountFromServer(collection(db, 'rest_stops'))
       ]);
       const n = snapPois.data().count + snapStops.data().count;
+      if (Number.isFinite(n) && n >= 0) el.textContent = String(n);
+    } catch (e) { /* giu dau '…' */ }
+  })();
+  // Tong du lieu dia diem: POI cong dong + tram dung nghi (Firebase) + tram
+  // dung nghi tinh (rest_area.js) + dia diem du lich (mandatory_places.json).
+  // KHONG ghi so chet: tai loi thi giu dau '…'.
+  (async () => {
+    try {
+      const el = document.getElementById('statAllPlaces');
+      if (!el) return;
+      const staticArr = (typeof window !== 'undefined' && window.DRIVEKIT_REST_AREAS) || null;
+      if (!Array.isArray(staticArr)) return; // rest_area.js chua nap: giu '…'
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+      const { getFirestore, collection, getCountFromServer } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+      const app = initializeApp({
+  apiKey: "AIzaSyAYxZYEnoxtzpUMaYfQXYWF3lojUX51R48",
+  authDomain: "drivekit-c88ef.firebaseapp.com",
+  databaseURL: "https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "drivekit-c88ef",
+  storageBucket: "drivekit-c88ef.firebasestorage.app",
+  messagingSenderId: "1073887619343",
+  appId: "1:1073887619343:web:d89a872968bc4ee871f67a"
+});
+      const db = getFirestore(app);
+      const [snapPois, snapStops] = await Promise.all([
+        getCountFromServer(collection(db, 'community_pois')),
+        getCountFromServer(collection(db, 'rest_stops'))
+      ]);
+      const r = await fetch('map/mandatory_places.json');
+      const j = await r.json();
+      const tourismN = (j && Array.isArray(j.places)) ? j.places.length : null;
+      if (tourismN == null) return;
+      const n = snapPois.data().count + snapStops.data().count + staticArr.length + tourismN;
       if (Number.isFinite(n) && n >= 0) el.textContent = String(n);
     } catch (e) { /* giu dau '…' */ }
   })();
