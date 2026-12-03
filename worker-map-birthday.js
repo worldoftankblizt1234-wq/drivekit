@@ -42,49 +42,49 @@ function translateInstruction(t){
   if(!t) return '';
   let vi=t;
   // DIEM DEN PHAI DICH TRUOC 'on' -> 'tren', neu khong se ra 'Your destinati tren is tren the right'
-  vi=vi.replace(/Your destination is on the right side/gi, 'Ði?m d?n c?a b?n ? bên ph?i');
-  vi=vi.replace(/Your destination is on the left side/gi, 'Ði?m d?n c?a b?n ? bên trái');
-  vi=vi.replace(/Your destination is on the right/gi, 'Ði?m d?n c?a b?n ? bên ph?i');
-  vi=vi.replace(/Your destination is on the left/gi, 'Ði?m d?n c?a b?n ? bên trái');
-  vi=vi.replace(/Your destination is ahead/gi, 'Ði?m d?n c?a b?n ? phía tru?c');
-  vi=vi.replace(/Destination is on the right/gi, 'Ði?m d?n ? bên ph?i');
-  vi=vi.replace(/Destination is on the left/gi, 'Ði?m d?n ? bên trái');
-  vi=vi.replace(/You have arrived at your destination/gi, 'B?n dã d?n noi');
-  vi=vi.replace(/You have arrived/gi, 'B?n dã d?n noi');
-  vi=vi.replace(/Arrive at your destination/gi, 'Ð?n noi');
+  vi=vi.replace(/Your destination is on the right side/gi, 'Điểm đến của bạn ở bên phải');
+  vi=vi.replace(/Your destination is on the left side/gi, 'Điểm đến của bạn ở bên trái');
+  vi=vi.replace(/Your destination is on the right/gi, 'Điểm đến của bạn ở bên phải');
+  vi=vi.replace(/Your destination is on the left/gi, 'Điểm đến của bạn ở bên trái');
+  vi=vi.replace(/Your destination is ahead/gi, 'Điểm đến của bạn ở phía trước');
+  vi=vi.replace(/Destination is on the right/gi, 'Điểm đến ở bên phải');
+  vi=vi.replace(/Destination is on the left/gi, 'Điểm đến ở bên trái');
+  vi=vi.replace(/You have arrived at your destination/gi, 'Bạn đã đến nơi');
+  vi=vi.replace(/You have arrived/gi, 'Bạn đã đến nơi');
+  vi=vi.replace(/Arrive at your destination/gi, 'Đến nơi');
   vi=vi.replace(/Drive (north|south|east|west)/gi, (m, d)=>{
-    const dd={ north:'B?c', south:'Nam', east:'Ðông', west:'Tây' };
-    return `Ði v? hu?ng ${dd[d.toLowerCase()]}`;
+    const dd={ north:'Bắc', south:'Nam', east:'Ðông', west:'Tây' };
+    return `Đi về hướng ${dd[d.toLowerCase()]}`;
   });
-  vi=vi.replace(/Head northeast/gi, 'Ði v? hu?ng dông b?c');
-  vi=vi.replace(/Head northwest/gi, 'Ði v? hu?ng tây b?c');
-  vi=vi.replace(/Head southeast/gi, 'Ði v? hu?ng dông nam');
-  vi=vi.replace(/Head southwest/gi, 'Ði v? hu?ng tây nam');
+  vi=vi.replace(/Head northeast/gi, 'Đi về hướng đông bắc');
+  vi=vi.replace(/Head northwest/gi, 'Đi về hướng tây bắc');
+  vi=vi.replace(/Head southeast/gi, 'Đi về hướng đông nam');
+  vi=vi.replace(/Head southwest/gi, 'Đi về hướng tây nam');
   vi=vi.replace(/Head (north|south|east|west)/gi, (m, d)=>{
-    const dd={ north:'B?c', south:'Nam', east:'Ðông', west:'Tây' };
-    return `Ði v? hu?ng ${dd[d.toLowerCase()]}`;
+    const dd={ north:'Bắc', south:'Nam', east:'Ðông', west:'Tây' };
+    return `Đi về hướng ${dd[d.toLowerCase()]}`;
   });
-  vi=vi.replace(/Make a U-turn/gi, 'Quay d?u');
-  vi=vi.replace(/Turn sharp left/gi, 'R? ngo?t sang trái');
-  vi=vi.replace(/Turn sharp right/gi, 'R? ngo?t sang ph?i');
-  vi=vi.replace(/Turn slight left/gi, 'Ch?ch sang trái');
-  vi=vi.replace(/Turn slight right/gi, 'Ch?ch sang ph?i');
-  vi=vi.replace(/Bear left/gi, 'Ch?ch sang trái');
-  vi=vi.replace(/Bear right/gi, 'Ch?ch sang ph?i');
-  vi=vi.replace(/Turn left/gi, 'R? trái');
-  vi=vi.replace(/Turn right/gi, 'R? ph?i');
+  vi=vi.replace(/Make a U-turn/gi, 'Quay đầu');
+  vi=vi.replace(/Turn sharp left/gi, 'Rẽ ngoặt sang trái');
+  vi=vi.replace(/Turn sharp right/gi, 'Rẽ ngoặt sang phải');
+  vi=vi.replace(/Turn slight left/gi, 'Chếch sang trái');
+  vi=vi.replace(/Turn slight right/gi, 'Chếch sang phải');
+  vi=vi.replace(/Bear left/gi, 'Chếch sang trái');
+  vi=vi.replace(/Bear right/gi, 'Chếch sang phải');
+  vi=vi.replace(/Turn left/gi, 'Rẽ trái');
+  vi=vi.replace(/Turn right/gi, 'Rẽ phải');
   vi=vi.replace(/Keep left/gi, 'Bám bên trái');
-  vi=vi.replace(/Keep right/gi, 'Bám bên ph?i');
-  vi=vi.replace(/Continue/gi, 'Ti?p t?c');
-  vi=vi.replace(/Merge/gi, 'Nh?p làn');
-  vi=vi.replace(/At the roundabout, take the (\d+)/gi, 'T?i vòng xuy?n, di l?i ra th? $1');
-  vi=vi.replace(/Take the roundabout/gi, 'Vào vòng xuy?n');
-  vi=vi.replace(/Exit the roundabout/gi, 'Ra kh?i vòng xuy?n');
+  vi=vi.replace(/Keep right/gi, 'Bám bên phải');
+  vi=vi.replace(/Continue/gi, 'Tiếp tục');
+  vi=vi.replace(/Merge/gi, 'Nhập làn');
+  vi=vi.replace(/At the roundabout, take the (\d+)/gi, 'Tại vòng xuyến, đi lối ra thứ $1');
+  vi=vi.replace(/Take the roundabout/gi, 'Vào vòng xuyến');
+  vi=vi.replace(/Exit the roundabout/gi, 'Ra khỏi vòng xuyến');
   vi=vi.replace(/ onto /gi, ' vào ');
   // 'on' chi thay khi la tu rieng (\b), khong an vao 'destination'
   vi=vi.replace(/\bon\b(?=\s+(?!the\s+(right|left)))/gi, 'trên');
-  vi=vi.replace(/Start/gi, 'B?t d?u');
-  vi=vi.replace(/Depart/gi, 'Kh?i hành');
+  vi=vi.replace(/Start/gi, 'Bắt đầu');
+  vi=vi.replace(/Depart/gi, 'Khởi hành');
   return vi;
 }
 function decodePolyline6(str){
@@ -311,6 +311,10 @@ async function fetchTomTomRoute(from, to, mode, env){
   const u=new URL(`https://api.tomtom.com/routing/1/calculateRoute/${loc}/json`);
   u.searchParams.set('key', key);
   u.searchParams.set('travelMode', tomtomTravelMode(mode));
+  // [v145] Xe may cam len cao toc o VN nhung TomTom motorcycle khong tu
+  // tranh — test that xe may = o to 100% (ca tuyen CT.01). Bat buoc
+  // avoid=motorways cho xe may de khong chi len cao toc.
+  if (tomtomTravelMode(mode) === 'motorcycle') u.searchParams.set('avoid', 'motorways');
   u.searchParams.set('routeType', 'fastest');
   u.searchParams.set('traffic', 'true');
   // language=en-US co dinh: message tieng Anh roi dich qua translateInstruction()
