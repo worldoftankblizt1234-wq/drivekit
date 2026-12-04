@@ -2972,19 +2972,37 @@ function marketsGeoJSON() {
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind, icon: 'market-icon-' + kind } };
   }) };
 }
-function makeMarketIcon(kind) {
+// [v162] Icon SVG cho 3 loai cho — thay canvas+emoji (user yeu cau dung SVG
+// cho net). Glyph trang ve bang SVG tren nen tron mau; nap bat dong bo qua
+// map.loadImage (data URI) roi moi them layer icon.
+const MARKET_SVG_GLYPHS = {
+  // Xe day sieu thi: tay cam + gio hang + 2 banh.
+  supermarket: '<path d="M13 14 L20 22" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M20 22 L46 22 L42 38 L24 38 Z" fill="#fff"/><circle cx="27" cy="44" r="3.5" fill="#fff"/><circle cx="39" cy="44" r="3.5" fill="#fff"/>',
+  // Cua hang: mai hien + than nha + cua (cua dung mau nen de tao khoet).
+  market: '<path d="M15 20 L49 20 L45 28 L19 28 Z" fill="#fff"/><rect x="20" y="28" width="24" height="18" fill="#fff"/><rect x="29" y="36" width="6" height="10" fill="{COLOR}"/>',
+  // Tui mua sam: quai vong + than tui.
+  convenience: '<path d="M26 24 v-3 a6 6 0 0 1 12 0 v3" fill="none" stroke="#fff" stroke-width="3"/><path d="M20 24 h24 l-2.5 22 h-19 z" fill="#fff"/>'
+};
+function marketSvgDataUri(kind) {
   const conf = MARKET_KIND_CONFIG[kind] || MARKET_KIND_CONFIG.supermarket;
-  const size = 64;
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2);
-  ctx.fillStyle = conf.color; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  ctx.font = '30px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(conf.emoji, 32, 34);
-  return ctx.getImageData(0, 0, size, size);
+  const glyph = (MARKET_SVG_GLYPHS[kind] || MARKET_SVG_GLYPHS.supermarket).replaceAll('{COLOR}', conf.color);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + conf.color + '" stroke="#ffffff" stroke-width="4"/>' + glyph + '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function loadMarketSvgIcons() {
+  // Nap ca 3 icon SVG vao map. Resolve khi xong (ke ca khi loi — layer van
+  // them duoc, chi la pin tam khong co icon cho den khi nap lai).
+  const kinds = Object.keys(MARKET_KIND_CONFIG);
+  return Promise.all(kinds.map(kind => new Promise(resolve => {
+    const name = 'market-icon-' + kind;
+    if (map.hasImage(name)) return resolve(true);
+    try {
+      map.loadImage(marketSvgDataUri(kind), (err, img) => {
+        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  })));
 }
 function addMarketsLayer() {
   if (!map || !allMarkets.length) return;
@@ -2994,13 +3012,12 @@ function addMarketsLayer() {
     } else {
       map.getSource(MARKET_SRC_ID).setData(marketsGeoJSON());
     }
-    for (const kind of Object.keys(MARKET_KIND_CONFIG)) {
-      const imgName = 'market-icon-' + kind;
-      if (!map.hasImage(imgName)) map.addImage(imgName, makeMarketIcon(kind), { pixelRatio: 2 });
-    }
-    if (!map.getLayer(MARKET_ICON_LAYER)) {
-      map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } });
-    }
+    // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
+    loadMarketSvgIcons().then(() => {
+      if (!map.getLayer(MARKET_ICON_LAYER)) {
+        try { map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
     if (!marketLayerClickBound) {
       marketLayerClickBound = true;
       map.on('click', MARKET_ICON_LAYER, (e) => {
@@ -12723,7 +12740,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v161';
+  const AI_APP_VERSION = 'v162';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
