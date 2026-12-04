@@ -1984,26 +1984,6 @@
       ]
     },
     {
-      "id": "binhthuan-mui-ne",
-      "name": "Mũi Né",
-      "lat": 10.933,
-      "lon": 108.286,
-      "address": "TP Phan Thiết, Bình Thuận",
-      "desc": "Bãi biển nổi tiếng với đồi cát và resort; tắm biển, trượt cát và ăn hải sản.",
-      "province": "Bình Thuận",
-      "region": "trung",
-      "images": [
-        {
-          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/M%C5%A9i_N%C3%A9_Fishing_Village.jpg/960px-M%C5%A9i_N%C3%A9_Fishing_Village.jpg",
-          "credit": "Woong Deewaa (CC BY-SA 4.0)"
-        },
-        {
-          "url": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Mui_Ne2.jpg",
-          "credit": "MikeRussia (CC BY-SA 3.0)"
-        }
-      ]
-    },
-    {
       "id": "binhthuan-bau-trang",
       "name": "Đồi cát Bàu Trắng",
       "lat": 11.058,
@@ -3235,6 +3215,86 @@
         {
           "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Th%C3%A1c_Datanla.jpg/960px-Th%C3%A1c_Datanla.jpg",
           "credit": "thalling55 (CC BY 2.0)"
+        }
+      ]
+    },
+    {
+      "id": "binhthuan-bai-bien-mui-ne",
+      "name": "Bãi biển Mũi Né",
+      "lat": 10.9454,
+      "lon": 108.2692,
+      "address": "Phường Mũi Né, TP Phan Thiết, Bình Thuận",
+      "desc": "Bãi biển chính của Mũi Né, dải cát dài dọc bờ biển với nhiều resort, tắm biển và chơi mô tô nước.",
+      "province": "Bình Thuận",
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Mui_Ne_beach.jpg",
+          "credit": "Remi Duvergey (Public domain)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/M%C5%A9i_N%C3%A9_th7n2023%2C_Khu_ND_%28bi%E1%BB%83n_Phan_Thi%E1%BA%BFt_M%C5%A9i_N%C3%A9%2C_b%C3%A3i_bi%E1%BB%83n_b%E1%BA%A7u_tr%E1%BB%9Di_xanh%2C_nh%C3%ACn_t%E1%BB%AB_b%C3%A3i%29_%282%29.jpg/960px-M%C5%A9i_N%C3%A9_th7n2023%2C_Khu_ND_%28bi%E1%BB%83n_Phan_Thi%E1%BA%BFt_M%C5%A9i_N%C3%A9%2C_b%C3%A3i_bi%E1%BB%83n_b%E1%BA%A7u_tr%E1%BB%9Di_xanh%2C_nh%C3%ACn_t%E1%BB%AB_b%C3%A3i%29_%282%29.jpg",
+          "credit": "Phương Huy (CC0)"
+        }
+      ]
+    },
+    {
+      "id": "binhthuan-cho-ham-tien",
+      "name": "Chợ Hàm Tiến",
+      "lat": 10.954117,
+      "lon": 108.2451404,
+      "address": "Phường Mũi Né, TP Phan Thiết, Bình Thuận",
+      "desc": "Chợ địa phương ở Hàm Tiến, bán hải sản tươi và đồ ăn sáng cho dân địa phương và du khách.",
+      "province": "Bình Thuận",
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://cdn3.ivivu.com/2016/04/cho-phan-thiet-ivivu-6.jpg",
+          "credit": "Wikimapia (iVIVU)"
+        },
+        {
+          "url": "https://luhanhvietnam.com.vn/du-lich/vnt_upload/news/10_2021/cho-ham-tien-phan-thiet-min.jpg",
+          "credit": "Lữ Hành Việt Nam"
+        }
+      ]
+    },
+    {
+      "id": "binhthuan-bai-da-ong-dia",
+      "name": "Bãi đá Ông Địa",
+      "lat": 10.9381,
+      "lon": 108.2116,
+      "address": "Đường Nguyễn Đình Chiểu, Phường Mũi Né, TP Phan Thiết, Bình Thuận",
+      "desc": "Ghềnh đá granit tự nhiên vươn ra biển, nổi tiếng với tảng đá giống Ông Địa và kè đá tetrapod nhiều màu.",
+      "province": "Bình Thuận",
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/f/fa/B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba_%2840686%29.jpg",
+          "credit": "Bánhmỳchảo (CC0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba.jpg/960px-B%C3%A3i_%C4%91%C3%A1_%C3%B4ng_%C4%90%E1%BB%8Ba.jpg",
+          "credit": "Bánhmỳchảo (CC0)"
+        }
+      ]
+    },
+    {
+      "id": "binhthuan-cong-vien-doi-duong",
+      "name": "Công viên Đồi Dương",
+      "lat": 10.9242887,
+      "lon": 108.1147774,
+      "address": "TP Phan Thiết, Bình Thuận",
+      "desc": "Công viên ven biển ở trung tâm Phan Thiết, cây xanh mát, gần bãi biển Đồi Dương.",
+      "province": "Bình Thuận",
+      "region": "trung",
+      "images": [
+        {
+          "url": "https://phanthietvn.com/wp-content/uploads/2013/10/bien-doi-duong-phan-thiet-5.jpg",
+          "credit": "@huynhnga89 (phanthietvn.com)"
+        },
+        {
+          "url": "https://phanthietvn.com/wp-content/uploads/2013/10/bien-doi-duong-phan-thiet-6.jpg",
+          "credit": "@longtieudao (phanthietvn.com)"
         }
       ]
     }
