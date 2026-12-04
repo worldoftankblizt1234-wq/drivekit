@@ -370,7 +370,10 @@ function initialCenter() {
 }
 function initMap() {
   if (map) { map.resize(); return; }
-  map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true });
+  map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true,
+    // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04, như app chính):
+    // thu xa nhất mức 4, chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.
+    minZoom: 4, maxBounds: [[100, 5], [118, 29]] });
   window.__liveRoomMap = map;
   map.on('load', () => { if (myPos) map.flyTo({ center: [myPos.lng, myPos.lat], zoom: 16 }); loadLrMapData(); });
   map.on('zoomend', renderDataMarkers);

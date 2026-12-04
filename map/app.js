@@ -1176,6 +1176,7 @@ let allRestStops = [];
 let allTollStations = [];
 let allMandatoryPlaces = [];
 let allMarkets = [];
+let allDriverServices = [];
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1306,7 +1307,7 @@ const POI_TAG_CONFIG = {
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2539,7 +2540,11 @@ function initMap() {
     container: 'map', style: TRACKASIA_STYLE,
     center: [initialCenter[1], initialCenter[0]], zoom: initialZoom,
     pitch: 0, bearing: 0, attributionControl: true,
-    touchZoomRotate: true, dragRotate: true
+    touchZoomRotate: true, dragRotate: true,
+    // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04): thu xa nhất mức 4,
+    // chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.
+    minZoom: 4,
+    maxBounds: [[100, 5], [118, 29]]
   });
 
   // [DEBUG] expose ra window để Console truy cập
@@ -2555,6 +2560,7 @@ function initMap() {
     loadTollStations();
     loadMandatoryPlaces();
     loadMarkets();
+    loadDriverServices();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     renderAvoidZonesOnMap();
@@ -3150,6 +3156,208 @@ function marketsByName(text) {
     const nn = normalizeVi(p.name || '');
     if (nn.length < 4) continue;
     const nnNoSpace = nn.replace(/\s+/g, '');
+    if (q.includes(nn) || qNoSpace.includes(nnNoSpace)) hits.push(p);
+    if (hits.length >= 3) break;
+  }
+  return hits;
+}
+
+/* ========== DICH VU LAI XE TU OVERTURE (v164) ==========
+   Du lieu: map/overture_driver.js (92580 diem, window.DRIVEKIT_OVERTURE_DRIVER)
+   — 1 chuoi duy nhat, moi dong "ten<TAB>lat_x100000<TAB>lng_x100000<TAB>ma_loai",
+   ma loai 1 ky tu (g/a/h/p/k/r/w/o/f/t/e). Lam theo dung mau cho/sieu thi
+   v160/v161/v162: hien LUON tren ban do (khong nut bat/tat), vao search + AI.
+   Ten da chuan hoa truoc khi load (_nn/_nnNoSpace) vi 92k diem ma normalize
+   moi lan go se cham. Thieu data thi bo qua em, khong loi. */
+const DRIVER_SRC_ID = 'driver-src';
+const DRIVER_ICON_LAYER = 'driver-icon';
+const DRIVER_LABEL_LAYER = 'driver-label';
+// Ma 1 ky tu trong file data -> kind day du.
+const DRIVER_KIND_BY_CODE = { g: 'gas', a: 'atm', h: 'hospital', p: 'pharmacy', k: 'parking', r: 'repair', w: 'carwash', o: 'police', f: 'fire', t: 'restroom', e: 'rental' };
+const DRIVER_KIND_CONFIG = {
+  gas: { label: 'Cây xăng', color: '#f59e0b', icon: 'fa-gas-pump', aliases: ['trạm xăng', 'đổ xăng', 'xăng dầu', 'xăng', 'cây xăn'] },
+  atm: { label: 'ATM', color: '#8b5cf6', icon: 'fa-credit-card', aliases: ['rút tiền', 'cây atm'] },
+  hospital: { label: 'Bệnh viện', color: '#ef4444', icon: 'fa-hospital', aliases: ['khám bệnh', 'cấp cứu'] },
+  pharmacy: { label: 'Nhà thuốc', color: '#10b981', icon: 'fa-pills', aliases: ['hiệu thuốc', 'mua thuốc', 'quầy thuốc'] },
+  parking: { label: 'Bãi đỗ xe', color: '#3b82f6', icon: 'fa-parking', aliases: ['bãi đỗ', 'giữ xe', 'đỗ xe'] },
+  repair: { label: 'Sửa xe', color: '#f97316', icon: 'fa-wrench', aliases: ['sửa chữa', 'bảo dưỡng xe', 'thay lốp', 'vá xe', 'gara'] },
+  carwash: { label: 'Rửa xe', color: '#06b6d4', icon: 'fa-tint', aliases: [] },
+  police: { label: 'Công an', color: '#1e40af', icon: 'fa-shield', aliases: ['đồn công an', 'cảnh sát'] },
+  fire: { label: 'Cứu hỏa', color: '#dc2626', icon: 'fa-fire-extinguisher', aliases: ['cứu hỏa', 'phòng cháy'] },
+  restroom: { label: 'Nhà vệ sinh', color: '#64748b', icon: 'fa-restroom', aliases: ['nhà vệ sinh', 'wc', 'toilet'] },
+  rental: { label: 'Thuê xe', color: '#a855f7', icon: 'fa-car', aliases: [] }
+};
+// Nhan loai + tu khoa phu da chuan hoa (tinh 1 lan, dung cho search).
+const DRIVER_KIND_KEYS = {};
+try {
+  for (const k of Object.keys(DRIVER_KIND_CONFIG)) {
+    const conf = DRIVER_KIND_CONFIG[k];
+    const keys = [conf.label].concat(conf.aliases || []).map(s => {
+      const n = (typeof normalizeVi === 'function') ? normalizeVi(s) : String(s).toLowerCase();
+      return { n, ns: n.replace(/\s+/g, '') };
+    });
+    DRIVER_KIND_KEYS[k] = keys;
+  }
+} catch (e) {}
+let driverLayerClickBound = false;
+function loadDriverServices() {
+  if (allDriverServices.length) { addDriverServicesLayer(); return; }
+  const raw = (typeof window !== 'undefined' && typeof window.DRIVEKIT_OVERTURE_DRIVER === 'string') ? window.DRIVEKIT_OVERTURE_DRIVER : '';
+  if (!raw) return;
+  const list = [];
+  const lines = raw.split('\n');
+  for (const ln of lines) {
+    if (!ln) continue;
+    const parts = ln.split('\t');
+    if (parts.length < 4) continue;
+    const kind = DRIVER_KIND_BY_CODE[parts[3]] || null;
+    if (!kind) continue;
+    const lat = parseInt(parts[1], 10) / 100000;
+    const lng = parseInt(parts[2], 10) / 100000;
+    if (!parts[0] || !isFinite(lat) || !isFinite(lng)) continue;
+    const name = parts[0];
+    // Chuan hoa truoc de search/AI khong phai normalize 92k diem moi lan.
+    let nn = '', nnNoSpace = '';
+    try { nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); nnNoSpace = nn.replace(/\s+/g, ''); } catch (e) { nn = name.toLowerCase(); nnNoSpace = nn.replace(/\s+/g, ''); }
+    list.push({ name, lat, lng, kind, _nn: nn, _nnNoSpace: nnNoSpace });
+  }
+  allDriverServices = list;
+  if (allDriverServices.length) addDriverServicesLayer();
+}
+function driverServicesGeoJSON() {
+  return { type: 'FeatureCollection', features: allDriverServices.map(p => {
+    const kind = DRIVER_KIND_CONFIG[p.kind] ? p.kind : 'gas';
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { name: p.name, kind, icon: 'driver-icon-' + kind } };
+  }) };
+}
+// [v164] Icon SVG cho 11 loai dich vu lai xe — giong MARKET_SVG_GLYPHS:
+// glyph trang ve bang SVG tren nen tron mau; nap bat dong bo qua map.loadImage.
+const DRIVER_SVG_GLYPHS = {
+  // Cay xang: than tram + man hinh + voi bom.
+  gas: '<rect x="21" y="12" width="16" height="32" rx="2" fill="#fff"/><rect x="25" y="17" width="8" height="6" fill="{COLOR}"/><path d="M37 20 v12 a6 6 0 0 1 -6 6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  // ATM: may rut tien + man hinh + khe the.
+  atm: '<rect x="16" y="14" width="32" height="36" rx="3" fill="#fff"/><rect x="21" y="20" width="22" height="8" fill="{COLOR}"/><rect x="21" y="33" width="14" height="4" fill="{COLOR}"/><rect x="38" y="33" width="5" height="4" fill="{COLOR}"/>',
+  // Benh vien: dau cong.
+  hospital: '<path d="M27 14 h10 v13 h13 v10 h-13 v13 h-10 v-13 h-13 v-10 h13 z" fill="#fff"/>',
+  // Nha thuoc: vong tron trang + dau cong mau nen.
+  pharmacy: '<circle cx="32" cy="32" r="17" fill="#fff"/><path d="M28 23 h8 v9 h9 v8 h-9 v9 h-8 v-9 h-9 v-8 h9 z" fill="{COLOR}"/>',
+  // Bai do xe: chu P.
+  parking: '<text x="32" y="44" font-size="32" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial, sans-serif">P</text>',
+  // Sua xe: co le mo + tay cam.
+  repair: '<circle cx="42" cy="19" r="10" fill="#fff"/><circle cx="42" cy="19" r="4" fill="{COLOR}"/><path d="M36 25 L22 41" stroke="#fff" stroke-width="7" stroke-linecap="round"/>',
+  // Rua xe: giot nuoc.
+  carwash: '<path d="M32 12 C32 12 18 30 18 38 a14 14 0 0 0 28 0 C46 30 32 12 32 12 Z" fill="#fff"/>',
+  // Cong an: khien + tam giac giua.
+  police: '<path d="M32 12 L48 18 V32 C48 42 40 48 32 52 C24 48 16 42 16 32 V18 Z" fill="#fff"/><path d="M32 22 L38 26 V32 C38 36 35 39 32 41 C29 39 26 36 26 32 V26 Z" fill="{COLOR}"/>',
+  // Cuu hoa: ngon lua.
+  fire: '<path d="M32 12 C36 20 44 24 44 34 a12 12 0 0 1 -24 0 C20 26 26 22 26 16 C28 18 30 18 32 12 Z" fill="#fff"/>',
+  // Nha ve sinh: hinh nguoi.
+  restroom: '<circle cx="32" cy="19" r="6" fill="#fff"/><path d="M24 29 h16 l2 19 h-6 l-2 -12 h-4 l-2 12 h-6 z" fill="#fff"/>',
+  // Thue xe: xe o to nhin ngang.
+  rental: '<path d="M14 34 L19 25 a4 4 0 0 1 4 -3 h18 a4 4 0 0 1 4 3 l5 9 v7 h-7 v-3 h-22 v3 h-7 z" fill="#fff"/><circle cx="23" cy="42" r="3.5" fill="#fff"/><circle cx="41" cy="42" r="3.5" fill="#fff"/>'
+};
+function driverSvgDataUri(kind) {
+  const conf = DRIVER_KIND_CONFIG[kind] || DRIVER_KIND_CONFIG.gas;
+  const glyph = (DRIVER_SVG_GLYPHS[kind] || DRIVER_SVG_GLYPHS.gas).replaceAll('{COLOR}', conf.color);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + conf.color + '" stroke="#ffffff" stroke-width="4"/>' + glyph + '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function loadDriverSvgIcons() {
+  // Nap ca 11 icon SVG vao map. Resolve khi xong (ke ca khi loi — layer van
+  // them duoc, chi la pin tam khong co icon cho den khi nap lai).
+  const kinds = Object.keys(DRIVER_KIND_CONFIG);
+  return Promise.all(kinds.map(kind => new Promise(resolve => {
+    const name = 'driver-icon-' + kind;
+    if (map.hasImage(name)) return resolve(true);
+    try {
+      map.loadImage(driverSvgDataUri(kind), (err, img) => {
+        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  })));
+}
+function addDriverServicesLayer() {
+  if (!map || !allDriverServices.length) return;
+  try {
+    if (!map.getSource(DRIVER_SRC_ID)) {
+      map.addSource(DRIVER_SRC_ID, { type: 'geojson', data: driverServicesGeoJSON() });
+    } else {
+      map.getSource(DRIVER_SRC_ID).setData(driverServicesGeoJSON());
+    }
+    // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
+    loadDriverSvgIcons().then(() => {
+      if (!map.getLayer(DRIVER_ICON_LAYER)) {
+        try { map.addLayer({ id: DRIVER_ICON_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverService, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!driverLayerClickBound) {
+      driverLayerClickBound = true;
+      map.on('click', DRIVER_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openDriverDetail(p, coords);
+      });
+    }
+    if (!map.getLayer(DRIVER_LABEL_LAYER)) {
+      map.addLayer({ id: DRIVER_LABEL_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverServiceLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#334155', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Driver layer:', e); }
+}
+/* [v164] Bam pin dich vu lai xe -> bottom sheet (tai dung poiDetailSheet +
+   nut "Di toi dia diem nay" nhu cho/sieu thi). */
+window.openDriverDetail = function(props, coords) {
+  const conf = DRIVER_KIND_CONFIG[props.kind] || DRIVER_KIND_CONFIG.gas;
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);"><i class="fas ${conf.icon}"></i></div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};"><i class="fas ${conf.icon}"></i> ${conf.label}</span>
+      </div>
+    </div>
+    <div class="poi-detail-coords">
+      <i class="fas fa-map-pin"></i>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><i class="fas fa-copy"></i></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><i class="fas fa-location-arrow"></i> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
+// Dich vu lai xe gan 1 diem (dung cho AI): tra ve [{p, d}] sap theo km (d = met).
+// Giong marketsNear nhung co loc bbox truoc khi tinh khoang cach (92k diem).
+function driverServicesNear(lat, lon, maxKm, maxN){
+  if (!allDriverServices.length || lat == null || lon == null) return [];
+  const out = [];
+  const maxDeg = maxKm / 111 + 0.01;
+  for (const p of allDriverServices){
+    if (Math.abs(p.lat - lat) > maxDeg || Math.abs(p.lng - lon) > maxDeg) continue;
+    const d = (typeof calcDist === 'function') ? calcDist(lat, lon, p.lat, p.lng) : 999999;
+    if (d <= maxKm * 1000) out.push({ p, d });
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, maxN || 5);
+}
+/* [v164] AI doc du lieu: tim dich vu lai xe theo ten xuat hien trong cau hoi —
+   giong marketsByName (dung ten da chuan hoa truoc _nn/_nnNoSpace). */
+function driverServicesByName(text) {
+  if (!text || !allDriverServices.length) return [];
+  const q = normalizeVi(text);
+  const qNoSpace = q.replace(/\s+/g, '');
+  const hits = [];
+  for (const p of allDriverServices) {
+    const nn = p._nn || '';
+    if (nn.length < 4) continue;
+    const nnNoSpace = p._nnNoSpace || '';
     if (q.includes(nn) || qNoSpace.includes(nnNoSpace)) hits.push(p);
     if (hits.length >= 3) break;
   }
@@ -3809,6 +4017,32 @@ function selectMarket(place) {
   }
 }
 
+/* [v164] Bam ket qua tim kiem dich vu lai xe: bay toi dich vu + mo bottom sheet (tai dung openDriverDetail). */
+function selectDriverService(place) {
+  if (!place) return;
+  searchResultMarkers.forEach(m => m.remove());
+  searchResultMarkers = [];
+  if (touchMarker) { try { touchMarker.remove(); } catch(e) {} touchMarker = null; }
+  const input = document.getElementById('topSearchInput');
+  if (input) { input.value = place.name; input.readOnly = true; }
+  const clearBtn = document.getElementById('searchClearBtn');
+  if (clearBtn) clearBtn.classList.remove('hidden');
+  closeSearch();
+  map.flyTo({ center: [place.lng, place.lat], zoom: 16 });
+  if (searchContext === 'start') {
+    startPoint = { lat: place.lat, lng: place.lng, name: place.name };
+    document.getElementById('dirInputStart').value = place.name;
+    document.getElementById('btnClearStart').classList.remove('hidden');
+  } else if (searchContext === 'end') {
+    endPoint = { lat: place.lat, lng: place.lng, name: place.name };
+    document.getElementById('dirInputEnd').value = place.name;
+    if (input) input.value = place.name;
+    document.getElementById('btnClearEnd').classList.remove('hidden');
+  } else {
+    openDriverDetail({ name: place.name, kind: place.kind }, [place.lng, place.lat]);
+  }
+}
+
 async function doSearch(query) {
   const box = document.getElementById('suggestionsBox');
   // Go toa do vao o search -> hien dia diem luon (2026-12-01): tra nguoc
@@ -3918,6 +4152,46 @@ async function doSearch(query) {
     marketMatches.slice(0, 20).forEach(place => box.appendChild(renderMarketItem(place)));
     appendShowMoreBtn(box, marketMatches.slice(20), renderMarketItem);
   }
+  /* [v164] Dich vu lai xe (Overture): tim theo ten (uu tien) + nhan loai / tu
+     khoa phu (khong dau, khong khoang trang) — vd 'cay xang', 'tram xang',
+     'benh vien', 'nha thuoc', 'atm', 'sua xe', 'rua xe', 'bai do xe'. Ten
+     dung _nn/_nnNoSpace chuan hoa truoc (92k diem). */
+  const driverNameHits = [];
+  const driverKindHits = [];
+  for (const p of allDriverServices) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    // Khop khong-khoang-trang chi khi query >= 4 ky tu: query ngan (vd 'atm')
+    // de trung lap vat khi bo khoang trang noi 2 tu lai (vd 'wat mai' -> 'watmai'
+    // chua 'atm'). Khop co khoang trang thi khong can gioi han.
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { driverNameHits.push(p); continue; }
+    const keys = DRIVER_KIND_KEYS[p.kind] || DRIVER_KIND_KEYS.gas;
+    let hit = false;
+    for (const k of keys) {
+      if (qNorm.length >= 3 && (k.n.includes(qNorm) || qNorm.includes(k.n) || k.ns.includes(qNoSpace) || qNoSpace.includes(k.ns))) { hit = true; break; }
+    }
+    if (hit) driverKindHits.push(p);
+  }
+  const driverMatches = driverNameHits.concat(driverKindHits);
+  if (driverMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'sug-section-title';
+    title.innerHTML = `<i class="fas fa-wrench"></i> Dịch vụ lái xe (${driverMatches.length})`;
+    box.appendChild(title);
+    const renderDriverItem = (place) => {
+      const conf = DRIVER_KIND_CONFIG[place.kind] || DRIVER_KIND_CONFIG.gas;
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
+        ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+      div.innerHTML = `<i class="fas ${conf.icon}" style="color:${conf.color};font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;"><i class="fas ${conf.icon}"></i> ${conf.label}${distTxt}</div></div>`;
+      div.onclick = () => selectDriverService(place);
+      return div;
+    };
+    driverMatches.slice(0, 20).forEach(place => box.appendChild(renderDriverItem(place)));
+    appendShowMoreBtn(box, driverMatches.slice(20), renderDriverItem);
+  }
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (restStopMatches.length > 0) {
     const title = document.createElement('div');
@@ -3998,12 +4272,12 @@ async function doSearch(query) {
       displayResults.forEach(r => box.appendChild(renderExtItem(r)));
       appendShowMoreBtn(box, results.slice(20), renderExtItem);
       renderSearchResultMarkers(displayResults, query);
-    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0) {
+    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0 && driverMatches.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
     }
   } catch (e) {
     loadingDiv.remove();
-    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0) {
+    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0 && driverMatches.length === 0) {
       box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
     }
   }
@@ -12740,7 +13014,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v163';
+  const AI_APP_VERSION = 'v164';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14324,6 +14598,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (mkts.length) lines.push('- Chợ / siêu thị gần bạn (≤5 km): ' + mkts.map(x => x.p.name + ' (' + (MARKET_KIND_CONFIG[x.p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
       }catch(e){}
       try{
+        const drvs = (typeof driverServicesNear === 'function' && hasPos) ? driverServicesNear(lastUserPos.lat, lastUserPos.lng, 5, 5) : [];
+        if (drvs.length) lines.push('- Dịch vụ lái xe gần bạn (≤5 km): ' + drvs.map(x => x.p.name + ' (' + (DRIVER_KIND_CONFIG[x.p.kind] || DRIVER_KIND_CONFIG.gas).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+      }catch(e){}
+      try{
         const dest = (typeof endPoint !== 'undefined' && endPoint && endPoint.lat) ? endPoint : null;
         if (dest && typeof mandatoryPlacesNear === 'function'){
           const mandD = mandatoryPlacesNear(dest.lat, dest.lng, 10, 10);
@@ -14332,6 +14610,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (dest && typeof marketsNear === 'function'){
           const mktsD = marketsNear(dest.lat, dest.lng, 5, 5);
           if (mktsD.length) lines.push('- Chợ / siêu thị gần điểm đến (≤5 km): ' + mktsD.map(x => x.p.name + ' (' + (MARKET_KIND_CONFIG[x.p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+        }
+        if (dest && typeof driverServicesNear === 'function'){
+          const drvsD = driverServicesNear(dest.lat, dest.lng, 5, 5);
+          if (drvsD.length) lines.push('- Dịch vụ lái xe gần điểm đến (≤5 km): ' + drvsD.map(x => x.p.name + ' (' + (DRIVER_KIND_CONFIG[x.p.kind] || DRIVER_KIND_CONFIG.gas).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
         }
       }catch(e){}
       try{
@@ -14551,6 +14833,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         await Promise.race([loadMarkets(), new Promise(r => setTimeout(r, 2000))]);
       }
     }catch(e){}
+    // Dich vu lai xe (v164): dam bao dataset da nap truoc khi AI dung.
+    try{
+      if (!opts.isRetry && typeof allDriverServices !== 'undefined' && !allDriverServices.length && typeof loadDriverServices === 'function'){
+        await Promise.race([loadDriverServices(), new Promise(r => setTimeout(r, 2000))]);
+      }
+    }catch(e){}
     // Dia diem bat buoc o thanh pho diem den (khi AI lap ke hoach / hoi ve 1 thanh pho).
     try{
       if (!opts.isRetry && aiTrip && aiTrip.city && typeof mandatoryPlacesForCity === 'function'){
@@ -14586,6 +14874,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           if (fresh.length){
             const mktTxt = 'Chợ / siêu thị khớp với câu hỏi (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + fresh.map(p => p.name + ' (' + (MARKET_KIND_CONFIG[p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ')').join('; ') + '.';
             systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mktTxt;
+            try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+          }
+        }
+      }
+    }catch(e){}
+    // Dich vu lai xe theo ten trong cau hoi (v164): giong cho / sieu thi.
+    try{
+      if (!opts.isRetry && typeof driverServicesByName === 'function'){
+        const drvName = driverServicesByName(userText);
+        if (drvName.length){
+          const fresh = drvName.filter(p => !systemExtra || systemExtra.indexOf(p.name) === -1);
+          if (fresh.length){
+            const drvTxt = 'Dịch vụ lái xe khớp với câu hỏi (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + fresh.map(p => p.name + ' (' + (DRIVER_KIND_CONFIG[p.kind] || DRIVER_KIND_CONFIG.gas).label + ', ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ')').join('; ') + '.';
+            systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + drvTxt;
             try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
           }
         }
