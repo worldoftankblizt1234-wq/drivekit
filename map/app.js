@@ -12740,7 +12740,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v162';
+  const AI_APP_VERSION = 'v163';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -13042,7 +13042,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   // Qua 2 phut khong co reply -> tu dong doi sang nha cung cap khac (xem aiAsk).
   // Nut reload trong o loi goi aiRetryWithNextProvider() de thu lai, moi lan
   // bo them 1 nha cung cap nua (100milionseek -> gemini -> groq -> github -> cloudflare).
-  const AI_PROVIDER_ORDER = ['gemini', 'groq', 'github', 'cloudflare', '100milionseek'];
+  const AI_PROVIDER_ORDER = ['100milionseek', 'gemini', 'groq', 'github', 'cloudflare'];
   let aiExclude = []; // nha cung cap dang bi bo qua o lan goi hien tai
   let aiLastRequest = null; // {userText, action, systemExtra} — de nut reload goi lai
   // Luong chi duong dang doi tra loi (2026-12-01): {stage, dest?, vehicleMode?, cityName?}
@@ -14653,10 +14653,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       let res = null;
       let exclude = aiExclude.slice();
-      // [v159] Thu tu moi: Gemini -> Groq -> GitHub -> Cloudflare -> 100milionseek
-      // (milionseek xuong cuoi, lam bia do dan). Neu qua 2 phut khong co reply
-      // thi TU DONG goi lai lan 2, GIU NGUYEN danh sach — KHONG bo milionseek
-      // vi no la tuyen cuoi cung khi cac nha khac het tai nguyen.
+      // [Cach 2, 2026-12-04] Thu tu: 100milionseek -> Gemini -> Groq -> GitHub -> Cloudflare
+      // (milionseek dung dau de vat kiet nha mien phi, timeout chi 20s).
+      // Neu qua 2 phut khong co reply thi TU DONG goi lai lan 2, BO nha cung
+      // cap dau tien (milionseek) de Worker chuyen sang Gemini/Groq.
       for (let attempt = 0; attempt < 2; attempt++){
         try{
           res = await aiCallWorker(messages, exclude);
@@ -14667,6 +14667,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             if (typing) typing.remove();
             aiShowError('AI phản hồi quá 2 phút, đang thử lại…');
             typing = aiAddTyping();
+            // Bo nha cung cap dau tien (milionseek) o lan goi lai.
+            const first = AI_PROVIDER_ORDER[0];
+            if (first && !exclude.includes(first)) exclude = exclude.concat([first]);
             continue;
           }
           throw e;

@@ -47,11 +47,11 @@ const MAP_STYLE = `${WORKER_URL}/api/style?provider=trackasia`;
 const GPS_INTERVAL = 7000;
 const HEARTBEAT_TIMEOUT = 120000;
 /* [v6] AI chung voi app chinh: cung Worker AI, cung fallback chain
-   (Gemini -> Groq -> GitHub -> Cloudflare -> 100milionseek), khong key
+   (100milionseek -> Gemini -> Groq -> GitHub -> Cloudflare), khong key
    trong frontend. */
 const AI_WORKER_URL = 'https://ai.adofminh123.workers.dev/';
 const AI_TIMEOUT_MS = 120000;
-const AI_PROVIDER_ORDER = ['gemini', 'groq', 'github', 'cloudflare', '100milionseek'];
+const AI_PROVIDER_ORDER = ['100milionseek', 'gemini', 'groq', 'github', 'cloudflare'];
 /* [v6] Geoapify tu frontend (nhu app chinh v149): key da khoa Referer
    drive-kit.pages.dev + github.io, doc tu map/app.js — KHONG them key. */
 const GEOAPIFY_FRONTEND_KEYS = [
@@ -1281,7 +1281,7 @@ async function lrAiAsk(userText, opts) {
     catch (e) {
       lastErr = e;
       // [v6] Het 120s khong reply: goi lai 1 lan, bo nha cung cap dau tien
-      // trong thu tu (Gemini). 100milionseek o cuoi nen khong bi bo.
+      // trong thu tu (100milionseek). Retry bo dan tu dau danh sach.
       if (e && e.message === 'AI_TIMEOUT') {
         const next = AI_PROVIDER_ORDER.find((p) => !lrAiExclude.includes(p));
         lrAiExclude = next ? lrAiExclude.concat([next]) : [];

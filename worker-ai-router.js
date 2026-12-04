@@ -1,8 +1,8 @@
 // DriveKit AI router — tries providers in order, falls back on failure.
-// Order: Gemini -> Groq -> GitHub Models -> Cloudflare Workers AI -> 100milionseek
-// 100milionseek o cuoi lam bia do dan: chi dung khi cac nha khac het tai nguyen
-// (het quota / 429 / loi); moi cau hoi moi deu thu lai tu dau nen khi cac nha
-// khac co tai nguyen tro lai thi tu dong dung lai chung.
+// Order: 100milionseek -> Gemini -> Groq -> GitHub Models -> Cloudflare Workers AI
+// (Cach 2, user chon 2026-12-04: giu thu tu cu, milionseek dung dau de vat
+// kiet nha mien phi, nhung timeout chi 20s — cham hon 20s thi fail nhanh
+// qua Gemini; moi cau hoi moi deu thu lai tu dau).
 // Secrets are bound in Worker settings (never in code).
 // Chat history (D1 'historyai', binding CHAT_D1, acc adofminh123):
 //   GET  /chat-history?uid=...&limit=50 -> {messages:[{role, content, provider, ts}]}
@@ -25,7 +25,8 @@
 //   Gemini 2.0-flash is gone; use gemini-2.5-flash.
 //   Groq gpt-oss-20b returns empty content; use qwen/qwen3.8-27b.
 //   GitHub models.github.ai returns plain "OK"; use Azure inference endpoint.
-//   100milionseek is slow (~38s); allow 60s timeout.
+//   100milionseek is slow (~38s); cap timeout at 20s (Cach 2) so a slow
+//   first attempt fails over fast instead of hanging the whole request.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -39,11 +40,11 @@ const CF_ACCOUNTS = {
 };
 
 const PROVIDERS = [
+  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 20000 },
   { name: 'gemini', keys: ['Gemini_api1', 'Gemini_api2', 'Gemini_api3', 'Gemini_api4', 'Gemini_api5', 'Gemini_api6', 'Gemini_api7', 'Gemini_api8', 'Gemini_api9', 'Gemini_api10', 'Gemini_api11'], model: 'gemini-2.5-flash', timeout: 30000 },
   { name: 'groq', keys: ['Groq_api1', 'Groq_api2', 'Groq_api3'], model: 'qwen/qwen3.8-27b', timeout: 30000 },
   { name: 'github', keys: ['Api_AI_github1', 'API_AI_github2', 'API_AI_github3'], model: 'openai/gpt-4o-mini', timeout: 30000 },
   { name: 'cloudflare', keys: ['WorkerAI_api', 'WorkerAI_api2'], model: '@cf/meta/llama-3.1-8b-instruct', timeout: 30000 },
-  { name: '100milionseek', keys: ['milionseek_api1', 'milionseek_api2'], model: 'deepseek-v4.1-flash-free', timeout: 60000 },
 ];
 
 function toGeminiBody(messages, maxTokens, temperature) {
