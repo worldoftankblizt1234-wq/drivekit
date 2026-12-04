@@ -13100,7 +13100,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v173';
+  const AI_APP_VERSION = 'v174';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
