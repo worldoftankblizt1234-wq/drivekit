@@ -1793,8 +1793,27 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
   }
   return out;
 }
+// [v168] Chuoi lon: uu tien hien truoc trong ket qua "gan toi".
+// Du lieu Overture khong phan biet sieu thi that voi tap hoa nho (cung category
+// grocery_store) nen chi co ten chuoi moi dua sieu thi that len dau duoc.
+// Day la SAP XEP uu tien, khong phai loc bo — shop nho van hien, o duoi chuoi.
+const NEARBY_CHAIN_NAMES = [
+  'lotte mart', 'co.opmart', 'coopmart', 'big c', 'mega market', 'mm mega', 'aeon',
+  'winmart', 'bach hoa xanh', 'emart', 'satra', 'go!',
+  'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
+  'highlands', 'the coffee house', 'starbucks', 'phuc long', 'trung nguyen',
+  'pharmacity', 'long chau', 'an khang',
+  'petrolimex', 'pvoil',
+];
+function nearbyIsChain(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  if(nn.indexOf('big city') !== -1) return false;
+  return NEARBY_CHAIN_NAMES.some(c => nn.indexOf(c) !== -1);
+}
 // Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
-// giu ban API (ten chuan OSM), xep tat ca theo khoang cach gan nhat.
+// giu ban API (ten chuan OSM), xep CHUOI truoc roi moi den khoang cach gan nhat.
 function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
   const merged = (Array.isArray(apiResults) ? apiResults : []).map(p => ({
     name: p.name, lat: p.lat, lon: p.lon,
@@ -1809,7 +1828,7 @@ function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
     const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(dp.name) && liveHaversine(m.lat, m.lon, dp.lat, dp.lon) <= 0.05);
     if(!dup) merged.push(dp);
   }
-  merged.sort((a,b) => a.distance_km - b.distance_km);
+  merged.sort((a,b) => ((nearbyIsChain(b.name)?1:0) - (nearbyIsChain(a.name)?1:0)) || (a.distance_km - b.distance_km));
   return merged;
 }
 // [v166] NEARBY ME (D1 Overture, 3 acc Cloudflare): diem gan user tu 3 Worker goi song song.
@@ -2608,6 +2627,9 @@ function initMap() {
   map.on('load', updateCompassNeedle);
   map.on('load', () => {
     initGpsCircleLayer();
+    // [v168] GPS live ca khi chi xem ban do (truoc day startWatching chi chay khi bat dau dan
+    // duong nen mui ten hien vi tri cu, sai). Watch tu clear khi goi lai luc dan duong.
+    try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
     if (lastUserPos) updateUserMarkerOnMap(lastUserPos, lastHeading);
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
@@ -13074,7 +13096,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v167';
+  const AI_APP_VERSION = 'v168';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

@@ -1300,6 +1300,45 @@ async function proxyUpstream(base, prefix, key, request){
   return new Response(buf, { status:res.status, headers });
 }
 
+// [v168] Chuoi lon len truoc (truoc khi cat 50): du lieu Overture khong phan biet
+// sieu thi that voi tap hoa nho (cung category grocery_store).
+const NEARBY_CHAINS = ['lotte mart','co.opmart','coopmart','big c','mega market','mm mega','aeon','winmart','bach hoa xanh','emart','satra','go!','circle k','gs25','7-eleven','7 eleven','familymart','ministop',"b's mart",'shop&go','highlands','the coffee house','starbucks','phuc long','trung nguyen','pharmacity','long chau','an khang','petrolimex','pvoil'];
+function nearbyIsChain(name){
+  if(!name) return false;
+  let nn = String(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');
+  if(nn.indexOf('big city') !== -1) return false;
+  return NEARBY_CHAINS.some(c => nn.indexOf(c) !== -1);
+}
+
+// NEARBY ME (D1 places) — GET /api/nearby-me?lat=&lon=&radius_km=5&kinds=gas,coffee
+// kinds: loai cach nhau dau phay; de trong = tat ca loai trong D1 nay.
+// Tra ve {ok:true, results:[{id,name,lat,lon,kind,dist_km}]} sap theo khoang cach, toi da 50.
+async function handleNearbyMe(p, env){
+  const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
+  let radiusKm=parseFloat(p.get('radius_km')||p.get('radius')||'5');
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180) return json({error:'invalid lat/lon'},400);
+  if(!Number.isFinite(radiusKm)||radiusKm<=0||radiusKm>50) radiusKm=5;
+  const d1=env.DRIVEKIT_D1||env.PLACES_D1;
+  if(!d1) return json({error:'d1 not configured'},500);
+  const dLat=radiusKm/111.0;
+  const dLon=radiusKm/(111.0*Math.cos(lat*Math.PI/180));
+  const minLat=lat-dLat, maxLat=lat+dLat, minLon=lon-dLon, maxLon=lon+dLon;
+  const kinds=(p.get('kinds')||'').split(',').map(s=>s.trim()).filter(Boolean);
+  let rows;
+  if(kinds.length){
+    const ph=kinds.map(()=>'?').join(',');
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND kind IN (${ph})`).bind(minLat, maxLat, minLon, maxLon, ...kinds).all()).results||[];
+  }else{
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`).bind(minLat, maxLat, minLon, maxLon).all()).results||[];
+  }
+  const R=6371, toRad=d=>d*Math.PI/180;
+  const out=rows.map(r=>{
+    const a=Math.sin(toRad(r.lat-lat)/2)**2+Math.cos(toRad(lat))*Math.cos(toRad(r.lat))*Math.sin(toRad(r.lon-lon)/2)**2;
+    return {id:r.id, name:r.name, lat:r.lat, lon:r.lon, kind:r.kind, dist_km:Math.round(2*R*Math.asin(Math.sqrt(a))*100)/100};
+  }).filter(r=>r.dist_km<=radiusKm).sort((a,b)=>((nearbyIsChain(b.name)?1:0)-(nearbyIsChain(a.name)?1:0))||(a.dist_km-b.dist_km)).slice(0,50);
+  return json({ok:true, results:out});
+}
+
 export default {
   async fetch(request, env){
     if(request.method==='OPTIONS') return new Response(null, {
@@ -1364,6 +1403,9 @@ export default {
       }
       if(path==='/api/nearby'){
         return await handleNearby(p, env);
+      }
+      if(path==='/api/nearby-me'){
+        return await handleNearbyMe(p, env);
       }
       if(path==='/api/hotels'){
         return await handleHotels(p, env);

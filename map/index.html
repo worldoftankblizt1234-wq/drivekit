@@ -195,7 +195,7 @@
     </div>
     <div class="form-group" style="background:var(--bg-2); padding:16px; border-radius:10px; border:1px solid var(--border);">
       <label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>Bán kính tìm kiếm</span><span id="radiusLabel" style="color:var(--primary); font-weight:900;">2.0 km</span></label>
-      <input type="range" id="nearbyRadius" min="0.5" max="5.0" step="0.5" value="2.0" oninput="document.getElementById('radiusLabel').textContent = this.value + ' km'" style="width:100%; accent-color:var(--primary);">
+      <input type="range" id="nearbyRadius" min="0.5" max="10.0" step="0.5" value="2.0" oninput="document.getElementById('radiusLabel').textContent = this.value + ' km'" style="width:100%; accent-color:var(--primary);">
     </div>
     <button class="btn btn-primary" onclick="fetchNearbyPlaces()" style="padding:16px; border-radius:10px; font-size:1.1rem; font-weight:800; margin-top:10px; background:var(--primary); color:white;"><i class="fas fa-search"></i> TÌM KIẾM</button>
   </div>
@@ -540,6 +540,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261204v167"></script>
+<script type="module" src="app.js?v=20261204v168"></script>
 </body>
 </html>
