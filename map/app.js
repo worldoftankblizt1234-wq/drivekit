@@ -1793,9 +1793,9 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
   }
   return out;
 }
-// Gop ket qua API + POI cong dong: bo trung (cung ten chuan hoa + trong 50m),
+// Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
 // giu ban API (ten chuan OSM), xep tat ca theo khoang cach gan nhat.
-function nearbyMergeResults(apiResults, fsResults, clat, clon){
+function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
   const merged = (Array.isArray(apiResults) ? apiResults : []).map(p => ({
     name: p.name, lat: p.lat, lon: p.lon,
     distance_km: (typeof p.distance_km === 'number' && p.distance_km != null) ? p.distance_km : Math.round(liveHaversine(clat, clon, p.lat, p.lon)*10)/10,
@@ -1805,8 +1805,59 @@ function nearbyMergeResults(apiResults, fsResults, clat, clon){
     const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(fp.name) && liveHaversine(m.lat, m.lon, fp.lat, fp.lon) <= 0.05);
     if(!dup) merged.push(fp);
   }
+  for(const dp of (Array.isArray(d1Results) ? d1Results : [])){
+    const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(dp.name) && liveHaversine(m.lat, m.lon, dp.lat, dp.lon) <= 0.05);
+    if(!dup) merged.push(dp);
+  }
   merged.sort((a,b) => a.distance_km - b.distance_km);
   return merged;
+}
+// [v166] NEARBY ME (D1 Overture, 3 acc Cloudflare): diem gan user tu 3 Worker goi song song.
+// Mapping THAT (file nap bi hoan doi so voi ke hoach):
+//  acc 1 map-birthday: coffee, bank, convenience, atm, carwash, parking, ev
+//  acc 2 Worker AI: gas, hospital, hotel, pharmacy, police, repair, supermarket
+//  acc 3 birthday-maps: restaurant
+const NEARBY_ME_WORKERS = [
+  { url: 'https://map-birthday.anhminhadof123.workers.dev/api/nearby-me', kinds: ['coffee','bank','convenience','atm','carwash','parking','ev'] },
+  { url: 'https://ai.adofminh123.workers.dev/api/nearby-me', kinds: ['gas','hospital','hotel','pharmacy','police','repair','supermarket'] },
+  { url: 'https://birthday-maps.worldoftankblizt1234.workers.dev/api/nearby-me', kinds: ['restaurant'] },
+];
+const NEARBY_CATEGORY_KINDS = {
+  gas_station: ['gas'],
+  ev_charging_station: ['ev'],
+  restaurant: ['restaurant'],
+  cafe: ['coffee'],
+  fast_food_restaurant: ['restaurant'],
+  convenience_store: ['convenience'],
+  superstore: ['supermarket'],
+  atm: ['atm'],
+  parking: ['parking'],
+  hotel: ['hotel'],
+  hospital: ['hospital'],
+  pharmacy_and_drug_store: ['pharmacy'],
+  public_restroom: [],
+  police_station: ['police'],
+};
+async function fetchNearbyMeD1(lat, lon, radiusKm, category){
+  const kinds = NEARBY_CATEGORY_KINDS[category] || [];
+  if (!kinds.length) return [];
+  const targets = NEARBY_ME_WORKERS.filter(w => w.kinds.some(k => kinds.includes(k)));
+  if (!targets.length) return [];
+  const settled = await Promise.allSettled(targets.map(async w => {
+    const ks = w.kinds.filter(k => kinds.includes(k)).join(',');
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(`${w.url}?lat=${lat}&lon=${lon}&radius_km=${radiusKm}&kinds=${encodeURIComponent(ks)}`, { signal: ctrl.signal });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (Array.isArray(data.results) ? data.results : []).map(r => ({ name: r.name, lat: r.lat, lon: r.lon, distance_km: (typeof r.dist_km === 'number') ? r.dist_km : Math.round(liveHaversine(lat, lon, r.lat, r.lon)*10)/10, source: 'nearby-me', kind: r.kind }));
+    } catch(e) { console.warn('NearbyMe D1:', w.url, e); return []; }
+    finally { clearTimeout(t); }
+  }));
+  const out = [];
+  for (const s of settled) if (s.status === 'fulfilled' && Array.isArray(s.value)) out.push(...s.value);
+  return out;
 }
 window.fetchNearbyPlaces = async function(event) {
   if (!currentNearbyCenter) return alert('Vui lòng chọn vị trí tâm trước!');
@@ -1831,8 +1882,11 @@ window.fetchNearbyPlaces = async function(event) {
     } catch(e) { console.warn('Nearby API:', e); }
     // 2) POI cong dong trong Firestore (da tai san).
     const fsResults = nearbyCommunityPois(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category);
-    // 3) Gop 2 nguon, bo trung, xep theo khoang cach.
-    const results = nearbyMergeResults(apiResults, fsResults, currentNearbyCenter.lat, currentNearbyCenter.lon);
+    // 2b) NEARBY ME: diem Overture tu 3 Worker D1 (song song, Worker nao loi thi bo qua).
+    let d1Results = [];
+    try { d1Results = await fetchNearbyMeD1(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('NearbyMe D1:', e); }
+    // 3) Gop 3 nguon, bo trung, xep theo khoang cach.
+    const results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
@@ -2560,7 +2614,6 @@ function initMap() {
     loadTollStations();
     loadMandatoryPlaces();
     loadMarkets();
-    loadDriverServices();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     renderAvoidZonesOnMap();
@@ -13014,7 +13067,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v165';
+  const AI_APP_VERSION = 'v166';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14827,12 +14880,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       if (!opts.isRetry && typeof allMarkets !== 'undefined' && !allMarkets.length && typeof loadMarkets === 'function'){
         await Promise.race([loadMarkets(), new Promise(r => setTimeout(r, 2000))]);
-      }
-    }catch(e){}
-    // Dich vu lai xe (v164): dam bao dataset da nap truoc khi AI dung.
-    try{
-      if (!opts.isRetry && typeof allDriverServices !== 'undefined' && !allDriverServices.length && typeof loadDriverServices === 'function'){
-        await Promise.race([loadDriverServices(), new Promise(r => setTimeout(r, 2000))]);
       }
     }catch(e){}
     // Dia diem bat buoc o thanh pho diem den (khi AI lap ke hoach / hoi ve 1 thanh pho).
