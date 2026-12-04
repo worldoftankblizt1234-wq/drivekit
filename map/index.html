@@ -200,12 +200,15 @@
     <button class="btn btn-primary" onclick="fetchNearbyPlaces()" style="padding:16px; border-radius:10px; font-size:1.1rem; font-weight:800; margin-top:10px; background:var(--primary); color:white;"><i class="fas fa-search"></i> TÌM KIẾM</button>
   </div>
 </div>
-<div id="nearbyResultsOverlay" onclick="closeNearbyResultsSheet()" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2700; display:none; opacity:0; transition:opacity 0.3s;"></div>
+<div id="nearbyResultsOverlay" onclick="clearNearbyResults()" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2700; display:none; opacity:0; transition:opacity 0.3s;"></div>
 <div id="nearbyResultsSheet" style="position:fixed; bottom:0; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(100%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:70vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="nearbyResultsSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><i class="fas fa-chevron-down"></i></div></div>
   <div style="padding:0 20px 10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
     <h3 style="font-size:1.1rem; font-weight:800; color:var(--text); margin:0;" id="nearbyResultsTitle">Kết quả</h3>
-    <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;" id="nearbyResultsCount">0 địa điểm</span>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;" id="nearbyResultsCount">0 địa điểm</span>
+      <button onclick="clearNearbyResults()" aria-label="Đóng và xóa kết quả" style="width:32px; height:32px; min-width:32px; border-radius:50%; border:none; background:var(--surface-muted); color:var(--text); font-size:0.95rem; cursor:pointer; display:flex; align-items:center; justify-content:center;"><i class="fas fa-times"></i></button>
+    </div>
   </div>
   <div id="nearbyResultsList" style="flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;"></div>
 </div>
@@ -540,6 +543,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261204v170"></script>
+<script type="module" src="app.js?v=20261204v171"></script>
 </body>
 </html>

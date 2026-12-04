@@ -1978,6 +1978,21 @@ window.closeNearbyResultsSheet = function() {
   overlay.style.opacity = '0';
   setTimeout(() => { overlay.style.display = 'none'; }, 300);
 };
+// [v171] Dong + XOA SACH ket qua gan toi: an X, vuot xuong hay bam overlay deu xoa het
+// (an sheet, xoa pin do tren ban do, xoa danh sach) — khong de lai dau vet.
+window.clearNearbyResults = function() {
+  try{ closeNearbyResultsSheet(); }catch(e){}
+  try{
+    if(typeof nearbyResultMarkers !== 'undefined' && Array.isArray(nearbyResultMarkers)){
+      nearbyResultMarkers.forEach(m => { try{ m.remove(); }catch(e){} });
+      nearbyResultMarkers = [];
+    }
+  }catch(e){}
+  try{
+    const list = document.getElementById('nearbyResultsList'); if(list) list.innerHTML = '';
+    const count = document.getElementById('nearbyResultsCount'); if(count) count.textContent = '0 địa điểm';
+  }catch(e){}
+};
 window.flyToNearbyPlace = function(lat, lon, name) {
   map.flyTo({ center: [lon, lat], zoom: 17 });
   const popup = new maplibregl.Popup({ offset: 25 }).setHTML(`<b>${escapeHtml(name)}</b>`);
@@ -5322,7 +5337,7 @@ function setupSwipeDown(sheetId, handleId, closeFn) {
 setTimeout(() => {
   setupSwipeDown('poiDetailSheet', 'poiDetailSwipeHandle', () => closePoiDetail());
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
-  setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => closeNearbyResultsSheet());
+  setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
 }, 500);
 
 let zoomHintShown = false;
@@ -13119,7 +13134,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v170';
+  const AI_APP_VERSION = 'v171';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
