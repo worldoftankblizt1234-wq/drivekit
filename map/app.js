@@ -3054,6 +3054,18 @@ function mandatoryPlacesNear(lat, lon, maxKm, maxN){
   out.sort((a, b) => a.d - b.d);
   return out.slice(0, maxN || 8);
 }
+// Cho / sieu thi gan 1 diem (dung cho AI): tra ve [{p, d}] sap theo km (d = met).
+// Giong mandatoryPlacesNear nhung cho/sieu thi dung p.lng (khong phai p.lon).
+function marketsNear(lat, lon, maxKm, maxN){
+  if (!allMarkets.length || lat == null || lon == null) return [];
+  const out = [];
+  for (const p of allMarkets){
+    const d = (typeof calcDist === 'function') ? calcDist(lat, lon, p.lat, p.lng) : 999999;
+    if (d <= maxKm * 1000) out.push({ p, d });
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, maxN || 5);
+}
 // Thanh pho du lich -> tinh (chi can khi ten thanh pho khac ten tinh, vd Da Lat o Lam Dong,
 // Hue o Thua Thien Hue). Dung de AI tim dung cho cua thanh pho do, tranh nham ten duong
 // (vd 'Nguyen Hue' o Sai Gon khong phai Hue) va khong sot cho (vd Langbiang o Da Lat).
@@ -3106,6 +3118,22 @@ function mandatoryPlacesByName(text) {
       const nnNoSpace = nn.replace(/\s+/g, '');
       if (q.includes(nn) || qNoSpace.includes(nnNoSpace)) { hits.push(p); break; }
     }
+    if (hits.length >= 3) break;
+  }
+  return hits;
+}
+/* [v161] AI doc du lieu: tim cho/sieu thi/cua hang tien loi theo ten xuat hien
+   trong cau hoi — giong mandatoryPlacesByName (bo dau + bo khoang trang). */
+function marketsByName(text) {
+  if (!text || !allMarkets.length) return [];
+  const q = normalizeVi(text);
+  const qNoSpace = q.replace(/\s+/g, '');
+  const hits = [];
+  for (const p of allMarkets) {
+    const nn = normalizeVi(p.name || '');
+    if (nn.length < 4) continue;
+    const nnNoSpace = nn.replace(/\s+/g, '');
+    if (q.includes(nn) || qNoSpace.includes(nnNoSpace)) hits.push(p);
     if (hits.length >= 3) break;
   }
   return hits;
@@ -3738,6 +3766,32 @@ function selectMandatoryPlace(place) {
   }
 }
 
+/* [v161] Bam ket qua tim kiem cho/sieu thi: bay toi cho + mo bottom sheet (tai dung openMarketDetail). */
+function selectMarket(place) {
+  if (!place) return;
+  searchResultMarkers.forEach(m => m.remove());
+  searchResultMarkers = [];
+  if (touchMarker) { try { touchMarker.remove(); } catch(e) {} touchMarker = null; }
+  const input = document.getElementById('topSearchInput');
+  if (input) { input.value = place.name; input.readOnly = true; }
+  const clearBtn = document.getElementById('searchClearBtn');
+  if (clearBtn) clearBtn.classList.remove('hidden');
+  closeSearch();
+  map.flyTo({ center: [place.lng, place.lat], zoom: 16 });
+  if (searchContext === 'start') {
+    startPoint = { lat: place.lat, lng: place.lng, name: place.name };
+    document.getElementById('dirInputStart').value = place.name;
+    document.getElementById('btnClearStart').classList.remove('hidden');
+  } else if (searchContext === 'end') {
+    endPoint = { lat: place.lat, lng: place.lng, name: place.name };
+    document.getElementById('dirInputEnd').value = place.name;
+    if (input) input.value = place.name;
+    document.getElementById('btnClearEnd').classList.remove('hidden');
+  } else {
+    openMarketDetail({ name: place.name, kind: place.kind }, [place.lng, place.lat]);
+  }
+}
+
 async function doSearch(query) {
   const box = document.getElementById('suggestionsBox');
   // Go toa do vao o search -> hien dia diem luon (2026-12-01): tra nguoc
@@ -3810,8 +3864,42 @@ async function doSearch(query) {
       div.onclick = () => selectMandatoryPlace(place);
       return div;
     };
-    mandatoryMatches.slice(0, 8).forEach(place => box.appendChild(renderMandatoryItem(place)));
-    appendShowMoreBtn(box, mandatoryMatches.slice(8), renderMandatoryItem);
+    mandatoryMatches.slice(0, 20).forEach(place => box.appendChild(renderMandatoryItem(place)));
+    appendShowMoreBtn(box, mandatoryMatches.slice(20), renderMandatoryItem);
+  }
+  /* [v161] Cho / sieu thi / cua hang tien loi: tim theo ten (uu tien) + nhan loai
+     (khong dau, khong khoang trang) — vd 'cho long binh', 'sieu thi', 'coopmart'. */
+  const marketNameHits = [];
+  const marketKindHits = [];
+  for (const p of allMarkets) {
+    if (!p.name) continue;
+    const nn = normalizeVi(p.name);
+    if (nn.includes(qNorm) || nn.replace(/\s+/g, '').includes(qNoSpace)) { marketNameHits.push(p); continue; }
+    const conf = MARKET_KIND_CONFIG[p.kind] || MARKET_KIND_CONFIG.supermarket;
+    const kl = normalizeVi(conf.label);
+    const klNoSpace = kl.replace(/\s+/g, '');
+    // Khop loai theo 2 chieu: go 'cho' ra tat ca cho; go 'cho long binh' (co chu
+    // 'cho' trong cau) cung ra cho. Ten khop uu tien truoc (nameHits dung truoc).
+    if (qNorm.length >= 3 && (kl.includes(qNorm) || qNorm.includes(kl) || klNoSpace.includes(qNoSpace) || qNoSpace.includes(klNoSpace))) marketKindHits.push(p);
+  }
+  const marketMatches = marketNameHits.concat(marketKindHits);
+  if (marketMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'sug-section-title';
+    title.innerHTML = `<i class="fas fa-shopping-cart"></i> Chợ / Siêu thị (${marketMatches.length})`;
+    box.appendChild(title);
+    const renderMarketItem = (place) => {
+      const conf = MARKET_KIND_CONFIG[place.kind] || MARKET_KIND_CONFIG.supermarket;
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
+        ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+      div.innerHTML = `<i class="fas ${conf.icon}" style="color:${conf.color};font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;"><i class="fas ${conf.icon}"></i> ${conf.label}${distTxt}</div></div>`;
+      div.onclick = () => selectMarket(place);
+      return div;
+    };
+    marketMatches.slice(0, 20).forEach(place => box.appendChild(renderMarketItem(place)));
+    appendShowMoreBtn(box, marketMatches.slice(20), renderMarketItem);
   }
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (restStopMatches.length > 0) {
@@ -3826,8 +3914,8 @@ async function doSearch(query) {
       div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
       return div;
     };
-    restStopMatches.slice(0, 8).forEach(poi => box.appendChild(renderRestItem(poi)));
-    appendShowMoreBtn(box, restStopMatches.slice(8), renderRestItem);
+    restStopMatches.slice(0, 20).forEach(poi => box.appendChild(renderRestItem(poi)));
+    appendShowMoreBtn(box, restStopMatches.slice(20), renderRestItem);
   }
   const tollMatches = (typeof allTollStations !== 'undefined' ? allTollStations : []).filter(s => s.name && s.name.toLowerCase().includes(q));
   if (tollMatches.length > 0) {
@@ -3842,8 +3930,8 @@ async function doSearch(query) {
       div.onclick = () => selectLocation(st.lat, st.lng, st.name);
       return div;
     };
-    tollMatches.slice(0, 8).forEach(st => box.appendChild(renderTollItem(st)));
-    appendShowMoreBtn(box, tollMatches.slice(8), renderTollItem);
+    tollMatches.slice(0, 20).forEach(st => box.appendChild(renderTollItem(st)));
+    appendShowMoreBtn(box, tollMatches.slice(20), renderTollItem);
   }
   const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
   if (poiMatches.length > 0) {
@@ -3859,8 +3947,8 @@ async function doSearch(query) {
       div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
       return div;
     };
-    poiMatches.slice(0, 8).forEach(poi => box.appendChild(renderPoiItem(poi)));
-    appendShowMoreBtn(box, poiMatches.slice(8), renderPoiItem);
+    poiMatches.slice(0, 20).forEach(poi => box.appendChild(renderPoiItem(poi)));
+    appendShowMoreBtn(box, poiMatches.slice(20), renderPoiItem);
   }
   const loadingDiv = document.createElement('div');
   loadingDiv.className = 'sug-item';
@@ -3869,9 +3957,8 @@ async function doSearch(query) {
   try {
     const { results, counts } = await apiSearch(query);
     loadingDiv.remove();
-    const currentCount = restStopMatches.length + poiMatches.length + tollMatches.length + mandatoryMatches.length;
-    const remainingSlots = Math.max(0, 20 - currentCount);
-    const displayResults = results.slice(0, remainingSlots);
+    // [v161] Moi muc hien toi da 20, vuot qua moi co nut "Hien them".
+    const displayResults = results.slice(0, 20);
     if (displayResults.length > 0) {
       const title2 = document.createElement('div');
       title2.className = 'sug-section-title';
@@ -3892,14 +3979,14 @@ async function doSearch(query) {
         return div;
       };
       displayResults.forEach(r => box.appendChild(renderExtItem(r)));
-      appendShowMoreBtn(box, results.slice(displayResults.length), renderExtItem);
+      appendShowMoreBtn(box, results.slice(20), renderExtItem);
       renderSearchResultMarkers(displayResults, query);
-    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0) {
+    } else if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
     }
   } catch (e) {
     loadingDiv.remove();
-    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0) {
+    if (restStopMatches.length === 0 && poiMatches.length === 0 && tollMatches.length === 0 && mandatoryMatches.length === 0 && marketMatches.length === 0) {
       box.innerHTML = '<div class="sug-item" style="color:var(--danger)">Lỗi kết nối</div>';
     }
   }
@@ -12636,7 +12723,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v160';
+  const AI_APP_VERSION = 'v161';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14216,10 +14303,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (mand.length) lines.push('- Địa điểm du lịch nổi bật gần bạn (≤5 km): ' + mand.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km) — ' + (x.p.desc || '').split('.')[0]).join('; '));
       }catch(e){}
       try{
+        const mkts = (typeof marketsNear === 'function' && hasPos) ? marketsNear(lastUserPos.lat, lastUserPos.lng, 5, 5) : [];
+        if (mkts.length) lines.push('- Chợ / siêu thị gần bạn (≤5 km): ' + mkts.map(x => x.p.name + ' (' + (MARKET_KIND_CONFIG[x.p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+      }catch(e){}
+      try{
         const dest = (typeof endPoint !== 'undefined' && endPoint && endPoint.lat) ? endPoint : null;
         if (dest && typeof mandatoryPlacesNear === 'function'){
           const mandD = mandatoryPlacesNear(dest.lat, dest.lng, 10, 10);
           if (mandD.length) lines.push('- Địa điểm du lịch nổi bật gần điểm đến (≤10 km): ' + mandD.map(x => x.p.name + ' (' + (x.d / 1000).toFixed(1) + ' km) — ' + (x.p.desc || '').split('.')[0]).join('; '));
+        }
+        if (dest && typeof marketsNear === 'function'){
+          const mktsD = marketsNear(dest.lat, dest.lng, 5, 5);
+          if (mktsD.length) lines.push('- Chợ / siêu thị gần điểm đến (≤5 km): ' + mktsD.map(x => x.p.name + ' (' + (MARKET_KIND_CONFIG[x.p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
         }
       }catch(e){}
       try{
@@ -14433,6 +14528,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         await Promise.race([loadMandatoryPlaces(), new Promise(r => setTimeout(r, 2000))]);
       }
     }catch(e){}
+    // Cho / sieu thi (v161): dam bao dataset da nap truoc khi AI dung.
+    try{
+      if (!opts.isRetry && typeof allMarkets !== 'undefined' && !allMarkets.length && typeof loadMarkets === 'function'){
+        await Promise.race([loadMarkets(), new Promise(r => setTimeout(r, 2000))]);
+      }
+    }catch(e){}
     // Dia diem bat buoc o thanh pho diem den (khi AI lap ke hoach / hoi ve 1 thanh pho).
     try{
       if (!opts.isRetry && aiTrip && aiTrip.city && typeof mandatoryPlacesForCity === 'function'){
@@ -14454,6 +14555,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           if (fresh.length){
             const mandTxt = 'Địa điểm trong thư viện khớp với câu hỏi (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + fresh.map(p => p.name + ' (' + (p.province || '') + ', ' + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5) + ') — ' + (p.desc || '').split('.')[0]).join('; ') + '.';
             systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mandTxt;
+            try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
+          }
+        }
+      }
+    }catch(e){}
+    // Cho / sieu thi theo ten trong cau hoi (v161): giong thu vien dia diem.
+    try{
+      if (!opts.isRetry && typeof marketsByName === 'function'){
+        const mktName = marketsByName(userText);
+        if (mktName.length){
+          const fresh = mktName.filter(p => !systemExtra || systemExtra.indexOf(p.name) === -1);
+          if (fresh.length){
+            const mktTxt = 'Chợ / siêu thị khớp với câu hỏi (dữ liệu thật của ứng dụng, dùng để trả lời, đừng bịa thêm): ' + fresh.map(p => p.name + ' (' + (MARKET_KIND_CONFIG[p.kind] || MARKET_KIND_CONFIG.supermarket).label + ', ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ')').join('; ') + '.';
+            systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + mktTxt;
             try{ if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; }catch(e){}
           }
         }
