@@ -12734,7 +12734,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   // acquires its own one-shot position, only when permission is already granted
   // (no surprise prompt), and prefers lastUserPos whenever the app has one.
   var wxOwnPos=null, wxOwnPosPending=false, wxOwnPosLastTry=0;
-  function wxChipPos(){ try{ if(typeof lastUserPos!=='undefined'&&lastUserPos) return lastUserPos; }catch(e){} return wxOwnPos; }
+  function wxChipPos(){
+    try{ if(typeof lastUserPos!=='undefined'&&lastUserPos) return lastUserPos; }catch(e){}
+    if(wxOwnPos) return wxOwnPos;
+    // [v167] Fallback: tam ban do — nut thoi tiet hien ca khi chua cap quyen GPS
+    // (truoc day chi co lastUserPos/wxOwnPos nen chua cap quyen la nut bien mat).
+    try{ if(typeof map!=='undefined'&&map){ var c=map.getCenter(); if(c&&isFinite(c.lat)&&isFinite(c.lng)) return {lat:c.lat, lng:c.lng}; } }catch(e){}
+    return null;
+  }
   function wxEnsureChipPos(){
     try{
       if(typeof lastUserPos!=='undefined'&&lastUserPos) return;
@@ -13067,7 +13074,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v166';
+  const AI_APP_VERSION = 'v167';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
