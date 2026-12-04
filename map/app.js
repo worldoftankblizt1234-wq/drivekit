@@ -1822,6 +1822,15 @@ function nearbyIsSupermarket(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_MARKET_HINTS.some(h => nn.indexOf(h) !== -1);
 }
+// [v170] Chi giu khach san THAT trong muc Khach san: chuoi khach san hoac ten co chi bao
+// (khach san/hotel/motel/resort/nha nghi/homestay...). Loai cong ty du lich, bac si, spa...
+const NEARBY_HOTEL_HINTS = ['khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay', 'hostel', 'villa', 'aparthotel', 'nha tro', 'muong thanh', 'vinpearl', 'sheraton', 'marriott', 'hilton', 'novotel', 'ibis', 'sofitel', 'pullman', 'hyatt', 'wyndham', 'best western', 'intercontinental'];
+function nearbyIsHotel(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  return NEARBY_HOTEL_HINTS.some(h => nn.indexOf(h) !== -1);
+}
 // Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
 // giu ban API (ten chuan OSM), xep CHUOI truoc roi moi den khoang cach gan nhat.
 function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
@@ -1918,6 +1927,8 @@ window.fetchNearbyPlaces = async function(event) {
     let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
     // [v169] Muc Sieu thi: loc bo shop khong phai sieu thi (noi that, ca canh, vai, phun xam...).
     if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
+    // [v170] Muc Khach san: loc bo cong ty du lich, bac si, spa... chi giu cho o that.
+    if(category === 'hotel') results = results.filter(p => nearbyIsHotel(p.name));
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
@@ -13108,7 +13119,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v169';
+  const AI_APP_VERSION = 'v170';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
