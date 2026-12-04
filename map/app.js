@@ -13014,7 +13014,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v164';
+  const AI_APP_VERSION = 'v165';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14767,6 +14767,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (handled) return;
       aiPendingNav = null; // khong phai cau tra loi -> huy luong cu, xu ly nhu cau moi
     }
+    // [v165] Hien tin nhan user NGAY LAP TUC truoc khi phan loai y dinh:
+    // aiUnderstandMsg goi Worker (20s + 60s) nen truoc day tin nhan bi ket
+    // vai chuc giay moi hien.
+    if (!opts.isRetry){
+      aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
+      aiExclude = []; // cau hoi moi: thu lai tu nha cung cap dau tien
+      aiHideError();
+      aiAddMsg('user', userText);
+      aiHistory.push({ role: 'user', content: userText });
+      try{ aiLogChat('user', userText); }catch(e){}
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    } else {
+      aiHideError();
+    }
     // Yeu cau chi duong: AI tu hieu y dinh (aiUnderstandMsg) thay cho ghep
     // mau regex cung — neu la 'nav' thi lam that (tim diem + hoi xe + hien
     // tuyen); neu la 'qa' (cau hoi) thi xuong duoi tra loi bang chu. Neu AI
@@ -14783,13 +14797,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (d && d.length <= 50) navDest = d;
       }
       if (navDest){
-        aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
-        aiExclude = [];
-        aiHideError();
-        aiAddMsg('user', userText);
-        aiHistory.push({ role: 'user', content: userText });
-        try{ aiLogChat('user', userText); }catch(e){}
-        if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
         aiBusy = true;
         const sendBtn = aiEl('aiSendBtn');
         if (sendBtn) sendBtn.disabled = true;
@@ -14805,17 +14812,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }
         return;
       }
-    }
-    if (!opts.isRetry){
-      aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
-      aiExclude = []; // cau hoi moi: thu lai tu nha cung cap dau tien
-      aiHideError();
-      aiAddMsg('user', userText);
-      aiHistory.push({ role: 'user', content: userText });
-      try{ aiLogChat('user', userText); }catch(e){}
-      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
-    } else {
-      aiHideError();
     }
     // Du lich / khach san: nhan chu de truoc khi goi Worker de dan AI hoi
     // thieu ngay/sodem/nguoi (1 cau ngan); nut chon khach san hien sau reply.
