@@ -1423,3 +1423,29 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 .ics-guide-close { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); font-size: 0.9rem; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 .ics-guide-body { padding: 12px 14px; font-size: 0.92rem; line-height: 1.6; color: var(--text); }
 .ics-guide-body p { margin: 6px 0; }
+
+/* [v172] Thanh search kieu Google: trang, nhe, sach — ke ca dark mode (ban do sang). */
+.floating-search{
+  background:#ffffff !important;
+  border:1px solid rgba(0,0,0,0.08) !important;
+  box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;
+}
+.floating-search input{
+  color:#1f2937 !important;
+}
+.floating-search input::placeholder{
+  color:#6b7280 !important;
+}
+.floating-search i.fa-search{
+  color:#5f6368 !important;
+}
+.floating-search .search-clear-btn{
+  color:#5f6368 !important;
+  background:#f1f3f4 !important;
+}
+.fab-menu{
+  background:#ffffff !important;
+  border:1px solid rgba(0,0,0,0.08) !important;
+  color:#1f2937 !important;
+  box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;
+}
