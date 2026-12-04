@@ -1302,7 +1302,7 @@ async function proxyUpstream(base, prefix, key, request){
 
 // [v168] Chuoi lon len truoc (truoc khi cat 50): du lieu Overture khong phan biet
 // sieu thi that voi tap hoa nho (cung category grocery_store).
-const NEARBY_CHAINS = ['lotte mart','co.opmart','coopmart','big c','mega market','mm mega','aeon','winmart','bach hoa xanh','emart','satra','go!','circle k','gs25','7-eleven','7 eleven','familymart','ministop',"b's mart",'shop&go','highlands','the coffee house','starbucks','phuc long','trung nguyen','pharmacity','long chau','an khang','petrolimex','pvoil'];
+const NEARBY_CHAINS = ['lotte','co.opmart','coopmart','big c','mega market','mm mega','aeon','winmart','bach hoa xanh','emart','satra','go!','circle k','gs25','7-eleven','7 eleven','familymart','ministop',"b's mart",'shop&go','highlands','the coffee house','starbucks','phuc long','trung nguyen','pharmacity','long chau','an khang','petrolimex','pvoil'];
 function nearbyIsChain(name){
   if(!name) return false;
   let nn = String(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');

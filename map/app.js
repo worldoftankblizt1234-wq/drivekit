@@ -1798,7 +1798,7 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
 // grocery_store) nen chi co ten chuoi moi dua sieu thi that len dau duoc.
 // Day la SAP XEP uu tien, khong phai loc bo — shop nho van hien, o duoi chuoi.
 const NEARBY_CHAIN_NAMES = [
-  'lotte mart', 'co.opmart', 'coopmart', 'big c', 'mega market', 'mm mega', 'aeon',
+  'lotte', 'co.opmart', 'coopmart', 'big c', 'mega market', 'mm mega', 'aeon',
   'winmart', 'bach hoa xanh', 'emart', 'satra', 'go!',
   'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
   'highlands', 'the coffee house', 'starbucks', 'phuc long', 'trung nguyen',
@@ -1811,6 +1811,16 @@ function nearbyIsChain(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   if(nn.indexOf('big city') !== -1) return false;
   return NEARBY_CHAIN_NAMES.some(c => nn.indexOf(c) !== -1);
+}
+// [v169] Chi giu sieu thi THAT trong muc Sieu thi: chuoi lon hoac ten tu nhan la sieu thi.
+// (Du lieu grocery_store lan ca noi that, ca canh, vai, phun xam... — xep hang khong du, phai loc.)
+const NEARBY_MARKET_HINTS = ['sieu thi', 'supermarket', 'truemart', 'true mart', 'hypermarket', 'bach hoa'];
+function nearbyIsSupermarket(name){
+  if(nearbyIsChain(name)) return true;
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  return NEARBY_MARKET_HINTS.some(h => nn.indexOf(h) !== -1);
 }
 // Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
 // giu ban API (ten chuan OSM), xep CHUOI truoc roi moi den khoang cach gan nhat.
@@ -1905,7 +1915,9 @@ window.fetchNearbyPlaces = async function(event) {
     let d1Results = [];
     try { d1Results = await fetchNearbyMeD1(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('NearbyMe D1:', e); }
     // 3) Gop 3 nguon, bo trung, xep theo khoang cach.
-    const results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
+    let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
+    // [v169] Muc Sieu thi: loc bo shop khong phai sieu thi (noi that, ca canh, vai, phun xam...).
+    if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
@@ -13096,7 +13108,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v168';
+  const AI_APP_VERSION = 'v169';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
