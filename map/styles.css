@@ -1467,3 +1467,84 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 .sug-item .sug-more-btn, .sug-more-btn{
   color:#1f2937 !important;
 }
+
+/* ================= [v175] DAP DI XAY LAI GIAO DIEN kieu Google Maps ================= */
+/* 1. Chip danh muc nhanh duoi o tim kiem: trang, tron, cuon ngang. */
+.dv-chips{
+  position:fixed; top:calc(76px + var(--safe-top, 0px)); left:16px; right:112px; z-index:1000;
+  display:flex; gap:8px; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none; -ms-overflow-style:none; padding:2px 0;
+}
+.dv-chips::-webkit-scrollbar{ display:none; }
+.dv-chip{
+  flex-shrink:0; display:flex; align-items:center; gap:6px;
+  background:#ffffff; border:1px solid rgba(0,0,0,0.08); border-radius:999px;
+  padding:8px 12px; font-size:0.8rem; font-weight:700; color:#1f2937;
+  box-shadow:0 2px 8px rgba(0,0,0,0.14); cursor:pointer; white-space:nowrap;
+}
+.dv-chip:active{ transform:scale(0.96); background:#f1f3f4; }
+.dv-chip i{ font-size:0.9rem; }
+body.navigating #dvQuickChips, body.google-nav #dvQuickChips,
+body.rp-preview-open #dvQuickChips, body.dk360-mode-on #dvQuickChips{ display:none !important; }
+
+/* 2. An cac FAB da doi cho (chuc nang van con trong menu / bang lop / bottom nav).
+   Chi an khi dang xem ban do — luc DAN DUONG, nut Bao cao van hien (updateUIState bat). */
+html body:not(.navigating):not(.google-nav) #btnQuickPin,
+html body:not(.navigating):not(.google-nav) #btnReport,
+html body:not(.navigating):not(.google-nav) #btnRestStopFilter,
+html body:not(.navigating):not(.google-nav) #btnNearbySearch{ display:none !important; }
+
+/* 3. Nut Chi duong noi bat tren bottom nav (khong de chong len nav).
+   Bottom nav cao ~100px (handle 29 + nav ~43 + padding) nen FAB dat 124px. */
+html body:not(.navigating):not(.google-nav) #mainDirBtn{ bottom:calc(124px + var(--safe-bottom, 0px)) !important; }
+
+/* 4. Cum nut phai: 1 pill trang gon (Lop, Vi tri, La ban) — ghi de CSS inject cu (V7/V11)
+   bang class .dv-cluster + specificity cao hon. */
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster{
+  background:var(--card) !important; border:1px solid var(--border) !important;
+  border-radius:26px !important; padding:4px !important; gap:2px !important;
+  box-shadow:0 8px 24px rgba(0,0,0,.18) !important;
+}
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster button{
+  background:transparent !important; border:none !important; box-shadow:none !important;
+  width:48px !important; height:48px !important; border-radius:50% !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+}
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster #btnLayerMenu,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster #mainLocateBtn,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster #btnCompass{
+  background:transparent !important; border:none !important; box-shadow:none !important;
+}
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster #btnLayerMenu i,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight.dv-cluster #mainLocateBtn i{
+  color:var(--text-muted) !important; font-size:1.25rem !important; filter:none !important;
+}
+html body div#fabClusterRight.dv-cluster .fab-divider{
+  display:block !important; height:1px !important; background:var(--border) !important; margin:2px 10px !important;
+}
+
+/* 5. Bottom nav kieu Google: 3 muc, icon + nhan, muc dang chon mau primary. */
+.dv-bottom-nav{ display:flex; align-items:stretch; justify-content:space-around; width:100%; }
+.dv-nav-item{
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  background:transparent; border:none; color:var(--text-muted);
+  padding:6px 4px 2px; cursor:pointer; font-family:inherit;
+}
+.dv-nav-item i{ font-size:1.3rem; }
+.dv-nav-item span{ font-size:0.7rem; font-weight:700; }
+.dv-nav-item.dv-nav-active{ color:var(--primary); }
+.dv-nav-item:active{ transform:scale(0.95); }
+
+/* 6. Hang toggle trong bang Lop ban do. */
+.layer-menu{ min-width:264px; }
+.dv-layer-row{ display:flex; align-items:center; justify-content:space-between; padding:8px 14px; }
+.dv-layer-label{ display:flex; align-items:center; gap:8px; font-size:0.85rem; font-weight:700; color:var(--text); }
+.dv-layer-label i{ width:18px; text-align:center; }
+
+/* 7. Thong nhat sheet: bo tron tren 20px + tay keo 40x4. */
+.dir-sheet, .ai-sheet, .poi-sheet, .poi-detail-sheet{
+  border-top-left-radius:20px !important; border-top-right-radius:20px !important;
+}
+.dir-handle, .sheet-swipe-bar, .vps-handle{
+  width:40px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important;
+}
