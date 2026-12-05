@@ -1230,6 +1230,7 @@ var updateNavCamera = null; // [PATCH7] khai bao: module strict, gan bien chua k
 var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
 var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
+var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh huong hien thi, khong anh huong vi tri tho)
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -4940,6 +4941,23 @@ function startWatching() {
         displayPos = { lat: snap.lat, lng: snap.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
       } else {
         lastSnappedPos = null;
+      }
+    }catch(e){}
+    // [v191] DUNG YEN GIU MUI TEN: chi dong bang HIEN THI (displayPos -> marker/
+    // camera/HUD). Lech nho (<3m) luon giu; lech <10m + toc do <0.5m/s thi giu.
+    // Diem neo KHONG cap nhat khi dang giu nen nhieu khong lam mui ten truot dan.
+    // Vi tri tho (lastUserPos) van cap nhat ben duoi cho lac duong/den noi.
+    try{
+      const _spdF = (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0;
+      if (_dkFreezePos) {
+        const _movedF = calcDist(_dkFreezePos.lat, _dkFreezePos.lng, displayPos.lat, displayPos.lng);
+        if (_movedF < 3 || (_movedF < 10 && _spdF < 0.5)) {
+          displayPos = { lat: _dkFreezePos.lat, lng: _dkFreezePos.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: _dkFreezePos.heading, ts: displayPos.ts };
+        } else {
+          _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+        }
+      } else {
+        _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
       }
     }catch(e){}
     lastUserPos = newPos;
