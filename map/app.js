@@ -16954,7 +16954,7 @@ async function dkGraphSha256Hex(buf) {
 }
 
 // --- Browser: fetch one pack (cache first, sha256 verify, progress) ---
-async function dkGraphFetchPackBytes(pack, onProgress) {
+async function dkGraphFetchPackBytes(pack, onProgress, signal) {
   const url = dkGraphPackUrl(pack);
   let cache = null;
   try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
@@ -16968,7 +16968,7 @@ async function dkGraphFetchPackBytes(pack, onProgress) {
       }
     } catch (e) {}
   }
-  const res = await fetch(url);
+  const res = await fetch(url, signal ? { signal: signal } : undefined);
   if (!res.ok) throw new Error('pack-http-' + res.status);
   const total = pack.bytes_gz || 0;
   let buf;
@@ -17107,19 +17107,20 @@ async function dkGraphRenderList() {
   } catch (e) {}
   if (seq !== dkGraphRenderSeq) return;
   let doneCount = 0;
+  for (const p of man.packs) { if (meta[p.slug] && meta[p.slug].downloaded) doneCount++; }
+  const offlineNow = (typeof navigator !== 'undefined' && navigator.onLine === false);
   const rows = man.packs.map(function (p) {
     const dl = !!(meta[p.slug] && meta[p.slug].downloaded);
-    if (dl) doneCount++;
     const size = dkGraphFmtMB(p.bytes_gz || 0);
     const state = dl ? '<span style="color:var(--success);">Đã tải • ' + size + '</span>' : '<span style="color:var(--text-muted);">' + size + ' • chưa tải</span>';
     const btn = dl
-      ? '<button onclick="dkGraphDelete(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
-      : '<button onclick="dkGraphDownload(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;">Tải</button>';
+      ? '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDelete(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Xoá</button>'
+      : '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDownload(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Tải</button>';
     return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
       + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkGraphEsc(p.name) + '</div>'
       + '<div style="font-size:0.8rem;">' + state + ' <span id="dkGraphProg-' + p.slug + '"></span></div></div>' + btn + '</div>';
   }).join('');
-  listEl.innerHTML = rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>';
+  listEl.innerHTML = dkGraphAllRowHtml(man, meta, offlineNow) + (rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>');
   if (statusEl) statusEl.textContent = 'Tổng ' + man.total_packs + ' tỉnh • ' + dkGraphFmtMB(man.total_bytes_gz || 0) + ' • đã tải ' + doneCount + '/' + man.total_packs + '. Chỉ đường ngoại tuyến dùng đồ thị đã tải trên máy.';
   dkGraphRenderStorage();
 }
@@ -17133,14 +17134,15 @@ function dkGraphRenderStorage() {
   }).catch(function () {});
 }
 
-async function dkGraphDownloadOne(slug) {
+async function dkGraphDownloadOne(slug, signal, onProgress) {
   const man = await dkGraphManifest();
   const pack = man.packs.find(function (p) { return p.slug === slug; });
   if (!pack) throw new Error('unknown-pack');
   const progEl = document.getElementById('dkGraphProg-' + slug);
   const buf = await dkGraphFetchPackBytes(pack, function (got, total) {
     if (progEl) progEl.textContent = 'Đang tải… ' + Math.round(got / total * 100) + '%';
-  });
+    if (onProgress) { try { onProgress(got, total); } catch (e) {} }
+  }, signal);
   await dkGraphGunzipJson(buf);
   const meta = dkGraphMeta();
   meta[slug] = { downloaded: true, file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
@@ -17164,6 +17166,169 @@ async function dkGraphDeleteOne(slug) {
   dkGraphLoaded = null;
 }
 
+// --- Browser: "Ca nuoc" download-all (tuan tu, bo qua goi da tai, loi 1 goi khong dung ca dot) ---
+var dkGraphBusy = false;
+var dkGraphAllState = { running: false, done: 0, total: 0, current: null, currentPct: 0, failed: [], cancelled: false };
+var dkGraphAllAbort = null;
+
+// DOM-free: slug can tai, theo thu tu manifest (goi chua co trong meta).
+function dkGraphAllMissing(packs, downloaded) {
+  const out = [];
+  for (const p of (packs || [])) { if (!downloaded[p.slug]) out.push(p.slug); }
+  return out;
+}
+// DOM-free: slug loi van chua tai (tap de thu lai).
+function dkGraphAllRetryList(failed, downloaded) {
+  const out = [];
+  for (const s of (failed || [])) { if (!downloaded[s]) out.push(s); }
+  return out;
+}
+// DOM-free: chay queue tuan tu; 1 goi loi khong bao gio dung ca dot.
+// worker(slug) tai 1 goi; hooks: shouldStop(), isCancel(err), onDone(slug), onFailed(slug, err).
+async function dkGraphAllRunQueue(queue, worker, hooks) {
+  const h = hooks || {};
+  const failed = [];
+  let stopped = false;
+  for (const slug of (queue || [])) {
+    if (h.shouldStop && h.shouldStop()) { stopped = true; break; }
+    try {
+      await worker(slug);
+      if (h.onDone) { try { h.onDone(slug); } catch (e) {} }
+    } catch (e) {
+      if (h.isCancel && h.isCancel(e)) { stopped = true; break; }
+      failed.push(slug);
+      if (h.onFailed) { try { h.onFailed(slug, e); } catch (e2) {} }
+    }
+  }
+  return { failed: failed, stopped: stopped };
+}
+function dkGraphAllTotalBytes(man) {
+  if (man && man.total_bytes_gz) return man.total_bytes_gz;
+  let sum = 0;
+  if (man && man.packs) { for (const p of man.packs) sum += (p.bytes_gz || 0); }
+  return sum;
+}
+function dkGraphPackName(man, slug) {
+  if (man && man.packs) { for (const p of man.packs) { if (p.slug === slug) return p.name || slug; } }
+  return slug;
+}
+function dkGraphAllRowHtml(man, meta, offline) {
+  const packs = (man && man.packs) || [];
+  let doneCount = 0;
+  const downloaded = {};
+  for (const p of packs) { if (meta[p.slug] && meta[p.slug].downloaded) { downloaded[p.slug] = true; doneCount++; } }
+  const total = packs.length;
+  const st = dkGraphAllState;
+  const failed = dkGraphAllRetryList(st.failed, downloaded);
+  const totalSize = dkGraphFmtMB(dkGraphAllTotalBytes(man));
+  const btnDl = 'style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;"';
+  const btnDel = 'style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);"';
+  const btnDis = 'disabled style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff; opacity:0.55;"';
+  let sub, btn;
+  if (st.running) {
+    sub = 'Đang tải ' + st.done + '/' + st.total + (st.current ? ' • ' + dkGraphEsc(dkGraphPackName(man, st.current)) : '') + ' <span id="dkGraphAllProg"></span>';
+    btn = '<button id="dkGraphAllBtn" onclick="dkGraphCancelAll()" style="padding:6px 10px; border-radius:8px; border:none; background:var(--danger); color:#fff;">Dừng</button>';
+  } else if (total > 0 && doneCount >= total) {
+    sub = 'Đã tải đủ ' + total + ' gói • ' + totalSize;
+    btn = '<button onclick="dkGraphDeleteAll()" ' + btnDel + '>Xoá cả nước</button>';
+  } else if (failed.length) {
+    sub = failed.length + ' gói tải lỗi • đã tải ' + doneCount + '/' + total + ' • ' + totalSize;
+    btn = offline
+      ? '<button ' + btnDis + '>Thử lại ' + failed.length + ' gói lỗi</button>'
+      : '<button onclick="dkGraphDownloadAll(true)" ' + btnDl + '>Thử lại ' + failed.length + ' gói lỗi</button>';
+  } else if (offline) {
+    sub = 'Đã tải ' + doneCount + '/' + total + ' gói • ' + totalSize + ' • Cần mạng để tải gói.';
+    btn = '<button ' + btnDis + '>Tải cả nước</button>';
+  } else {
+    sub = 'Đã tải ' + doneCount + '/' + total + ' gói • ' + totalSize;
+    btn = '<button onclick="dkGraphDownloadAll()" ' + btnDl + '>Tải cả nước</button>';
+  }
+  return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+    + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Cả nước</div>'
+    + '<div style="font-size:0.8rem;">' + sub + '</div></div>' + btn + '</div>';
+}
+async function dkGraphDownloadAll(retryOnly) {
+  if (dkGraphBusy || dkGraphAllState.running) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đang có lượt tải khác, đợi xong đã.', 'info'); } catch (e) {}
+    return;
+  }
+  let man;
+  try { man = await dkGraphManifest(); }
+  catch (e) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Không tải được danh mục gói.', 'danger'); } catch (e2) {}
+    return;
+  }
+  const meta = dkGraphMeta();
+  const downloaded = {};
+  man.packs.forEach(function (p) { if (meta[p.slug] && meta[p.slug].downloaded) downloaded[p.slug] = true; });
+  const queue = retryOnly ? dkGraphAllRetryList(dkGraphAllState.failed, downloaded) : dkGraphAllMissing(man.packs, downloaded);
+  if (!queue.length) { dkGraphAllState.failed = []; dkGraphRenderList(); return; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Cần mạng để tải gói đồ thị.', 'warning'); } catch (e) {}
+    return;
+  }
+  dkGraphBusy = true;
+  dkGraphAllState.running = true;
+  dkGraphAllState.cancelled = false;
+  dkGraphAllState.done = 0;
+  dkGraphAllState.total = queue.length;
+  dkGraphAllState.current = null;
+  dkGraphAllState.currentPct = 0;
+  if (!retryOnly) dkGraphAllState.failed = [];
+  dkGraphAllAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const signal = dkGraphAllAbort ? dkGraphAllAbort.signal : undefined;
+  const res = await dkGraphAllRunQueue(queue, async function (slug) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const e = new Error('offline-stop'); e.name = 'dkGraphOfflineStop'; throw e;
+    }
+    dkGraphAllState.current = slug;
+    dkGraphAllState.currentPct = 0;
+    await dkGraphDownloadOne(slug, signal, function (got, total) {
+      dkGraphAllState.currentPct = total > 0 ? Math.round(got / total * 100) : 0;
+      const el = document.getElementById('dkGraphAllProg');
+      if (el) el.textContent = ': ' + dkGraphPackName(man, slug) + ' ' + dkGraphAllState.currentPct + '%';
+    });
+  }, {
+    shouldStop: function () { return dkGraphAllState.cancelled; },
+    isCancel: function (e) { return !!dkGraphAllState.cancelled || (e && (e.name === 'AbortError' || e.name === 'dkGraphOfflineStop')); },
+    onDone: function () { dkGraphAllState.done++; dkGraphAllState.current = null; dkGraphRenderList(); },
+    onFailed: function () { dkGraphAllState.done++; dkGraphAllState.current = null; dkGraphRenderList(); }
+  });
+  const wasCancelled = dkGraphAllState.cancelled;
+  const offlineStop = res.stopped && !wasCancelled;
+  dkGraphAllState.failed = res.failed;
+  dkGraphAllState.running = false;
+  dkGraphAllState.current = null;
+  dkGraphBusy = false;
+  dkGraphAllAbort = null;
+  try {
+    if (typeof showCustomToast === 'function') {
+      if (wasCancelled) showCustomToast('Đã dừng tải. Các gói đã tải xong vẫn giữ lại.', 'info');
+      else if (offlineStop) showCustomToast('Mất mạng, đã dừng tải. Các gói đã tải xong vẫn giữ lại.', 'warning');
+      else if (res.failed.length) showCustomToast('Tải xong, còn ' + res.failed.length + ' gói lỗi. Bấm "Thử lại" để tải riêng các gói đó.', 'warning');
+      else showCustomToast('Đã tải xong cả nước (' + queue.length + ' gói).', 'success');
+    }
+  } catch (e) {}
+  dkGraphRenderList();
+}
+async function dkGraphDeleteAllPacks() {
+  let man = null;
+  try { man = await dkGraphManifest(); } catch (e) {}
+  try {
+    if (typeof caches !== 'undefined') {
+      if (man && man.packs) {
+        const cache = await caches.open(DK_GRAPH_CACHE);
+        for (const p of man.packs) { try { await cache.delete(dkGraphPackUrl(p)); } catch (e) {} }
+      } else {
+        await caches.delete(DK_GRAPH_CACHE);
+      }
+    }
+  } catch (e) {}
+  dkGraphSaveMeta({});
+  dkGraphLoaded = null;
+  dkGraphAllState.failed = [];
+}
+
 // --- Browser wiring (window assignments + swipe) — browser only ---
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.dkOpenGraphPacks = function () {
@@ -17179,6 +17344,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (sheet) sheet.style.transform = 'translateY(100%)';
   };
   window.dkGraphDownload = async function (slug) {
+    if (dkGraphBusy) return;
+    dkGraphBusy = true;
     const btn = document.querySelector('[onclick="dkGraphDownload(\'' + slug + '\')"]');
     if (btn) btn.disabled = true;
     try {
@@ -17187,9 +17354,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     } catch (e) {
       try { if (typeof showCustomToast === 'function') showCustomToast('Tải gói thất bại: ' + (e.message || 'lỗi mạng'), 'danger'); } catch (e2) {}
     }
+    dkGraphBusy = false;
     dkGraphRenderList();
   };
   window.dkGraphDelete = async function (slug) {
+    if (dkGraphBusy) return;
     const man = await dkGraphManifest().catch(function () { return null; });
     const pack = man && man.packs.find(function (p) { return p.slug === slug; });
     if (!window.confirm('Xoá gói "' + (pack ? pack.name : slug) + '" khỏi máy?')) return;
@@ -17198,6 +17367,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     dkGraphRenderList();
   };
   window.dkGraphRenderList = dkGraphRenderList;
+  window.dkGraphDownloadAll = dkGraphDownloadAll;
+  window.dkGraphCancelAll = function () {
+    dkGraphAllState.cancelled = true;
+    if (dkGraphAllAbort) { try { dkGraphAllAbort.abort(); } catch (e) {} }
+  };
+  window.dkGraphDeleteAll = async function () {
+    if (dkGraphBusy || dkGraphAllState.running) return;
+    if (!window.confirm('Xoá tất cả gói đồ thị đã tải khỏi máy?')) return;
+    dkGraphBusy = true;
+    await dkGraphDeleteAllPacks();
+    dkGraphBusy = false;
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đã xoá tất cả gói.', 'success'); } catch (e) {}
+    dkGraphRenderList();
+  };
   try {
     if (typeof setupSwipeDown === 'function') setupSwipeDown('dkGraphSheet', 'dkGraphSwipeHandle', function () { try { window.dkCloseGraphPacks(); } catch (e) {} });
   } catch (e) {}
