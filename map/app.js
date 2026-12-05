@@ -5387,6 +5387,7 @@ function setupSwipeDown(sheetId, handleId, closeFn) {
   });
 }
 setTimeout(() => {
+  setupSwipeDown('dirSheet', 'dirSheetHandle', () => { try{ closeDirections(); }catch(e){} });
   setupSwipeDown('poiDetailSheet', 'poiDetailSwipeHandle', () => closePoiDetail());
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });

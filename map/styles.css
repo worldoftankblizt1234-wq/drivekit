@@ -1506,6 +1506,9 @@ html body .floating-search input{
 .dir-handle, .sheet-swipe-bar, .vps-handle{
   width:40px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important;
 }
+/* [v186] Tay keo dirSheet: vung cham rong (padding) de vuot xuong de hon; thanh
+   hien thi van 40x4 nho background-clip, giong tay cam home sheet (v181). */
+.dir-handle{ padding:10px 0 !important; background-clip:content-box !important; touch-action:none !important; }
 
 /* [v177] Nut "Them lop du lieu" trong bang Lop (2 nac). */
 .layer-add-btn{
