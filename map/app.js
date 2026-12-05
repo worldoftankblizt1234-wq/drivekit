@@ -1595,8 +1595,30 @@ window.fetchAndShowRouteOptions = async function() {
   const bodyEl = document.getElementById('routeOptionsBody');
   bodyEl.innerHTML = `<div style="text-align:center; padding:40px;"><svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; color:var(--primary);"><path d="M12 3 a9 9 0 1 0 9 9"/></svg><p style="margin-top:10px; color:var(--text-muted);">Đang tìm tuyến (${VEHICLE_LABELS[mode] || mode})...</p></div>`;
   document.getElementById('routeOptionsModal').classList.add('open');
+  // [v202] Chi duong OFFLINE: mat mang -> thu goi do thi da tai truoc; Worker loi -> thu sau khi apiRoute nem loi.
+  let dkGraphOfflineRoutes = null;
+  let dkGraphOfflineErr = null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    try {
+      const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+      if (off0.routes) dkGraphOfflineRoutes = off0.routes; else dkGraphOfflineErr = off0.error;
+    } catch (e) { dkGraphOfflineErr = 'failed'; }
+  }
   try {
-    let routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs());
+    let routes = dkGraphOfflineRoutes;
+    if (!routes) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
+      }
+      try {
+        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs());
+      } catch (apiErr) {
+        const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+        if (off.routes) { routes = off.routes; dkGraphOfflineRoutes = routes; }
+        else { dkGraphOfflineErr = off.error; throw apiErr; }
+      }
+    }
+    if (dkGraphOfflineRoutes) { try { if (typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info'); } catch (e) {} }
     routes = routes.filter(r => {
       const c = r.geometry && r.geometry.coordinates;
       return r.distance > 0 && Array.isArray(c) && c.length >= 2;
@@ -1661,6 +1683,9 @@ window.fetchAndShowRouteOptions = async function() {
       <button onclick="window.fetchAndShowRouteOptions()" style="background:#0F766E; color:#fff; border:0; border-radius:999px; padding:12px 22px; font-size:15px; font-weight:800; cursor:pointer; min-height:48px;">↻ Thử lại</button>
       <button onclick="window.closeRouteOptions()" style="background:#f3f4f6; color:#334155; border:0; border-radius:999px; padding:12px 18px; font-size:15px; font-weight:700; cursor:pointer; min-height:48px; margin-left:8px;">Đóng</button>
     </div>`;
+    if (dkGraphOfflineErr === 'no-packs' || dkGraphOfflineErr === 'no-coverage') {
+      bodyEl.insertAdjacentHTML('beforeend', '<div style="text-align:center; padding:0 16px 24px;"><p style="font-size:13px; color:var(--text-muted); line-height:1.5; margin:0 0 12px;">Chưa có gói đồ thị đường cho khu vực này. Tải gói để chỉ đường cả khi mất mạng.</p><button onclick="window.dkOpenGraphPacks()" style="background:#0F766E; color:#fff; border:0; border-radius:999px; padding:12px 22px; font-size:15px; font-weight:800; cursor:pointer; min-height:48px;">Tải gói đồ thị</button></div>');
+    }
   }
 };
 
@@ -2739,6 +2764,10 @@ function initMap() {
     // dkOffSheet mo bang transform, khong co class 'open'
     try {
       if (typeof dkOffOpen !== 'undefined' && dkOffOpen) { window.dkCloseOffline(); closed = true; }
+    } catch (_) {}
+    // dkGraphSheet mo bang transform, khong co class 'open'
+    try {
+      if (typeof dkGraphOpen !== 'undefined' && dkGraphOpen) { window.dkCloseGraphPacks(); closed = true; }
     } catch (_) {}
     // Bang Lop (layerMenu) dung class 'show'
     try {
@@ -6239,6 +6268,7 @@ setTimeout(() => {
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
   setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
+  setupSwipeDown('dkGraphSheet', 'dkGraphSwipeHandle', () => { try { window.dkCloseGraphPacks(); } catch (e) {} });
 }, 500);
 
 let zoomHintShown = false;
@@ -16259,3 +16289,744 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aiBindInput);
   else aiBindInput();
 })();
+
+// ===== DK OFFLINE GRAPH ROUTER (v202) =====
+// Do thi duong theo tinh (build5) tai ve tu Worker -> Tigris, chi duong
+// ngay tren may khi mat mang hoac Worker chi duong loi. Pure core
+// (decode/merge/snap/A*) khong phu thuoc DOM/fetch, kiem chung bang Node
+// voi goi that. Phan browser (loader, UI quan ly goi, fallback) chi chay
+// khi co window/document.
+const DK_GRAPH_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
+const DK_GRAPH_CACHE = 'drivekit-graph-v1';
+const DK_GRAPH_META_KEY = 'drivekit_graph_packs_v1';
+const DK_GRAPH_BBOX_VERSION = 'build5';
+// BBox tung goi (lay tu build index, [minLng,minLat,maxLng,maxLat]).
+// Chi dung de chon goi theo hanh lang khi manifest dung version build5;
+// version khac -> thu tat ca goi da tai.
+const DK_GRAPH_BBOXES = {
+  'cao-bang': [105.360775, 22.363776, 106.85178, 23.134751],
+  'ca-mau': [104.716912, 8.42197, 105.860677, 9.636518],
+  'thanh-pho-can-tho': [105.233358, 9.245478, 106.291572, 10.325901],
+  'an-giang': [103.458828, 9.29494, 105.570319, 10.999414],
+  'dong-thap': [105.189754, 10.139206, 106.781952, 11.095621],
+  'vinh-long': [105.685136, 9.532755, 106.789546, 10.335951],
+  'gia-lai': [107.356625, 13.012356, 109.36108, 14.695946],
+  'dak-lak': [107.415084, 12.177094, 109.453647, 13.694674],
+  'lam-dong': [107.198551, 10.486402, 108.966538, 13.020203],
+  'khanh-hoa': [108.550281, 8.662944, 112.594284, 12.882122],
+  'quang-ngai': [107.288231, 13.907632, 109.146173, 15.432865],
+  'thanh-pho-da-nang': [107.202126, 14.962434, 108.7368, 16.21758],
+  'thanh-pho-hue': [107.039106, 16.001511, 108.183241, 16.740209],
+  'quang-tri': [105.485592, 16.265069, 107.386556, 18.067088],
+  'ha-tinh': [105.001067, 17.911591, 106.492949, 18.755729],
+  'nghe-an': [103.862081, 18.556129, 105.964855, 20.029058],
+  'thanh-hoa': [104.228398, 19.28673, 106.075234, 20.65589],
+  'tay-ninh': [105.49955, 10.394974, 106.741788, 11.828714],
+  'ninh-binh': [105.592817, 19.867933, 106.571752, 20.701261],
+  'hung-yen': [105.896994, 20.253172, 106.633662, 21.007067],
+  'thanh-pho-hai-phong': [106.123962, 20.123872, 107.738874, 21.226225],
+  'thanh-pho-bac-ninh': [105.884462, 20.969401, 107.0083, 21.625943],
+  'phu-tho': [104.836699, 20.314377, 105.855871, 21.718947],
+  'thanh-pho-quang-ninh': [106.441702, 20.806444, 108.08114, 21.694799],
+  'thai-nguyen': [105.434469, 21.326682, 106.243966, 22.735923],
+  'son-la': [103.165171, 20.570285, 105.011938, 21.997217],
+  'lai-chau': [102.25522, 21.695207, 103.959932, 22.901938],
+  'dien-bien': [102.126802, 20.882011, 103.566215, 22.574497],
+  'lao-cai': [103.496988, 21.337879, 105.099208, 22.849185],
+  'tuyen-quang': [104.342462, 21.50571, 105.611511, 23.382581],
+  'thanh-pho-ha-noi': [105.29427, 20.573377, 106.021376, 21.384744],
+  'thanh-pho-dong-nai': [106.283171, 10.613855, 107.575059, 12.317152],
+  'thanh-pho-ho-chi-minh': [106.337688, 8.640894, 107.572431, 11.499657],
+  'lang-son': [106.095341, 21.346517, 107.384899, 22.44861]
+};
+
+// --- Pure core: int scanner (no giant split) ---
+function dkGraphScanInts(str, onInt) {
+  let v = 0, sign = 1, has = false;
+  for (let i = 0, n = str.length; i < n; i++) {
+    const c = str.charCodeAt(i);
+    if (c === 45) { sign = -1; has = true; }
+    else if (c >= 48 && c <= 57) { v = v * 10 + (c - 48); has = true; }
+    else if (has) { onInt(v * sign); v = 0; sign = 1; has = false; }
+  }
+  if (has) onInt(v * sign);
+}
+
+// --- Pure core: decode one pack EXACTLY as build_graph.py encodes it ---
+// ids: first absolute, rest deltas. xy: interleaved lat/lon 1e6, first pair
+// absolute, rest deltas. edges: fromIdx,toIdx,oneway(0=both,1=forward,
+// 2=backward),speed,class,nameIdx,nShapePts, then nShapePts delta lat/lon
+// pairs (shape excludes first point == fromNode, includes last == toNode).
+function dkGraphDecodePack(doc) {
+  const n = doc.nNodes | 0;
+  const ids = new Float64Array(n);
+  const lats = new Float64Array(n);
+  const lons = new Float64Array(n);
+  let p = 0, prev = 0;
+  dkGraphScanInts(String(doc.ids || ''), function (v) {
+    if (p === 0) prev = v; else prev += v;
+    if (p < n) ids[p++] = prev;
+  });
+  let q = 0, plat = 0, plon = 0, isLat = true;
+  dkGraphScanInts(String(doc.xy || ''), function (v) {
+    if (isLat) { if (q === 0) plat = v; else plat += v; lats[q] = plat / 1e6; }
+    else { if (q === 0) plon = v; else plon += v; lons[q] = plon / 1e6; q++; }
+    isLat = !isLat;
+  });
+  const eFrom = [], eTo = [], eOw = [], eSpd = [], eCls = [], eName = [];
+  const eShapeOff = [], eShapeN = [], eLen = [];
+  const shapeLat = [], shapeLon = [];
+  const head = [0, 0, 0, 0, 0, 0, 0];
+  let hi = 0, npts = 0, shp = 0, shapeStart = 0;
+  let pla = 0, plo = 0, segLa = 0, segLo = 0, edgeLen = 0;
+  let isLatTok = true, dLat = 0;
+  let fi = 0, ti = 0, ow = 0, spd = 0, cls = 0, ni = -1;
+  function finishEdge() {
+    eFrom.push(fi); eTo.push(ti); eOw.push(ow); eSpd.push(spd); eCls.push(cls); eName.push(ni);
+    eShapeOff.push(shapeStart); eShapeN.push(npts + 1); eLen.push(edgeLen);
+  }
+  dkGraphScanInts(String(doc.edges || ''), function (v) {
+    if (hi < 7) {
+      head[hi++] = v;
+      if (hi === 7) {
+        fi = head[0]; ti = head[1]; ow = head[2]; spd = head[3]; cls = head[4]; ni = head[5]; npts = head[6];
+        shapeStart = shapeLat.length;
+        pla = lats[fi]; plo = lons[fi];
+        segLa = pla; segLo = plo;
+        shapeLat.push(pla); shapeLon.push(plo);
+        edgeLen = 0; shp = 0; isLatTok = true;
+        if (npts <= 0) { finishEdge(); hi = 0; }
+      }
+      return;
+    }
+    if (isLatTok) { dLat = v; isLatTok = false; return; }
+    pla += dLat / 1e6; plo += v / 1e6;
+    edgeLen += 111320.0 * Math.hypot(pla - segLa, (plo - segLo) * Math.cos(segLa * Math.PI / 180));
+    segLa = pla; segLo = plo;
+    shapeLat.push(pla); shapeLon.push(plo);
+    shp++;
+    isLatTok = true;
+    if (shp >= npts) { finishEdge(); hi = 0; }
+  });
+  return {
+    code: doc.code, name: doc.name, bbox: doc.bbox,
+    ids: ids, lats: lats, lons: lons,
+    eFrom: Int32Array.from(eFrom), eTo: Int32Array.from(eTo),
+    eOw: Uint8Array.from(eOw), eSpd: Uint8Array.from(eSpd),
+    eCls: Uint8Array.from(eCls), eName: Int32Array.from(eName),
+    eShapeOff: Int32Array.from(eShapeOff), eShapeN: Int32Array.from(eShapeN),
+    eLen: Float64Array.from(eLen),
+    shapeLat: Float64Array.from(shapeLat), shapeLon: Float64Array.from(shapeLon),
+    names: Array.isArray(doc.names) ? doc.names : []
+  };
+}
+
+// --- Pure core: stitch packs by global OSM node id ---
+function dkGraphMerge(packs) {
+  const gidx = new Map();
+  const lats = [], lons = [];
+  const eFrom = [], eTo = [], eOw = [], eSpd = [], eCls = [], eName = [];
+  const eShapeOff = [], eShapeN = [], eLen = [];
+  const shapeLat = [], shapeLon = [];
+  for (const pk of packs) {
+    const remap = new Int32Array(pk.ids.length);
+    for (let k = 0; k < pk.ids.length; k++) {
+      const oid = pk.ids[k];
+      let g = gidx.get(oid);
+      if (g === undefined) { g = lats.length; gidx.set(oid, g); lats.push(pk.lats[k]); lons.push(pk.lons[k]); }
+      remap[k] = g;
+    }
+    const ne = pk.eFrom.length;
+    for (let e = 0; e < ne; e++) {
+      eFrom.push(remap[pk.eFrom[e]]); eTo.push(remap[pk.eTo[e]]);
+      eOw.push(pk.eOw[e]); eSpd.push(pk.eSpd[e]); eCls.push(pk.eCls[e]);
+      eName.push(pk.names[pk.eName[e]] || null);
+      eShapeOff.push(shapeLat.length); eShapeN.push(pk.eShapeN[e]); eLen.push(pk.eLen[e]);
+      const so = pk.eShapeOff[e], sn = pk.eShapeN[e];
+      for (let s = 0; s < sn; s++) { shapeLat.push(pk.shapeLat[so + s]); shapeLon.push(pk.shapeLon[so + s]); }
+    }
+  }
+  return {
+    lats: lats, lons: lons,
+    eFrom: eFrom, eTo: eTo, eOw: eOw, eSpd: eSpd, eCls: eCls, eName: eName,
+    eShapeOff: eShapeOff, eShapeN: eShapeN, eLen: eLen,
+    shapeLat: shapeLat, shapeLon: shapeLon,
+    _prepared: false, _adj: null, _streets: null, _snapIndex: null
+  };
+}
+
+// --- Pure core: CSR adjacency (directed per oneway mask) ---
+function dkGraphBuildAdj(g) {
+  const n = g.lats.length, m = g.eFrom.length;
+  const deg = new Int32Array(n);
+  for (let e = 0; e < m; e++) {
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) deg[g.eFrom[e]]++;
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) deg[g.eTo[e]]++;
+  }
+  const off = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) off[i + 1] = off[i] + deg[i];
+  const total = off[n];
+  const to = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total);
+  const cur = Int32Array.from(off);
+  for (let e = 0; e < m; e++) {
+    const t = g.eLen[e] / (g.eSpd[e] * 1000 / 3600);
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) { const k = cur[g.eFrom[e]]++; to[k] = g.eTo[e]; tim[k] = t; ei[k] = e; }
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) { const k = cur[g.eTo[e]]++; to[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; }
+  }
+  return { off: off, to: to, tim: tim, ei: ei };
+}
+
+// --- Pure core: snap grid index (cell 0.02 deg, edge bbox expanded 0.02) ---
+const DK_GRAPH_SNAP_CELL = 0.02;
+function dkGraphBuildSnapIndex(g, streetIdx) {
+  const cell = DK_GRAPH_SNAP_CELL;
+  const map = new Map();
+  for (const ei of streetIdx) {
+    const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
+    let minla = Infinity, maxla = -Infinity, minlo = Infinity, maxlo = -Infinity;
+    for (let s = 0; s < sn; s++) {
+      const la = g.shapeLat[so + s], lo = g.shapeLon[so + s];
+      if (la < minla) minla = la; if (la > maxla) maxla = la;
+      if (lo < minlo) minlo = lo; if (lo > maxlo) maxlo = lo;
+    }
+    const c0 = Math.floor((minla - cell) / cell), c1 = Math.floor((maxla + cell) / cell);
+    const r0 = Math.floor((minlo - cell) / cell), r1 = Math.floor((maxlo + cell) / cell);
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
+      const k = c + ',' + r;
+      let arr = map.get(k);
+      if (!arr) { arr = []; map.set(k, arr); }
+      arr.push(ei);
+    }
+  }
+  return map;
+}
+
+function dkGraphPrepareGraph(g) {
+  if (g._prepared) return g;
+  g._adj = dkGraphBuildAdj(g);
+  const streets = [];
+  for (let e = 0; e < g.eFrom.length; e++) if (g.eCls[e] <= 7) streets.push(e);
+  g._streets = streets;
+  g._snapIndex = dkGraphBuildSnapIndex(g, streets);
+  g._prepared = true;
+  return g;
+}
+
+// --- Pure core: closest point on segment (degrees, equirect approx) ---
+function dkGraphSegProj(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const L2 = dx * dx + dy * dy;
+  if (L2 === 0) return [ax, ay, 0];
+  let t = ((px - ax) * dx + (py - ay) * dy) / L2;
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  return [ax + t * dx, ay + t * dy, t];
+}
+
+// --- Pure core: snap to nearest STREET edge (cls<=7), projection on shape ---
+function dkGraphSnapEdge(g, lat, lon) {
+  dkGraphPrepareGraph(g);
+  const coslat = Math.cos(lat * Math.PI / 180);
+  const cell = DK_GRAPH_SNAP_CELL;
+  let cand = g._snapIndex.get(Math.floor(lat / cell) + ',' + Math.floor(lon / cell));
+  if (!cand || !cand.length) cand = g._streets;
+  let best = null;
+  for (let ci = 0; ci < cand.length; ci++) {
+    const ei = cand[ci];
+    const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
+    let minla = Infinity, maxla = -Infinity, minlo = Infinity, maxlo = -Infinity;
+    for (let s = 0; s < sn; s++) {
+      const la = g.shapeLat[so + s], lo = g.shapeLon[so + s];
+      if (la < minla) minla = la; if (la > maxla) maxla = la;
+      if (lo < minlo) minlo = lo; if (lo > maxlo) maxlo = lo;
+    }
+    if (lat < minla - 0.02 || lat > maxla + 0.02 || lon < minlo - 0.02 || lon > maxlo + 0.02) continue;
+    const total = g.eLen[ei];
+    let cum = 0;
+    for (let s = 0; s < sn - 1; s++) {
+      const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+      const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+      const seglen = 111320.0 * Math.hypot(la2 - la1, (lo2 - lo1) * coslat);
+      const pr = dkGraphSegProj(lat, lon, la1, lo1, la2, lo2);
+      const d = 111320.0 * Math.hypot(lat - pr[0], (lon - pr[1]) * coslat);
+      if (best === null || d < best.dist) {
+        const frac = total > 0 ? (cum + pr[2] * seglen) / total : 0;
+        best = { edge: ei, dist: d, frac: frac, dFrom: frac * total, dTo: (1 - frac) * total, snapLat: pr[0], snapLon: pr[1] };
+      }
+      cum += seglen;
+    }
+  }
+  return best;
+}
+
+// --- Pure core: binary heap (parallel f/node arrays) ---
+function dkGraphHeapPush(hf, hu, f, u) {
+  hf.push(f); hu.push(u);
+  let i = hf.length - 1;
+  while (i > 0) {
+    const par = (i - 1) >> 1;
+    if (hf[par] <= hf[i]) break;
+    const tf = hf[par]; hf[par] = hf[i]; hf[i] = tf;
+    const tu = hu[par]; hu[par] = hu[i]; hu[i] = tu;
+    i = par;
+  }
+}
+function dkGraphHeapPop(hf, hu) {
+  const topF = hf[0], topU = hu[0];
+  const lastF = hf.pop(), lastU = hu.pop();
+  if (hf.length) {
+    hf[0] = lastF; hu[0] = lastU;
+    let i = 0;
+    for (;;) {
+      const l = i * 2 + 1, r = l + 1;
+      let s = i;
+      if (l < hf.length && hf[l] < hf[s]) s = l;
+      if (r < hf.length && hf[r] < hf[s]) s = r;
+      if (s === i) break;
+      const tf = hf[s]; hf[s] = hf[i]; hf[i] = tf;
+      const tu = hu[s]; hu[s] = hu[i]; hu[i] = tu;
+      i = s;
+    }
+  }
+  return [topF, topU];
+}
+
+// --- Pure core: A* (time weights, straight-line / 130 kmh heuristic) ---
+function dkGraphAstar(g, adj, start, goals) {
+  const n = g.lats.length;
+  const gScore = new Float64Array(n).fill(Infinity);
+  const prevNode = new Int32Array(n).fill(-1);
+  const prevEdge = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  for (let k = 0; k < goals.length; k++) if (goals[k] === start) return { goal: start, time: 0, prevNode: prevNode, prevEdge: prevEdge };
+  const glats = [], glons = [];
+  for (let k = 0; k < goals.length; k++) { glats.push(g.lats[goals[k]]); glons.push(g.lons[goals[k]]); }
+  function h(i) {
+    let best = Infinity;
+    for (let k = 0; k < glats.length; k++) {
+      const dlat = g.lats[i] - glats[k];
+      const dlon = (g.lons[i] - glons[k]) * Math.cos(glats[k] * Math.PI / 180);
+      const d = 111320.0 * Math.hypot(dlat, dlon) / (130 * 1000 / 3600);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  const hf = [], hu = [];
+  gScore[start] = 0;
+  dkGraphHeapPush(hf, hu, h(start), start);
+  while (hf.length) {
+    const popped = dkGraphHeapPop(hf, hu);
+    const u = popped[1];
+    if (closed[u]) continue;
+    closed[u] = 1;
+    for (let k = 0; k < goals.length; k++) if (u === goals[k]) return { goal: u, time: gScore[u], prevNode: prevNode, prevEdge: prevEdge };
+    const gu = gScore[u];
+    for (let k = adj.off[u]; k < adj.off[u + 1]; k++) {
+      const v = adj.to[k];
+      const ng = gu + adj.tim[k];
+      if (ng < gScore[v]) {
+        gScore[v] = ng;
+        prevNode[v] = u; prevEdge[v] = adj.ei[k];
+        dkGraphHeapPush(hf, hu, ng + h(v), v);
+      }
+    }
+  }
+  return null;
+}
+
+function dkGraphPathEdges(prevNode, prevEdge, start, goal) {
+  const edges = [];
+  let u = goal;
+  while (u !== start) {
+    const e = prevEdge[u];
+    if (e < 0) return null;
+    edges.push(e);
+    u = prevNode[u];
+  }
+  edges.reverse();
+  return edges;
+}
+
+// --- Pure core: shape slice between two fractions (forward order) ---
+function dkGraphShapeSlice(g, ei, f0, f1) {
+  const so = g.eShapeOff[ei], sn = g.eShapeN[ei], total = g.eLen[ei];
+  if (sn <= 1 || total <= 0) return [[g.shapeLat[so], g.shapeLon[so]]];
+  const d0 = f0 * total, d1 = f1 * total;
+  const pts = [];
+  let cum = 0, started = false;
+  for (let s = 0; s < sn - 1; s++) {
+    const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+    const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+    const seg = 111320.0 * Math.hypot(la2 - la1, (lo2 - lo1) * Math.cos(la1 * Math.PI / 180));
+    const segEnd = cum + seg;
+    if (!started && segEnd >= d0) {
+      const t = seg > 0 ? (d0 - cum) / seg : 0;
+      pts.push([la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t]);
+      started = true;
+    }
+    if (segEnd >= d1) {
+      const t = seg > 0 ? (d1 - cum) / seg : 0;
+      pts.push([la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t]);
+      return pts;
+    }
+    if (started) pts.push([la2, lo2]);
+    cum = segEnd;
+  }
+  const lastLa = g.shapeLat[so + sn - 1], lastLo = g.shapeLon[so + sn - 1];
+  if (!pts.length || pts[pts.length - 1][0] !== lastLa || pts[pts.length - 1][1] !== lastLo) pts.push([lastLa, lastLo]);
+  return pts;
+}
+
+// --- Pure core: route with direction-aware edge snapping (reference rules) ---
+function dkGraphRoute(g, aLat, aLon, bLat, bLon) {
+  dkGraphPrepareGraph(g);
+  const sa = dkGraphSnapEdge(g, aLat, aLon);
+  const sb = dkGraphSnapEdge(g, bLat, bLon);
+  if (!sa || !sb) return null;
+  const ea = sa.edge, eb = sb.edge;
+  const startOpts = [];
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 2) startOpts.push([g.eFrom[ea], sa.dFrom]);
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 1) startOpts.push([g.eTo[ea], sa.dTo]);
+  const goalOpts = [];
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 1) goalOpts.push([g.eFrom[eb], sb.dFrom]);
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 2) goalOpts.push([g.eTo[eb], sb.dTo]);
+  let best = null;
+  for (const sopt of startOpts) {
+    const nodeA = sopt[0], partialA = sopt[1];
+    const ca = partialA / (g.eSpd[ea] * 1000 / 3600);
+    for (const gopt of goalOpts) {
+      const nodeB = gopt[0], partialB = gopt[1];
+      const cb = partialB / (g.eSpd[eb] * 1000 / 3600);
+      const r = dkGraphAstar(g, g._adj, nodeA, [nodeB]);
+      if (!r) continue;
+      const total = ca + r.time + cb;
+      if (!best || total < best.total) best = { total: total, nodeA: nodeA, nodeB: nodeB, path: r };
+    }
+  }
+  if (!best) return null;
+  const pathEdges = dkGraphPathEdges(best.path.prevNode, best.path.prevEdge, best.nodeA, best.nodeB);
+  if (!pathEdges) return null;
+  let coords;
+  if (best.nodeA === g.eTo[ea]) coords = dkGraphShapeSlice(g, ea, sa.frac, 1);
+  else coords = dkGraphShapeSlice(g, ea, 0, sa.frac).reverse();
+  let cur = best.nodeA;
+  for (const e of pathEdges) {
+    let pts;
+    if (g.eFrom[e] === cur) { pts = dkGraphShapeSlice(g, e, 0, 1); cur = g.eTo[e]; }
+    else { pts = dkGraphShapeSlice(g, e, 0, 1).reverse(); cur = g.eFrom[e]; }
+    for (let i = 1; i < pts.length; i++) coords.push(pts[i]);
+  }
+  let tail;
+  if (best.nodeB === g.eFrom[eb]) tail = dkGraphShapeSlice(g, eb, 0, sb.frac);
+  else tail = dkGraphShapeSlice(g, eb, sb.frac, 1).reverse();
+  for (let i = 1; i < tail.length; i++) coords.push(tail[i]);
+  const clean = [];
+  for (const c of coords) {
+    const last = clean[clean.length - 1];
+    if (last && Math.abs(last[0] - c[0]) < 1e-9 && Math.abs(last[1] - c[1]) < 1e-9) continue;
+    clean.push(c);
+  }
+  if (clean.length) { clean[0] = [sa.snapLat, sa.snapLon]; clean[clean.length - 1] = [sb.snapLat, sb.snapLon]; }
+  let lenM = 0;
+  for (const e of pathEdges) lenM += g.eLen[e];
+  lenM += (best.nodeA === g.eTo[ea] ? sa.dTo : sa.dFrom) + (best.nodeB === g.eFrom[eb] ? sb.dFrom : sb.dTo);
+  return { timeS: best.total, lenM: lenM, coords: clean, startSnap: sa, goalSnap: sb };
+}
+
+// --- Browser: state ---
+var dkGraphOpen = false;
+var dkGraphRenderSeq = 0;
+var dkGraphManifestCache = null;
+var dkGraphLoaded = null;
+
+function dkGraphMeta() {
+  try {
+    const raw = localStorage.getItem(DK_GRAPH_META_KEY);
+    if (!raw) return {};
+    const j = JSON.parse(raw);
+    return (j && typeof j === 'object') ? j : {};
+  } catch (e) { return {}; }
+}
+function dkGraphSaveMeta(m) {
+  try { localStorage.setItem(DK_GRAPH_META_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function dkGraphPackUrl(pack) { return DK_GRAPH_WORKER + '/api/graph/' + pack.file; }
+
+// --- Browser: manifest (network first, Cache Storage fallback) ---
+async function dkGraphManifest() {
+  if (dkGraphManifestCache) return dkGraphManifestCache;
+  const url = DK_GRAPH_WORKER + '/api/graph/index.json';
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  try {
+    const res = await fetch(url);
+    if (res.ok) {
+      const j = await res.json();
+      dkGraphManifestCache = j;
+      try { if (cache) await cache.put(url, new Response(JSON.stringify(j), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {}
+      return j;
+    }
+  } catch (e) {}
+  try {
+    if (cache) {
+      const hit = await cache.match(url);
+      if (hit) { const j = await hit.json(); dkGraphManifestCache = j; return j; }
+    }
+  } catch (e) {}
+  throw new Error('no-manifest');
+}
+
+async function dkGraphSha256Hex(buf) {
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+// --- Browser: fetch one pack (cache first, sha256 verify, progress) ---
+async function dkGraphFetchPackBytes(pack, onProgress) {
+  const url = dkGraphPackUrl(pack);
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  if (cache) {
+    try {
+      const hit = await cache.match(url);
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (await dkGraphSha256Hex(buf) === pack.sha256) return buf;
+        try { await cache.delete(url); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('pack-http-' + res.status);
+  const total = pack.bytes_gz || 0;
+  let buf;
+  if (res.body && typeof res.body.getReader === 'function' && total > 0) {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value); got += step.value.byteLength;
+      if (onProgress) { try { onProgress(got, total); } catch (e) {} }
+    }
+    const all = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { all.set(c, off); off += c.byteLength; }
+    buf = all.buffer;
+  } else {
+    buf = await res.arrayBuffer();
+  }
+  if (await dkGraphSha256Hex(buf) !== pack.sha256) throw new Error('pack-sha-mismatch');
+  try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
+  return buf;
+}
+
+async function dkGraphGunzipJson(buf) {
+  if (typeof DecompressionStream !== 'function') throw new Error('no-decompress');
+  const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const text = await new Response(stream).text();
+  return JSON.parse(text);
+}
+
+async function dkGraphEnsureGraph(slugs) {
+  const key = slugs.join(',');
+  if (dkGraphLoaded && dkGraphLoaded.key === key) return dkGraphLoaded;
+  const man = await dkGraphManifest();
+  const bySlug = {};
+  man.packs.forEach(function (p) { bySlug[p.slug] = p; });
+  const packs = [];
+  for (const s of slugs) {
+    const pack = bySlug[s];
+    if (!pack) continue;
+    const buf = await dkGraphFetchPackBytes(pack);
+    const doc = await dkGraphGunzipJson(buf);
+    packs.push(dkGraphDecodePack(doc));
+  }
+  if (!packs.length) throw new Error('no-packs-loaded');
+  const g = dkGraphMerge(packs);
+  dkGraphPrepareGraph(g);
+  dkGraphLoaded = { key: key, graph: g, packs: slugs.slice() };
+  return dkGraphLoaded;
+}
+
+// --- Browser: corridor pack selection (bbox table, build5 only) ---
+function dkGraphCorridorSlugs(man, downloaded, a, b) {
+  if (!man || man.version !== DK_GRAPH_BBOX_VERSION) return Object.keys(downloaded);
+  const pad = 0.1;
+  const minLat = Math.min(a.lat, b.lat) - pad, maxLat = Math.max(a.lat, b.lat) + pad;
+  const minLon = Math.min(a.lng, b.lng) - pad, maxLon = Math.max(a.lng, b.lng) + pad;
+  const out = [];
+  man.packs.forEach(function (p) {
+    if (!downloaded[p.slug]) return;
+    const bb = DK_GRAPH_BBOXES[p.slug];
+    if (!bb) { out.push(p.slug); return; }
+    if (bb[2] < minLon || bb[0] > maxLon || bb[3] < minLat || bb[1] > maxLat) return;
+    out.push(p.slug);
+  });
+  return out;
+}
+
+// --- Browser: offline route attempt -> same route object shape as apiRoute ---
+async function dkGraphTryOffline(origin, dest, mode) {
+  try {
+    if (typeof caches === 'undefined' || typeof crypto === 'undefined' || !crypto.subtle) return { error: 'no-cache-api' };
+    const man = await dkGraphManifest();
+    const meta = dkGraphMeta();
+    const downloaded = {};
+    man.packs.forEach(function (p) { if (meta[p.slug] && meta[p.slug].downloaded) downloaded[p.slug] = true; });
+    const slugs = Object.keys(downloaded);
+    if (!slugs.length) return { error: 'no-packs' };
+    const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
+    if (!corridor.length) return { error: 'no-coverage' };
+    let loaded = await dkGraphEnsureGraph(corridor);
+    let r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng);
+    if (!r && slugs.length > corridor.length) {
+      loaded = await dkGraphEnsureGraph(slugs);
+      r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng);
+    }
+    if (!r) return { error: 'no-coverage' };
+    return { routes: [{ geometry: { coordinates: r.coords }, distance: Math.round(r.lenM), duration: Math.round(r.timeS), legs: [{ steps: [] }], provider: 'Offline', mode: mode || 'driving' }] };
+  } catch (e) {
+    return { error: 'failed', message: (e && e.message) || String(e) };
+  }
+}
+
+// --- Browser: pack manager UI (sheet follows dkOffSheet conventions) ---
+function dkGraphFmtMB(n) {
+  try { if (typeof dkOffFmtBytes === 'function') return dkOffFmtBytes(n); } catch (e) {}
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function dkGraphEsc(s) {
+  try { if (typeof dkOffEsc === 'function') return dkOffEsc(s); } catch (e) {}
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+}
+
+async function dkGraphRenderList() {
+  const listEl = document.getElementById('dkGraphList');
+  const statusEl = document.getElementById('dkGraphStatus');
+  if (!listEl) return;
+  const seq = ++dkGraphRenderSeq;
+  if (statusEl) statusEl.textContent = 'Đang tải danh mục gói…';
+  listEl.innerHTML = '';
+  let man;
+  try { man = await dkGraphManifest(); }
+  catch (e) {
+    if (seq !== dkGraphRenderSeq) return;
+    if (statusEl) statusEl.textContent = 'Không tải được danh mục. Cần mạng lần đầu để lấy danh sách gói.';
+    listEl.innerHTML = '<div style="text-align:center; padding:16px 0;"><button onclick="dkGraphRenderList()" style="padding:10px 18px; border-radius:999px; border:none; background:var(--primary); color:#fff; font-weight:700;">Thử lại</button></div>';
+    return;
+  }
+  if (seq !== dkGraphRenderSeq) return;
+  const meta = dkGraphMeta();
+  // Reconcile: bo meta cua goi khong con trong Cache Storage.
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(DK_GRAPH_CACHE);
+      let changed = false;
+      for (const p of man.packs) {
+        if (meta[p.slug] && meta[p.slug].downloaded) {
+          const hit = await cache.match(dkGraphPackUrl(p));
+          if (!hit) { delete meta[p.slug]; changed = true; }
+        }
+      }
+      if (changed) dkGraphSaveMeta(meta);
+    }
+  } catch (e) {}
+  if (seq !== dkGraphRenderSeq) return;
+  let doneCount = 0;
+  const rows = man.packs.map(function (p) {
+    const dl = !!(meta[p.slug] && meta[p.slug].downloaded);
+    if (dl) doneCount++;
+    const size = dkGraphFmtMB(p.bytes_gz || 0);
+    const state = dl ? '<span style="color:var(--success);">Đã tải • ' + size + '</span>' : '<span style="color:var(--text-muted);">' + size + ' • chưa tải</span>';
+    const btn = dl
+      ? '<button onclick="dkGraphDelete(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
+      : '<button onclick="dkGraphDownload(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;">Tải</button>';
+    return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+      + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkGraphEsc(p.name) + '</div>'
+      + '<div style="font-size:0.8rem;">' + state + ' <span id="dkGraphProg-' + p.slug + '"></span></div></div>' + btn + '</div>';
+  }).join('');
+  listEl.innerHTML = rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>';
+  if (statusEl) statusEl.textContent = 'Tổng ' + man.total_packs + ' tỉnh • ' + dkGraphFmtMB(man.total_bytes_gz || 0) + ' • đã tải ' + doneCount + '/' + man.total_packs + '. Chỉ đường ngoại tuyến dùng đồ thị đã tải trên máy.';
+  dkGraphRenderStorage();
+}
+
+function dkGraphRenderStorage() {
+  const el = document.getElementById('dkGraphStorage');
+  if (!el) return;
+  if (!(navigator.storage && navigator.storage.estimate)) { el.textContent = ''; return; }
+  navigator.storage.estimate().then(function (q) {
+    el.textContent = 'Bộ nhớ DriveKit đang dùng: ' + dkGraphFmtMB(q.usage || 0) + (q.quota ? ' / ' + dkGraphFmtMB(q.quota) : '');
+  }).catch(function () {});
+}
+
+async function dkGraphDownloadOne(slug) {
+  const man = await dkGraphManifest();
+  const pack = man.packs.find(function (p) { return p.slug === slug; });
+  if (!pack) throw new Error('unknown-pack');
+  const progEl = document.getElementById('dkGraphProg-' + slug);
+  const buf = await dkGraphFetchPackBytes(pack, function (got, total) {
+    if (progEl) progEl.textContent = 'Đang tải… ' + Math.round(got / total * 100) + '%';
+  });
+  await dkGraphGunzipJson(buf);
+  const meta = dkGraphMeta();
+  meta[slug] = { downloaded: true, file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
+  dkGraphSaveMeta(meta);
+  dkGraphLoaded = null;
+  return pack;
+}
+
+async function dkGraphDeleteOne(slug) {
+  const man = await dkGraphManifest();
+  const pack = man.packs.find(function (p) { return p.slug === slug; });
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(DK_GRAPH_CACHE);
+      if (pack) await cache.delete(dkGraphPackUrl(pack));
+    }
+  } catch (e) {}
+  const meta = dkGraphMeta();
+  delete meta[slug];
+  dkGraphSaveMeta(meta);
+  dkGraphLoaded = null;
+}
+
+// --- Browser wiring (window assignments + swipe) — browser only ---
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.dkOpenGraphPacks = function () {
+    try { closeMenu(); } catch (e) {}
+    dkGraphOpen = true;
+    const sheet = document.getElementById('dkGraphSheet');
+    if (sheet) sheet.style.transform = 'translateY(0)';
+    dkGraphRenderList();
+  };
+  window.dkCloseGraphPacks = function () {
+    dkGraphOpen = false;
+    const sheet = document.getElementById('dkGraphSheet');
+    if (sheet) sheet.style.transform = 'translateY(100%)';
+  };
+  window.dkGraphDownload = async function (slug) {
+    const btn = document.querySelector('[onclick="dkGraphDownload(\'' + slug + '\')"]');
+    if (btn) btn.disabled = true;
+    try {
+      const pack = await dkGraphDownloadOne(slug);
+      try { if (typeof showCustomToast === 'function') showCustomToast('Đã tải gói "' + pack.name + '".', 'success'); } catch (e) {}
+    } catch (e) {
+      try { if (typeof showCustomToast === 'function') showCustomToast('Tải gói thất bại: ' + (e.message || 'lỗi mạng'), 'danger'); } catch (e2) {}
+    }
+    dkGraphRenderList();
+  };
+  window.dkGraphDelete = async function (slug) {
+    const man = await dkGraphManifest().catch(function () { return null; });
+    const pack = man && man.packs.find(function (p) { return p.slug === slug; });
+    if (!window.confirm('Xoá gói "' + (pack ? pack.name : slug) + '" khỏi máy?')) return;
+    await dkGraphDeleteOne(slug);
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đã xoá gói.', 'success'); } catch (e) {}
+    dkGraphRenderList();
+  };
+  window.dkGraphRenderList = dkGraphRenderList;
+  try {
+    if (typeof setupSwipeDown === 'function') setupSwipeDown('dkGraphSheet', 'dkGraphSwipeHandle', function () { try { window.dkCloseGraphPacks(); } catch (e) {} });
+  } catch (e) {}
+}
+// ===== /DK OFFLINE GRAPH ROUTER =====
