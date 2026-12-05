@@ -2739,6 +2739,8 @@ function initMap() {
   // mo rong cho moi sheet thay vi chi dirSheet/suggestionsBox nhu truoc).
   function dkDismissOpenOverlays() {
     let closed = false;
+    // Popup dat ten goi offline: dang mo thi chi dong popup, khong dong them gi khac.
+    try { if (typeof dkOffNamePopOpen !== 'undefined' && dkOffNamePopOpen) { window.dkOffCloseNamePop(); return true; } } catch (_) {}
     const closeById = (id, fn) => {
       try {
         const el = document.getElementById(id);
@@ -5301,6 +5303,21 @@ function dkOffTileList(bbox, zMin, zMax) {
   }
   return list;
 }
+// Zoom toi da duoc phep theo maxzoom cua style (TileJSON). Kiem chung live
+// 2026-12-05: TrackAsia maxzoom 16 (gach z16 ve 200), MapTiler maxzoom 15,
+// ca hai deu tra 400 o z17 -> KHONG cho chon 17; gioi han theo style.
+function dkOffZoomOptions(styleMaxz) {
+  const cap = (typeof styleMaxz === 'number' && isFinite(styleMaxz)) ? Math.floor(styleMaxz) : 15;
+  const out = [];
+  [13, 14, 15, 16, 17].forEach(function (z) { if (z <= cap) out.push(z); });
+  return out.length ? out : [cap];
+}
+function dkOffDefaultName() { return 'Gói ' + new Date().toLocaleDateString('vi-VN'); }
+function dkOffEstSummary(bbox, zMax, nTemplates) {
+  const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
+  const jobs = count * nTemplates;
+  return { count: count, jobs: jobs, over: jobs > DK_OFF_MAX_TILES, bytes: jobs * DK_OFF_AVG_TILE_BYTES };
+}
 function dkOffRectBbox() {
   const r = document.getElementById('dkOffRect');
   const cr = r.getBoundingClientRect();
@@ -5423,28 +5440,104 @@ async function dkOffRefreshEst() {
   const seq = ++dkOffEstSeq;
   try {
     const bbox = dkOffRectBbox();
-    const zMax = parseInt((document.getElementById('dkOffZoom') || {}).value, 10) || 14;
+    const zMax = dkOffSelZoom || 14;
     const info = dkOffStyleInfo();
     const templates = await dkOffResolveTemplates(info.style, true);
     if (seq !== dkOffEstSeq || !dkOffOpen) return;
-    const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
-    const jobs = count * templates.length;
-    const over = jobs > DK_OFF_MAX_TILES;
+    dkOffRenderZoomOpts(templates);
+    const s = dkOffEstSummary(bbox, zMax, templates.length);
+    const count = s.count, jobs = s.jobs, over = s.over;
     const nameEl = document.getElementById('dkOffStyleName');
     if (nameEl) nameEl.textContent = info.name;
     const el = document.getElementById('dkOffEst');
-    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(jobs * DK_OFF_AVG_TILE_BYTES) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '') + (templates.length ? '' : '<br><span style="color:var(--danger); font-weight:600;">Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.</span>');
+    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(s.bytes) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '') + (templates.length ? '' : '<br><span style="color:var(--danger); font-weight:600;">Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.</span>');
     const btn = document.getElementById('dkOffDownloadBtn');
     if (btn) btn.disabled = over || dkOffDownloading || !templates.length;
     dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, jobs: jobs, over: over };
   } catch (e) {}
 }
+var dkOffSelZoom = 14;
+var dkOffLastZoomCap = 15;
+var dkOffLastZoomKey = '';
+var dkOffExpanded = false;
+var dkOffListShown = false;
+function dkOffRenderZoomOpts(templates) {
+  const wrap = document.getElementById('dkOffZoomOpts');
+  if (!wrap) return;
+  let cap = dkOffLastZoomCap;
+  if (templates && templates.length) {
+    cap = templates[0].maxz;
+    for (let i = 1; i < templates.length; i++) if (templates[i].maxz < cap) cap = templates[i].maxz;
+    dkOffLastZoomCap = cap;
+  }
+  const opts = dkOffZoomOptions(cap);
+  const key = opts.join(',');
+  if (dkOffLastZoomKey !== key) {
+    dkOffLastZoomKey = key;
+    if (opts.indexOf(dkOffSelZoom) < 0) dkOffSelZoom = opts.indexOf(14) >= 0 ? 14 : opts[opts.length - 1];
+    const labels = { 13: '13 · nhẹ', 14: '14 · cân bằng', 15: '15 · chi tiết', 16: '16 · rất chi tiết', 17: '17 · tối đa' };
+    wrap.innerHTML = opts.map(function (z) {
+      return '<button data-dkzoom="' + z + '" onclick="dkOffPickZoom(' + z + ')" style="padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-size:0.85rem;">' + labels[z] + '</button>';
+    }).join('');
+  }
+  const btns = wrap.querySelectorAll('[data-dkzoom]');
+  for (let i = 0; i < btns.length; i++) {
+    const on = parseInt(btns[i].getAttribute('data-dkzoom'), 10) === dkOffSelZoom;
+    btns[i].style.borderColor = on ? 'var(--primary)' : 'var(--border)';
+    btns[i].style.background = on ? 'var(--primary)' : 'var(--bg-2)';
+    btns[i].style.color = on ? '#fff' : 'var(--text)';
+    btns[i].style.fontWeight = on ? '700' : '500';
+  }
+  const note = document.getElementById('dkOffZoomNote');
+  if (note && templates && templates.length) {
+    if (cap < 17) {
+      note.style.display = 'block';
+      note.textContent = 'Kiểu bản đồ đang xem chỉ có gạch tới zoom ' + cap + ' (vượt quá sẽ phóng to từ gạch zoom ' + cap + ').';
+    } else note.style.display = 'none';
+  }
+}
+window.dkOffPickZoom = function (z) {
+  dkOffSelZoom = z;
+  dkOffRenderZoomOpts(null);
+  dkOffRefreshEst();
+};
+function dkOffSyncExpand() {
+  const exp = document.getElementById('dkOffExpand');
+  if (!exp) return;
+  if (dkOffExpanded) {
+    const maxPx = Math.floor(window.innerHeight * 0.46);
+    exp.style.maxHeight = Math.min(exp.scrollHeight, maxPx) + 'px';
+  } else exp.style.maxHeight = '0px';
+}
+window.dkOffToggleExpand = function () {
+  dkOffExpanded = !dkOffExpanded;
+  const btn = document.getElementById('dkOffExpandBtn');
+  if (btn) {
+    btn.setAttribute('aria-expanded', dkOffExpanded ? 'true' : 'false');
+    const ic = btn.querySelector('svg');
+    if (ic) ic.style.transform = dkOffExpanded ? 'rotate(180deg)' : '';
+  }
+  dkOffSyncExpand();
+};
+function dkOffRenderListToggle() {
+  const t = document.getElementById('dkOffListToggleText');
+  if (!t) return;
+  t.textContent = 'Gói đã tải (' + dkOffMeta().length + ')';
+}
+window.dkOffToggleList = function () {
+  dkOffListShown = !dkOffListShown;
+  const w = document.getElementById('dkOffListWrap');
+  if (w) w.style.display = dkOffListShown ? 'block' : 'none';
+  const btn = document.getElementById('dkOffListToggle');
+  if (btn) { const ic = btn.querySelector('svg'); if (ic) ic.style.transform = dkOffListShown ? 'rotate(180deg)' : ''; }
+  dkOffSyncExpand();
+};
 window.dkOffRefreshEst = dkOffRefreshEst;
 function dkOffRenderList() {
   const el = document.getElementById('dkOffList');
   if (!el) return;
   const list = dkOffMeta();
-  if (!list.length) { el.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:8px;">Chưa có gói nào. Khoanh vùng trên bản đồ rồi tải xuống.</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:8px;">Chưa có gói nào. Khoanh vùng trên bản đồ rồi tải xuống.</div>'; dkOffRenderListToggle(); dkOffSyncExpand(); return; }
   el.innerHTML = list.map(function (p, i) {
     const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString('vi-VN') : '';
     return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
@@ -5454,6 +5547,8 @@ function dkOffRenderList() {
       + '<button onclick="dkOffDeletePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
       + '</div>';
   }).join('');
+  dkOffRenderListToggle();
+  dkOffSyncExpand();
 }
 function dkOffRenderStorage() {
   const el = document.getElementById('dkOffStorage');
@@ -5466,6 +5561,15 @@ function dkOffRenderStorage() {
 window.dkOpenOffline = function () {
   try { closeMenu(); } catch (e) {}
   dkOffOpen = true;
+  dkOffExpanded = false;
+  dkOffListShown = false;
+  dkOffCloseNamePop();
+  const exp0 = document.getElementById('dkOffExpand');
+  if (exp0) exp0.style.maxHeight = '0px';
+  const lw0 = document.getElementById('dkOffListWrap');
+  if (lw0) lw0.style.display = 'none';
+  const eb0 = document.getElementById('dkOffExpandBtn');
+  if (eb0) { eb0.setAttribute('aria-expanded', 'false'); const ic0 = eb0.querySelector('svg'); if (ic0) ic0.style.transform = ''; }
   const sheet = document.getElementById('dkOffSheet');
   if (sheet) sheet.style.transform = 'translateY(0)';
   const rect = document.getElementById('dkOffRect');
@@ -5475,12 +5579,16 @@ window.dkOpenOffline = function () {
     map.on('moveend', dkOffRefreshEst);
     map.on('zoomend', dkOffRefreshEst);
   }
+  dkOffRenderZoomOpts(null);
   dkOffRefreshEst();
   dkOffRenderList();
   dkOffRenderStorage();
 };
 window.dkCloseOffline = function () {
   dkOffOpen = false;
+  dkOffCloseNamePop();
+  dkOffExpanded = false;
+  dkOffListShown = false;
   const sheet = document.getElementById('dkOffSheet');
   if (sheet) sheet.style.transform = 'translateY(100%)';
   const rect = document.getElementById('dkOffRect');
@@ -5622,14 +5730,45 @@ async function dkOffDownloadPack(opts) {
   dkOffRenderStorage();
   try { showCustomToast('Đã tải xong gói "' + name + '" (' + dkOffFmtBytes(bytes) + ').', 'success'); } catch (e) {}
 }
+var dkOffNamePopOpen = false;
+function dkOffCloseNamePop() {
+  const pop = document.getElementById('dkOffNamePop');
+  if (pop) pop.style.display = 'none';
+  dkOffNamePopOpen = false;
+}
+window.dkOffCloseNamePop = dkOffCloseNamePop;
+function dkOffOpenNamePop() {
+  const pop = document.getElementById('dkOffNamePop');
+  const input = document.getElementById('dkOffNameInput');
+  if (!pop) { dkOffStartDownload(dkOffDefaultName()); return; }
+  if (input) input.value = dkOffDefaultName();
+  pop.style.display = 'flex';
+  dkOffNamePopOpen = true;
+  setTimeout(function () { try { if (input) input.focus(); } catch (e) {} }, 60);
+}
+function dkOffStartDownload(name) {
+  const est = dkOffLastEst;
+  if (!est || est.over) {
+    try { showCustomToast('Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.', 'warning'); } catch (e) {}
+    return;
+  }
+  dkOffDownloadPack({ bbox: est.bbox, zMax: est.zMax, name: name });
+}
+window.dkOffNameSkip = function () { dkOffCloseNamePop(); dkOffStartDownload(dkOffDefaultName()); };
+window.dkOffNameConfirm = function () {
+  const input = document.getElementById('dkOffNameInput');
+  const v = input ? (input.value || '').trim() : '';
+  dkOffCloseNamePop();
+  dkOffStartDownload(v || dkOffDefaultName());
+};
 window.dkOffDownload = function () {
   const est = dkOffLastEst;
   if (!est || est.over) {
     try { showCustomToast('Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.', 'warning'); } catch (e) {}
     return;
   }
-  const name = ((document.getElementById('dkOffName') || {}).value || '').trim() || ('Gói ' + new Date().toLocaleDateString('vi-VN'));
-  dkOffDownloadPack({ bbox: est.bbox, zMax: est.zMax, name: name });
+  if (dkOffDownloading) return;
+  dkOffOpenNamePop();
 };
 window.dkOffCancel = function () { try { if (dkOffAbort) dkOffAbort.abort(); } catch (e) {} };
 window.dkOffUpdatePack = function (i) {
