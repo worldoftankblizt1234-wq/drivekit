@@ -5160,9 +5160,17 @@ function dkPrefetchAhead(lat, lng, heading, speed){
     for(let i = 0; i < ids.length; i++){
       const s = srcs[ids[i]];
       if(s.type !== 'vector' || !s.tiles || !s.tiles.length) continue;
+      if(dkOffIsOverlayTemplate(s.tiles[0])) continue;
       tmpl = s.tiles[0];
       if(typeof s.maxzoom === 'number') maxz = s.maxzoom;
       break;
+    }
+    if(!tmpl){
+      // Style dung TileJSON (getStyle khong tra san tiles): lay tu cache, chua co
+      // thi kich hoat tai roi doi lan goi sau (toi da 5s).
+      const cached = dkOffCachedTemplate(style);
+      if(cached){ tmpl = cached.tmpl; maxz = cached.maxz; }
+      else { try{ dkOffResolveTemplates(style, false); }catch(e){} return; }
     }
     if(!tmpl || tmpl.indexOf('{z}') < 0) return;
     let z = Math.round(map.getZoom());
@@ -5272,6 +5280,69 @@ function dkOffRectBbox() {
   const ne = map.unproject([cr.right, cr.top]);
   return [sw.lng, sw.lat, ne.lng, ne.lat];
 }
+var dkOffTileJsonCache = {}; // url TileJSON -> {tj, at} (tj null neu lan truoc tai loi)
+var DK_OFF_TILEJSON_TTL = 10 * 60 * 1000;
+function dkOffIsOverlayTemplate(tmpl) { return /mapillary|\/api\/traffic\//i.test(String(tmpl || '')); }
+// GIAI QUYET GOC: map.getStyle() KHONG tra san tiles cua source dung TileJSON
+// (chi co url) — nen phai tai chinh TileJSON de lay template. Cac source them
+// luc chay (Mapillary/traffic) co san tiles thi van lay truc tiep.
+async function dkOffResolveTemplates(style, fresh) {
+  const out = [];
+  const seen = {};
+  const srcs = (style && style.sources) || {};
+  const ids = Object.keys(srcs);
+  for (let i = 0; i < ids.length; i++) {
+    const s = srcs[ids[i]];
+    if (!s) continue;
+    let tmpl = null, maxz = 14;
+    if (s.tiles && s.tiles.length) {
+      tmpl = s.tiles[0];
+      if (typeof s.maxzoom === 'number') maxz = s.maxzoom;
+    } else if (s.url) {
+      try {
+        let entry = dkOffTileJsonCache[s.url];
+        if (!entry || fresh || (Date.now() - entry.at > DK_OFF_TILEJSON_TTL)) {
+          let tj = null;
+          try {
+            const res = await fetch(s.url);
+            if (res && res.ok) { const j = await res.json(); if (j && j.tiles && j.tiles.length) tj = j; }
+          } catch (e) {}
+          entry = { tj: tj, at: Date.now() };
+          dkOffTileJsonCache[s.url] = entry;
+        }
+        if (entry.tj) {
+          tmpl = entry.tj.tiles[0];
+          if (typeof entry.tj.maxzoom === 'number') maxz = entry.tj.maxzoom;
+        }
+      } catch (e) {}
+    }
+    if (!tmpl || tmpl.indexOf('{z}') < 0) continue;
+    if (dkOffIsOverlayTemplate(tmpl)) continue;
+    if (!seen[tmpl]) { seen[tmpl] = 1; out.push({ tmpl: tmpl, maxz: maxz }); }
+  }
+  return out;
+}
+function dkOffCachedTemplate(style) {
+  try {
+    const srcs = (style && style.sources) || {};
+    const ids = Object.keys(srcs);
+    for (let i = 0; i < ids.length; i++) {
+      const s = srcs[ids[i]];
+      if (!s || s.type !== 'vector') continue;
+      if (s.tiles && s.tiles.length) {
+        if (dkOffIsOverlayTemplate(s.tiles[0])) continue;
+        return { tmpl: s.tiles[0], maxz: (typeof s.maxzoom === 'number' ? s.maxzoom : 14) };
+      }
+      if (s.url) {
+        const entry = dkOffTileJsonCache[s.url];
+        if (entry && entry.tj && entry.tj.tiles && entry.tj.tiles.length && !dkOffIsOverlayTemplate(entry.tj.tiles[0])) {
+          return { tmpl: entry.tj.tiles[0], maxz: (typeof entry.tj.maxzoom === 'number' ? entry.tj.maxzoom : 14) };
+        }
+      }
+    }
+  } catch (e) {}
+  return null;
+}
 function dkOffStyleInfo() {
   let st = null;
   try { st = map.getStyle(); } catch (e) {}
@@ -5279,20 +5350,7 @@ function dkOffStyleInfo() {
   let provider = 'maptiler';
   if (/trackasia/i.test(name)) provider = 'trackasia';
   else if (/satellite/i.test(name)) provider = 'satellite';
-  const templates = [];
-  const srcs = (st && st.sources) || {};
-  Object.keys(srcs).forEach(function (id) {
-    const s = srcs[id];
-    if (s && s.tiles && s.tiles.length) {
-      const tmpl = s.tiles[0];
-      // Chi lay nen ban do duong: bo lop phu Mapillary (bien bao) va traffic truc
-      // tiep (traffic cu se hien sai nhu traffic moi neu luu offline).
-      if (/mapillary|\/api\/traffic\//i.test(tmpl)) return;
-      templates.push(tmpl);
-    }
-  });
-  const uniqTemplates = templates.filter(function (t, i, a) { return a.indexOf(t) === i; });
-  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, templates: uniqTemplates, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
+  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
 }
 function dkOffAssetUrls(info) {
   const urls = [];
@@ -5331,21 +5389,25 @@ function dkOffAssetUrls(info) {
   } catch (e) {}
   return urls;
 }
-function dkOffRefreshEst() {
+var dkOffEstSeq = 0;
+async function dkOffRefreshEst() {
   if (!map || !dkOffOpen) return;
+  const seq = ++dkOffEstSeq;
   try {
     const bbox = dkOffRectBbox();
     const zMax = parseInt((document.getElementById('dkOffZoom') || {}).value, 10) || 14;
     const info = dkOffStyleInfo();
+    const templates = await dkOffResolveTemplates(info.style, true);
+    if (seq !== dkOffEstSeq || !dkOffOpen) return;
     const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
-    const jobs = count * (info.templates.length || 1);
+    const jobs = count * templates.length;
     const over = jobs > DK_OFF_MAX_TILES;
     const nameEl = document.getElementById('dkOffStyleName');
     if (nameEl) nameEl.textContent = info.name;
     const el = document.getElementById('dkOffEst');
-    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(jobs * DK_OFF_AVG_TILE_BYTES) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '');
+    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(jobs * DK_OFF_AVG_TILE_BYTES) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '') + (templates.length ? '' : '<br><span style="color:var(--danger); font-weight:600;">Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.</span>');
     const btn = document.getElementById('dkOffDownloadBtn');
-    if (btn) btn.disabled = over || dkOffDownloading;
+    if (btn) btn.disabled = over || dkOffDownloading || !templates.length;
     dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, jobs: jobs, over: over };
   } catch (e) {}
 }
@@ -5404,7 +5466,8 @@ async function dkOffDownloadPack(opts) {
     try { showCustomToast('Chưa tải được bản đồ vệ tinh, hãy chuyển sang bản đồ đường.', 'warning'); } catch (e) {}
     return;
   }
-  if (!info.templates.length) {
+  const templates = await dkOffResolveTemplates(info.style, true);
+  if (!templates.length) {
     try { showCustomToast('Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.', 'warning'); } catch (e) {}
     return;
   }
@@ -5438,7 +5501,8 @@ async function dkOffDownloadPack(opts) {
   const jobs = [];
   const seen = {};
   assets.forEach(function (u) { if (!seen[u]) { seen[u] = 1; jobs.push(u); } });
-  info.templates.forEach(function (tmpl) {
+  templates.forEach(function (entry) {
+    const tmpl = entry.tmpl;
     tiles.forEach(function (t) {
       const u = tmpl.replace('{z}', String(t[0])).replace('{x}', String(t[1])).replace('{y}', String(t[2]));
       if (!seen[u]) { seen[u] = 1; jobs.push(u); }
@@ -5523,7 +5587,7 @@ async function dkOffDownloadPack(opts) {
     return;
   }
   const list = dkOffMeta();
-  const rec = { id: id, name: name, styleName: info.name, provider: info.provider, bbox: bbox, zMin: DK_OFF_ZMIN, zMax: zMax, tiles: tiles.length, bytes: bytes, createdAt: Date.now(), templates: info.templates, assets: assets };
+  const rec = { id: id, name: name, styleName: info.name, provider: info.provider, bbox: bbox, zMin: DK_OFF_ZMIN, zMax: zMax, tiles: tiles.length, bytes: bytes, createdAt: Date.now(), templates: templates.map(function (e) { return e.tmpl; }), assets: assets };
   const at = list.findIndex(function (p) { return p.id === id; });
   if (at >= 0) list[at] = rec; else list.push(rec);
   dkOffSaveMeta(list);
