@@ -2776,8 +2776,8 @@ function renderStaticWarningsOnMap(warnings) {
   warnings.forEach(w => {
     const el = document.createElement('div');
     if (w.type === 'speed_limit') { el.className = 'speed-limit-marker'; el.textContent = w.speed || '?'; }
-    else if (w.type === 'speed_camera') { el.innerHTML = `<div style="background:#e11d48;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 H7 L9 4.5 H15 L17 8 H20 a1 1 0 0 1 1 1 V20 a1 1 0 0 1-1 1 H4 a1 1 0 0 1-1-1 V9 a1 1 0 0 1 1-1 Z"/><circle cx="12" cy="13.5" r="3.5"/></svg></div>`; }
-    else if (w.type === 'penalty_camera') { el.innerHTML = `<div style="background:#8b5cf6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 L21.5 7 V17 L15.5 13.5"/></svg></div>`; }
+    else if (w.type === 'speed_camera') { el.innerHTML = `<div style="background:#e11d48;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-camera" style="font-size:1.1rem;"></i></div>`; }
+    else if (w.type === 'penalty_camera') { el.innerHTML = `<div style="background:#8b5cf6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-video" style="font-size:1.1rem;"></i></div>`; }
     else return;
     let title = 'Cảnh báo';
     if (w.type === 'speed_limit') title = `Tốc độ: ${w.speed} km/h`;
@@ -2838,7 +2838,7 @@ function createSavedPlacePin(place) {
   const conf = icons[place.type] || icons.other;
   const wrapper = document.createElement('div');
   wrapper.style.width = '30px'; wrapper.style.height = '30px'; wrapper.style.position = 'relative';
-  wrapper.innerHTML = `<div class="custom-pin" style="width: 30px; height: 30px; background: ${conf.color}; border-color: ${conf.color};">${dkFaSvg(conf.icon, 'color: white;')}</div><div class="custom-pin-close" data-del-id="${place._id}" title="Xoá"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></div>`;
+  wrapper.innerHTML = `<div class="custom-pin" style="width: 30px; height: 30px; background: ${conf.color}; border-color: ${conf.color};">${dkFaIcon(conf.icon, 'color: white;')}</div><div class="custom-pin-close" data-del-id="${place._id}" title="Xoá"><i class="fas fa-times"></i></div>`;
   wrapper.querySelector('.custom-pin-close').addEventListener('click', (e) => {
     e.stopPropagation();
     deleteSavedPlace(place.source, place._id);
@@ -3168,10 +3168,10 @@ window.openMarketDetail = function(props, coords) {
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
-      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaSvg(conf.icon)}</div>
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
       <div class="poi-detail-header-text">
         <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
-        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaSvg(conf.icon)} ${conf.label}</span>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
       </div>
     </div>
     <div class="poi-detail-coords">
@@ -3435,10 +3435,10 @@ window.openDriverDetail = function(props, coords) {
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
-      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaSvg(conf.icon)}</div>
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
       <div class="poi-detail-header-text">
         <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
-        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaSvg(conf.icon)} ${conf.label}</span>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
       </div>
     </div>
     <div class="poi-detail-coords">
@@ -3821,7 +3821,7 @@ function renderCommunityPoisOnMap() {
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const el = document.createElement('div');
     el.style.width = '32px'; el.style.height = '32px';
-    el.innerHTML = `<div class="community-poi-pin">${dkFaSvg(conf.icon)}<div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
+    el.innerHTML = `<div class="community-poi-pin">${dkFaIcon(conf.icon)}<div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
     communityPoiMarkers.push(marker);
@@ -3839,14 +3839,14 @@ function renderReportsOnMap() {
     if (!isInViewport(rep.lat, rep.lng)) continue;
     if (rep.type === 'speed_limit' || rep.type === 'speed_camera' || rep.type === 'penalty_camera') continue;
     const icons = {
-      police: '<div style="background:#3b82f6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 L20 5.5 V11 a8 8 0 0 1-16 0 V5.5 Z"/><polyline points="9 11.5 11.2 13.7 15.5 9.5"/></svg></div>',
-      toll: '<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg></div>',
-      accident: '<div style="background:#ef4444;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 L5.5 6.5 a2 2 0 0 1 1.9-1.3 h5 a2 2 0 0 1 1.9 1.3 L16 9"/><path d="M16 11 H21 V16"/><circle cx="7.5" cy="18" r="1.6"/><path d="M17 5 L21 9 M21 5 L17 9"/></svg></div>',
-      traffic: '<div style="background:#f97316;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg></div>',
-      pothole: '<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13.5"/><circle cx="12" cy="16.8" r="0.6"/></svg></div>',
-      flood: '<div style="background:#06b6d4;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 S6 10.5 6 14.5 a6 6 0 0 0 12 0 C18 10.5 12 3 12 3 Z"/></svg></div>',
-      bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 L10 21 M17 3 L14 21"/><path d="M12 4 v2 M12 10 v2 M12 16 v2"/><circle cx="18.5" cy="18.5" r="3.5"/><line x1="17" y1="17" x2="20" y2="20"/></svg></div>',
-      road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg></div>'
+      police: '<div style="background:#3b82f6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-shield-alt" style="font-size:1.1rem;"></i></div>',
+      toll: '<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-money-bill" style="font-size:1.1rem;"></i></div>',
+      accident: '<div style="background:#ef4444;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-car-crash" style="font-size:1.1rem;"></i></div>',
+      traffic: '<div style="background:#f97316;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-traffic-light" style="font-size:1.1rem;"></i></div>',
+      pothole: '<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-circle" style="font-size:1.1rem;"></i></div>',
+      flood: '<div style="background:#06b6d4;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-tint" style="font-size:1.1rem;"></i></div>',
+      bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-road-circle-xmark" style="font-size:1.1rem;"></i></div>',
+      road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
     const el = document.createElement('div');
     el.innerHTML = icons[rep.type] || icons.pothole;
@@ -4259,7 +4259,7 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaSvg(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaSvg(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectMarket(place);
     return div;
   }}));
@@ -4291,7 +4291,7 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaSvg(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaSvg(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectDriverService(place);
     return div;
   }}));
@@ -4307,7 +4307,7 @@ async function doSearch(query) {
   tollMatches.forEach(st => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;font-size:1.1rem;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Trạm thu phí</div></div>`;
+    div.innerHTML = `<i class="fas fa-money-bill" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill"></i> Trạm thu phí</div></div>`;
     div.onclick = () => selectLocation(st.lat, st.lng, st.name);
     return div;
   }}));
@@ -4316,7 +4316,7 @@ async function doSearch(query) {
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--success);"><circle cx="11" cy="8" r="3.8"/><path d="M4 20 a7 7 0 0 1 12-4.5"/><polyline points="14.5 18.5 17 21 21 16.5"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaSvg(conf.icon)} ${conf.label}</div></div>`;
+    div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}</div></div>`;
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
@@ -4343,7 +4343,7 @@ async function doSearch(query) {
       const typeColor = isPoi ? '#10b981' : '#94a3b8';
       const sourceColors = { tomtom: '#ef4444', photon: '#3b82f6', maptiler: '#f59e0b', duckdb: '#8b5cf6' };
       const sourceBadge = (isSearchDebugMode && r._source) ? `<span style="display:inline-block; font-size:0.55rem; font-weight:900; padding:1px 4px; border-radius:4px; background:${sourceColors[r._source] || '#64748b'}; color:white; margin-left:6px; vertical-align:middle;">${r._source.toUpperCase()}</span>` : '';
-      div.innerHTML = `${dkFaSvg(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${dkFaSvg(typeIcon)} ${escapeHtml(typeLabel)}</div></div>`;
+      div.innerHTML = `${dkFaIcon(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${dkFaIcon(typeIcon)} ${escapeHtml(typeLabel)}</div></div>`;
       div.onclick = () => selectLocation(r.lat, r.lng, r.name);
       return div;
     };
@@ -5133,6 +5133,15 @@ function dkFaSvg(name, style) {
   if (!inner) return '';
   return '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</svg>';
 }
+/* [v179] Icon POI ve kieu cu Font Awesome solid <i> (user khong muon icon
+   POI moi line-style). Chi dung cho POI/dia diem/canh bao — icon giao
+   dien khac (top bar, FAB, bottom bar, bang Lop, HUD, toast, thoi tiet)
+   van dung dkFaSvg. */
+function dkFaIcon(name, style) {
+  var key = String(name || '').replace(/^fa[srldb]?\s+/, '').replace(/^fa-/, '');
+  if (!key) return '';
+  return '<i class="fas fa-' + key + '"' + (style ? ' style="' + style + '"' : '') + '></i>';
+}
 
 function changeLayer(type, btn) {
   document.querySelectorAll('.layer-option').forEach(el => el.classList.remove('active'));
@@ -5298,7 +5307,7 @@ window.openAvoidZoneDetail = function(zone) {
       </div>
     </div>
     <div class="mand-avoid-title">Xe bị cấm:</div>
-    ${lines.length ? lines.map(l => `<div class="mand-avoid-row">${dkFaSvg(l.icon)}<span>${escapeHtml(l.text)}</span></div>`).join('') : '<div class="mand-avoid-row"><span>Chưa rõ loại xe</span></div>'}
+    ${lines.length ? lines.map(l => `<div class="mand-avoid-row">${dkFaIcon(l.icon)}<span>${escapeHtml(l.text)}</span></div>`).join('') : '<div class="mand-avoid-row"><span>Chưa rõ loại xe</span></div>'}
     <div class="poi-detail-coords" style="margin-top:12px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><div class="poi-detail-coords-text">${escapeHtml(period)}${timeRange ? `<br>${escapeHtml(timeRange)}` : ''}</div></div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -5312,10 +5321,10 @@ window.openPoiDetail = function(source, id) {
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
-      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaSvg(conf.icon)}</div>
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
       <div class="poi-detail-header-text">
         <div class="poi-detail-name">${escapeHtml(poi.name)}</div>
-        <span class="poi-detail-tag-badge" style="background: ${conf.color};">${dkFaSvg(conf.icon)} ${conf.label}</span>
+        <span class="poi-detail-tag-badge" style="background: ${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
       </div>
     </div>
     <div class="poi-detail-coords">
@@ -9350,7 +9359,7 @@ try{
         box-shadow:0 -8px 32px rgba(0,0,0,.55) !important;
       }
       html body #homeBottomSheet .hb-handle{
-        width:28px !important; height:4px !important; background:#D1D5DB !important; margin:0 auto 8px !important;
+        width:36px !important; height:4px !important; background:#D1D5DB !important; margin:0 auto 8px !important;
         padding:6px 0 !important; background-clip:content-box !important; touch-action:none !important; cursor:grab !important;
       }
       html body #homeBottomSheet .hb-head{ touch-action:none !important; }
@@ -9457,7 +9466,7 @@ try{
           <span class="hb-label">Thêm điểm</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPoi">
-          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L3 12.8 V4 h8.8 Z"/><circle cx="8.5" cy="8.5" r="1.6" fill="#fff" stroke="none"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L4 12.8 V4 h8 Z"/><circle cx="9" cy="9" r="1.6" fill="#fff" stroke="none"/><path d="M12 9.5 v5 M9.5 12 h5"/></svg></span>
           <span class="hb-label">Thêm POI</span>
         </button>
         <button type="button" class="hb-action" id="hbWarnPoi">
@@ -9639,7 +9648,7 @@ try{
         font-family:var(--font-main) !important;
       }
       html body #homeBottomSheet .hb-handle{
-        width:28px !important; height:4px !important; background:var(--border) !important;
+        width:36px !important; height:4px !important; background:var(--border) !important; padding:6px 0 !important; background-clip:content-box !important;
       }
       html body #homeBottomSheet .hb-title{ color:var(--text) !important; font-family:var(--font-main) !important; }
       html body #homeBottomSheet .hb-subtitle{ color:var(--text-muted) !important; }
@@ -11244,7 +11253,7 @@ try{
       '  background:transparent !important; border:none !important; box-shadow:none !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-handle{ touch-action:none !important; cursor:grab !important; }\n' +
-      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:10px 0 !important; background-clip:content-box !important; }\n' +
+      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; }\n' +
       'html body #homeBottomSheet{ overscroll-behavior:none !important; }\n' +
       'html body #homeBottomSheet{ z-index:1150 !important; }\n' +
       'html body #homeBottomSheet .hb-head, html body #homeBottomSheet .hb-grid{ touch-action:none !important; }\n' +
@@ -11341,7 +11350,7 @@ try{
     function row(icon, label, fn){
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'hb-more-row';
-      b.innerHTML = dkFaSvg(icon) + '<span>' + label + '</span><span class="hb-more-chev">›</span>';
+      b.innerHTML = dkFaIcon(icon) + '<span>' + label + '</span><span class="hb-more-chev">›</span>';
       b.addEventListener('click', function(){ try { fn(); } catch (e) {} });
       return b;
     }
@@ -13177,7 +13186,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v178';
+  const AI_APP_VERSION = 'v179';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

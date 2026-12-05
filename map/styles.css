@@ -506,7 +506,7 @@ html body:not(.navigating):not(.google-nav) #btnQuickPin{
 }
 body.google-nav #homeBottomSheet, body.navigating #homeBottomSheet{ display:none !important; }
 #homeBottomSheet.hb-hidden{ transform:translateY(100%) !important; pointer-events:none !important; }
-#homeBottomSheet .hb-handle{ width:28px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important; margin:0 auto 10px !important; cursor:grab !important; touch-action:none !important; padding:8px 0 !important; background-clip:content-box !important; }
+#homeBottomSheet .hb-handle{ width:36px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important; margin:0 auto 10px !important; cursor:grab !important; touch-action:none !important; padding:6px 0 !important; background-clip:content-box !important; }
 #homeBottomSheet .hb-head{ touch-action:none !important; }
 #homeBottomSheet .hb-head{ display:flex !important; align-items:flex-start !important; justify-content:space-between !important; padding:0 4px 10px !important; }
 #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
