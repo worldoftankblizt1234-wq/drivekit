@@ -1231,8 +1231,7 @@ var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
 var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
 var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh huong hien thi, khong anh huong vi tri tho)
-var _dkFreeSnap = null; // [v192] Diem dinh duong gan nhat tu /api/locate (chay tu do, khong tuyen)
-var _dkFreeSnapPending = false;
+var _dkFreeSnap = null; // [v193] Diem dinh duong gan nhat tu tile tren may (chay tu do, khong tuyen)
 var _dkFreeSnapReqAt = 0;
 var _dkFreeSnapReqPos = null;
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
@@ -4883,30 +4882,55 @@ function updateGpsAccuracyHUD(acc){
 }
 // ================= END GPS-PRECISION v157 =================
 
-// [v192] Chay tu do: bam vi tri len duong gan nhat qua Worker /api/locate (Valhalla).
-// Fire-and-forget, toi da 1 req/1.5s, chi khi dich >=15m tu diem da gui. Hong thi thoi.
-function dkFireFreeSnap(lat, lng){
+// [v193] Bam len duong ngay tren may: dung geometry duong trong vector tile
+// dang hien tren ban do. Ca 2 style (MapTiler 'Streets' + TrackAsia) deu co
+// source-layer 'road' (da kiem chung truc tiep tu style JSON qua Worker).
+// Khong goi server, khong can Codespace/Valhalla.
+function dkIsRoadFeature(f){
   try{
-    if (_dkFreeSnapPending) return;
-    const now = Date.now();
-    if (now - _dkFreeSnapReqAt < 1500) return;
-    if (_dkFreeSnapReqPos && calcDist(_dkFreeSnapReqPos.lat, _dkFreeSnapReqPos.lng, lat, lng) < 15) return;
-    _dkFreeSnapPending = true;
-    _dkFreeSnapReqAt = now;
-    _dkFreeSnapReqPos = { lat: lat, lng: lng };
-    const ctrl = new AbortController();
-    const to = setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, 4000);
-    fetch(WORKER_URL + '/api/locate?lat=' + lat + '&lng=' + lng, { signal: ctrl.signal })
-      .then(function(r){ if(!r.ok) throw new Error('locate ' + r.status); return r.json(); })
-      .then(function(d){
-        if (d && isFinite(d.lat) && isFinite(d.lng)) {
-          // Chi nhan neu diem bam khong qua xa diem da gui (tranh dich chuyen dot ngot)
-          if (calcDist(lat, lng, d.lat, d.lng) <= 60) _dkFreeSnap = { lat: d.lat, lng: d.lng, ts: Date.now() };
+    const sl = String((f && f.sourceLayer) || '').toLowerCase();
+    if(sl === 'railway' || sl === 'road_label' || sl === 'pathway') return false;
+    if(sl === 'road' || sl === 'roads' || sl === 'transportation' || sl === 'transport') return true;
+    const p = (f && f.properties) || {};
+    if(p.highway || p.road || p.route) return true;
+    const cls = String(p.class || p.type || p.kind || '').toLowerCase();
+    if(!cls) return false;
+    if(cls === 'rail' || cls === 'ferry' || cls === 'aerialway' || cls === 'railway') return false;
+    return ['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','minor','service','track','residential','unclassified','living_street','road','street','path','pedestrian','cycleway','footway'].indexOf(cls) >= 0;
+  }catch(e){ return false; }
+}
+
+function dkTileSnap(lat, lng){
+  try{
+    if(!map || typeof map.queryRenderedFeatures !== 'function' || typeof map.project !== 'function') return null;
+    if(typeof map.getZoom === 'function' && map.getZoom() < 14) return null;
+    const pt = map.project([lng, lat]);
+    const R = 60;
+    const feats = map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]]);
+    if(!feats || !feats.length) return null;
+    let best = null, bestD = Infinity;
+    for(let i = 0; i < feats.length; i++){
+      const f = feats[i];
+      if(!dkIsRoadFeature(f)) continue;
+      const g = f.geometry;
+      if(!g) continue;
+      const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
+      if(!lines) continue;
+      for(let li = 0; li < lines.length; li++){
+        const line = lines[li];
+        for(let si = 0; si < line.length - 1; si++){
+          const a = line[si], b = line[si + 1];
+          if(!a || !b) continue;
+          const cp = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] });
+          if(!cp) continue;
+          const d = calcDist(lat, lng, cp.lat, cp.lng);
+          if(d < bestD){ bestD = d; best = cp; }
         }
-      })
-      .catch(function(){})
-      .finally(function(){ clearTimeout(to); _dkFreeSnapPending = false; });
-  }catch(e){ try{ _dkFreeSnapPending = false; }catch(_){} }
+      }
+    }
+    if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD };
+    return null;
+  }catch(e){ return null; }
 }
 
 function startWatching() {
@@ -4975,9 +4999,10 @@ function startWatching() {
         lastSnappedPos = null;
       }
     }catch(e){}
-    // [v192] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
-    // duong gan nhat qua /api/locate. Chi khi dang chay (>=2m/s). Hong thi giu
-    // vi tri tho nhu cu — khong bao gio lam hong mui ten.
+    // [v193] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
+    // duong gan nhat NGAY TREN MAY tu vector tile dang hien (khong server).
+    // Chi khi dang chay (>=2m/s) va zoom >=14. Khong bam duoc thi giu vi tri
+    // tho nhu cu — khong bao gio lam hong mui ten.
     let _freeDriveActive = false;
     try{
       const _isNavNow2 = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
@@ -4986,7 +5011,14 @@ function startWatching() {
       const _spd2 = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
       if(!_isNavNow2 && !_inPreview2 && !_in360 && _spd2 >= 2){
         _freeDriveActive = true;
-        dkFireFreeSnap(newPos.lat, newPos.lng);
+        // Query lai toi da 1 lan/giay va chi khi dich >=10m tu diem da query
+        const _due = !_dkFreeSnapReqPos || ((now - _dkFreeSnapReqAt) >= 1000 && calcDist(_dkFreeSnapReqPos.lat, _dkFreeSnapReqPos.lng, newPos.lat, newPos.lng) >= 10);
+        if(_due){
+          _dkFreeSnapReqAt = now;
+          _dkFreeSnapReqPos = { lat: newPos.lat, lng: newPos.lng };
+          const _sn = dkTileSnap(newPos.lat, newPos.lng);
+          if(_sn) _dkFreeSnap = { lat: _sn.lat, lng: _sn.lng, ts: now };
+        }
         if(_dkFreeSnap && (now - _dkFreeSnap.ts) < 4000 && calcDist(newPos.lat, newPos.lng, _dkFreeSnap.lat, _dkFreeSnap.lng) <= 60){
           displayPos = { lat: _dkFreeSnap.lat, lng: _dkFreeSnap.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: displayPos.heading, ts: displayPos.ts };
         }
