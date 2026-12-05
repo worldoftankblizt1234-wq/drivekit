@@ -2696,6 +2696,51 @@ function initMap() {
     if (touchMarker) { try{ touchMarker.remove(); }catch(_){ } touchMarker = null; }
     showLocationPopup(e.lngLat);
   });
+  // [v188] Quy tac "cham lan 2 tat": khi bat ky sheet/tab nao dang mo, cham map
+  // chi DONG het, KHONG mo popup moi o cho cham (quay lai quy tac 2026-11-24,
+  // mo rong cho moi sheet thay vi chi dirSheet/suggestionsBox nhu truoc).
+  function dkDismissOpenOverlays() {
+    let closed = false;
+    const closeById = (id, fn) => {
+      try {
+        const el = document.getElementById(id);
+        if (el && el.classList.contains('open')) { fn(); closed = true; }
+      } catch (_) {}
+    };
+    closeById('dirSheet', () => window.closeDirections());
+    closeById('poiSheet', () => window.closePoiSheet());
+    closeById('poiDetailSheet', () => window.closePoiDetail());
+    closeById('aiSheet', () => window.closeAiSheet());
+    closeById('vehicleParamsSheet', () => window.closeVehicleParamsSheet());
+    closeById('nearbySearchPanel', () => window.closeNearbySearchPanel());
+    // suggestionsBox dung class 'show', khong phai 'open'
+    try {
+      const sb = document.getElementById('suggestionsBox');
+      if (sb && sb.classList.contains('show')) { window.closeSearch(); closed = true; }
+    } catch (_) {}
+    // nearbyResultsSheet mo bang style/overlay, khong co class 'open'
+    try {
+      const ov = document.getElementById('nearbyResultsOverlay');
+      if (ov && ov.style.display === 'block') { window.closeNearbyResultsSheet(); closed = true; }
+    } catch (_) {}
+    // Bang Lop (layerMenu) dung class 'show'
+    try {
+      const lm = document.getElementById('layerMenu');
+      if (lm && lm.classList.contains('show')) { lm.classList.remove('show'); closed = true; }
+    } catch (_) {}
+    // Cac modal bao cao/bien bao: go truc tiep class, tranh side-effect quay lui
+    // cua closeSignsMenu/closeSpeedLimitMenu (chung mo lai modal truoc).
+    ['reportModal', 'signsMenuModal', 'speedLimitModal'].forEach(id => {
+      try {
+        const el = document.getElementById(id);
+        if (el && el.classList.contains('open')) { el.classList.remove('open'); closed = true; }
+      } catch (_) {}
+    });
+    // The/tam thoi tiet: ham san co tra ve true neu vua dong
+    try { if (typeof window.wxCloseCardOnMapTap === 'function' && window.wxCloseCardOnMapTap()) closed = true; } catch (_) {}
+    try { if (typeof window.wxCloseSheetOnMapTap === 'function' && window.wxCloseSheetOnMapTap()) closed = true; } catch (_) {}
+    return closed;
+  }
   map.on('click', (e) => {
     // CHE DO CHON DUONG (2026-11-25): dang xem truoc tuyen -> chi duoc keo/zoom map,
     // khong popup. Bam tuyen van chon duoc (handler layer rp-route chay rieng, chay truoc).
@@ -2714,6 +2759,8 @@ function initMap() {
         }
       }
     }catch(_){}
+    // [v188] Sheet/tab dang mo -> cham map chi dong het, KHONG mo popup moi.
+    if (dkDismissOpenOverlays()) return;
     const _inNav = !!(document.body && document.body.classList.contains('google-nav')) || !!isNavigating;
     // Mo lai click khi dang dan duong: bam map van geocoding, chi an nut "Toi cho nay" trong popup
     // Dung follow de popup khong bi camera keo di
@@ -2727,22 +2774,11 @@ function initMap() {
       fetchNearbyPlaces();
       return;
     }
-    // V11 FIX POPUP: cham map LUON hien popup.
-    // Truoc day 2 loi:
-    //  1) dirSheet / suggestionsBox dang mo -> closeDirections() roi return, KHONG hien popup. Nen khi vua mo Chi duong xong ma cham map thi chi thay sheet dong, tuong popup hong.
-    //  2) touchMarker da co -> closePopupSmoothly() roi return, KHONG hien popup moi. Nen cham lan 2 o cho khac chi thay popup cu tat, phai cham lan 3 moi hien popup moi.
-    // Gio: dong sheet / xoa marker cu roi VAN hien popup moi o cho cham.
-    if (document.getElementById('poiDetailSheet').classList.contains('open')) { try{ closePoiDetail(); }catch(_){ } }
-    try{ if(typeof window.wxCloseCardOnMapTap==='function' && window.wxCloseCardOnMapTap()) return; }catch(e){} try{ if(typeof window.wxCloseSheetOnMapTap==='function' && window.wxCloseSheetOnMapTap()) return; }catch(e){}
-    // [FIX 2026-11-24] Bam lan 2 khi popup dang mo -> chi dong popup, khong mo popup moi o cho cham.
+    // [v188] Cham lan 2 khi popup dang mo -> chi dong popup, khong mo popup moi o cho cham.
+    // (Sheet/tab dang mo da duoc dkDismissOpenOverlays() xu ly o tren.)
     try { if (touchMarker && touchMarker.getPopup && touchMarker.getPopup() && touchMarker.getPopup().isOpen()) { if (typeof closePopupSmoothly === 'function') closePopupSmoothly(touchMarker); else { try { touchMarker.remove(); } catch (_) {} } touchMarker = null; return; } } catch (_) {}
     if (touchMarker) { try{ touchMarker.remove(); }catch(_){ } touchMarker = null; }
-    if ((document.getElementById('dirSheet').classList.contains('open') || document.getElementById('suggestionsBox').classList.contains('show'))) {
-      try{ closeDirections(); }catch(_){ }
-      if (document.getElementById('suggestionsBox').classList.contains('show')) closeSearch();
-    }
-    // Neu sheet tham so xe (V10) dang mo, dong no luon de popup khong bi che
-    try{ if (document.getElementById('vehicleParamsSheet') && document.getElementById('vehicleParamsSheet').classList.contains('open') && typeof closeVehicleParamsSheet === 'function') closeVehicleParamsSheet(); }catch(_){ }
+
     showLocationPopup(e.lngLat);
   });
   map.on('moveend', () => {
