@@ -8350,6 +8350,12 @@ try{
       if(map.getLayer('gps-circle-layer')) map.setPaintProperty('gps-circle-layer', 'fill-color', '#10b981');
       if(map.getLayer('current-route-casing')) map.removeLayer('current-route-casing');
     }catch(e){}
+    // [v190] Xoá luôn đường xanh khi thoát dẫn đường: trước đây chỉ xoá viền
+    // trắng, lớp đường chính còn lại nên sau khi kết thúc chuyến đi vẫn hiện.
+    try{
+      if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
+      if(map && map.getSource('current-route-source')) map.removeSource('current-route-source');
+    }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
   }
