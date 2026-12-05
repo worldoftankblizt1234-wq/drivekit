@@ -2736,6 +2736,10 @@ function initMap() {
       const ov = document.getElementById('nearbyResultsOverlay');
       if (ov && ov.style.display === 'block') { window.closeNearbyResultsSheet(); closed = true; }
     } catch (_) {}
+    // dkOffSheet mo bang transform, khong co class 'open'
+    try {
+      if (typeof dkOffOpen !== 'undefined' && dkOffOpen) { window.dkCloseOffline(); closed = true; }
+    } catch (_) {}
     // Bang Lop (layerMenu) dung class 'show'
     try {
       const lm = document.getElementById('layerMenu');
@@ -5211,6 +5215,313 @@ function dkPrefetchAhead(lat, lng, heading, speed){
     }catch(e){}
   }catch(e){}
 }
+
+/* ========== BAN DO NGOAI TUYEN KIEU GOOGLE (v196) ========== */
+// Nguoi dung khoanh vung tren ban do -> tai gach + font + icon + code app vao
+// Cache Storage (han 30 ngay) -> service worker phuc vu khi mat mang.
+// Offline chi xem ban do + dinh vi + bam duong; chi duong/tim kiem/AI van can mang.
+const DK_OFF_CACHE = 'drivekit-offline-v1';
+const DK_OFF_META = 'drivekit_offline_packs';
+const DK_OFF_TTL = 30 * 24 * 60 * 60 * 1000;
+const DK_OFF_MAX_TILES = 6000;
+const DK_OFF_ZMIN = 10;
+const DK_OFF_AVG_TILE_BYTES = 35000;
+var dkOffDownloading = false;
+var dkOffAbort = null;
+var dkOffOpen = false;
+var dkOffListeners = false;
+var dkOffLastEst = null;
+
+function dkOffMeta() { try { return JSON.parse(localStorage.getItem(DK_OFF_META) || '[]'); } catch (e) { return []; } }
+function dkOffSaveMeta(list) { try { localStorage.setItem(DK_OFF_META, JSON.stringify(list)); } catch (e) {} }
+function dkOffEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function dkOffFmtBytes(n) {
+  if (!isFinite(n) || n <= 0) return '0 KB';
+  if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
+}
+function dkOffLngLatToTile(lng, lat, z) {
+  const n = Math.pow(2, z);
+  const x = Math.floor((lng + 180) / 360 * n);
+  const s = Math.sin(lat * Math.PI / 180);
+  const y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+  return [x, y];
+}
+function dkOffTileCount(bbox, zMin, zMax) {
+  let total = 0;
+  for (let z = zMin; z <= zMax; z++) {
+    const a = dkOffLngLatToTile(bbox[0], bbox[3], z);
+    const b = dkOffLngLatToTile(bbox[2], bbox[1], z);
+    total += (b[0] - a[0] + 1) * (b[1] - a[1] + 1);
+  }
+  return total;
+}
+function dkOffTileList(bbox, zMin, zMax) {
+  const list = [];
+  for (let z = zMin; z <= zMax; z++) {
+    const a = dkOffLngLatToTile(bbox[0], bbox[3], z);
+    const b = dkOffLngLatToTile(bbox[2], bbox[1], z);
+    for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) list.push([z, x, y]);
+  }
+  return list;
+}
+function dkOffRectBbox() {
+  const r = document.getElementById('dkOffRect');
+  const cr = r.getBoundingClientRect();
+  const sw = map.unproject([cr.left, cr.bottom]);
+  const ne = map.unproject([cr.right, cr.top]);
+  return [sw.lng, sw.lat, ne.lng, ne.lat];
+}
+function dkOffStyleInfo() {
+  let st = null;
+  try { st = map.getStyle(); } catch (e) {}
+  const name = (st && st.name) || 'Bản đồ';
+  let provider = 'maptiler';
+  if (/trackasia/i.test(name)) provider = 'trackasia';
+  else if (/satellite/i.test(name)) provider = 'satellite';
+  const templates = [];
+  const srcs = (st && st.sources) || {};
+  Object.keys(srcs).forEach(function (id) {
+    const s = srcs[id];
+    if (s && s.tiles && s.tiles.length) templates.push(s.tiles[0]);
+  });
+  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, templates: templates, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
+}
+function dkOffAssetUrls(info) {
+  const urls = [];
+  const seen = {};
+  const add = function (u) { if (u && !seen[u]) { seen[u] = 1; urls.push(String(u)); } };
+  add(info.styleUrl);
+  const st = info.style || {};
+  Object.keys(st.sources || {}).forEach(function (id) { const s = st.sources[id]; if (s && s.url) add(s.url); });
+  const stacks = {};
+  (st.layers || []).forEach(function (l) {
+    const f = l.layout && l.layout['text-font'];
+    if (Array.isArray(f)) f.forEach(function (x) { stacks[x] = 1; });
+  });
+  if (info.glyphs) {
+    Object.keys(stacks).forEach(function (stack) {
+      ['0-255', '256-511', '7680-7935'].forEach(function (range) {
+        add(String(info.glyphs).replace('{fontstack}', encodeURIComponent(stack)).replace('{range}', range));
+      });
+    });
+  }
+  const sprites = Array.isArray(st.sprite) ? st.sprite : (st.sprite ? [st.sprite] : []);
+  sprites.forEach(function (sp) {
+    const u = typeof sp === 'string' ? sp : sp.url;
+    if (!u) return;
+    add(u + '.json'); add(u + '.png'); add(u + '@2x.json'); add(u + '@2x.png');
+  });
+  add('./'); add('./index.html');
+  try {
+    document.querySelectorAll('script[src]').forEach(function (el) {
+      const src = el.src || '';
+      if (/app\.js|dictionary\.js|market\.js|rest_area\.js|poi-categories\.js/.test(src)) add(src);
+    });
+    document.querySelectorAll('link[rel="stylesheet"]').forEach(function (el) { if (el.href) add(el.href); });
+    const man = document.querySelector('link[rel="manifest"]');
+    if (man && man.href) add(man.href);
+  } catch (e) {}
+  return urls;
+}
+function dkOffRefreshEst() {
+  if (!map || !dkOffOpen) return;
+  try {
+    const bbox = dkOffRectBbox();
+    const zMax = parseInt((document.getElementById('dkOffZoom') || {}).value, 10) || 14;
+    const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
+    const over = count > DK_OFF_MAX_TILES;
+    const info = dkOffStyleInfo();
+    const nameEl = document.getElementById('dkOffStyleName');
+    if (nameEl) nameEl.textContent = info.name;
+    const el = document.getElementById('dkOffEst');
+    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • khoảng <b>' + dkOffFmtBytes(count * DK_OFF_AVG_TILE_BYTES) + '</b> (chưa tính font/icon)' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '');
+    const btn = document.getElementById('dkOffDownloadBtn');
+    if (btn) btn.disabled = over || dkOffDownloading;
+    dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, over: over };
+  } catch (e) {}
+}
+window.dkOffRefreshEst = dkOffRefreshEst;
+function dkOffRenderList() {
+  const el = document.getElementById('dkOffList');
+  if (!el) return;
+  const list = dkOffMeta();
+  if (!list.length) { el.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:8px;">Chưa có gói nào. Khoanh vùng trên bản đồ rồi tải xuống.</div>'; return; }
+  el.innerHTML = list.map(function (p, i) {
+    const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString('vi-VN') : '';
+    const stale = p.createdAt && (Date.now() - p.createdAt > DK_OFF_TTL) ? ' • <span style="color:var(--danger);">quá 30 ngày, nên cập nhật</span>' : '';
+    return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+      + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkOffEsc(p.name) + '</div>'
+      + '<div style="font-size:0.8rem; color:var(--text-muted);">' + dkOffEsc(p.styleName || '') + ' • zoom ' + p.zMin + '–' + p.zMax + ' • ' + (p.tiles || 0).toLocaleString('vi-VN') + ' gạch • ' + dkOffFmtBytes(p.bytes || 0) + ' • ' + date + stale + '</div></div>'
+      + '<button onclick="dkOffUpdatePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-2); color:var(--text);">Cập nhật</button>'
+      + '<button onclick="dkOffDeletePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
+      + '</div>';
+  }).join('');
+}
+function dkOffRenderStorage() {
+  const el = document.getElementById('dkOffStorage');
+  if (!el) return;
+  if (!(navigator.storage && navigator.storage.estimate)) { el.textContent = ''; return; }
+  navigator.storage.estimate().then(function (q) {
+    el.textContent = 'Bộ nhớ DriveKit đang dùng: ' + dkOffFmtBytes(q.usage || 0) + (q.quota ? ' / ' + dkOffFmtBytes(q.quota) : '');
+  }).catch(function () {});
+}
+window.dkOpenOffline = function () {
+  try { closeMenu(); } catch (e) {}
+  dkOffOpen = true;
+  const sheet = document.getElementById('dkOffSheet');
+  if (sheet) sheet.style.transform = 'translateY(0)';
+  const rect = document.getElementById('dkOffRect');
+  if (rect) rect.style.display = 'block';
+  if (!dkOffListeners && map) {
+    dkOffListeners = true;
+    map.on('moveend', dkOffRefreshEst);
+    map.on('zoomend', dkOffRefreshEst);
+  }
+  dkOffRefreshEst();
+  dkOffRenderList();
+  dkOffRenderStorage();
+};
+window.dkCloseOffline = function () {
+  dkOffOpen = false;
+  const sheet = document.getElementById('dkOffSheet');
+  if (sheet) sheet.style.transform = 'translateY(100%)';
+  const rect = document.getElementById('dkOffRect');
+  if (rect) rect.style.display = 'none';
+};
+async function dkOffDownloadPack(opts) {
+  if (dkOffDownloading) return;
+  const info = dkOffStyleInfo();
+  if (info.provider === 'satellite') {
+    try { showCustomToast('Chưa tải được bản đồ vệ tinh, hãy chuyển sang bản đồ đường.', 'warning'); } catch (e) {}
+    return;
+  }
+  if (!info.templates.length) {
+    try { showCustomToast('Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.', 'warning'); } catch (e) {}
+    return;
+  }
+  const bbox = opts.bbox, zMax = opts.zMax;
+  const name = opts.name;
+  const id = opts.id || ('pack-' + Date.now());
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
+  dkOffDownloading = true;
+  dkOffAbort = new AbortController();
+  const prog = document.getElementById('dkOffProg');
+  const bar = document.getElementById('dkOffBar');
+  const txt = document.getElementById('dkOffProgText');
+  const btn = document.getElementById('dkOffDownloadBtn');
+  if (prog) prog.style.display = 'block';
+  if (btn) btn.disabled = true;
+  let cache = null;
+  try { cache = await caches.open(DK_OFF_CACHE); } catch (e) {}
+  if (!cache) {
+    try { showCustomToast('Trình duyệt không cho lưu ngoại tuyến.', 'warning'); } catch (e) {}
+    dkOffDownloading = false; dkOffAbort = null;
+    if (prog) prog.style.display = 'none';
+    if (btn) btn.disabled = false;
+    return;
+  }
+  const assets = dkOffAssetUrls(info);
+  const tiles = dkOffTileList(bbox, DK_OFF_ZMIN, zMax);
+  const jobs = [];
+  const seen = {};
+  assets.forEach(function (u) { if (!seen[u]) { seen[u] = 1; jobs.push(u); } });
+  info.templates.forEach(function (tmpl) {
+    tiles.forEach(function (t) {
+      const u = tmpl.replace('{z}', String(t[0])).replace('{x}', String(t[1])).replace('{y}', String(t[2]));
+      if (!seen[u]) { seen[u] = 1; jobs.push(u); }
+    });
+  });
+  let done = 0, bytes = 0, failed = 0, idx = 0;
+  const total = jobs.length;
+  const update = function () {
+    if (bar) bar.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+    if (txt) txt.textContent = done.toLocaleString('vi-VN') + ' / ' + total.toLocaleString('vi-VN') + ' • ' + dkOffFmtBytes(bytes) + (failed ? ' • lỗi ' + failed : '');
+  };
+  update();
+  const worker = async function () {
+    while (idx < jobs.length) {
+      if (dkOffAbort.signal.aborted) return;
+      const url = jobs[idx++];
+      try {
+        const hit = await cache.match(url);
+        if (hit) { done++; update(); continue; }
+        const res = await fetch(url, { signal: dkOffAbort.signal });
+        if (!res.ok) { failed++; done++; update(); continue; }
+        if (res.type === 'opaque') {
+          await cache.put(url, res);
+          bytes += DK_OFF_AVG_TILE_BYTES;
+        } else {
+          const buf = await res.clone().arrayBuffer();
+          bytes += buf.byteLength;
+          const headers = new Headers(res.headers);
+          headers.set('sw-cached-at', Date.now().toString());
+          await cache.put(url, new Response(buf, { status: res.status, statusText: res.statusText, headers: headers }));
+        }
+      } catch (e) {
+        if (dkOffAbort.signal.aborted) return;
+        failed++;
+      }
+      done++; update();
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  const aborted = dkOffAbort.signal.aborted;
+  dkOffDownloading = false; dkOffAbort = null;
+  if (prog) prog.style.display = 'none';
+  if (btn) btn.disabled = false;
+  if (aborted) {
+    try { showCustomToast('Đã dừng tải. Tải lại sẽ bỏ qua phần đã có.', 'info'); } catch (e) {}
+    dkOffRenderList();
+    return;
+  }
+  const list = dkOffMeta();
+  const rec = { id: id, name: name, styleName: info.name, provider: info.provider, bbox: bbox, zMin: DK_OFF_ZMIN, zMax: zMax, tiles: tiles.length, bytes: bytes, createdAt: Date.now(), templates: info.templates, assets: assets };
+  const at = list.findIndex(function (p) { return p.id === id; });
+  if (at >= 0) list[at] = rec; else list.push(rec);
+  dkOffSaveMeta(list);
+  dkOffRenderList();
+  dkOffRenderStorage();
+  try { showCustomToast('Đã tải xong gói "' + name + '" (' + dkOffFmtBytes(bytes) + ').', 'success'); } catch (e) {}
+}
+window.dkOffDownload = function () {
+  const est = dkOffLastEst;
+  if (!est || est.over) {
+    try { showCustomToast('Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.', 'warning'); } catch (e) {}
+    return;
+  }
+  const name = ((document.getElementById('dkOffName') || {}).value || '').trim() || ('Gói ' + new Date().toLocaleDateString('vi-VN'));
+  dkOffDownloadPack({ bbox: est.bbox, zMax: est.zMax, name: name });
+};
+window.dkOffCancel = function () { try { if (dkOffAbort) dkOffAbort.abort(); } catch (e) {} };
+window.dkOffUpdatePack = function (i) {
+  const p = dkOffMeta()[i];
+  if (!p) return;
+  dkOffDownloadPack({ bbox: p.bbox, zMax: p.zMax, name: p.name, id: p.id });
+};
+window.dkOffDeletePack = async function (i) {
+  const list = dkOffMeta();
+  const p = list[i];
+  if (!p) return;
+  if (!window.confirm('Xoá gói "' + p.name + '" khỏi máy?')) return;
+  try {
+    const cache = await caches.open(DK_OFF_CACHE);
+    const urls = [];
+    const seen = {};
+    const add = function (u) { if (u && !seen[u]) { seen[u] = 1; urls.push(String(u)); } };
+    (p.assets || []).forEach(add);
+    const tiles = dkOffTileList(p.bbox, p.zMin || DK_OFF_ZMIN, p.zMax);
+    (p.templates || []).forEach(function (tmpl) {
+      tiles.forEach(function (t) { add(tmpl.replace('{z}', String(t[0])).replace('{x}', String(t[1])).replace('{y}', String(t[2]))); });
+    });
+    await Promise.all(urls.map(function (u) { return cache.delete(u).catch(function () {}); }));
+  } catch (e) {}
+  list.splice(i, 1);
+  dkOffSaveMeta(list);
+  dkOffRenderList();
+  dkOffRenderStorage();
+  try { showCustomToast('Đã xoá gói "' + p.name + '".', 'success'); } catch (e) {}
+};
 
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
