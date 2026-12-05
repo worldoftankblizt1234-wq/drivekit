@@ -9363,7 +9363,7 @@ try{
         padding:6px 0 !important; background-clip:content-box !important; touch-action:none !important; cursor:grab !important;
       }
       html body #homeBottomSheet .hb-head{ touch-action:none !important; }
-      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background:#4B5563 !important; }
+      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background-color:#4B5563 !important; }
       /* Header premium: title + subtitle ben trai, nut thu gon ben phai */
       html body #homeBottomSheet .hb-head{ padding:0 4px 10px !important; align-items:flex-start !important; }
       html body #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
@@ -9497,6 +9497,7 @@ try{
         grid.style.visibility = f > 0.02 ? 'visible' : 'hidden';
       };
       const startDrag = (y)=>{
+        if (sheet._dkV11Enhanced) return;
         if (!grid) return;
         sy = y; _hbDy = 0; _hbMoved = false; dragging = true;
         _hbFull = grid.scrollHeight || grid.offsetHeight || 120;
@@ -9535,7 +9536,7 @@ try{
       });
       window.addEventListener('mousemove', (e)=>{ moveDrag(e.clientY); });
       window.addEventListener('mouseup', endDrag);
-      const tapToggle = ()=>{ if (_hbSuppressClick) return; sheet.classList.toggle('hb-collapsed'); setToggle(); };
+      const tapToggle = ()=>{ if (sheet._dkV11Enhanced) return; if (_hbSuppressClick) return; sheet.classList.toggle('hb-collapsed'); setToggle(); };
       if (handle) handle.addEventListener('click', tapToggle);
       if (head) head.addEventListener('click', (e)=>{ if (e.target && e.target.closest && e.target.closest('#hbToggle')) return; tapToggle(); });
       if (toggleBtn) toggleBtn.addEventListener('click', (e)=>{ e.stopPropagation(); tapToggle(); });
@@ -11253,7 +11254,7 @@ try{
       '  background:transparent !important; border:none !important; box-shadow:none !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-handle{ touch-action:none !important; cursor:grab !important; }\n' +
-      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; }\n' +
+      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; border-radius:99px !important; }\n' +
       'html body #homeBottomSheet{ overscroll-behavior:none !important; }\n' +
       'html body #homeBottomSheet{ z-index:1150 !important; }\n' +
       'html body #homeBottomSheet .hb-head, html body #homeBottomSheet .hb-grid{ touch-action:none !important; }\n' +
@@ -11518,6 +11519,8 @@ try{
           if (Date.now() - lastDragEnd < 350 && Math.abs(lastDragMoved) > 8) return;
           var t = (e.target && e.target.closest) ? e.target.closest('.hb-action, .hb-more-row') : null;
           if (t) setTimeout(function(){ applyHbState('peek'); }, 0);
+          var hd = (e.target && e.target.closest) ? e.target.closest('.hb-head') : null;
+          if (hd && !(e.target.closest && e.target.closest('#hbToggle'))) cycleUp();
         } catch (err) {}
       });
     } catch (e) {}
