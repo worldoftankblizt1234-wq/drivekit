@@ -1,4 +1,4 @@
-/* sw.js - Đường Việt: cache gạch 36h + gói ngoại tuyến 30 ngày + vỏ app (v196) */
+/* sw.js - Đường Việt: cache gạch 36h + gói ngoại tuyến không hết hạn + vỏ app (v201) */
 const CACHE_NAME = 'drivekit-map-cache-v2'; // Đổi version để xoá cache cũ
 const OFFLINE_CACHE = 'drivekit-offline-v1'; // Gói ngoại tuyến do người dùng tải
 const SHELL_CACHE = 'drivekit-shell-v1'; // Vỏ app (index/app.js/css) để mở được khi mất mạng
@@ -9,8 +9,10 @@ const MAP_HOSTS = [
 ];
 
 // Thời gian sống của cache: 36 giờ tính bằng mili-giây
+// Gói ngoại tuyến KHÔNG hết hạn (quyết định của Lê 2026-12-05): chỉ mất khi
+// người dùng xoá tay hoặc trình duyệt thu hồi vì hết chỗ. Đọc cache gói/vỏ
+// app với TTL vô hạn; cache gạch lướt thường vẫn 36h.
 const MAX_AGE = 36 * 60 * 60 * 1000;
-const OFFLINE_TTL = 30 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -65,8 +67,8 @@ function classify(url) {
 }
 
 async function tileStrategy(request) {
-  // 1. Gói ngoại tuyến (30 ngày) 2. Cache gạch 36h 3. Mạng (lưu vào cache 36h)
-  const off = await freshIn(OFFLINE_CACHE, request, OFFLINE_TTL);
+  // 1. Gói ngoại tuyến (không hết hạn) 2. Cache gạch 36h 3. Mạng (lưu vào cache 36h)
+  const off = await freshIn(OFFLINE_CACHE, request, Infinity);
   if (off) return off;
   const old = await freshIn(CACHE_NAME, request, MAX_AGE);
   if (old) return old;
@@ -87,8 +89,8 @@ async function tileStrategy(request) {
 async function swrStrategy(request, kind, event) {
   const first = kind === 'shell' ? SHELL_CACHE : OFFLINE_CACHE;
   const second = kind === 'shell' ? OFFLINE_CACHE : SHELL_CACHE;
-  let cached = await freshIn(first, request, OFFLINE_TTL);
-  if (!cached) cached = await freshIn(second, request, OFFLINE_TTL);
+  let cached = await freshIn(first, request, Infinity);
+  if (!cached) cached = await freshIn(second, request, Infinity);
   const doRefresh = async () => {
     try {
       const res = await fetch(request);

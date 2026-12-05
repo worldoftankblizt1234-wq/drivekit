@@ -5226,11 +5226,10 @@ function dkPrefetchAhead(lat, lng, heading, speed){
 
 /* ========== BAN DO NGOAI TUYEN KIEU GOOGLE (v196) ========== */
 // Nguoi dung khoanh vung tren ban do -> tai gach + font + icon + code app vao
-// Cache Storage (han 30 ngay) -> service worker phuc vu khi mat mang.
+// Cache Storage (khong het han) -> service worker phuc vu khi mat mang.
 // Offline chi xem ban do + dinh vi + bam duong; chi duong/tim kiem/AI van can mang.
 const DK_OFF_CACHE = 'drivekit-offline-v1';
 const DK_OFF_META = 'drivekit_offline_packs';
-const DK_OFF_TTL = 30 * 24 * 60 * 60 * 1000;
 const DK_OFF_MAX_TILES = 6000;
 const DK_OFF_ZMIN = 10;
 const DK_OFF_AVG_TILE_BYTES = 35000;
@@ -5419,10 +5418,9 @@ function dkOffRenderList() {
   if (!list.length) { el.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:8px;">Chưa có gói nào. Khoanh vùng trên bản đồ rồi tải xuống.</div>'; return; }
   el.innerHTML = list.map(function (p, i) {
     const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString('vi-VN') : '';
-    const stale = p.createdAt && (Date.now() - p.createdAt > DK_OFF_TTL) ? ' • <span style="color:var(--danger);">quá 30 ngày, nên cập nhật</span>' : '';
     return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
       + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkOffEsc(p.name) + '</div>'
-      + '<div style="font-size:0.8rem; color:var(--text-muted);">' + dkOffEsc(p.styleName || '') + ' • zoom ' + p.zMin + '–' + p.zMax + ' • ' + (p.tiles || 0).toLocaleString('vi-VN') + ' gạch • ' + dkOffFmtBytes(p.bytes || 0) + ' • ' + date + stale + '</div></div>'
+      + '<div style="font-size:0.8rem; color:var(--text-muted);">' + dkOffEsc(p.styleName || '') + ' • zoom ' + p.zMin + '–' + p.zMax + ' • ' + (p.tiles || 0).toLocaleString('vi-VN') + ' gạch • ' + dkOffFmtBytes(p.bytes || 0) + ' • ' + date + '</div></div>'
       + '<button onclick="dkOffUpdatePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-2); color:var(--text);">Cập nhật</button>'
       + '<button onclick="dkOffDeletePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
       + '</div>';
