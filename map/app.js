@@ -11530,18 +11530,21 @@ try{
       handle.addEventListener('touchmove', onMove, { passive: true });
       handle.addEventListener('touchend', endDrag);
       handle.addEventListener('touchcancel', endDrag);
-      /* [SHEET-DRAG 2026-11-26] Keo duoc tu ca than sheet, khong chi tay cam 4px: bo qua nut/link/vung cuon .hb-more va chinh tay cam (da co listener rieng) de tap van dung. */
+      /* [SHEET-DRAG 2026-11-26, v189] Keo duoc tu ca than sheet, khong chi tay cam 4px:
+         keo ca khi bat dau tu nut (nut chiem gan het sheet o nac peek) — click cua nut
+         duoc chan sau 1 lan keo that (xem capture handler ben duoi). Chi bo qua
+         link/vung nhap/vung cuon .hb-more va chinh tay cam (da co listener rieng). */
       var dkDragFromSheet = function(e){
         try{
           var t = e.target;
-          if (t && t.closest && t.closest('button, a, input, select, textarea, .hb-more, #hbHandle')) return;
+          if (t && t.closest && t.closest('a, input, select, textarea, .hb-more, #hbHandle')) return;
         }catch(_){}
         startDrag(posY(e));
       };
       var dkDragMouse = function(e){
         try{
           var t = e.target;
-          if (t && t.closest && t.closest('button, a, input, select, textarea, .hb-more, #hbHandle')) return;
+          if (t && t.closest && t.closest('a, input, select, textarea, .hb-more, #hbHandle')) return;
         }catch(_){}
         startDrag(e.clientY);
       };
@@ -11550,6 +11553,11 @@ try{
       try{ sheet.addEventListener('touchend', endDrag); }catch(_){}
       try{ sheet.addEventListener('touchcancel', endDrag); }catch(_){}
       try{ sheet.addEventListener('mousedown', dkDragMouse); }catch(_){}
+      /* [v189] Keo xuat phat tu nut: chan click cua nut ngay sau 1 lan keo that
+         (capture, chay truoc handler cua nut) de keo khong vo tinh bam nut. */
+      try{ sheet.addEventListener('click', function(e){
+        if (Date.now() - lastDragEnd < 350 && Math.abs(lastDragMoved) > 8) { e.stopPropagation(); e.preventDefault(); }
+      }, true); }catch(_){}
       handle.addEventListener('mousedown', function(e){ startDrag(e.clientY); });
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', endDrag);

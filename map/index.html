@@ -152,14 +152,14 @@
 <div class="report-modal" id="reportModal">
   <div class="report-header"><h2>Báo cáo sự cố</h2><button class="report-close" onclick="closeReportMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
   <div class="report-body" style="grid-template-columns: repeat(3, 1fr);">
-    <button class="report-btn police" onclick="submitReport('police')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;"><path d="M12 2.5 L20 5.5 V11 a8 8 0 0 1-16 0 V5.5 Z"/><polyline points="9 11.5 11.2 13.7 15.5 9.5"/></svg> CSGT</button>
-    <button class="report-btn accident" onclick="submitReport('accident')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;"><path d="M4 11 L5.5 6.5 a2 2 0 0 1 1.9-1.3 h5 a2 2 0 0 1 1.9 1.3 L16 9"/><path d="M16 11 H21 V16"/><circle cx="7.5" cy="18" r="1.6"/><path d="M17 5 L21 9 M21 5 L17 9"/></svg> Tai nạn</button>
-    <button class="report-btn traffic" onclick="submitReport('traffic')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f97316;"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg> Kẹt xe</button>
-    <button class="report-btn" onclick="openSignsMenu()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: none;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:white;"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg> Biển báo</button>
-    <button class="report-btn pothole" onclick="submitReport('pothole')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="13.5"/><circle cx="12" cy="16.8" r="0.6"/></svg> Ổ gà</button>
-    <button class="report-btn" onclick="submitReport('flood')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#06b6d4;"><path d="M12 3 S6 10.5 6 14.5 a6 6 0 0 0 12 0 C18 10.5 12 3 12 3 Z"/></svg> Ngập nước</button>
-    <button class="report-btn" onclick="submitReport('bridge_collapse')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#dc2626;"><path d="M7 3 L10 21 M17 3 L14 21"/><path d="M12 4 v2 M12 10 v2 M12 16 v2"/><circle cx="18.5" cy="18.5" r="3.5"/><line x1="17" y1="17" x2="20" y2="20"/></svg> Sập cầu</button>
-    <button class="report-btn" onclick="submitReport('road_collapse')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#b91c1c;"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg> Sập đường</button>
+    <button class="report-btn police" onclick="submitReport('police')"><i class="fas fa-shield-alt" style="color:#3b82f6;"></i> CSGT</button>
+    <button class="report-btn accident" onclick="submitReport('accident')"><i class="fas fa-car-crash" style="color:#ef4444;"></i> Tai nạn</button>
+    <button class="report-btn traffic" onclick="submitReport('traffic')"><i class="fas fa-traffic-light" style="color:#f97316;"></i> Kẹt xe</button>
+    <button class="report-btn" onclick="openSignsMenu()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: none;"><i class="fas fa-triangle-exclamation" style="color:white;"></i> Biển báo</button>
+    <button class="report-btn pothole" onclick="submitReport('pothole')"><i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i> Ổ gà</button>
+    <button class="report-btn" onclick="submitReport('flood')"><i class="fas fa-tint" style="color:#06b6d4;"></i> Ngập nước</button>
+    <button class="report-btn" onclick="submitReport('bridge_collapse')"><i class="fas fa-road-circle-xmark" style="color:#dc2626;"></i> Sập cầu</button>
+    <button class="report-btn" onclick="submitReport('road_collapse')"><i class="fas fa-exclamation-triangle" style="color:#b91c1c;"></i> Sập đường</button>
   </div>
 </div>
 <div class="report-modal" id="signsMenuModal" style="z-index: 2600;">
@@ -554,6 +554,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261205v188"></script>
+<script type="module" src="app.js?v=20261205v189"></script>
 </body>
 </html>
