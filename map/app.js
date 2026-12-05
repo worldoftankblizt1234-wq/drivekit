@@ -1231,6 +1231,10 @@ var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
 var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
 var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh huong hien thi, khong anh huong vi tri tho)
+var _dkFreeSnap = null; // [v192] Diem dinh duong gan nhat tu /api/locate (chay tu do, khong tuyen)
+var _dkFreeSnapPending = false;
+var _dkFreeSnapReqAt = 0;
+var _dkFreeSnapReqPos = null;
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -4522,6 +4526,8 @@ function dkAutoGpsOnLoad(){
   }catch(e){}
 }
 window.centerToLocation = function() {
+  // [v192] Bam nut vi tri -> follow chay lai (ca dan duong lan chay tu do)
+  try{ _isUserDraggingMap = false; }catch(e){}
   if (lastUserPos) map.flyTo({ center: [lastUserPos.lng, lastUserPos.lat], zoom: 18 });
   else refreshGPS();
 };
@@ -4877,6 +4883,32 @@ function updateGpsAccuracyHUD(acc){
 }
 // ================= END GPS-PRECISION v157 =================
 
+// [v192] Chay tu do: bam vi tri len duong gan nhat qua Worker /api/locate (Valhalla).
+// Fire-and-forget, toi da 1 req/1.5s, chi khi dich >=15m tu diem da gui. Hong thi thoi.
+function dkFireFreeSnap(lat, lng){
+  try{
+    if (_dkFreeSnapPending) return;
+    const now = Date.now();
+    if (now - _dkFreeSnapReqAt < 1500) return;
+    if (_dkFreeSnapReqPos && calcDist(_dkFreeSnapReqPos.lat, _dkFreeSnapReqPos.lng, lat, lng) < 15) return;
+    _dkFreeSnapPending = true;
+    _dkFreeSnapReqAt = now;
+    _dkFreeSnapReqPos = { lat: lat, lng: lng };
+    const ctrl = new AbortController();
+    const to = setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, 4000);
+    fetch(WORKER_URL + '/api/locate?lat=' + lat + '&lng=' + lng, { signal: ctrl.signal })
+      .then(function(r){ if(!r.ok) throw new Error('locate ' + r.status); return r.json(); })
+      .then(function(d){
+        if (d && isFinite(d.lat) && isFinite(d.lng)) {
+          // Chi nhan neu diem bam khong qua xa diem da gui (tranh dich chuyen dot ngot)
+          if (calcDist(lat, lng, d.lat, d.lng) <= 60) _dkFreeSnap = { lat: d.lat, lng: d.lng, ts: Date.now() };
+        }
+      })
+      .catch(function(){})
+      .finally(function(){ clearTimeout(to); _dkFreeSnapPending = false; });
+  }catch(e){ try{ _dkFreeSnapPending = false; }catch(_){} }
+}
+
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
   try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
@@ -4943,6 +4975,23 @@ function startWatching() {
         lastSnappedPos = null;
       }
     }catch(e){}
+    // [v192] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
+    // duong gan nhat qua /api/locate. Chi khi dang chay (>=2m/s). Hong thi giu
+    // vi tri tho nhu cu — khong bao gio lam hong mui ten.
+    let _freeDriveActive = false;
+    try{
+      const _isNavNow2 = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+      const _inPreview2 = !!(document.body && document.body.classList.contains('rp-preview-open'));
+      const _in360 = (typeof dk360Mode !== 'undefined' && dk360Mode);
+      const _spd2 = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
+      if(!_isNavNow2 && !_inPreview2 && !_in360 && _spd2 >= 2){
+        _freeDriveActive = true;
+        dkFireFreeSnap(newPos.lat, newPos.lng);
+        if(_dkFreeSnap && (now - _dkFreeSnap.ts) < 4000 && calcDist(newPos.lat, newPos.lng, _dkFreeSnap.lat, _dkFreeSnap.lng) <= 60){
+          displayPos = { lat: _dkFreeSnap.lat, lng: _dkFreeSnap.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: displayPos.heading, ts: displayPos.ts };
+        }
+      }
+    }catch(e){}
     // [v191] DUNG YEN GIU MUI TEN: chi dong bang HIEN THI (displayPos -> marker/
     // camera/HUD). Lech nho (<3m) luon giu; lech <10m + toc do <0.5m/s thi giu.
     // Diem neo KHONG cap nhat khi dang giu nen nhieu khong lam mui ten truot dan.
@@ -4971,6 +5020,12 @@ function startWatching() {
         const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
           updateNavCamera(displayPos, displayPos.heading || 0);
+        }
+        else if (typeof _freeDriveActive !== 'undefined' && _freeDriveActive && typeof map !== 'undefined' && map) {
+          // [v192] Chay tu do: ban do bam theo diem hien thi, giu zoom/huong hien tai.
+          // Keo map thi _isUserDraggingMap=true nen khoi nay tu dung; bam nut vi
+          // tri (centerToLocation) thi follow chay lai.
+          try{ map.easeTo({ center: [displayPos.lng, displayPos.lat], duration: 700 }); }catch(e){}
         }
       }catch(e){}
     }
