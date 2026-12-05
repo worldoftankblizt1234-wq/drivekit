@@ -5066,9 +5066,9 @@ window.toggleLayerMenu = function() {
     }, 100);
   }
 };
-/* ================= [v175] GIAO DIEN MOI kieu Google Maps =================
-   Chi doi vo giao dien: chip nhanh, cum nut phai, bottom nav, bang lop.
-   Khong dong den logic tinh nang (routing, AI, thu phi, loc, GPS). */
+/* ================= [v175] BANG LOP BAN DO (giu lai o v176) =================
+   Chi giu phan toggle lop du lieu; chip nhanh, cum nut phai, bottom nav cua
+   v175 da bo o v176 (quay ve giao dien cu). Khong dong den logic tinh nang. */
 var DV_LS_LAYERS = 'drivekit_layer_toggles';
 var dvLayers = { toll: true, signs: true, markets: true, library: true, avoid: true, community: true, rest: true };
 try {
@@ -5104,56 +5104,6 @@ function dvApplyLayerToggles() {
 }
 window.dvToggleLayer = function (key, on) {
   dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles();
-};
-/* Chip nhanh: mo tim quanh GPS/tam ban do cho dung loai (dung co che nearby cu). */
-window.dvQuickNearby = function (category) {
-  try {
-    var lat = null, lng = null;
-    if (typeof lastUserPos !== 'undefined' && lastUserPos) { lat = lastUserPos.lat; lng = lastUserPos.lng; }
-    if (lat == null && map) { var c = map.getCenter(); lat = c.lat; lng = c.lng; }
-    if (lat == null) { if (typeof showCustomToast === 'function') showCustomToast('Chưa có vị trí — bật GPS rồi thử lại', 'warning'); return; }
-    if (typeof closeSearch === 'function') closeSearch();
-    var sel = document.getElementById('nearbyCategory'); if (sel) sel.value = category;
-    var rad = document.getElementById('nearbyRadius'); if (rad) rad.value = 5.0;
-    var radVal = document.getElementById('radiusLabel'); if (radVal) radVal.textContent = '5.0 km';
-    currentNearbyCenter = { lat: lat, lng: lng };
-    if (typeof fetchNearbyPlaces === 'function') fetchNearbyPlaces();
-  } catch (e) { console.warn('[v175] dvQuickNearby:', e); }
-};
-/* Them POI cong dong tai GPS (doi tu nut FAB cu sang menu). */
-window.dvOpenPoiAtGPS = function () {
-  try {
-    var lat = null, lng = null;
-    if (typeof lastUserPos !== 'undefined' && lastUserPos) { lat = lastUserPos.lat; lng = lastUserPos.lng; }
-    if (lat == null && map) { var c = map.getCenter(); lat = c.lat; lng = c.lng; }
-    if (lat == null) { if (typeof showCustomToast === 'function') showCustomToast('Chưa có vị trí — bật GPS rồi thử lại', 'warning'); return; }
-    if (typeof openPoiSheet === 'function') openPoiSheet(lat, lng, 'Vị trí hiện tại');
-  } catch (e) { console.warn('[v175] dvOpenPoiAtGPS:', e); }
-};
-/* Bottom nav: Kham pha = ve ban do, tat sheet tam. */
-window.dvGoExplore = function () {
-  try {
-    if (typeof closeDirections === 'function') closeDirections();
-    if (window.drivekitSheetV11 && typeof window.drivekitSheetV11.setState === 'function') window.drivekitSheetV11.setState('peek');
-    document.querySelectorAll('.dv-nav-item').forEach(function (el) { el.classList.remove('dv-nav-active'); });
-    var ex = document.getElementById('dvNavExplore'); if (ex) ex.classList.add('dv-nav-active');
-  } catch (e) {}
-};
-/* Bottom nav: Da luu = mo profile (danh sach chuyen di da luu o trong do). */
-window.dvOpenSaved = function () {
-  try {
-    document.querySelectorAll('.dv-nav-item').forEach(function (el) { el.classList.remove('dv-nav-active'); });
-    var sv = document.getElementById('dvNavSaved'); if (sv) sv.classList.add('dv-nav-active');
-    if (typeof openMenu === 'function') openMenu();
-  } catch (e) {}
-};
-/* Bottom nav: Dong gop = mo menu bao cao (giong nut bao cao cu). */
-window.dvOpenContribute = function () {
-  try {
-    document.querySelectorAll('.dv-nav-item').forEach(function (el) { el.classList.remove('dv-nav-active'); });
-    var ct = document.getElementById('dvNavContribute'); if (ct) ct.classList.add('dv-nav-active');
-    if (typeof openReportMenu === 'function') openReportMenu();
-  } catch (e) {}
 };
 function changeLayer(type, btn) {
   document.querySelectorAll('.layer-option').forEach(el => el.classList.remove('active'));
@@ -9451,36 +9401,124 @@ try{
     return { lat: 10.776, lng: 106.700 };
   }
 
+  // [v176] Quay ve sheet 5 nut mau cu (bo tay cam xam .hb-handle theo yeu cau user;
+  // keo/thu gon van chay qua .hb-head). Bo bottom nav v175.
   function buildPremiumSheet(){
     injectPremiumCSS();
     // Xoa sheet cu 4 nut de khong bi trung
     try{ const old = document.getElementById('homeBottomSheet'); if (old) old.remove(); }catch(e){}
     const sheet = document.createElement('div');
     sheet.id = 'homeBottomSheet';
-    // [v175] Bottom nav kieu Google: Kham pha / Da luu / Dong gop (thay 5 nut mau cu).
-    // Nhan cua 5 nut cu van con: Chi duong = FAB #mainDirBtn, Quanh day = chip nhanh +
-    // menu, Them diem = menu, Them POI = menu, Canh bao = menu bao cao / muc Dong gop.
-    sheet._dkV11Enhanced = true; // [v175] Chan V11 gan them .hb-more / keo doi trang thai
-    try { localStorage.setItem('dkHbSheetState', 'peek'); } catch (e) {}
-    sheet.classList.add('hb-state-peek');
     sheet.innerHTML = `
-      <div class="hb-handle" id="hbHandle"></div>
-      <nav class="dv-bottom-nav" aria-label="Điều hướng chính">
-        <button type="button" class="dv-nav-item dv-nav-active" id="dvNavExplore" onclick="dvGoExplore()">
-          <i class="fas fa-compass"></i><span>Khám phá</span>
+      <div class="hb-head">
+        <div class="hb-title-wrap">
+          <span class="hb-title">Tính năng nhanh</span>
+          <span class="hb-subtitle">Chạm để mở nhanh &nbsp;•&nbsp; Kéo tiêu đề để thu gọn</span>
+        </div>
+        <button type="button" class="hb-toggle" id="hbToggle" title="Thu / mở">˄</button>
+      </div>
+      <div class="hb-grid">
+        <button type="button" class="hb-action" id="hbDir">
+          <span class="hb-icon hb-icon--dir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L17 10 L12 8 L7 10 Z" fill="#fff" stroke="none"/><path d="M12 8 L12 21"/><circle cx="12" cy="21" r="1.6" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-label">Chỉ đường</span>
         </button>
-        <button type="button" class="dv-nav-item" id="dvNavSaved" onclick="dvOpenSaved()">
-          <i class="fas fa-bookmark"></i><span>Đã lưu</span>
+        <button type="button" class="hb-action" id="hbNearby">
+          <span class="hb-icon hb-icon--nearby"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2 v3 M12 19 v3 M2 12 h3 M19 12 h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg></span>
+          <span class="hb-label">Quanh đây</span>
         </button>
-        <button type="button" class="dv-nav-item" id="dvNavContribute" onclick="dvOpenContribute()">
-          <i class="fas fa-plus-circle"></i><span>Đóng góp</span>
+        <button type="button" class="hb-action" id="hbAddPlace">
+          <span class="hb-icon hb-icon--place"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 s-7 -5.5 -7 -11 a7 7 0 0 1 14 0 c0 5.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-label">Thêm điểm</span>
         </button>
-      </nav>`;
+        <button type="button" class="hb-action" id="hbAddPoi">
+          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L3 12.8 V4 h8.8 Z"/><circle cx="8.5" cy="8.5" r="1.6" fill="#fff" stroke="none"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-label">Thêm POI</span>
+        </button>
+        <button type="button" class="hb-action" id="hbWarnPoi">
+          <span class="hb-icon hb-icon--warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="rgba(255,255,255,.18)"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1.2" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-label">Cảnh báo</span>
+        </button>
+      </div>`;
     document.body.appendChild(sheet);
 
-    // [v175] Bottom nav co dinh kieu Google: khong keo thu gon nua.
-    // Tay cam chi con la chi tiet trang tri; 5 nut cu da chuyen sang FAB Chi duong,
-    // chip nhanh, menu va muc Dong gop (xem comment o innerHTML phia tren).
+    // [SHEET-FIX 2026-11-28] Keo tay cam / tieu de: luoi 5 nut co dan theo ngon tay
+    // (max-height + opacity), SHEET DUNG YEN tai day — khong translate ca sheet nua.
+    // Ban cu translate toi 120px day ca luoi xuong khoi man hinh, mep icon lo ra o mep
+    // duoi viewport (video user 18:38, frame f003/f009/f010). Tha ra moi snap theo nguong 50px.
+    // Loi cu nua: click tren tay cam chay SAU touchend nen dao nguoc ket qua keo
+    // (keo xuong thu gon xong click mo lai ngay) -> chan click sau khi keo.
+    try{
+      const grid = sheet.querySelector('.hb-grid');
+      const head = sheet.querySelector('.hb-head');
+      const handle = sheet.querySelector('#hbHandle');
+      const toggleBtn = sheet.querySelector('#hbToggle');
+      let sy = 0, dragging = false, _hbDy = 0, _hbRaf = 0, _hbFull = 0, _hbMoved = false, _hbSuppressClick = false;
+      const setToggle = ()=>{ const t = sheet.querySelector('#hbToggle'); if (t) t.textContent = sheet.classList.contains('hb-collapsed') ? '˅' : '˄'; };
+      const applyLive = (frac)=>{
+        if (!grid) return;
+        const f = Math.max(0, Math.min(1, frac));
+        grid.style.maxHeight = Math.round(f * _hbFull) + 'px';
+        grid.style.opacity = String(f);
+        grid.style.visibility = f > 0.02 ? 'visible' : 'hidden';
+      };
+      const startDrag = (y)=>{
+        if (!grid) return;
+        sy = y; _hbDy = 0; _hbMoved = false; dragging = true;
+        _hbFull = grid.scrollHeight || grid.offsetHeight || 120;
+        grid.style.transition = 'none';
+      };
+      const moveDrag = (y)=>{
+        if (!dragging) return;
+        _hbDy = y - sy;
+        if (Math.abs(_hbDy) > 10) _hbMoved = true;
+        if (_hbRaf) return;
+        _hbRaf = requestAnimationFrame(()=>{ _hbRaf = 0;
+          const collapsed = sheet.classList.contains('hb-collapsed');
+          const frac = collapsed ? Math.max(0, Math.min(1, -_hbDy / _hbFull)) : Math.max(0, Math.min(1, 1 - _hbDy / _hbFull));
+          applyLive(frac);
+        });
+      };
+      const clearLive = ()=>{ if (grid) { grid.style.transition = ''; grid.style.maxHeight = ''; grid.style.opacity = ''; grid.style.visibility = ''; } };
+      const endDrag = ()=>{
+        if (!dragging) return;
+        dragging = false;
+        if (_hbRaf) { cancelAnimationFrame(_hbRaf); _hbRaf = 0; }
+        clearLive();
+        const dy = _hbDy;
+        const collapsed = sheet.classList.contains('hb-collapsed');
+        if (!collapsed && dy > 50) { sheet.classList.add('hb-collapsed'); setToggle(); }
+        else if (collapsed && dy < -50) { sheet.classList.remove('hb-collapsed'); setToggle(); }
+        if (_hbMoved) { _hbSuppressClick = true; setTimeout(()=>{ _hbSuppressClick = false; }, 350); }
+      };
+      const cancelDrag = ()=>{ if (!dragging) return; dragging = false; if (_hbRaf) { cancelAnimationFrame(_hbRaf); _hbRaf = 0; } clearLive(); };
+      [handle, head].forEach((el)=>{ if (!el) return;
+        el.addEventListener('touchstart', (e)=>{ startDrag(e.touches[0].clientY); }, { passive:true });
+        el.addEventListener('touchmove', (e)=>{ moveDrag(e.touches[0].clientY); }, { passive:true });
+        el.addEventListener('touchend', endDrag);
+        el.addEventListener('touchcancel', cancelDrag);
+        el.addEventListener('mousedown', (e)=>{ if (e.button !== 0) return; startDrag(e.clientY); });
+      });
+      window.addEventListener('mousemove', (e)=>{ moveDrag(e.clientY); });
+      window.addEventListener('mouseup', endDrag);
+      const tapToggle = ()=>{ if (_hbSuppressClick) return; sheet.classList.toggle('hb-collapsed'); setToggle(); };
+      if (handle) handle.addEventListener('click', tapToggle);
+      if (head) head.addEventListener('click', (e)=>{ if (e.target && e.target.closest && e.target.closest('#hbToggle')) return; tapToggle(); });
+      if (toggleBtn) toggleBtn.addEventListener('click', (e)=>{ e.stopPropagation(); tapToggle(); });
+    }catch(e){}
+
+    const collapseToPeek = ()=>{ sheet.classList.add('hb-collapsed'); sheet.classList.remove('hb-state-half', 'hb-state-full'); sheet.classList.add('hb-state-peek'); const t = sheet.querySelector('#hbToggle'); if (t) t.textContent = '˅'; };
+    sheet.querySelector('#hbDir').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openDirections === 'function') window.openDirections(); }catch(e){} });
+    sheet.querySelector('#hbNearby').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openNearbySearchPanel === 'function') window.openNearbySearchPanel(); }catch(e){} });
+    sheet.querySelector('#hbAddPlace').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openQuickPin === 'function') window.openQuickPin(); }catch(e){} });
+    sheet.querySelector('#hbAddPoi').addEventListener('click', ()=>{ collapseToPeek(); try{ const p = getCurrentLatLng(); if (typeof window.openPoiSheet === 'function') window.openPoiSheet(p.lat, p.lng, 'Vị trí hiện tại'); }catch(e){} });
+    // POI CANH BAO moi: giong nut canh bao o gNav, mo reportModal
+    sheet.querySelector('#hbWarnPoi').addEventListener('click', ()=>{
+      collapseToPeek();
+      try{
+        if (typeof window.openReportMenu === 'function') window.openReportMenu();
+        else { const b = document.getElementById('btnReport'); if (b) b.click(); else if (typeof showCustomToast === 'function') showCustomToast('Không mở được báo cáo cảnh báo', 'warning'); }
+      }catch(e){}
+    });
     return sheet;
   }
 
@@ -9874,6 +9912,8 @@ try{
   }
 
   function ensureCompass(){
+    // [v176] La ban da bo theo yeu cau user — khong tao lai nut nua.
+    return;
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
       // Neu la ban bi keo nham vao sheet thi loi ra
@@ -9983,12 +10023,11 @@ try{
   setInterval(()=>{
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
-      const comp = document.getElementById('btnCompass') || document.querySelector('.fab-compass');
+      // [v176] Chi theo doi nut Vi tri (la ban da bo).
       const loc = document.getElementById('mainLocateBtn') || document.querySelector('.fab-locate');
-      if (!comp || !loc){ run(); return; }
-      const cs1 = window.getComputedStyle(comp);
+      if (!loc){ run(); return; }
       const cs2 = window.getComputedStyle(loc);
-      if (cs1.display === 'none' || cs1.visibility === 'hidden' || cs2.display === 'none' || cs2.visibility === 'hidden'){ run(); }
+      if (cs2.display === 'none' || cs2.visibility === 'hidden'){ run(); }
     }catch(e){}
   }, 1500);
   document.addEventListener('click', (e)=>{
@@ -10023,26 +10062,32 @@ try{
         border-radius:28px !important; border:1px solid var(--border) !important;
         box-shadow:0 12px 32px rgba(0,0,0,.22) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
       }
-      /* [v175] Chi con 1 cum phai: Lop / Vi tri / La ban — pill trang gon kieu Google. */
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft,
       html body:not(.navigating):not(.google-nav) #fabClusterRight{
         position:fixed !important; z-index:1100 !important; display:flex !important; flex-direction:column !important; gap:2px !important;
         background:var(--card) !important; border:1px solid var(--border) !important;
         border-radius:28px !important; padding:4px !important; box-shadow:0 8px 24px rgba(0,0,0,.18) !important;
-        right:16px !important;
       }
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft{ left:16px !important; }
+      html body:not(.navigating):not(.google-nav) #fabClusterRight{ right:16px !important; }
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
       html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
-      html body:not(.navigating):not(.google-nav) #fabClusterRight #mainLocateBtn,
-      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnCompass{
+      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport,
+      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnRestStopFilter{
         position:static !important; bottom:auto !important; transform:none !important;
         width:48px !important; height:48px !important; border-radius:50% !important;
         border:none !important; box-shadow:none !important; background:transparent !important;
         display:flex !important; visibility:visible !important; opacity:1 !important;
       }
-      html body #fabClusterRight .fab-divider{
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn{ background:var(--card-2) !important; }
+      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport{
+        background:linear-gradient(135deg,var(--danger),#f97316) !important; color:#fff !important;
+      }
+      html body #fabClusterLeft .fab-divider, html body #fabClusterRight .fab-divider{
         height:1px !important; background:var(--border) !important; margin:2px 10px !important;
       }
-      #fabClusterLeft{ display:none !important; }
-      #homeBottomSheet #fabClusterRight{ display:none !important; }
+      #homeBottomSheet #fabClusterLeft, #homeBottomSheet #fabClusterRight{ display:none !important; }
     `;
   }
 
@@ -10056,21 +10101,46 @@ try{
   function ensureClusters(){
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
-      // [v175] Chi con 1 cum phai. Cum trai cu (neu con) xoa han.
-      const inSheet = document.querySelector('#homeBottomSheet #fabClusterRight');
+      // Neu cum bi keo nham vao sheet thi loi ra body
+      const inSheet = document.querySelector('#homeBottomSheet #fabClusterLeft, #homeBottomSheet #fabClusterRight');
       if (inSheet) inSheet.remove();
-      const oldLeft = document.getElementById('fabClusterLeft');
-      if (oldLeft) oldLeft.remove();
 
+      let left = document.getElementById('fabClusterLeft');
+      if (!left){ left = document.createElement('div'); left.id = 'fabClusterLeft'; document.body.appendChild(left); }
       let right = document.getElementById('fabClusterRight');
       if (!right){ right = document.createElement('div'); right.id = 'fabClusterRight'; document.body.appendChild(right); }
-      if (!right.classList.contains('dv-cluster')) right.classList.add('dv-cluster');
 
-      // Cum phai: Lop -> Vi tri -> La ban (move giu nguyen handler)
-      const layers = getBtn('btnLayerMenu', '.fab-layers');
-      const locate = getBtn('mainLocateBtn', '.fab-locate');
+      // Cum trai: La ban tren, Vi tri duoi - move giu nguyen handler (appendChild khong mat listener)
       const compass = getBtn('btnCompass', '.fab-compass');
-      [layers, locate, compass].forEach(b=>{
+      const locate = getBtn('mainLocateBtn', '.fab-locate');
+      if (compass && compass.parentNode !== left) left.appendChild(compass);
+      if (locate && locate.parentNode !== left) left.appendChild(locate);
+      // Divider giua 2 nut, chi tao 1 lan
+      if (compass && locate && !left.querySelector('.fab-divider')){
+        const div = document.createElement('div'); div.className = 'fab-divider';
+        left.insertBefore(div, locate);
+      }
+      // Dam bao thu tu: La ban -> divider -> Vi tri
+      if (compass && locate){
+        if (left.firstChild !== compass) left.insertBefore(compass, left.firstChild);
+        const div = left.querySelector('.fab-divider');
+        if (div && div.nextSibling !== locate) left.insertBefore(div, locate);
+      }
+      // Xoa inline style cu (bottom:auto / translateY / display:none) de pill quan ly
+      [compass, locate].forEach(b=>{
+        if (!b) return;
+        if (b.style.bottom === 'auto') b.style.bottom = '';
+        if (b.style.transform) b.style.transform = '';
+        if (b.style.display === 'none') b.style.display = '';
+        if (b.style.position === 'fixed') b.style.position = '';
+        b.style.left = ''; b.style.right = '';
+      });
+
+      // Cum phai: Layers -> Bao cao -> Tram dung
+      const layers = getBtn('btnLayerMenu', '.fab-layers');
+      const report = getBtn('btnReport', '.fab-report');
+      const rest = getBtn('btnRestStopFilter', '.fab-rest-stop-filter');
+      [layers, report, rest].forEach(b=>{
         if (b && b.parentNode !== right) right.appendChild(b);
         if (!b) return;
         if (b.style.bottom === 'auto') b.style.bottom = '';
@@ -10078,19 +10148,13 @@ try{
         if (b.style.display === 'none') b.style.display = '';
         b.style.position = ''; b.style.left = ''; b.style.right = '';
       });
-      // Divider giua cac nut phai (2 cai: sau Lop, sau Vi tri)
-      if (layers && locate && compass && !right.querySelector('.fab-divider')){
+      // Divider giua cac nut phai
+      if (layers && report && !right.querySelector('.fab-divider')){
+        // Them 2 divider: sau Layers, sau Report
         const d1 = document.createElement('div'); d1.className = 'fab-divider';
         const d2 = document.createElement('div'); d2.className = 'fab-divider';
-        right.insertBefore(d1, locate);
-        right.insertBefore(d2, compass);
-      }
-      // Dam bao thu tu: Lop -> divider -> Vi tri -> divider -> La ban
-      if (layers && locate && compass){
-        if (right.firstChild !== layers) right.insertBefore(layers, right.firstChild);
-        const divs = right.querySelectorAll('.fab-divider');
-        if (divs[0] && divs[0].nextSibling !== locate) right.insertBefore(divs[0], locate);
-        if (divs[1] && divs[1].nextSibling !== compass) right.insertBefore(divs[1], compass);
+        right.insertBefore(d1, report);
+        right.insertBefore(d2, rest);
       }
 
       updateClusterBottom();
@@ -10101,24 +10165,23 @@ try{
   function updateClusterBottom(){
     try{
       const sheet = document.getElementById('homeBottomSheet');
+      const left = document.getElementById('fabClusterLeft');
       const right = document.getElementById('fabClusterRight');
-      if (!sheet || !right) return;
+      if (!sheet || !left) return;
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
-      // [v175] Cum phai nam TREN nut Chi duong (FAB 50px), nut Chi duong nam TREN bottom nav.
-      // Sheet: bottom 12 + safe, cao h. FAB bottom = 12 + safe + h + 12.
-      // Cum bottom = FAB top + 12 = 12 + safe + h + 74 (floor 186px + safe cho sheet ~100px).
-      const h = sheet.offsetHeight || dkPeekH || 100;
-      dkPeekH = h;
+      // Sheet noi: bottom 12 + safe-bottom, chieu cao thuc te + 16 gap = cum dinh sat mep tren sheet
+      // Cum nut CHI theo chieu cao luc sheet o nac peek; sheet mo len DE LEN cum nut, khong day cum chay theo (lenh Le 2026-11-26).
+      if (sheet.classList.contains('hb-collapsed')) dkPeekH = sheet.offsetHeight || dkPeekH || 140;
+      const h = dkPeekH || 140;
       const safe = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom') || '0', 10) || 0;
-      const fabBottom = 12 + safe + h + 12;
-      const dirBtn = document.getElementById('mainDirBtn');
-      if (dirBtn) dirBtn.style.bottom = fabBottom + 'px';
-      const bottom = Math.max(fabBottom + 50 + 12, 186 + safe);
-      right.style.bottom = bottom + 'px';
-      // Khi sheet an (hb-hidden) thi cum + FAB cung ha xuong sat day
+      const bottom = 12 + safe + h + 12; // 12 (sheet bottom) + h + 12 gap
+      left.style.bottom = bottom + 'px';
+      if (right) right.style.bottom = bottom + 'px';
+      // Khi sheet thu gon (chi con header) thi cum tu ha xuong, khong treo lo lung giua map
+      // Khi sheet an (hb-hidden) thi cum cung ha xuong sat day
       if (sheet.classList.contains('hb-hidden')){
-        right.style.bottom = 'calc(28px + var(--safe-bottom, 0px))';
-        if (dirBtn) dirBtn.style.bottom = 'calc(96px + var(--safe-bottom, 0px))';
+        left.style.bottom = 'calc(28px + var(--safe-bottom, 0px))';
+        if (right) right.style.bottom = 'calc(28px + var(--safe-bottom, 0px))';
       }
     }catch(e){}
   }
@@ -10142,15 +10205,14 @@ try{
     else setTimeout(()=>{ const s2 = document.getElementById('homeBottomSheet'); if (s2) obs.observe(s2, { attributes:true, attributeFilter:['class'] }); }, 1000);
   }catch(e){}
   window.addEventListener('resize', updateClusterBottom);
-  // Watchdog [v175]: neu nut bi tach khoi cum phai (do patch cu) thi gom lai
+  // Watchdog: neu nut bi tach khoi cum (do patch cu) thi gom lai
   setInterval(()=>{
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
-      const layers = document.getElementById('btnLayerMenu');
-      const locate = document.getElementById('mainLocateBtn');
       const compass = document.getElementById('btnCompass');
-      const right = document.getElementById('fabClusterRight');
-      if (!right || (layers && layers.parentNode !== right) || (locate && locate.parentNode !== right) || (compass && compass.parentNode !== right)) ensureClusters();
+      const locate = document.getElementById('mainLocateBtn');
+      const left = document.getElementById('fabClusterLeft');
+      if (!left || (compass && compass.parentNode !== left) || (locate && locate.parentNode !== left)) ensureClusters();
       else updateClusterBottom();
     }catch(e){}
   }, 2000);
@@ -11298,7 +11360,7 @@ try{
     } catch (e) {}
     try {
       var sub = sheet.querySelector('.hb-subtitle');
-      if (sub) sub.textContent = 'Chạm để mở nhanh  •  Kéo tay cầm để đổi nấc';
+      if (sub) sub.textContent = 'Chạm để mở nhanh  •  Kéo tiêu đề để đổi nấc';
     } catch (e) {}
     var handle = null, toggleBtn = null;
     try { handle = sheet.querySelector('#hbHandle'); } catch (e) {}
@@ -13088,7 +13150,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v175';
+  const AI_APP_VERSION = 'v176';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

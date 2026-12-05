@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261205v175" />
+<link rel="stylesheet" href="styles.css?v=20261205v176" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -49,15 +49,6 @@
     <input type="text" id="topSearchInput" placeholder="Tìm địa điểm hoặc dán link Google Maps..." readonly />
     <i class="fas fa-times search-clear-btn hidden" id="searchClearBtn" onclick="event.stopPropagation(); clearTopSearch()"></i>
   </div>
-  <!-- [v175] Chip danh muc nhanh kieu Google: bam 1 cai la tim ngay loai do quanh GPS. -->
-  <div class="dv-chips" id="dvQuickChips">
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('gas_station')"><i class="fas fa-gas-pump" style="color:#10b981;"></i><span>Cây xăng</span></button>
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('cafe')"><i class="fas fa-coffee" style="color:#f59e0b;"></i><span>Quán cà phê</span></button>
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('superstore')"><i class="fas fa-shopping-cart" style="color:#3b82f6;"></i><span>Siêu thị</span></button>
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('restaurant')"><i class="fas fa-utensils" style="color:#ef4444;"></i><span>Nhà hàng</span></button>
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('atm')"><i class="fas fa-credit-card" style="color:#8b5cf6;"></i><span>ATM</span></button>
-    <button type="button" class="dv-chip" onclick="dvQuickNearby('hotel')"><i class="fas fa-hotel" style="color:#0ea5e9;"></i><span>Khách sạn</span></button>
-  </div>
   <button class="fab-menu" id="mainMenuBtn" onclick="openMenu()"><i class="fas fa-bars"></i></button>
   <button class="fab-locate" id="mainLocateBtn" onclick="centerToLocation()"><i class="fas fa-location-arrow"></i></button>
   <button type="button" class="wx-chip" id="wxChip" style="display:none" onclick="wxToggleSheet()"><span id="wxChipIcon"><i class="fas fa-cloud-sun"></i></span><span id="wxChipText">--</span></button>
@@ -74,12 +65,7 @@
   <div class="wx-drive-strip" id="wxDriveStrip" style="display:none"><i class="fas fa-cloud-rain"></i><span id="wxDriveStripText"></span></div>
   <div id="wxNavBar" style="display:none" onclick="wxToggleSheet()"><div class="wxnb-main"><span id="wxNavBarMain">…</span><button type="button" id="wxNavBarToggle" onclick="event.stopPropagation();wxToggleNavBar()" aria-label="Mở rộng thời tiết">^</button></div><div class="wxnb-rows" id="wxNavBarRows" style="display:none"><div class="wxnb-row" id="wxNavBarRowCur"></div><div class="wxnb-row" id="wxNavBarRowRoute"></div><div class="wxnb-row" id="wxNavBarRowDest"></div></div></div>
   <button class="fab-layers" id="btnLayerMenu" onclick="event.stopPropagation(); toggleLayerMenu()" title="Lớp bản đồ"><i class="fas fa-layer-group"></i></button>
-  <button class="fab-compass" id="btnCompass" onclick="resetNorth()" title="La bàn — Bấm để về hướng Bắc">
-    <div class="compass-bg"></div>
-    <svg id="compassNeedle" viewBox="0 0 24 24" class="compass-needle"><path d="M12 2L15 12H9L12 2Z" fill="#ef4444"/><path d="M12 22L9 12H15L12 22Z" fill="#cbd5e1"/></svg>
-  </button>
   <button class="fab-layers" id="btnQuickPin" onclick="event.stopPropagation(); openQuickPin()" style="bottom: calc(140px + var(--safe-bottom)); right: 16px; left: auto; background: var(--success); color: white; border: none; box-shadow: 0 4px 15px rgba(16,185,129,0.4);" title="Ghim nhanh vị trí"><i class="fas fa-map-marker-alt"></i></button>
-  <button class="fab-rest-stop-filter" id="btnRestStopFilter" onclick="toggleRestStopFilter()" title="Hiện/ẩn trạm dừng nghỉ" style="bottom: calc(200px + var(--safe-bottom));"><i class="fas fa-bed"></i></button>
   <button class="fab-layers" id="btnNearbySearch" onclick="openNearbySearchPanel()" style="bottom: calc(260px + var(--safe-bottom)); right: 16px; left: auto; background: var(--warning); color: white; border: none; box-shadow: 0 4px 15px rgba(245,158,11,0.4);" title="Tìm kiếm xung quanh"><i class="fas fa-street-view"></i></button>
   <button class="fab-ai" id="btnAiFab" onclick="openAiSheet()" title="Trợ lý AI"><img src="../assets/Bi%E1%BB%83u%20t%C6%B0%E1%BB%A3ng%20AI%20DriveKit.png" alt="Trợ lý AI"></button>
   <div class="layer-menu" id="layerMenu">
@@ -102,7 +88,6 @@
     <div class="dv-layer-row"><span class="dv-layer-label"><i class="fas fa-users" style="color:#10b981;"></i> Địa điểm cộng đồng</span><label class="switch"><input type="checkbox" id="lyCommunity" checked onchange="dvToggleLayer('community', this.checked)"><span class="slider"></span></label></div>
     <div class="dv-layer-row"><span class="dv-layer-label"><i class="fas fa-bed" style="color:#3b82f6;"></i> Trạm dừng nghỉ</span><label class="switch"><input type="checkbox" id="lyRest" checked onchange="dvToggleLayer('rest', this.checked)"><span class="slider"></span></label></div>
   </div>
-  <button class="fab-report" id="btnReport" onclick="openReportMenu()"><i class="fas fa-exclamation-triangle"></i></button>
   <button class="fab-directions" id="mainDirBtn" onclick="openDirections()"><i class="fas fa-directions"></i></button>
   <div class="dir-sheet" id="dirSheet">
     <div class="dir-handle"></div>
@@ -282,10 +267,6 @@
     <button class="profile-btn" onclick="shareRoute()"><span><i class="fas fa-share-alt"></i> Chia sẻ lộ trình hiện tại</span><i class="fas fa-chevron-right"></i></button>
     <div class="profile-btn" style="cursor: default;"><span><i class="fas fa-moon"></i> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openSettings()"><span><i class="fas fa-cog"></i> Cài đặt</span><i class="fas fa-chevron-right"></i></button>
-    <!-- [v175] Tinh nang nhanh (doi tu nut FAB phai / thanh duoi cu sang menu). -->
-    <button class="profile-btn" onclick="closeMenu(); openQuickPin()"><span><i class="fas fa-map-marker-alt"></i> Ghim nhanh vị trí</span><i class="fas fa-chevron-right"></i></button>
-    <button class="profile-btn" onclick="closeMenu(); dvOpenPoiAtGPS()"><span><i class="fas fa-tag"></i> Thêm địa điểm cộng đồng</span><i class="fas fa-chevron-right"></i></button>
-    <button class="profile-btn" onclick="closeMenu(); openNearbySearchPanel()"><span><i class="fas fa-street-view"></i> Tìm kiếm xung quanh</span><i class="fas fa-chevron-right"></i></button>
     <div class="profile-card"><h3><i class="fas fa-bookmark"></i> Lộ trình đã lưu <button onclick="clearAllSavedRoutes()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><i class="fas fa-trash-alt"></i></button></h3><div class="history-list" id="savedRoutesList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có lộ trình nào</div></div></div>
     <div class="profile-card"><h3><i class="fas fa-suitcase-rolling"></i> Chuyến đi đã lưu <button onclick="clearAllSavedTrips()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><i class="fas fa-trash-alt"></i></button></h3><div class="history-list" id="savedTripsList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có chuyến đi nào</div></div></div>
     <div class="profile-card"><h3><i class="fas fa-history"></i> Lịch sử chuyến đi <button onclick="clearAllHistory()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><i class="fas fa-trash-alt"></i></button></h3><div class="history-list" id="historyList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có chuyến đi nào</div></div></div>
@@ -566,6 +547,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261205v175"></script>
+<script type="module" src="app.js?v=20261205v176"></script>
 </body>
 </html>
