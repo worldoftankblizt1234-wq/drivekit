@@ -11613,7 +11613,41 @@ try{
       openSheet();
       previewFetching = true;
       try{
-        let routes = await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null));
+        // [v204] Chi duong OFFLINE trong preview V8: ham goc (v202) co fallback goi do thi
+        // da tai nhung fetchPreview da ghi de no, nen mirror logic do ngay tai day.
+        let routes = null;
+        let dkOffUsed = false;
+        const dkOffGuidance = 'Chưa có gói đồ thị đường cho khu vực này. Mở menu → Gói chỉ đường ngoại tuyến để tải gói, rồi thử lại khi mất mạng.';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof dkGraphTryOffline === 'function') {
+          const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+          if (off0.routes) { routes = off0.routes; dkOffUsed = true; }
+          else if (off0.error === 'no-packs' || off0.error === 'no-coverage') {
+            if (subEl) subEl.textContent = dkOffGuidance;
+            if (typeof showCustomToast === 'function') showCustomToast('Không có mạng và chưa có gói đồ thị cho khu vực này.', 'warning');
+            previewFetching = false;
+            return;
+          } else {
+            throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
+          }
+        }
+        if (!routes) {
+          try {
+            routes = await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null));
+          } catch (apiErr) {
+            let dkOffDone = false;
+            if (typeof dkGraphTryOffline === 'function') {
+              try {
+                const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+                if (off.routes) { routes = off.routes; dkOffUsed = true; dkOffDone = true; }
+                else if (off.error === 'no-packs' || off.error === 'no-coverage') {
+                  if (subEl) subEl.textContent = dkOffGuidance;
+                }
+              } catch (e) {}
+            }
+            if (!dkOffDone) throw apiErr;
+          }
+        }
+        if (dkOffUsed && typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info');
         routes = (routes || []).filter(r=>{
           const c = r.geometry && r.geometry.coordinates;
           return r.distance > 0 && Array.isArray(c) && c.length >= 2;
