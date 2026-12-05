@@ -1471,22 +1471,24 @@ html body .floating-search input{
   stroke:var(--text) !important;
 }
 
-/* [v174] Hop ket qua tim kiem trang theo thanh search (ca dark mode) — 1 khoi
-   trang thong nhat, chu den de doc, khong bi chim tren nen toi. */
+/* [v174] Hop ket qua tim kiem theo theme (sua 2026-12-05): ban dau box trang
+   chu den, nhung CSS inject trong app.js (html body #suggestionsBox) dat
+   background:var(--card) voi do uu tien cao hon nen box toi o dark mode
+   trong khi chu van #1f2937 -> ten bi chim. Cho chu theo theme luon. */
 .suggestions-box{
-  background:#ffffff !important;
-  border:1px solid rgba(0,0,0,0.08) !important;
+  background:var(--card) !important;
+  border:1px solid var(--border) !important;
   box-shadow:0 10px 30px rgba(0,0,0,0.22) !important;
 }
 .sug-item{
-  color:#1f2937 !important;
-  border-bottom:1px solid #e5e7eb !important;
+  color:var(--text) !important;
+  border-bottom:1px solid var(--border) !important;
 }
 .sug-item:hover{
-  background:#f1f3f4 !important;
+  background:var(--bg-2) !important;
 }
 .sug-item .sug-more-btn, .sug-more-btn{
-  color:#1f2937 !important;
+  color:var(--text) !important;
 }
 
 

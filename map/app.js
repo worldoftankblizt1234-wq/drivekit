@@ -4182,7 +4182,7 @@ async function doSearch(query) {
       const label = name || ('Tọa độ ' + _coords.lat.toFixed(5) + ', ' + _coords.lng.toFixed(5));
       const div = document.createElement('div');
       div.className = 'sug-item';
-      div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;font-size:1.1rem;"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(label)}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg> Tọa độ ${_coords.lat.toFixed(5)}, ${_coords.lng.toFixed(5)}</div></div>`;
+      div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;font-size:1.1rem;"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(label)}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;">Tọa độ ${_coords.lat.toFixed(5)}, ${_coords.lng.toFixed(5)}</div></div>`;
       div.onclick = () => selectLocation(_coords.lat, _coords.lng, label);
       box.appendChild(div);
     }catch(e){
@@ -4233,7 +4233,7 @@ async function doSearch(query) {
   mandatoryMatches.forEach(place => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg> Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
+    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;">Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
     div.onclick = () => selectMandatoryPlace(place);
     return div;
   }}));
@@ -4259,7 +4259,7 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectMarket(place);
     return div;
   }}));
@@ -4291,7 +4291,7 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectDriverService(place);
     return div;
   }}));
@@ -4299,7 +4299,7 @@ async function doSearch(query) {
   restStopMatches.forEach(poi => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;font-size:1.1rem;"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:#3b82f6;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg> Trạm dừng nghỉ</div></div>`;
+    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;font-size:1.1rem;"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:#3b82f6;font-weight:700;margin-top:2px;">Trạm dừng nghỉ</div></div>`;
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
@@ -4307,7 +4307,7 @@ async function doSearch(query) {
   tollMatches.forEach(st => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<i class="fas fa-money-bill" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill"></i> Trạm thu phí</div></div>`;
+    div.innerHTML = `<i class="fas fa-money-bill" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;">Trạm thu phí</div></div>`;
     div.onclick = () => selectLocation(st.lat, st.lng, st.name);
     return div;
   }}));
@@ -4316,7 +4316,7 @@ async function doSearch(query) {
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}</div></div>`;
+    div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}</div></div>`;
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
@@ -4343,7 +4343,7 @@ async function doSearch(query) {
       const typeColor = isPoi ? '#10b981' : '#94a3b8';
       const sourceColors = { tomtom: '#ef4444', photon: '#3b82f6', maptiler: '#f59e0b', duckdb: '#8b5cf6' };
       const sourceBadge = (isSearchDebugMode && r._source) ? `<span style="display:inline-block; font-size:0.55rem; font-weight:900; padding:1px 4px; border-radius:4px; background:${sourceColors[r._source] || '#64748b'}; color:white; margin-left:6px; vertical-align:middle;">${r._source.toUpperCase()}</span>` : '';
-      div.innerHTML = `${dkFaIcon(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${dkFaIcon(typeIcon)} ${escapeHtml(typeLabel)}</div></div>`;
+      div.innerHTML = `${dkFaIcon(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${escapeHtml(typeLabel)}</div></div>`;
       div.onclick = () => selectLocation(r.lat, r.lng, r.name);
       return div;
     };
