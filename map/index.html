@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261205v177" />
+<link rel="stylesheet" href="styles.css?v=20261205v178" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -51,6 +51,7 @@
   </div>
   <button class="fab-menu" id="mainMenuBtn" onclick="openMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
   <button class="fab-locate" id="mainLocateBtn" onclick="centerToLocation()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg></button>
+  <button class="fab-compass" id="btnCompass" type="button" aria-label="La bàn - Về hướng Bắc" title="La bàn - Bấm để về hướng Bắc"><div class="compass-bg"></div><svg id="compassNeedle" class="compass-needle" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2 L15.5 12 L12 10 L8.5 12 Z" fill="#ef4444"/><path d="M12 22 L15.5 12 L12 14 L8.5 12 Z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.8" fill="#fff"/></svg></button>
   <button type="button" class="wx-chip" id="wxChip" style="display:none" onclick="wxToggleSheet()"><span id="wxChipIcon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 10.5 3.5 3.5 0 0 1 17.5 18 Z"/><line x1="17" y1="3" x2="17" y2="5"/><line x1="20" y1="6" x2="18.5" y2="6"/></svg></span><span id="wxChipText">--</span></button>
   <div class="wx-card" id="wxCard" style="display:none">
     <div class="wx-card-head"><span>Thời tiết tại vị trí của bạn</span><button type="button" class="wx-card-x" onclick="wxCloseCard()">✕</button></div>
@@ -553,6 +554,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261205v177"></script>
+<script type="module" src="app.js?v=20261205v178"></script>
 </body>
 </html>

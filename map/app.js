@@ -5124,7 +5124,12 @@ window.dvToggleLayerSection = function () {
    Dung cho cac cho render icon theo bien config (conf.icon / typeIcon...). */
 var DK_FA_SVG = {"search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><line x1=\"21\" y1=\"21\" x2=\"16.5\" y2=\"16.5\"/>", "search-plus": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><line x1=\"21\" y1=\"21\" x2=\"16.5\" y2=\"16.5\"/><line x1=\"11\" y1=\"8\" x2=\"11\" y2=\"14\"/><line x1=\"8\" y1=\"11\" x2=\"14\" y2=\"11\"/>", "search-location": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><line x1=\"21\" y1=\"21\" x2=\"16.5\" y2=\"16.5\"/><path d=\"M11 8.5v.01M11 13.5v.01\"/>", "bars": "<line x1=\"4\" y1=\"6\" x2=\"20\" y2=\"6\"/><line x1=\"4\" y1=\"12\" x2=\"20\" y2=\"12\"/><line x1=\"4\" y1=\"18\" x2=\"20\" y2=\"18\"/>", "times": "<line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/><line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/>", "check": "<polyline points=\"4 12.5 9.5 18 20 6.5\"/>", "check-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><polyline points=\"8 12.5 11 15.5 16 9\"/>", "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><polyline points=\"8 12.5 11 15.5 16 9\"/>", "chevron-down": "<polyline points=\"6 9 12 15 18 9\"/>", "chevron-right": "<polyline points=\"9 6 15 12 9 18\"/>", "arrow-left": "<line x1=\"19\" y1=\"12\" x2=\"5\" y2=\"12\"/><polyline points=\"11 6 5 12 11 18\"/>", "arrow-right": "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"13 6 19 12 13 18\"/>", "arrow-up": "<line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"5\"/><polyline points=\"6 11 12 5 18 11\"/>", "plus": "<line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"/><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/>", "plus-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"16\"/><line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"12\"/>", "map": "<path d=\"M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z\"/><line x1=\"9\" y1=\"4\" x2=\"9\" y2=\"18\"/><line x1=\"15\" y1=\"6\" x2=\"15\" y2=\"20\"/>", "map-marker-alt": "<path d=\"M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.6\"/>", "map-pin": "<path d=\"M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.6\"/>", "location-dot": "<path d=\"M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.6\"/>", "location-arrow": "<path d=\"M12 2 L19 21 L12 17 L5 21 Z\"/>", "location-crosshairs": "<circle cx=\"12\" cy=\"12\" r=\"7\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"5\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/><line x1=\"2\" y1=\"12\" x2=\"5\" y2=\"12\"/><line x1=\"19\" y1=\"12\" x2=\"22\" y2=\"12\"/>", "crosshairs": "<circle cx=\"12\" cy=\"12\" r=\"7\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"5\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/><line x1=\"2\" y1=\"12\" x2=\"5\" y2=\"12\"/><line x1=\"19\" y1=\"12\" x2=\"22\" y2=\"12\"/>", "layer-group": "<path d=\"M12 3 L21 8 L12 13 L3 8 Z\"/><path d=\"M3 13 L12 18 L21 13\"/><path d=\"M3 17.5 L12 22 L21 17.5\"/>", "directions": "<path d=\"M12 3 L19 21 L12 17 L5 21 Z\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "diamond-turn-right": "<path d=\"M4 20 V10 a2 2 0 0 1 2-2 h10\"/><polyline points=\"14 4 20 8 14 12\"/>", "route": "<circle cx=\"6\" cy=\"19\" r=\"2.5\"/><circle cx=\"18\" cy=\"5\" r=\"2.5\"/><path d=\"M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5\"/>", "satellite": "<rect x=\"9\" y=\"9\" width=\"7\" height=\"7\" rx=\"1.5\" transform=\"rotate(45 12 12)\"/><line x1=\"8\" y1=\"8\" x2=\"4\" y2=\"4\"/><line x1=\"16\" y1=\"16\" x2=\"20\" y2=\"20\"/><line x1=\"7\" y1=\"17\" x2=\"4\" y2=\"20\"/><line x1=\"17\" y1=\"7\" x2=\"20\" y2=\"4\"/>", "satellite-dish": "<path d=\"M4 13 a8 8 0 0 1 11-7.5\"/><path d=\"M4 13 L12 13 L12 21\"/><line x1=\"12\" y1=\"13\" x2=\"19\" y2=\"6\"/>", "traffic-light": "<rect x=\"8\" y=\"2\" width=\"8\" height=\"20\" rx=\"2\"/><circle cx=\"12\" cy=\"6.5\" r=\"1.2\"/><circle cx=\"12\" cy=\"12\" r=\"1.2\"/><circle cx=\"12\" cy=\"17.5\" r=\"1.2\"/>", "money-bill": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><path d=\"M5.5 9.5h.01M18.5 14.5h.01\"/>", "money-bill-wave": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><path d=\"M5.5 9.5h.01M18.5 14.5h.01\"/>", "star": "<path d=\"M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z\"/>", "bed": "<path d=\"M3 18 V7\"/><path d=\"M3 13 H21 V18\"/><path d=\"M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3\"/><circle cx=\"7\" cy=\"11.5\" r=\"1\"/>", "ban": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"5.5\" y1=\"5.5\" x2=\"18.5\" y2=\"18.5\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20 a6.5 6.5 0 0 1 13 0\"/><path d=\"M16 5 a3.5 3.5 0 0 1 0 6.5\"/><path d=\"M17.5 14.5 a6.5 6.5 0 0 1 4 5.5\"/>", "user": "<circle cx=\"12\" cy=\"8\" r=\"3.8\"/><path d=\"M4.5 20 a7.5 7.5 0 0 1 15 0\"/>", "user-check": "<circle cx=\"11\" cy=\"8\" r=\"3.8\"/><path d=\"M4 20 a7 7 0 0 1 12-4.5\"/><polyline points=\"14.5 18.5 17 21 21 16.5\"/>", "shopping-cart": "<circle cx=\"9.5\" cy=\"20\" r=\"1.6\"/><circle cx=\"17\" cy=\"20\" r=\"1.6\"/><path d=\"M2.5 3.5 H5 L7.5 15.5 H18 L20.5 7 H5.5\"/>", "bag-shopping": "<path d=\"M5 8 H19 L18 21 H6 Z\"/><path d=\"M9 8 V6 a3 3 0 0 1 6 0 v2\"/>", "gas-pump": "<path d=\"M5 21 V5 a2 2 0 0 1 2-2 h6 a2 2 0 0 1 2 2 v16\"/><path d=\"M3 21 H21\"/><path d=\"M15 9 h2 a2 2 0 0 1 2 2 v5 a1.5 1.5 0 0 0 3 0 V9\"/><line x1=\"7.5\" y1=\"8\" x2=\"12.5\" y2=\"8\"/>", "coffee": "<path d=\"M4 9 H18 V15 a4 4 0 0 1-4 4 H8 a4 4 0 0 1-4-4 Z\"/><path d=\"M18 10 h1.5 a2.5 2.5 0 0 1 0 5 H18\"/><line x1=\"8\" y1=\"3\" x2=\"8\" y2=\"5\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"5\"/>", "utensils": "<path d=\"M7 3 v7 a2 2 0 0 0 4 0 V3\"/><line x1=\"9\" y1=\"12\" x2=\"9\" y2=\"21\"/><path d=\"M17 3 c-2 0-3 2.5-3 6 v3 h3 v9\"/>", "hospital": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"16\"/><line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"12\"/>", "hotel": "<path d=\"M4 21 V5 a2 2 0 0 1 2-2 h12 a2 2 0 0 1 2 2 v16\"/><path d=\"M2 21 H22\"/><path d=\"M8 7 h2 M14 7 h2 M8 11 h2 M14 11 h2 M8 15 h2 M14 15 h2\"/>", "bus": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><line x1=\"3\" y1=\"11\" x2=\"21\" y2=\"11\"/><circle cx=\"7.5\" cy=\"19.5\" r=\"1.6\"/><circle cx=\"16.5\" cy=\"19.5\" r=\"1.6\"/>", "car": "<path d=\"M5 11 L6.5 6 a2 2 0 0 1 1.9-1.3 h7.2 a2 2 0 0 1 1.9 1.3 L19 11\"/><rect x=\"3\" y=\"11\" width=\"18\" height=\"6\" rx=\"1.5\"/><circle cx=\"7.5\" cy=\"18.5\" r=\"1.7\"/><circle cx=\"16.5\" cy=\"18.5\" r=\"1.7\"/>", "car-side": "<path d=\"M4 12 L5.5 7 a2 2 0 0 1 1.9-1.3 H15 a2 2 0 0 1 1.7 1 L19 11\"/><rect x=\"2.5\" y=\"11\" width=\"19\" height=\"5.5\" rx=\"1.5\"/><circle cx=\"7.5\" cy=\"18.5\" r=\"1.7\"/><circle cx=\"16.5\" cy=\"18.5\" r=\"1.7\"/>", "car-crash": "<path d=\"M4 11 L5.5 6.5 a2 2 0 0 1 1.9-1.3 h5 a2 2 0 0 1 1.9 1.3 L16 9\"/><path d=\"M16 11 H21 V16\"/><circle cx=\"7.5\" cy=\"18\" r=\"1.6\"/><path d=\"M17 5 L21 9 M21 5 L17 9\"/>", "truck": "<path d=\"M2 7 H14 V17 H2 Z\"/><path d=\"M14 10 H18 L21 13 V17 H14\"/><circle cx=\"6.5\" cy=\"18.5\" r=\"1.7\"/><circle cx=\"17\" cy=\"18.5\" r=\"1.7\"/>", "motorcycle": "<circle cx=\"5.5\" cy=\"17.5\" r=\"3\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3\"/><path d=\"M5.5 17.5 L9 9 H15 L18.5 17.5\"/><path d=\"M9 9 L7.5 5.5 H10.5\"/><path d=\"M15 9 L17 5.5\"/>", "bicycle": "<circle cx=\"5.5\" cy=\"17.5\" r=\"3.5\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3.5\"/><path d=\"M5.5 17.5 L9.5 9 H15 L18.5 17.5\"/><path d=\"M9.5 9 L8 5.5 H11\"/><path d=\"M15 9 L12.5 17.5\"/>", "walking": "<circle cx=\"13\" cy=\"4.5\" r=\"1.8\"/><path d=\"M13 8 L10 14 L13 21 M13 8 L16 11 L18 15 M13 8 L9 10 M10 14 L7 16\"/>", "wrench": "<path d=\"M14.5 6.5 a4 4 0 0 1 5.3-3.8 L17 5.5 L18.5 7 L21 6.5 a4 4 0 0 1-5.2 5.2 L8 19.5 a2 2 0 0 1-2.8-2.8 Z\"/>", "cog": "<circle cx=\"12\" cy=\"12\" r=\"3.2\"/><path d=\"M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19\"/>", "gear": "<circle cx=\"12\" cy=\"12\" r=\"3.2\"/><path d=\"M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><polyline points=\"12 7 12 12 15.5 14\"/>", "calendar-alt": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><line x1=\"3\" y1=\"10\" x2=\"21\" y2=\"10\"/><line x1=\"8\" y1=\"3\" x2=\"8\" y2=\"7\"/><line x1=\"16\" y1=\"3\" x2=\"16\" y2=\"7\"/>", "history": "<path d=\"M3.5 12 a8.5 8.5 0 1 1 2.5 6\"/><polyline points=\"3.5 12 3.5 16.5 8 16.5\"/><polyline points=\"12 7.5 12 12 15 13.5\"/>", "bookmark": "<path d=\"M6 3 H18 V21 L12 16.5 L6 21 Z\"/>", "share": "<circle cx=\"18\" cy=\"5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"19\" r=\"2.5\"/><line x1=\"8.2\" y1=\"10.8\" x2=\"15.8\" y2=\"6.2\"/><line x1=\"8.2\" y1=\"13.2\" x2=\"15.8\" y2=\"17.8\"/>", "share-alt": "<circle cx=\"18\" cy=\"5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"19\" r=\"2.5\"/><line x1=\"8.2\" y1=\"10.8\" x2=\"15.8\" y2=\"6.2\"/><line x1=\"8.2\" y1=\"13.2\" x2=\"15.8\" y2=\"17.8\"/>", "share-nodes": "<circle cx=\"18\" cy=\"5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"19\" r=\"2.5\"/><line x1=\"8.2\" y1=\"10.8\" x2=\"15.8\" y2=\"6.2\"/><line x1=\"8.2\" y1=\"13.2\" x2=\"15.8\" y2=\"17.8\"/>", "copy": "<rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1\"/>", "trash": "<path d=\"M4 7 H20\"/><path d=\"M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2\"/><path d=\"M6.5 7 L7.5 21 H16.5 L17.5 7\"/><line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/><line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/>", "trash-alt": "<path d=\"M4 7 H20\"/><path d=\"M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2\"/><path d=\"M6.5 7 L7.5 21 H16.5 L17.5 7\"/><line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/><line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/>", "save": "<path d=\"M5 3 H17 L20 6 V21 H4 V3 Z\"/><path d=\"M8 3 V8 H15 V3\"/><rect x=\"8\" y=\"13\" width=\"8\" height=\"6\"/>", "link": "<path d=\"M10 14 a4 4 0 0 0 6 .4 l3-3 a4 4 0 0 0-5.6-5.6 L12 7\"/><path d=\"M14 10 a4 4 0 0 0-6-.4 l-3 3 a4 4 0 0 0 5.6 5.6 L12 17\"/>", "home": "<path d=\"M3 11 L12 3 L21 11\"/><path d=\"M5.5 9.5 V21 H18.5 V9.5\"/>", "building": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1\"/><path d=\"M9 7 h2 M13 7 h2 M9 11 h2 M13 11 h2 M9 15 h2 M13 15 h2\"/><path d=\"M3 21 H21\"/>", "school": "<path d=\"M2.5 9 L12 4.5 L21.5 9 L12 13.5 Z\"/><path d=\"M6.5 11.5 V16 a3 3 0 0 0 11 0 v-4.5\"/><line x1=\"21.5\" y1=\"9\" x2=\"21.5\" y2=\"15\"/>", "store": "<path d=\"M4 9 L5.5 4 H18.5 L20 9\"/><path d=\"M4 9 V20 H20 V9\"/><path d=\"M4 9 a2.5 2.5 0 0 0 5 0 a2.5 2.5 0 0 0 5 0 a2.5 2.5 0 0 0 5 0\"/><line x1=\"9.5\" y1=\"13\" x2=\"9.5\" y2=\"20\"/><line x1=\"14.5\" y1=\"13\" x2=\"14.5\" y2=\"20\"/>", "pills": "<rect x=\"3\" y=\"9\" width=\"11\" height=\"6\" rx=\"3\" transform=\"rotate(-35 8 12)\"/><line x1=\"8\" y1=\"9.5\" x2=\"11\" y2=\"14.5\"/><rect x=\"10\" y=\"10\" width=\"11\" height=\"6\" rx=\"3\" transform=\"rotate(35 15 13)\"/><line x1=\"14\" y1=\"10.5\" x2=\"17\" y2=\"15.5\"/>", "prescription-bottle-medical": "<path d=\"M9 3 H15 V6 H9 Z\"/><path d=\"M10 6 H14 V21 H10 Z\"/><line x1=\"12\" y1=\"10\" x2=\"12\" y2=\"16\"/><line x1=\"9.5\" y1=\"13\" x2=\"14.5\" y2=\"13\"/>", "restroom": "<circle cx=\"12\" cy=\"5\" r=\"2\"/><path d=\"M12 8 v5 M12 13 l-2.5 7 M12 13 l2.5 7 M8 10.5 h8\"/>", "parking": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M9.5 16 V8 H13 a2.5 2.5 0 0 1 0 5 H9.5\"/>", "square-parking": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M9.5 16 V8 H13 a2.5 2.5 0 0 1 0 5 H9.5\"/>", "charging-station": "<path d=\"M9 2 H15 V6 H9 Z\"/><path d=\"M12 6 V22\"/><path d=\"M13.5 9 L10.5 14 H13 L11 19\"/>", "bolt": "<polyline points=\"13 2 5 13 11 13 10 22 19 10 13 10 13 2\"/>", "shield": "<path d=\"M12 2.5 L20 5.5 V11 a8 8 0 0 1-16 0 V5.5 Z\"/>", "shield-alt": "<path d=\"M12 2.5 L20 5.5 V11 a8 8 0 0 1-16 0 V5.5 Z\"/><polyline points=\"9 11.5 11.2 13.7 15.5 9.5\"/>", "exclamation-triangle": "<path d=\"M12 3.5 L22 20 H2 Z\"/><line x1=\"12\" y1=\"10\" x2=\"12\" y2=\"14.5\"/><circle cx=\"12\" cy=\"17.2\" r=\"0.6\"/>", "triangle-exclamation": "<path d=\"M12 3.5 L22 20 H2 Z\"/><line x1=\"12\" y1=\"10\" x2=\"12\" y2=\"14.5\"/><circle cx=\"12\" cy=\"17.2\" r=\"0.6\"/>", "exclamation-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"12\" y1=\"7.5\" x2=\"12\" y2=\"13.5\"/><circle cx=\"12\" cy=\"16.8\" r=\"0.6\"/>", "info-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"12\" y1=\"11\" x2=\"12\" y2=\"16.5\"/><circle cx=\"12\" cy=\"7.8\" r=\"0.6\"/>", "flag-checkered": "<path d=\"M5 21 V3\"/><path d=\"M5 4 H19 L16.5 8 L19 12 H5\"/>", "volume-up": "<path d=\"M4 9.5 V14.5 H7.5 L12 19 V5 L7.5 9.5 Z\"/><path d=\"M15.5 9 a4.5 4.5 0 0 1 0 6\"/><path d=\"M18 6.5 a8 8 0 0 1 0 11\"/>", "expand": "<path d=\"M9 4 H4 V9\"/><path d=\"M15 4 H20 V9\"/><path d=\"M9 20 H4 V15\"/><path d=\"M15 20 H20 V15\"/>", "filter": "<path d=\"M3 5 H21 L14 13.5 V20 L10 17.5 V13.5 Z\"/>", "fire-extinguisher": "<path d=\"M10 8 H14 V21 H10 Z\"/><path d=\"M12 8 V4\"/><path d=\"M12 4 H17\"/><path d=\"M14 11 H17 a2 2 0 0 1 2 2 v2\"/><circle cx=\"12\" cy=\"12\" r=\"0.8\"/>", "water": "<path d=\"M12 3 S6 10.5 6 14.5 a6 6 0 0 0 12 0 C18 10.5 12 3 12 3 Z\"/>", "tint": "<path d=\"M12 3 S6 10.5 6 14.5 a6 6 0 0 0 12 0 C18 10.5 12 3 12 3 Z\"/>", "weight-hanging": "<circle cx=\"12\" cy=\"6\" r=\"2.5\"/><path d=\"M12 8.5 V11\"/><path d=\"M8 21 L12 11 L16 21 Z\"/>", "ruler-combined": "<path d=\"M3 16 L16 3 l5 5 L8 21 Z\"/><path d=\"M7 12 l1.5 1.5 M10 9 l1.5 1.5 M13 6 l1.5 1.5\"/>", "road": "<path d=\"M7 3 L10 21 M17 3 L14 21\"/><path d=\"M12 4 v2 M12 10 v2 M12 16 v2\"/>", "road-circle-xmark": "<path d=\"M7 3 L10 21 M17 3 L14 21\"/><path d=\"M12 4 v2 M12 10 v2 M12 16 v2\"/><circle cx=\"18.5\" cy=\"18.5\" r=\"3.5\"/><line x1=\"17\" y1=\"17\" x2=\"20\" y2=\"20\"/>", "chart-line": "<path d=\"M3 3 V21 H21\"/><polyline points=\"7 15 11 10 14 12.5 20 6\"/>", "tachometer-alt": "<path d=\"M4 14 a8 8 0 1 1 16 0\"/><line x1=\"12\" y1=\"14\" x2=\"15.5\" y2=\"9.5\"/><line x1=\"4\" y1=\"18\" x2=\"20\" y2=\"18\"/>", "camera": "<path d=\"M4 8 H7 L9 4.5 H15 L17 8 H20 a1 1 0 0 1 1 1 V20 a1 1 0 0 1-1 1 H4 a1 1 0 0 1-1-1 V9 a1 1 0 0 1 1-1 Z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/>", "video": "<rect x=\"2.5\" y=\"6\" width=\"13\" height=\"12\" rx=\"2\"/><path d=\"M15.5 10.5 L21.5 7 V17 L15.5 13.5\"/>", "comments": "<path d=\"M4 6 a2 2 0 0 1 2-2 h12 a2 2 0 0 1 2 2 v8 a2 2 0 0 1-2 2 H9 L4 20 Z\"/><path d=\"M8 9 h8 M8 12.5 h5\"/>", "paper-plane": "<path d=\"M21 3 L3 10.5 L9.5 12.5 L12.5 19 Z\"/><line x1=\"21\" y1=\"3\" x2=\"9.5\" y2=\"12.5\"/>", "moon": "<path d=\"M20 14.5 A8.5 8.5 0 0 1 9.5 4 A8.5 8.5 0 1 0 20 14.5 Z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"4.5\"/><line x1=\"12\" y1=\"19.5\" x2=\"12\" y2=\"22\"/><line x1=\"2\" y1=\"12\" x2=\"4.5\" y2=\"12\"/><line x1=\"19.5\" y1=\"12\" x2=\"22\" y2=\"12\"/><line x1=\"4.9\" y1=\"4.9\" x2=\"6.7\" y2=\"6.7\"/><line x1=\"17.3\" y1=\"17.3\" x2=\"19.1\" y2=\"19.1\"/><line x1=\"4.9\" y1=\"19.1\" x2=\"6.7\" y2=\"17.3\"/><line x1=\"17.3\" y1=\"6.7\" x2=\"19.1\" y2=\"4.9\"/>", "cloud-sun": "<path d=\"M7 18 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 10.5 3.5 3.5 0 0 1 17.5 18 Z\"/><line x1=\"17\" y1=\"3\" x2=\"17\" y2=\"5\"/><line x1=\"20\" y1=\"6\" x2=\"18.5\" y2=\"6\"/>", "cloud-rain": "<path d=\"M7 15 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 7.5 3.5 3.5 0 0 1 17.5 15 Z\"/><line x1=\"8\" y1=\"18\" x2=\"8\" y2=\"21\"/><line x1=\"12\" y1=\"18\" x2=\"12\" y2=\"21\"/><line x1=\"16\" y1=\"18\" x2=\"16\" y2=\"21\"/>", "cloud-moon": "<path d=\"M7 18 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 10.5 3.5 3.5 0 0 1 17.5 18 Z\"/><path d=\"M17 3.5 a3 3 0 0 0-2.5 4.5\"/>", "cloud-showers-heavy": "<path d=\"M7 13 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 5.5 3.5 3.5 0 0 1 17.5 13 Z\"/><line x1=\"8\" y1=\"16\" x2=\"8\" y2=\"18.5\"/><line x1=\"12\" y1=\"16\" x2=\"12\" y2=\"18.5\"/><line x1=\"16\" y1=\"16\" x2=\"16\" y2=\"18.5\"/><line x1=\"10\" y1=\"20\" x2=\"10\" y2=\"21.5\"/><line x1=\"14\" y1=\"20\" x2=\"14\" y2=\"21.5\"/>", "smog": "<path d=\"M7 14 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 6.5 3.5 3.5 0 0 1 17.5 14 Z\"/><line x1=\"4\" y1=\"17.5\" x2=\"20\" y2=\"17.5\"/><line x1=\"6\" y1=\"21\" x2=\"18\" y2=\"21\"/>", "snowflake": "<line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"21\"/><line x1=\"4\" y1=\"7.5\" x2=\"20\" y2=\"16.5\"/><line x1=\"20\" y1=\"7.5\" x2=\"4\" y2=\"16.5\"/>", "icicles": "<line x1=\"7\" y1=\"3\" x2=\"7\" y2=\"14\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"19\"/><line x1=\"17\" y1=\"3\" x2=\"17\" y2=\"11\"/>", "brain": "<path d=\"M9.5 3.5 a2.8 2.8 0 0 0-2.6 4 A2.8 2.8 0 0 0 6.5 12 a2.8 2.8 0 0 0 2.5 4.5 A2.8 2.8 0 0 0 12 20 V4 a2.8 2.8 0 0 0-2.5-.5 Z\"/><path d=\"M14.5 3.5 a2.8 2.8 0 0 1 2.6 4 A2.8 2.8 0 0 1 17.5 12 a2.8 2.8 0 0 1-2.5 4.5 A2.8 2.8 0 0 1 12 20\"/>", "box": "<path d=\"M3.5 8 L12 3.5 L20.5 8 V16 L12 20.5 L3.5 16 Z\"/><path d=\"M3.5 8 L12 12.5 L20.5 8\"/><path d=\"M12 12.5 V20.5\"/>", "bowl-food": "<path d=\"M4 12 H20 a8 8 0 0 1-16 0 Z\"/><path d=\"M8 12 a4 4 0 0 1 8 0\"/><line x1=\"7\" y1=\"5\" x2=\"7\" y2=\"8\"/><line x1=\"12\" y1=\"4\" x2=\"12\" y2=\"8\"/><line x1=\"17\" y1=\"5\" x2=\"17\" y2=\"8\"/>", "soap": "<rect x=\"3\" y=\"8\" width=\"14\" height=\"9\" rx=\"2\"/><circle cx=\"19\" cy=\"6\" r=\"1.8\"/><circle cx=\"21\" cy=\"10\" r=\"1.2\"/>", "suitcase-rolling": "<rect x=\"5\" y=\"8\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"M9 8 V6 a3 3 0 0 1 6 0 v2\"/><line x1=\"9\" y1=\"12\" x2=\"15\" y2=\"12\"/><circle cx=\"9\" cy=\"21\" r=\"0.8\"/><circle cx=\"15\" cy=\"21\" r=\"0.8\"/>", "chair": "<path d=\"M6 11 V5 a2 2 0 0 1 2-2 h8 a2 2 0 0 1 2 2 v6\"/><path d=\"M5 11 H19 V18 H5 Z\"/><line x1=\"7\" y1=\"18\" x2=\"7\" y2=\"21\"/><line x1=\"17\" y1=\"18\" x2=\"17\" y2=\"21\"/>", "mobile-screen-button": "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2\"/><line x1=\"10.5\" y1=\"18.5\" x2=\"13.5\" y2=\"18.5\"/>", "credit-card": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2\"/><line x1=\"2.5\" y1=\"10\" x2=\"21.5\" y2=\"10\"/><line x1=\"6\" y1=\"15\" x2=\"10\" y2=\"15\"/>", "sign-out-alt": "<path d=\"M14 4 H20 V20 H14\"/><polyline points=\"10 8 14 12 10 16\"/><line x1=\"14\" y1=\"12\" x2=\"3\" y2=\"12\"/>", "ellipsis": "<circle cx=\"5\" cy=\"12\" r=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/><circle cx=\"19\" cy=\"12\" r=\"1.3\"/>", "redo": "<path d=\"M4 10 a8 8 0 1 1 2 6\"/><polyline points=\"4 10 4 15 9 15\"/>", "undo": "<path d=\"M20 10 a8 8 0 1 0-2 6\"/><polyline points=\"20 10 20 15 15 15\"/>", "reply": "<polyline points=\"9 14 4 9 9 4\"/><path d=\"M4 9 H15 a6 6 0 0 1 6 6 v1\"/>", "sync-alt": "<path d=\"M4 12 a8 8 0 0 1 14-5.3\"/><polyline points=\"18 3 18 7.5 13.5 7.5\"/><path d=\"M20 12 a8 8 0 0 1-14 5.3\"/><polyline points=\"6 21 6 16.5 10.5 16.5\"/>", "map-marked-alt": "<path d=\"M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z\"/><line x1=\"9\" y1=\"4\" x2=\"9\" y2=\"18\"/><line x1=\"15\" y1=\"6\" x2=\"15\" y2=\"20\"/><path d=\"M15 12 a2.5 2.5 0 1 0 0.01 0\"/>", "map-location-dot": "<path d=\"M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z\"/><circle cx=\"15\" cy=\"10\" r=\"2\"/>", "street-view": "<circle cx=\"12\" cy=\"6\" r=\"2.5\"/><path d=\"M5 20 a7 7 0 0 1 14 0\"/><path d=\"M12 8.5 V13\"/><path d=\"M8.5 11.5 L12 13 L15.5 11.5\"/>", "spinner": "<path d=\"M12 3 a9 9 0 1 0 9 9\"/>"};
 function dkFaSvg(name, style) {
-  var inner = (typeof DK_FA_SVG !== 'undefined' && DK_FA_SVG[name]) ? DK_FA_SVG[name] : '';
+  // [v178] Config truyen ten FA co tien to 'fa-' (vd 'fa-home') trong khi key
+  // trong DK_FA_SVG khong co tien to — boc tien to truoc khi tra. Loi v177
+  // lam tat ca icon theo config tra ve '' (pin cong dong, pin da luu, chi
+  // tiet POI, dong ket qua search, dong hb-more... trong rong, mat icon).
+  var key = String(name || '').replace(/^fa[srldb]?\s+/, '').replace(/^fa-/, '');
+  var inner = (typeof DK_FA_SVG !== 'undefined' && DK_FA_SVG[key]) ? DK_FA_SVG[key] : '';
   if (!inner) return '';
   return '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</svg>';
 }
@@ -7707,19 +7712,9 @@ try{
         if(document.body.classList.contains('google-nav')){ const fs0 = document.querySelector('.floating-search'); if(fs0){ fs0.classList.remove('show-in-nav'); fs0.style.display='none'; } return; }
         const search = document.querySelector('.floating-search');
         if(!search) return;
-        // Neu nut menu dang o NGOAI thanh tim kiem -> chuyen vao trong, de cuoi hang
-        const menu = findMenuBtn();
-        if(menu && !search.contains(menu)){
-          // Chi chuyen khi nut dang o gan dinh (top < 120px) - tranh chuyen nham nut menu o cho khac
-          try{
-            const r = menu.getBoundingClientRect();
-            const sr = search.getBoundingClientRect();
-            const isTopOverlap = r.top < 140 && Math.abs(r.top - sr.top) < 40 && r.right > sr.right - 80;
-            if(isTopOverlap || r.top < 80){
-              search.appendChild(menu);
-            }
-          }catch(e){ search.appendChild(menu); }
-        }
+        // [v178] KHONG chuyen nut menu vao trong thanh search nua — nut 3 gach
+        // phai la 1 khoi rieng ben phai thanh search (#topBarSplit). Block cu
+        // keo menu vao trong search lam 2 khoi dinh nhau nhu anh user 09:22.
         // Dam bao nut trong search khong con absolute
         search.querySelectorAll('button').forEach(b=>{
           b.style.position = 'static';
@@ -9054,12 +9049,14 @@ try{
         flex-shrink:0 !important; margin:0 !important; border:none !important; cursor:pointer !important;
       }
       #topBarSplit .floating-search #searchClearBtn.hidden, .floating-search #searchClearBtn.hidden{ display:none !important; }
-      /* PHAI: Nut 3 gach - tron trang RIENG, tach khoi search */
+      /* [v178] Nut 3 gach theo theme (nen den thi trang, nen trang thi den) —
+         khong ep trang co dinh nhu cu: nut trang + vach toi thi duoc, nhung
+         .fab-menu svg dung var(--text) nen nut phai theo var(--card) cho dong bo. */
       #topBarSplit #mainMenuBtn, #topBarSplit .menu-btn, #topBarSplit .hamburger,
       #topBarSplit button[data-menu], #topBarSplit #menuBtn{
         flex-shrink:0 !important; width:52px !important; height:52px !important; min-width:52px !important;
-        border-radius:999px !important; background:#FFFFFF !important; background-color:#FFFFFF !important;
-        color:#202124 !important; border:1px solid rgba(0,0,0,.06) !important;
+        border-radius:999px !important; background:var(--card) !important; background-color:var(--card) !important;
+        color:var(--text) !important; border:1px solid var(--border) !important;
         box-shadow:0 2px 12px rgba(0,0,0,.18), 0 1px 3px rgba(0,0,0,.12) !important;
         display:flex !important; align-items:center !important; justify-content:center !important;
         font-size:22px !important; line-height:1 !important; margin:0 !important; padding:0 !important;
@@ -9105,10 +9102,12 @@ try{
         if(menu.parentNode !== wrap) wrap.appendChild(menu);
         // Dam bao thu tu: search trai, menu phai
         if(wrap.firstChild !== search) wrap.insertBefore(search, wrap.firstChild);
-        // Icon 3 gach chuan: neu nut dang la chu X hoac rong thi doi ve 3 gach
+        // Icon 3 gach chuan: chi ve lai khi nut khong co ca chu lan svg
+        // [v178] Nut v177 dung <svg> (textContent rong) — dieu kien !txt cu
+        // thay the svg bang 3 vach den #202124, toi om tren nen toi.
         const txt = (menu.textContent||'').trim();
-        if(txt==='✕' || txt==='X' || txt==='×' || !txt){
-          menu.innerHTML = '<span style="display:flex;flex-direction:column;gap:4.5px;align-items:center;"><span style="display:block;width:20px;height:2.5px;background:#202124;border-radius:2px;"></span><span style="display:block;width:20px;height:2.5px;background:#202124;border-radius:2px;"></span><span style="display:block;width:20px;height:2.5px;background:#202124;border-radius:2px;"></span></span>';
+        if((txt==='✕' || txt==='X' || txt==='×') || (!txt && !menu.querySelector('svg'))){
+          menu.innerHTML = '<span style="display:flex;flex-direction:column;gap:4.5px;align-items:center;"><span style="display:block;width:20px;height:2.5px;background:var(--text);border-radius:2px;"></span><span style="display:block;width:20px;height:2.5px;background:var(--text);border-radius:2px;"></span><span style="display:block;width:20px;height:2.5px;background:var(--text);border-radius:2px;"></span></span>';
         }
         // Kinh lup: neu search chua co icon thi them
         if(!search.querySelector('.search-icon') && !search.querySelector('svg')){
@@ -9351,7 +9350,7 @@ try{
         box-shadow:0 -8px 32px rgba(0,0,0,.55) !important;
       }
       html body #homeBottomSheet .hb-handle{
-        width:36px !important; height:4px !important; background:#D1D5DB !important; margin:0 auto 8px !important;
+        width:28px !important; height:4px !important; background:#D1D5DB !important; margin:0 auto 8px !important;
         padding:6px 0 !important; background-clip:content-box !important; touch-action:none !important; cursor:grab !important;
       }
       html body #homeBottomSheet .hb-head{ touch-action:none !important; }
@@ -9393,6 +9392,7 @@ try{
       html body #homeBottomSheet .hb-icon{
         width:44px !important; height:44px !important; border-radius:14px !important;
         box-shadow:0 6px 16px rgba(0,0,0,.16) !important; color:#fff !important;
+        display:flex !important; align-items:center !important; justify-content:center !important;
       }
       html body #homeBottomSheet .hb-icon svg{ width:24px !important; height:24px !important; }
       html body #homeBottomSheet .hb-icon--dir{ background:linear-gradient(135deg,#4285F4,#1A73E8) !important; box-shadow:0 6px 16px rgba(26,115,232,.35) !important; }
@@ -9445,23 +9445,23 @@ try{
       </div>
       <div class="hb-grid">
         <button type="button" class="hb-action" id="hbDir">
-          <span class="hb-icon hb-icon--dir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L17 10 L12 8 L7 10 Z" fill="#fff" stroke="none"/><path d="M12 8 L12 21"/><circle cx="12" cy="21" r="1.6" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--dir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 10 H15 V21 H9 V10 H5 Z" fill="#fff" stroke="none"/></svg></span>
           <span class="hb-label">Chỉ đường</span>
         </button>
         <button type="button" class="hb-action" id="hbNearby">
-          <span class="hb-icon hb-icon--nearby"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2 v3 M12 19 v3 M2 12 h3 M19 12 h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg></span>
+          <span class="hb-icon hb-icon--nearby"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2 v3 M12 19 v3 M2 12 h3 M19 12 h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="1.5" fill="#fff" stroke="none"/></svg></span>
           <span class="hb-label">Quanh đây</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPlace">
-          <span class="hb-icon hb-icon--place"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 s-7 -5.5 -7 -11 a7 7 0 0 1 14 0 c0 5.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-icon hb-icon--place"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 s-7 -5.5 -7 -11 a7 7 0 0 1 14 0 c0 5.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
           <span class="hb-label">Thêm điểm</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPoi">
-          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L3 12.8 V4 h8.8 Z"/><circle cx="8.5" cy="8.5" r="1.6" fill="#fff" stroke="none"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L3 12.8 V4 h8.8 Z"/><circle cx="8.5" cy="8.5" r="1.6" fill="#fff" stroke="none"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
           <span class="hb-label">Thêm POI</span>
         </button>
         <button type="button" class="hb-action" id="hbWarnPoi">
-          <span class="hb-icon hb-icon--warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="rgba(255,255,255,.18)"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1.2" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="rgba(255,255,255,.18)"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1.2" fill="#fff" stroke="none"/></svg></span>
           <span class="hb-label">Cảnh báo</span>
         </button>
       </div>`;
@@ -9639,7 +9639,7 @@ try{
         font-family:var(--font-main) !important;
       }
       html body #homeBottomSheet .hb-handle{
-        width:36px !important; height:4px !important; background:var(--border) !important;
+        width:28px !important; height:4px !important; background:var(--border) !important;
       }
       html body #homeBottomSheet .hb-title{ color:var(--text) !important; font-family:var(--font-main) !important; }
       html body #homeBottomSheet .hb-subtitle{ color:var(--text-muted) !important; }
@@ -9938,8 +9938,7 @@ try{
   }
 
   function ensureCompass(){
-    // [v176] La ban da bo theo yeu cau user — khong tao lai nut nua.
-    return;
+    // [v178] User doi y, muon lay lai la ban — bo guard return cua v176.
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
       // Neu la ban bi keo nham vao sheet thi loi ra
@@ -10049,11 +10048,13 @@ try{
   setInterval(()=>{
     try{
       if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) return;
-      // [v176] Chi theo doi nut Vi tri (la ban da bo).
+      // [v178] Theo doi ca nut Vi tri va La ban (la ban da lay lai).
       const loc = document.getElementById('mainLocateBtn') || document.querySelector('.fab-locate');
-      if (!loc){ run(); return; }
+      const cmp = document.getElementById('btnCompass') || document.querySelector('.fab-compass');
+      if (!loc || !cmp){ run(); return; }
       const cs2 = window.getComputedStyle(loc);
-      if (cs2.display === 'none' || cs2.visibility === 'hidden'){ run(); }
+      const cs3 = window.getComputedStyle(cmp);
+      if (cs2.display === 'none' || cs2.visibility === 'hidden' || cs3.display === 'none' || cs3.visibility === 'hidden'){ run(); }
     }catch(e){}
   }, 1500);
   document.addEventListener('click', (e)=>{
@@ -11243,7 +11244,7 @@ try{
       '  background:transparent !important; border:none !important; box-shadow:none !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-handle{ touch-action:none !important; cursor:grab !important; }\n' +
-      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:5px !important; padding:12px 40px !important; background-clip:content-box !important; }\n' +
+      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:10px 0 !important; background-clip:content-box !important; }\n' +
       'html body #homeBottomSheet{ overscroll-behavior:none !important; }\n' +
       'html body #homeBottomSheet{ z-index:1150 !important; }\n' +
       'html body #homeBottomSheet .hb-head, html body #homeBottomSheet .hb-grid{ touch-action:none !important; }\n' +
@@ -13176,7 +13177,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v177';
+  const AI_APP_VERSION = 'v178';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

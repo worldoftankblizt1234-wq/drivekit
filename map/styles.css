@@ -506,7 +506,7 @@ html body:not(.navigating):not(.google-nav) #btnQuickPin{
 }
 body.google-nav #homeBottomSheet, body.navigating #homeBottomSheet{ display:none !important; }
 #homeBottomSheet.hb-hidden{ transform:translateY(100%) !important; pointer-events:none !important; }
-#homeBottomSheet .hb-handle{ width:36px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important; margin:0 auto 10px !important; cursor:grab !important; touch-action:none !important; padding:8px 0 !important; background-clip:content-box !important; }
+#homeBottomSheet .hb-handle{ width:28px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important; margin:0 auto 10px !important; cursor:grab !important; touch-action:none !important; padding:8px 0 !important; background-clip:content-box !important; }
 #homeBottomSheet .hb-head{ touch-action:none !important; }
 #homeBottomSheet .hb-head{ display:flex !important; align-items:flex-start !important; justify-content:space-between !important; padding:0 4px 10px !important; }
 #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
@@ -1430,6 +1430,15 @@ body.rp-preview-open #btnAiFab { display: none !important; }
   border:1px solid rgba(0,0,0,0.08) !important;
   box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;
 }
+/* [v178] Tang specificity (html body) de chac chan thang var(--card) o ca 2 theme:
+   anh user 09:22 cho thay thanh search van den du rule trang o tren ton tai. */
+html body .floating-search{
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+}
+html body .floating-search input{
+  color:#1f2937 !important;
+}
 .floating-search input{
   color:#1f2937 !important;
 }
@@ -1454,6 +1463,12 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 }
 .fab-menu i{
   color:var(--text) !important;
+}
+/* [v178] Icon 3 gach cua v177 la <svg> (khong phai <i>) nen rule tren khong ap duoc:
+   ep mau svg theo theme — nen den thi trang, nen trang thi den. */
+.fab-menu svg, .fab-menu .dk-ic{
+  color:var(--text) !important;
+  stroke:var(--text) !important;
 }
 
 /* [v174] Hop ket qua tim kiem trang theo thanh search (ca dark mode) — 1 khoi
