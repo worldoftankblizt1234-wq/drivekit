@@ -1489,3 +1489,22 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 .dir-handle, .sheet-swipe-bar, .vps-handle{
   width:40px !important; height:4px !important; border-radius:4px !important; background:var(--border) !important;
 }
+
+/* [v177] Nut "Them lop du lieu" trong bang Lop (2 nac). */
+.layer-add-btn{
+  display:flex; align-items:center; gap:8px; width:100%;
+  padding:10px 14px; margin:2px 0; background:transparent; border:none;
+  color:var(--text); font-size:0.9rem; font-weight:700; cursor:pointer;
+  border-radius:8px; text-align:left;
+}
+.layer-add-btn:hover{ background:var(--bg-2); }
+.layer-add-btn .ly-more-label{ flex:1; }
+.layer-add-btn .ly-more-chev{ transition:transform .25s ease; }
+.layer-add-btn.open .ly-more-chev{ transform:rotate(180deg); }
+
+/* [v177] Icon line-style thong nhat (thay Font Awesome): 24x24, stroke
+   currentColor nen theo theme (nen den -> icon sang, nen sang -> icon toi). */
+.dk-ic{ width:1.1em; height:1.1em; vertical-align:-0.15em; flex-shrink:0; }
+.dk-ic.dk-ic-24{ width:24px; height:24px; vertical-align:middle; }
+@keyframes dkSpin{ to{ transform:rotate(360deg); } }
+.dk-spin{ animation:dkSpin 1s linear infinite; }
