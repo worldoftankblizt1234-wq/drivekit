@@ -8911,12 +8911,12 @@ try{
     st.id = 'searchXStyle';
     st.textContent = `
       .search-wrap-x{ position:relative !important; }
-      .search-x-btn{ position:absolute !important; right:10px !important; top:50% !important; transform:translateY(-50%) !important; width:28px !important; height:28px !important; min-width:28px !important; border-radius:999px !important; border:none !important; background:#e8eaed !important; color:#3c4043 !important; cursor:pointer !important; display:none; align-items:center; justify-content:center; z-index:10 !important; padding:0 !important; }
+      .search-x-btn{ position:absolute !important; right:10px !important; top:50% !important; transform:translateY(-50%) !important; width:28px !important; height:28px !important; min-width:28px !important; border-radius:999px !important; border:none !important; background:var(--bg-2) !important; color:var(--text) !important; cursor:pointer !important; display:none; align-items:center; justify-content:center; z-index:10 !important; padding:0 !important; }
       .search-x-btn.show{ display:flex !important; }
       .search-x-btn:active{ transform:translateY(-50%) scale(0.92) !important; background:#dadce0 !important; }
       .search-x-btn svg{ display:block; }
       /* Neu o tim kiem cu da co nut clear nam ngoai, cho no dep lai thanh X tron */
-      #searchClearBtn{ width:28px !important; height:28px !important; border-radius:999px !important; background:#e8eaed !important; color:#3c4043 !important; border:none !important; display:none; align-items:center; justify-content:center; }
+      #searchClearBtn{ width:28px !important; height:28px !important; border-radius:999px !important; background:var(--bg-2) !important; color:var(--text) !important; border:none !important; display:none; align-items:center; justify-content:center; }
       #searchClearBtn:not(.hidden){ display:flex !important; }
     `;
     document.head.appendChild(st);
@@ -8936,6 +8936,9 @@ try{
     if(!inp) return false;
     const parent = inp.parentElement;
     if(!parent) return false;
+    // [v187] Khong tao nut X nhan doi neu o nhap da co nut xoa (nut X goc
+    // #searchClearBtn o thanh tim kiem, .btn-clear-input o o chi duong).
+    if(parent.querySelector('#searchClearBtn, .btn-clear-input, .search-clear-btn, .search-x-btn')) return false;
     if(!parent.classList.contains('search-wrap-x')) parent.classList.add('search-wrap-x');
     let xBtn = document.getElementById(xId);
     if(!xBtn){
@@ -8995,7 +8998,7 @@ try{
   // Neu HTML cu da co #searchClearBtn: doi no thanh X tron ben trong (neu no dang nam ngoai o tim kiem thi giu nguyen, chi doi icon)
   try{
     const old = document.getElementById('searchClearBtn');
-    if(old && !old.querySelector('svg')){
+    if(old && old.tagName !== 'I' && !old.querySelector('svg')){
       old.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3c4043" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
       old.title = 'Xóa tìm kiếm';
     }
@@ -9054,7 +9057,7 @@ try{
       #topBarSplit .floating-search #searchClearBtn, #topBarSplit .floating-search .clear-btn,
       .floating-search #searchClearBtn{
         position:static !important; width:28px !important; height:28px !important; min-width:28px !important;
-        border-radius:999px !important; background:#F1F3F4 !important; color:#5F6368 !important;
+        border-radius:999px !important; background:var(--bg-2) !important; color:var(--text) !important;
         font-size:14px !important; display:flex !important; align-items:center !important; justify-content:center !important;
         flex-shrink:0 !important; margin:0 !important; border:none !important; cursor:pointer !important;
       }

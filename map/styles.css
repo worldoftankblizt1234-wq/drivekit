@@ -168,7 +168,7 @@ body.light-mode #map { background: #f1f5f9; }
 .floating-search { position: fixed; top: calc(16px + var(--safe-top)); left: 16px; right: 72px; z-index: 1000; background: var(--card); border-radius: 24px; padding: 10px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: 1px solid var(--border); cursor: pointer; }
 .floating-search input { flex: 1; background: transparent; color: var(--text); font-size: 0.9rem; font-weight: 600; pointer-events: none; }
 .floating-search i.fa-search { color: var(--primary); font-size: 1.1rem; }
-.search-clear-btn { color: var(--text-muted); font-size: 1rem; padding: 4px 8px; cursor: pointer; }
+.search-clear-btn { color: var(--text-muted); font-size: 1rem; padding: 0; cursor: pointer; }
 .search-result-pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.2s, z-index 0.2s; }
 .search-result-pin:hover { transform: scale(1.05); z-index: 100 !important; }
 .search-result-label { background: var(--card); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.3); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; border: 1px solid var(--border); transition: all 0.2s; text-align: center; }
@@ -1449,8 +1449,8 @@ html body .floating-search input{
   color:#5f6368 !important;
 }
 .floating-search .search-clear-btn{
-  color:#5f6368 !important;
-  background:#f1f3f4 !important;
+  color:var(--text) !important;
+  background:var(--bg-2) !important;
 }
 /* [v176] Nut 3 gach theo theme — "nen den thi trang, nen trang thi den": dung var(--text)
    (sang o dark mode, toi o light mode) de icon luon tuong phan voi nen nut var(--card).
