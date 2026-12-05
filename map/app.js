@@ -12721,7 +12721,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
        '#wxNavBar .wxnb-row{display:flex !important;align-items:center !important;gap:8px !important;padding:3px 0 !important;}\n' +
        '#wxNavBar .wxnb-label{color:#475569 !important;font-size:11px !important;font-weight:800 !important;text-transform:uppercase !important;letter-spacing:.04em !important;min-width:74px !important;}\n' +
        '#wxNavBar .wxnb-bad{color:#f87171 !important;}\n' +
-       'body.light-mode #wxNavBar .wxnb-bad{color:#dc2626 !important;}\n';
+       'body.light-mode #wxNavBar .wxnb-bad{color:#dc2626 !important;}\n' +
+      '.wx-owm{width:24px !important;height:24px !important;object-fit:contain !important;vertical-align:middle !important;flex-shrink:0 !important;}\n' +
+      '#wxChipIcon .wx-owm{width:26px !important;height:26px !important;}\n' +
+      '#wxCardIcon .wx-owm{width:36px !important;height:36px !important;}\n' +
+      '.rp-chip-wx .wx-owm{width:20px !important;height:20px !important;}\n' +
+      '#wxCard .wx-card-hours .wx-owm{width:22px !important;height:22px !important;}\n';
       document.head.appendChild(st);
     }
   }catch(e){}
@@ -12763,6 +12768,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   function wxDescOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].description)||''; }catch(e){ return ''; } }
   function wxIdOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].id)||800; }catch(e){ return 800; } }
   function wxIconOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].icon)||'01d'; }catch(e){ return '01d'; } }
+  function wxOwmImg(icon){ var code=(typeof icon==='string'&&/^[0-9]{2}[dn]$/.test(icon))?icon:'01d'; return '<img class="wx-owm" src="https://openweathermap.org/img/wn/'+code+'@2x.png" alt="" draggable="false" onerror="this.remove()">'; }
   function wxFmtHour(unix){ try{ var d=new Date(unix*1000); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }catch(e){ return ''; } }
   function wxRouteSamples(coords, durationSec, nowSec){
     var n=coords.length; if(n<2||!(durationSec>0)) return [];
@@ -12811,8 +12817,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             var t=wxTempOf(en); if(t!==null){ if(t<tmin)tmin=t; if(t>tmax)tmax=t; }
             var sv=wxCond(wxIdOf(en),wxIconOf(en)).sev; if(sv>worstSev){worstSev=sv;worst=en;}
           });
-          var fa=wxCond(wxIdOf(worst),wxIconOf(worst)).fa;
-          return {i:i, html:dkFaSvg(fa)+' '+tmin+'°–'+tmax+'° · '+wxDescOf(worst), bad:worstSev===2};
+          return {i:i, html:wxOwmImg(wxIconOf(worst))+' '+tmin+'°–'+tmax+'° · '+wxDescOf(worst), bad:worstSev===2};
         })();
       });
       var res=await Promise.all(jobs);
@@ -12831,8 +12836,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         var slot=fc?wxPickSlot(fc.list, last.eta):null;
         var de=document.getElementById('rpDestWx');
         if(de&&slot){
-          var fa2=wxCond(wxIdOf(slot),wxIconOf(slot)).fa;
-          de.innerHTML=dkFaSvg(fa2)+' Đến nơi '+wxFmtHour(last.eta)+' · '+wxTempOf(slot)+'° · '+wxDescOf(slot);
+          de.innerHTML=wxOwmImg(wxIconOf(slot))+' Đến nơi '+wxFmtHour(last.eta)+' · '+wxTempOf(slot)+'° · '+wxDescOf(slot);
           if(wxCond(wxIdOf(slot),wxIconOf(slot)).sev===2) de.classList.add('wx-bad'); else de.classList.remove('wx-bad');
           de.style.display='block';
         } else if(de){ de.style.display='none'; }
@@ -12881,8 +12885,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var chip=document.getElementById('wxChip'); if(!chip) return;
       var cur=wxChipState.cur; if(!cur) { chip.style.display='none'; return; }
       var w=cur.weather&&cur.weather[0];
-      var fa=wxCond(w?w.id:800, w?w.icon:'01d').fa;
-      var ic=document.getElementById('wxChipIcon'); if(ic) ic.innerHTML=dkFaSvg(fa);
+      var ic=document.getElementById('wxChipIcon'); if(ic) ic.innerHTML=wxOwmImg(w?w.icon:'01d');
       var tx=document.getElementById('wxChipText'); if(tx){ var t0=Math.round(cur.main.temp); var t1=wxChipState.destTemp; tx.textContent=(t1===null||t1===undefined)?(t0+'°'):(t0+'° → '+t1+'°'); }
       chip.style.display='flex';
     }catch(e){}
@@ -12907,8 +12910,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       var cur=wxChipState.cur; if(!cur) return;
       var w=cur.weather&&cur.weather[0];
-      var fa=wxCond(w?w.id:800, w?w.icon:'01d').fa;
-      var ic=document.getElementById('wxCardIcon'); if(ic) ic.innerHTML=dkFaSvg(fa, 'font-size:2em;');
+      var ic=document.getElementById('wxCardIcon'); if(ic) ic.innerHTML=wxOwmImg(w?w.icon:'01d');
       var tp=document.getElementById('wxCardTemp'); if(tp) tp.textContent=Math.round(cur.main.temp)+'°';
       var dc=document.getElementById('wxCardDesc'); if(dc) dc.textContent=w?w.description:'';
       var fl=document.getElementById('wxCardFeels'); if(fl) fl.textContent=Math.round(cur.main.feels_like)+'°';
@@ -12919,9 +12921,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         var fc=wxChipState.fc;
         if(fc&&fc.list&&fc.list.length){
           hrs.innerHTML=fc.list.slice(0,4).map(function(en){
-            var fa2=wxCond(wxIdOf(en),wxIconOf(en)).fa;
             var pop=Math.round((en.pop||0)*100);
-            return '<span>'+wxFmtHour(en.dt)+'<b>'+dkFaSvg(fa2)+' '+wxTempOf(en)+'°</b>Mưa '+pop+'%</span>';
+            return '<span>'+wxFmtHour(en.dt)+'<b>'+wxOwmImg(wxIconOf(en))+' '+wxTempOf(en)+'°</b>Mưa '+pop+'%</span>';
           }).join('');
         } else { hrs.innerHTML=''; }
       }
@@ -13109,8 +13110,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   var wxNavBarExpanded=false, wxNavBarLastAt=0, wxNavBarHasData=false;
   function wxNavBarIsNav(){ try{ return (typeof isNavigating!=='undefined'&&isNavigating)||(document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating'))); }catch(e){ return false; } }
   function wxNavBarPosition(){ try{ var bar=document.getElementById('wxNavBar'); if(!bar) return; var nx=document.getElementById('gNavNextBanner'); if(nx&&nx.classList.contains('show')){ var r2=nx.getBoundingClientRect(); if(r2&&r2.height>0){ bar.style.top=r2.top+'px'; return; } } var bottom=0; var b=document.getElementById('gNavTopBanner'); if(b&&b.classList.contains('show')){ var r=b.getBoundingClientRect(); if(r&&r.bottom>bottom) bottom=r.bottom; } var st=document.getElementById('wxDriveStrip'); if(st&&st.style.display!=='none'){ var r3=st.getBoundingClientRect(); if(r3&&r3.height>0&&r3.bottom>bottom) bottom=r3.bottom; } if(bottom>0){ bar.style.top=(bottom+8)+'px'; } else { bar.style.top='calc(144px + var(--safe-top, 0px))'; } }catch(e){} }
-  function wxNavBarRowHTML(label, slot, etaSec){ if(!slot) return ''; var c=wxCond(wxIdOf(slot),wxIconOf(slot)); var bad=c.sev===2; return '<span class="wxnb-label">'+label+'</span><span class="wxnb-val'+(bad?' wxnb-bad':'')+dkFaSvg(c.fa)+' '+wxTempOf(slot)+'\u00b0 \u00b7 '+wxDescOf(slot)+(etaSec?' \u00b7 '+wxFmtHour(etaSec):'')+'</span>'; }
-  function wxNavBarMainHTML(cur, destSlot){ var h=''; if(cur){ var w=cur.weather&&cur.weather[0]; var c=wxCond(w?w.id:800,w?w.icon:'01d'); h+=dkFaSvg(c.fa)+' '+Math.round(cur.main.temp)+'\u00b0'; } if(destSlot){ var c2=wxCond(wxIdOf(destSlot),wxIconOf(destSlot)); h+=' \u2192 <span'+(c2.sev===2?' class="wxnb-bad"':'')+'>'+dkFaSvg(c2.fa)+' '+wxTempOf(destSlot)+'\u00b0</span>'; } return h||'…'; }
+  function wxNavBarRowHTML(label, slot, etaSec){ if(!slot) return ''; var c=wxCond(wxIdOf(slot),wxIconOf(slot)); var bad=c.sev===2; return '<span class="wxnb-label">'+label+'</span><span class="wxnb-val'+(bad?' wxnb-bad':'')+'">'+wxOwmImg(wxIconOf(slot))+' '+wxTempOf(slot)+'\u00b0 \u00b7 '+wxDescOf(slot)+(etaSec?' \u00b7 '+wxFmtHour(etaSec):'')+'</span>'; }
+  function wxNavBarMainHTML(cur, destSlot){ var h=''; if(cur){ var w=cur.weather&&cur.weather[0]; var c=wxCond(w?w.id:800,w?w.icon:'01d'); h+=wxOwmImg(w?w.icon:'01d')+' '+Math.round(cur.main.temp)+'\u00b0'; } if(destSlot){ var c2=wxCond(wxIdOf(destSlot),wxIconOf(destSlot)); h+=' \u2192 <span'+(c2.sev===2?' class="wxnb-bad"':'')+'>'+wxOwmImg(wxIconOf(destSlot))+' '+wxTempOf(destSlot)+'\u00b0</span>'; } return h||'…'; }
   async function wxUpdateNavBar(force){ try{
     var bar=document.getElementById('wxNavBar');
     if(!wxNavBarIsNav()){ if(bar) bar.style.display='none'; wxNavBarHasData=false; return; }

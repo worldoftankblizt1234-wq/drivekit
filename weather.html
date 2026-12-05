@@ -23,6 +23,9 @@
   .refresh{ border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:999px; padding:8px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .hero{ display:flex; align-items:center; gap:16px; margin:18px 0 6px; }
   .hero .ic{ font-size:44px; color:var(--accent); width:58px; text-align:center; }
+  .hero .ic img{ width:58px; height:58px; object-fit:contain; display:block; margin:0 auto; }
+  .hour img{ display:block; width:30px; height:30px; object-fit:contain; margin:5px auto; }
+  .day img{ width:26px; height:26px; object-fit:contain; flex:none; }
   .hero .temp{ font-size:52px; font-weight:900; line-height:1; }
   .hero .desc{ font-size:15px; font-weight:700; text-transform:capitalize; }
   .hero .feels{ color:var(--muted); font-size:13px; margin-top:4px; }
@@ -113,6 +116,9 @@ window.WxPage = (function(){
     if (id > 800) return night ? 'fa-cloud-moon' : 'fa-cloud-sun';
     return 'fa-cloud-sun';
   }
+  function owmIcon(icon){
+    return 'https://openweathermap.org/img/wn/' + ((typeof icon === 'string' && /^[0-9]{2}[dn]$/.test(icon)) ? icon : '01d') + '@2x.png';
+  }
   function windDir(deg){
     var dirs = ['Bắc', 'Đông-Bắc', 'Đông', 'Đông-Nam', 'Nam', 'Tây-Nam', 'Tây', 'Tây-Bắc'];
     var d = (typeof deg === 'number' && isFinite(deg)) ? deg : 0;
@@ -151,7 +157,7 @@ window.WxPage = (function(){
     });
     return days.slice(0, 5);
   }
-  return { condFa: condFa, windDir: windDir, fmtHM: fmtHM, dayKey: dayKey, groupDays: groupDays };
+  return { condFa: condFa, owmIcon: owmIcon, windDir: windDir, fmtHM: fmtHM, dayKey: dayKey, groupDays: groupDays };
 })();
 </script>
 <script type="module">
@@ -211,7 +217,7 @@ function render(cur, fc){
   setText('wxName', placeName || 'Vị trí của bạn');
   var upd = new Date();
   setText('wxUpdated', 'Cập nhật lúc ' + ('0' + upd.getHours()).slice(-2) + ':' + ('0' + upd.getMinutes()).slice(-2) + ' · ' + lat.toFixed(4) + ', ' + lon.toFixed(4));
-  document.getElementById('wxIcon').innerHTML = '<i class="fas ' + H.condFa(w ? w.id : 800, w ? w.icon : '01d') + '"></i>';
+  document.getElementById('wxIcon').innerHTML = '<img class="wx-owm" src="' + H.owmIcon(w ? w.icon : '01d') + '" alt="" draggable="false" onerror="this.remove()">';
   setText('wxTemp', Math.round(cur.main.temp) + '°');
   setText('wxDesc', w ? w.description : '');
   setText('wxFeels', 'Cảm giác như ' + Math.round(cur.main.feels_like) + '°');
@@ -236,7 +242,7 @@ function render(cur, fc){
     var enW = en.weather && en.weather[0];
     var div = document.createElement('div'); div.className = 'hour';
     var t = document.createElement('span'); t.textContent = H.fmtHM(en.dt, tz); div.appendChild(t);
-    var ic = document.createElement('i'); ic.className = 'fas ' + H.condFa(enW ? enW.id : 800, enW ? enW.icon : '01d'); div.appendChild(ic);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(enW ? enW.icon : '01d'); ic.alt = ''; ic.onerror = function(){ this.remove(); }; div.appendChild(ic);
     var tp = document.createElement('b'); tp.textContent = Math.round(en.main.temp) + '°'; div.appendChild(tp);
     var pp = document.createElement('span'); pp.textContent = 'Mưa ' + Math.round((en.pop || 0) * 100) + '%'; div.appendChild(pp);
     hoursEl.appendChild(div);
@@ -253,7 +259,7 @@ function render(cur, fc){
     var dObj = new Date((d.dt + tz) * 1000);
     nm.textContent = (d.key === todayKey) ? 'Hôm nay' : new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'UTC' }).format(dObj);
     row.appendChild(nm);
-    var ic = document.createElement('i'); ic.className = 'fas ' + H.condFa(d.id, d.icon); row.appendChild(ic);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(d.icon); ic.alt = ''; ic.onerror = function(){ this.remove(); }; row.appendChild(ic);
     var ds = document.createElement('span'); ds.className = 'ds'; ds.textContent = d.desc || ''; row.appendChild(ds);
     var pp = document.createElement('span'); pp.className = 'pop'; pp.textContent = Math.round((d.pop || 0) * 100) + '%'; row.appendChild(pp);
     var mm = document.createElement('span'); mm.className = 'mm';
