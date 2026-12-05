@@ -9404,6 +9404,7 @@ try{
         display:flex !important; align-items:center !important; justify-content:center !important;
       }
       html body #homeBottomSheet .hb-icon svg{ width:24px !important; height:24px !important; }
+      html body #homeBottomSheet .hb-icon i{ font-size:24px !important; }
       html body #homeBottomSheet .hb-icon--dir{ background:linear-gradient(135deg,#4285F4,#1A73E8) !important; box-shadow:0 6px 16px rgba(26,115,232,.35) !important; }
       html body #homeBottomSheet .hb-icon--nearby{ background:linear-gradient(135deg,#34A853,#188038) !important; box-shadow:0 6px 16px rgba(24,128,56,.32) !important; }
       html body #homeBottomSheet .hb-icon--place{ background:linear-gradient(135deg,#FBBC04,#F29900) !important; box-shadow:0 6px 16px rgba(242,153,0,.32) !important; }
@@ -9454,23 +9455,23 @@ try{
       </div>
       <div class="hb-grid">
         <button type="button" class="hb-action" id="hbDir">
-          <span class="hb-icon hb-icon--dir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 10 H15 V21 H9 V10 H5 Z" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--dir">${dkFaIcon('fa-diamond-turn-right')}</span>
           <span class="hb-label">Chỉ đường</span>
         </button>
         <button type="button" class="hb-action" id="hbNearby">
-          <span class="hb-icon hb-icon--nearby"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2 v3 M12 19 v3 M2 12 h3 M19 12 h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="1.5" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--nearby">${dkFaIcon('fa-location-crosshairs')}</span>
           <span class="hb-label">Quanh đây</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPlace">
-          <span class="hb-icon hb-icon--place"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 s-7 -5.5 -7 -11 a7 7 0 0 1 14 0 c0 5.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-icon hb-icon--place">${dkFaIcon('fa-location-dot')}</span>
           <span class="hb-label">Thêm điểm</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPoi">
-          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L4 12.8 V4 h8 Z"/><circle cx="9" cy="9" r="1.6" fill="#fff" stroke="none"/><path d="M12 9.5 v5 M9.5 12 h5"/></svg></span>
+          <span class="hb-icon hb-icon--poi">${dkFaIcon('fa-tag')}</span>
           <span class="hb-label">Thêm POI</span>
         </button>
         <button type="button" class="hb-action" id="hbWarnPoi">
-          <span class="hb-icon hb-icon--warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="rgba(255,255,255,.18)"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1.2" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--warn">${dkFaIcon('fa-triangle-exclamation')}</span>
           <span class="hb-label">Cảnh báo</span>
         </button>
       </div>`;
