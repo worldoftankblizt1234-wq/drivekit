@@ -5285,7 +5285,8 @@ function dkOffStyleInfo() {
     const s = srcs[id];
     if (s && s.tiles && s.tiles.length) templates.push(s.tiles[0]);
   });
-  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, templates: templates, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
+  const uniqTemplates = templates.filter(function (t, i, a) { return a.indexOf(t) === i; });
+  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, templates: uniqTemplates, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
 }
 function dkOffAssetUrls(info) {
   const urls = [];
@@ -5329,16 +5330,17 @@ function dkOffRefreshEst() {
   try {
     const bbox = dkOffRectBbox();
     const zMax = parseInt((document.getElementById('dkOffZoom') || {}).value, 10) || 14;
-    const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
-    const over = count > DK_OFF_MAX_TILES;
     const info = dkOffStyleInfo();
+    const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
+    const jobs = count * (info.templates.length || 1);
+    const over = jobs > DK_OFF_MAX_TILES;
     const nameEl = document.getElementById('dkOffStyleName');
     if (nameEl) nameEl.textContent = info.name;
     const el = document.getElementById('dkOffEst');
-    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • khoảng <b>' + dkOffFmtBytes(count * DK_OFF_AVG_TILE_BYTES) + '</b> (chưa tính font/icon)' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '');
+    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(jobs * DK_OFF_AVG_TILE_BYTES) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '');
     const btn = document.getElementById('dkOffDownloadBtn');
     if (btn) btn.disabled = over || dkOffDownloading;
-    dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, over: over };
+    dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, jobs: jobs, over: over };
   } catch (e) {}
 }
 window.dkOffRefreshEst = dkOffRefreshEst;
@@ -5412,6 +5414,8 @@ async function dkOffDownloadPack(opts) {
   const btn = document.getElementById('dkOffDownloadBtn');
   if (prog) prog.style.display = 'block';
   if (btn) btn.disabled = true;
+  const failEl0 = document.getElementById('dkOffFailInfo');
+  if (failEl0) { failEl0.style.display = 'none'; failEl0.innerHTML = ''; }
   let cache = null;
   try { cache = await caches.open(DK_OFF_CACHE); } catch (e) {}
   if (!cache) {
@@ -5434,6 +5438,19 @@ async function dkOffDownloadPack(opts) {
   });
   let done = 0, bytes = 0, failed = 0, idx = 0;
   const total = jobs.length;
+  const failMap = {};
+  const firstFails = [];
+  const shortUrl = function (u) { try { const p = new URL(u, location.href); return p.hostname + p.pathname.slice(0, 60); } catch (e) { return String(u).slice(0, 60); } };
+  const noteFail = function (key, u) {
+    failMap[key] = (failMap[key] || 0) + 1;
+    if (firstFails.length < 3) firstFails.push(key + ' — ' + shortUrl(u));
+    const fi = document.getElementById('dkOffFailInfo');
+    if (fi) {
+      fi.style.display = 'block';
+      fi.innerHTML = 'Lỗi tải: ' + Object.keys(failMap).map(function (k) { return '<b>' + dkOffEsc(k) + '</b> ×' + failMap[k]; }).join(' • ')
+        + (firstFails.length ? '<br><span style="color:var(--text-muted);">Ví dụ: ' + dkOffEsc(firstFails[0]) + '</span>' : '');
+    }
+  };
   const update = function () {
     if (bar) bar.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
     if (txt) txt.textContent = done.toLocaleString('vi-VN') + ' / ' + total.toLocaleString('vi-VN') + ' • ' + dkOffFmtBytes(bytes) + (failed ? ' • lỗi ' + failed : '');
@@ -5447,7 +5464,7 @@ async function dkOffDownloadPack(opts) {
         const hit = await cache.match(url);
         if (hit) { done++; update(); continue; }
         const res = await fetch(url, { signal: dkOffAbort.signal });
-        if (!res.ok) { failed++; done++; update(); continue; }
+        if (!res.ok) { failed++; noteFail('HTTP ' + res.status, url); done++; update(); continue; }
         if (res.type === 'opaque') {
           await cache.put(url, res);
           bytes += DK_OFF_AVG_TILE_BYTES;
@@ -5461,6 +5478,7 @@ async function dkOffDownloadPack(opts) {
       } catch (e) {
         if (dkOffAbort.signal.aborted) return;
         failed++;
+        noteFail('Lỗi ' + (e && e.name ? e.name : 'mạng'), url);
       }
       done++; update();
     }
@@ -6129,6 +6147,7 @@ setTimeout(() => {
   setupSwipeDown('poiDetailSheet', 'poiDetailSwipeHandle', () => closePoiDetail());
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
+  setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
 }, 500);
 
 let zoomHintShown = false;

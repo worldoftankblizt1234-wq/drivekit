@@ -284,7 +284,7 @@
 </div>
 <div id="dkOffRect" style="display:none; position:fixed; left:10%; right:10%; top:20%; bottom:36%; border:2.5px solid #3b82f6; border-radius:10px; box-shadow:0 0 0 9999px rgba(0,0,0,0.35); z-index:2400; pointer-events:none;"><div style="position:absolute; top:-26px; left:0; right:0; text-align:center; color:#fff; font-size:0.8rem; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,0.8);">Kéo bản đồ để chọn vùng tải</div></div>
 <div id="dkOffSheet" style="position:fixed; bottom:0; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(100%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:74vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
-  <div class="sheet-swipe-hint" onclick="dkCloseOffline()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Chạm để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+  <div class="sheet-swipe-hint" id="dkOffSwipeHandle" onclick="dkCloseOffline()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
   <div style="padding:4px 16px 18px; overflow-y:auto;">
     <h3 style="margin:4px 0 4px; font-size:1.05rem;">Bản đồ ngoại tuyến</h3>
     <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">Kiểu bản đồ đang xem: <b id="dkOffStyleName" style="color:var(--text);">—</b>. Mất mạng vẫn xem được bản đồ, định vị và bám đường trong vùng đã tải. Chỉ đường, tìm kiếm và AI vẫn cần mạng.</div>
@@ -292,6 +292,7 @@
     <label style="display:block; font-size:0.85rem; margin-bottom:8px;">Zoom tối đa<select id="dkOffZoom" onchange="dkOffRefreshEst()" style="width:100%; margin-top:4px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); box-sizing:border-box;"><option value="13">13 — nhẹ</option><option value="14" selected>14 — cân bằng</option><option value="15">15 — chi tiết (nặng)</option></select></label>
     <div id="dkOffEst" style="font-size:0.85rem; margin:6px 0 10px;"></div>
     <div id="dkOffProg" style="display:none; margin-bottom:10px;"><div style="background:var(--bg-2); border-radius:8px; height:10px; overflow:hidden;"><div id="dkOffBar" style="background:var(--primary); height:100%; width:0%; transition:width 0.2s;"></div></div><div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;"><span id="dkOffProgText" style="font-size:0.82rem; color:var(--text-muted);"></span><button onclick="dkOffCancel()" style="padding:6px 12px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Dừng</button></div></div>
+    <div id="dkOffFailInfo" style="display:none; font-size:0.82rem; color:var(--danger); margin-bottom:10px; word-break:break-all;"></div>
     <button id="dkOffDownloadBtn" onclick="dkOffDownload()" style="width:100%; padding:12px; border-radius:12px; border:none; background:var(--primary); color:#fff; font-weight:600; font-size:0.95rem;">Tải xuống</button>
     <h4 style="margin:16px 0 4px; font-size:0.95rem;">Gói đã tải</h4>
     <div id="dkOffList"></div>
@@ -572,6 +573,6 @@
 <!-- [v160] market.js: du lieu tinh cho/sieu thi/cua hang tien loi (2142 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <script src="market.js?v=20261203v160"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261205v196"></script>
+<script type="module" src="app.js?v=20261205v197"></script>
 </body>
 </html>
