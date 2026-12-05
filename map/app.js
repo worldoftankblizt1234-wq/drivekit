@@ -5283,7 +5283,13 @@ function dkOffStyleInfo() {
   const srcs = (st && st.sources) || {};
   Object.keys(srcs).forEach(function (id) {
     const s = srcs[id];
-    if (s && s.tiles && s.tiles.length) templates.push(s.tiles[0]);
+    if (s && s.tiles && s.tiles.length) {
+      const tmpl = s.tiles[0];
+      // Chi lay nen ban do duong: bo lop phu Mapillary (bien bao) va traffic truc
+      // tiep (traffic cu se hien sai nhu traffic moi neu luu offline).
+      if (/mapillary|\/api\/traffic\//i.test(tmpl)) return;
+      templates.push(tmpl);
+    }
   });
   const uniqTemplates = templates.filter(function (t, i, a) { return a.indexOf(t) === i; });
   return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, templates: uniqTemplates, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
@@ -5484,7 +5490,10 @@ async function dkOffDownloadPack(opts) {
             bytes += buf.byteLength;
             const headers = new Headers(res.headers);
             headers.set('sw-cached-at', Date.now().toString());
-            await cache.put(url, new Response(buf, { status: res.status, statusText: res.statusText, headers: headers }));
+            // 204/205/304 KHONG duoc mang body: new Response(buffer, {status:204})
+            // nem TypeError. Dung body null thi hop le.
+            const body = (res.status === 204 || res.status === 205 || res.status === 304) ? null : buf;
+            await cache.put(url, new Response(body, { status: res.status, statusText: res.statusText, headers: headers }));
           }
           break;
         } catch (e) {
