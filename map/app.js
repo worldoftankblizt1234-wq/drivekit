@@ -1234,6 +1234,9 @@ var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh 
 var _dkFreeSnap = null; // [v193] Diem dinh duong gan nhat tu tile tren may (chay tu do, khong tuyen)
 var _dkFreeSnapReqAt = 0;
 var _dkFreeSnapReqPos = null;
+var _dkFreeSnapSeg = null; // [v194] Doan duong cua lan bam truoc {aLat,aLng,bLat,bLng}
+var _dkFreeSnapOff = 0; // [v194] So lan lien tiep diem tho lech >12m khoi diem bam
+var _dkFreeSegCache = []; // [v194] Doan duong da thay gan day (toi da 300, het han 120s)
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -4900,35 +4903,157 @@ function dkIsRoadFeature(f){
   }catch(e){ return false; }
 }
 
-function dkTileSnap(lat, lng){
+function dkSegBearing(aLat, aLng, bLat, bLng){
   try{
-    if(!map || typeof map.queryRenderedFeatures !== 'function' || typeof map.project !== 'function') return null;
-    if(typeof map.getZoom === 'function' && map.getZoom() < 14) return null;
-    const pt = map.project([lng, lat]);
-    const R = 60;
-    const feats = map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]]);
-    if(!feats || !feats.length) return null;
-    let best = null, bestD = Infinity;
-    for(let i = 0; i < feats.length; i++){
-      const f = feats[i];
-      if(!dkIsRoadFeature(f)) continue;
+    const dLng = (bLng - aLng) * Math.cos(aLat * Math.PI / 180);
+    const dLat = bLat - aLat;
+    if(dLng === 0 && dLat === 0) return 0;
+    let brg = Math.atan2(dLng, dLat) * 180 / Math.PI;
+    if(brg < 0) brg += 360;
+    return brg;
+  }catch(e){ return 0; }
+}
+
+// Chenh huong duong vs huong chay, khong phan biet chieu (duong 2 chieu).
+function dkAngleDiff(brg, heading){
+  try{
+    let d = Math.abs(((brg - heading) % 180 + 180) % 180);
+    if(d > 90) d = 180 - d;
+    return d;
+  }catch(e){ return 0; }
+}
+
+// Khoang cach gan dung giua 2 doan (min 4 khoang cach dau-mut -> doan kia).
+function dkSegDist(a1, a2, b1, b2){
+  try{
+    const refs = [a1, a2, b1, b2];
+    const cps = [
+      getClosestPointOnSegment(a1, b1, b2),
+      getClosestPointOnSegment(a2, b1, b2),
+      getClosestPointOnSegment(b1, a1, a2),
+      getClosestPointOnSegment(b2, a1, a2)
+    ];
+    let m = Infinity;
+    for(let i = 0; i < 4; i++){
+      if(!cps[i]) continue;
+      const d = calcDist(refs[i].lat, refs[i].lng, cps[i].lat, cps[i].lng);
+      if(d < m) m = d;
+    }
+    return m;
+  }catch(e){ return Infinity; }
+}
+
+function dkCacheSeg(aLat, aLng, bLat, bLng){
+  try{
+    const k = Math.round(aLat * 1e5) + ',' + Math.round(aLng * 1e5) + ',' + Math.round(bLat * 1e5) + ',' + Math.round(bLng * 1e5);
+    for(let i = 0; i < _dkFreeSegCache.length; i++){ if(_dkFreeSegCache[i].k === k) return; }
+    _dkFreeSegCache.push({ k: k, aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng, ts: Date.now() });
+    if(_dkFreeSegCache.length > 300) _dkFreeSegCache.splice(0, _dkFreeSegCache.length - 300);
+  }catch(e){}
+}
+
+// [v194] Bam tren may 3 tang: (1) khung nhin, (2) moi tile da tai, (3) bo nho
+// doan duong da thay. Loc huong chay (lech >60 do bi phat diem) + lien tuc
+// (doan xa doan truoc >25m bi phat diem, tru khi diem tho lech khoi diem bam
+// >12m 3 lan lien tiep — xe that su doi duong).
+function dkTileSnap(lat, lng, heading){
+  try{
+    if(!map || typeof map.queryRenderedFeatures !== 'function') return null;
+    const hasHeading = (typeof heading === 'number' && isFinite(heading));
+    const useContinuity = (_dkFreeSnapOff < 3);
+    const lastSeg = _dkFreeSnapSeg;
+    let best = null, bestScore = Infinity, bestD = Infinity, bestSeg = null;
+    const consider = function(aLat, aLng, bLat, bLng, cacheIt){
+      const cp = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: aLat, lng: aLng }, { lat: bLat, lng: bLng });
+      if(!cp) return;
+      const d = calcDist(lat, lng, cp.lat, cp.lng);
+      if(d > 80) return;
+      if(cacheIt && d <= 100) dkCacheSeg(aLat, aLng, bLat, bLng);
+      let score = d;
+      if(hasHeading){
+        const ang = dkAngleDiff(dkSegBearing(aLat, aLng, bLat, bLng), heading);
+        if(ang > 60) score += 40;
+      }
+      if(useContinuity && lastSeg){
+        const nearLast = _dkFreeSnap && calcDist(_dkFreeSnap.lat, _dkFreeSnap.lng, cp.lat, cp.lng) <= 12;
+        if(!nearLast){
+          const sd = dkSegDist({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng }, { lat: lastSeg.aLat, lng: lastSeg.aLng }, { lat: lastSeg.bLat, lng: lastSeg.bLng });
+          if(sd > 25) score += 40;
+        }
+      }
+      if(score < bestScore){ bestScore = score; best = cp; bestD = d; bestSeg = { aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng }; }
+    };
+    const scanFeature = function(f, cacheIt){
+      if(!dkIsRoadFeature(f)) return;
       const g = f.geometry;
-      if(!g) continue;
+      if(!g) return;
       const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
-      if(!lines) continue;
+      if(!lines) return;
       for(let li = 0; li < lines.length; li++){
         const line = lines[li];
         for(let si = 0; si < line.length - 1; si++){
           const a = line[si], b = line[si + 1];
           if(!a || !b) continue;
-          const cp = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] });
-          if(!cp) continue;
-          const d = calcDist(lat, lng, cp.lat, cp.lng);
-          if(d < bestD){ bestD = d; best = cp; }
+          consider(a[1], a[0], b[1], b[0], cacheIt);
         }
       }
+    };
+    const zoom = (typeof map.getZoom === 'function') ? map.getZoom() : 99;
+    // Tang 1: khung nhin (chinh xac nhat), zoom >= 14
+    if(zoom >= 14 && typeof map.project === 'function'){
+      const pt = map.project([lng, lat]);
+      const R = 60;
+      const feats = map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]]);
+      if(feats) for(let i = 0; i < feats.length; i++) scanFeature(feats[i], true);
+      if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
     }
-    if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD };
+    const gate = (zoom >= 14) ? 50 : 80;
+    // Tang 2: moi tile da tai (ke ca ngoai man hinh), zoom >= 12
+    if(zoom >= 12){
+      try{
+        const style = map.getStyle();
+        const srcs = style ? style.sources : null;
+        if(srcs){
+          const ids = Object.keys(srcs);
+          for(let s = 0; s < ids.length; s++){
+            if(srcs[ids[s]].type !== 'vector') continue;
+            let sfeats = null;
+            try{ sfeats = map.querySourceFeatures(ids[s], { sourceLayer: 'road' }); }catch(e2){ sfeats = null; }
+            if(!sfeats) continue;
+            for(let i = 0; i < sfeats.length; i++){
+              const g = sfeats[i].geometry;
+              if(!g) continue;
+              const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
+              if(!lines) continue;
+              let near = false;
+              for(let li = 0; li < lines.length && !near; li++){
+                const line = lines[li];
+                for(let si = 0; si < line.length && !near; si++){
+                  const c = line[si];
+                  if(Math.abs(c[1] - lat) < 0.003 && Math.abs(c[0] - lng) < 0.003) near = true;
+                }
+              }
+              if(!near) continue;
+              scanFeature(sfeats[i], false);
+            }
+          }
+        }
+      }catch(e){}
+      if(best && bestD <= gate) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
+    }
+    // Tang 3: bo nho doan duong da thay (120s)
+    try{
+      const nowC = Date.now();
+      _dkFreeSegCache = _dkFreeSegCache.filter(function(s){ return (nowC - s.ts) < 120000; });
+      for(let i = 0; i < _dkFreeSegCache.length; i++){
+        const s = _dkFreeSegCache[i];
+        const mLat = (s.aLat + s.bLat) / 2, mLng = (s.aLng + s.bLng) / 2;
+        if(Math.min(Math.abs(s.aLat - lat), Math.abs(s.bLat - lat), Math.abs(mLat - lat)) > 0.002) continue;
+        if(Math.min(Math.abs(s.aLng - lng), Math.abs(s.bLng - lng), Math.abs(mLng - lng)) > 0.002) continue;
+        consider(s.aLat, s.aLng, s.bLat, s.bLng, false);
+      }
+      if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
+    }catch(e){}
     return null;
   }catch(e){ return null; }
 }
@@ -4999,10 +5124,9 @@ function startWatching() {
         lastSnappedPos = null;
       }
     }catch(e){}
-    // [v193] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
-    // duong gan nhat NGAY TREN MAY tu vector tile dang hien (khong server).
-    // Chi khi dang chay (>=2m/s) va zoom >=14. Khong bam duoc thi giu vi tri
-    // tho nhu cu — khong bao gio lam hong mui ten.
+    // [v194] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
+    // duong gan nhat NGAY TREN MAY tu vector tile (3 tang + loc huong + lien
+    // tuc). Chi khi dang chay (>=2m/s). Khong bam duoc thi giu vi tri tho.
     let _freeDriveActive = false;
     try{
       const _isNavNow2 = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
@@ -5016,8 +5140,13 @@ function startWatching() {
         if(_due){
           _dkFreeSnapReqAt = now;
           _dkFreeSnapReqPos = { lat: newPos.lat, lng: newPos.lng };
-          const _sn = dkTileSnap(newPos.lat, newPos.lng);
-          if(_sn) _dkFreeSnap = { lat: _sn.lat, lng: _sn.lng, ts: now };
+          const _sn = dkTileSnap(newPos.lat, newPos.lng, displayPos.heading);
+          if(_sn){
+            _dkFreeSnap = { lat: _sn.lat, lng: _sn.lng, ts: now };
+            if(_sn.seg) _dkFreeSnapSeg = _sn.seg;
+            const _off = calcDist(newPos.lat, newPos.lng, _sn.lat, _sn.lng);
+            _dkFreeSnapOff = (_off > 12) ? _dkFreeSnapOff + 1 : 0;
+          }
         }
         if(_dkFreeSnap && (now - _dkFreeSnap.ts) < 4000 && calcDist(newPos.lat, newPos.lng, _dkFreeSnap.lat, _dkFreeSnap.lng) <= 60){
           displayPos = { lat: _dkFreeSnap.lat, lng: _dkFreeSnap.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: displayPos.heading, ts: displayPos.ts };
