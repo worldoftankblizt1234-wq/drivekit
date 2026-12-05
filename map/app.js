@@ -1237,6 +1237,12 @@ var _dkFreeSnapReqPos = null;
 var _dkFreeSnapSeg = null; // [v194] Doan duong cua lan bam truoc {aLat,aLng,bLat,bLng}
 var _dkFreeSnapOff = 0; // [v194] So lan lien tiep diem tho lech >12m khoi diem bam
 var _dkFreeSegCache = []; // [v194] Doan duong da thay gan day (toi da 300, het han 120s)
+var _dkFreeSnapClass = ''; // [v195] class cua doan vua bam
+var _dkFreeSnapLevel = ''; // [v195] brunnel/structure cua doan vua bam
+var _dkFreeSnapSwitch = null; // [v195] {key, callNo} ung vien doi duong dang cho xac nhan
+var _dkTileSnapCallNo = 0; // [v195]
+var _dkPrefetchAt = 0; // [v195]
+var _dkPrefetchTiles = {}; // [v195] z/x/y -> ts da tai truoc
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -4952,6 +4958,38 @@ function dkCacheSeg(aLat, aLng, bLat, bLng){
   }catch(e){}
 }
 
+// [v195] class + tang cau/ham cua 1 feature duong (MapTiler: class/brunnel,
+// TrackAsia: class/structure — da kiem chung tu style JSON cua ca 2).
+function dkFeatClass(f){
+  try{
+    const p = (f && f.properties) || {};
+    return String(p.class || p.kind || p.subclass || '').toLowerCase();
+  }catch(e){ return ''; }
+}
+function dkFeatLevel(f){
+  try{
+    const p = (f && f.properties) || {};
+    const v = String(p.brunnel || p.structure || '').toLowerCase();
+    if(v === 'bridge' || v === 'tunnel' || v === 'ford') return v;
+    return '';
+  }catch(e){ return ''; }
+}
+function dkSegKey(seg){
+  try{ return Math.round(seg.aLat * 1e5) + ',' + Math.round(seg.aLng * 1e5) + ',' + Math.round(seg.bLat * 1e5) + ',' + Math.round(seg.bLng * 1e5); }catch(e){ return ''; }
+}
+// Hinh chieu len DUONG THANG qua a-b (khong kep trong doan): t<0 truoc a, t>1 sau b.
+function dkProjectOnLine(p, a, b){
+  try{
+    const kx = Math.cos(p.lat * Math.PI / 180);
+    const ax = a.lng * kx, ay = a.lat, bx = b.lng * kx, by = b.lat, px = p.lng * kx, py = p.lat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if(len2 === 0) return { lat: a.lat, lng: a.lng, t: 0 };
+    const t = ((px - ax) * dx + (py - ay) * dy) / len2;
+    return { lat: ay + t * dy, lng: (ax + t * dx) / kx, t: t };
+  }catch(e){ return null; }
+}
+
 // [v194] Bam tren may 3 tang: (1) khung nhin, (2) moi tile da tai, (3) bo nho
 // doan duong da thay. Loc huong chay (lech >60 do bi phat diem) + lien tuc
 // (doan xa doan truoc >25m bi phat diem, tru khi diem tho lech khoi diem bam
@@ -4959,11 +4997,14 @@ function dkCacheSeg(aLat, aLng, bLat, bLng){
 function dkTileSnap(lat, lng, heading){
   try{
     if(!map || typeof map.queryRenderedFeatures !== 'function') return null;
+    _dkTileSnapCallNo++;
+    const callNo = _dkTileSnapCallNo;
     const hasHeading = (typeof heading === 'number' && isFinite(heading));
     const useContinuity = (_dkFreeSnapOff < 3);
     const lastSeg = _dkFreeSnapSeg;
     let best = null, bestScore = Infinity, bestD = Infinity, bestSeg = null;
-    const consider = function(aLat, aLng, bLat, bLng, cacheIt){
+    let bestContPen = false, bestCls = '', bestLevel = '';
+    const consider = function(aLat, aLng, bLat, bLng, cacheIt, cls, level){
       const cp = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: aLat, lng: aLng }, { lat: bLat, lng: bLng });
       if(!cp) return;
       const d = calcDist(lat, lng, cp.lat, cp.lng);
@@ -4974,17 +5015,38 @@ function dkTileSnap(lat, lng, heading){
         const ang = dkAngleDiff(dkSegBearing(aLat, aLng, bLat, bLng), heading);
         if(ang > 60) score += 40;
       }
+      let contPen = false;
       if(useContinuity && lastSeg){
         const nearLast = _dkFreeSnap && calcDist(_dkFreeSnap.lat, _dkFreeSnap.lng, cp.lat, cp.lng) <= 12;
         if(!nearLast){
           const sd = dkSegDist({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng }, { lat: lastSeg.aLat, lng: lastSeg.aLng }, { lat: lastSeg.bLat, lng: lastSeg.bLng });
-          if(sd > 25) score += 40;
+          if(sd > 25){ score += 40; contPen = true; }
         }
       }
-      if(score < bestScore){ bestScore = score; best = cp; bestD = d; bestSeg = { aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng }; }
+      if(cls && _dkFreeSnapClass && cls !== _dkFreeSnapClass) score += 25;
+      if(level && _dkFreeSnapLevel && level !== _dkFreeSnapLevel) score += 25;
+      if(score < bestScore){ bestScore = score; best = cp; bestD = d; bestSeg = { aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng }; bestContPen = contPen; bestCls = cls || ''; bestLevel = level || ''; }
+    };
+    // [v195] Chap nhan ket qua 1 tang, kem giu doi duong: ung vien doi duong
+    // thang (bi phat lien tuc) phai thang 2 lan query lien tiep moi duoc nhan.
+    const finish = function(gate){
+      if(!best || bestD > gate) return null;
+      const key = dkSegKey(bestSeg);
+      const lastKey = lastSeg ? dkSegKey(lastSeg) : null;
+      if(lastKey && key !== lastKey && bestContPen && useContinuity){
+        if(_dkFreeSnapSwitch && _dkFreeSnapSwitch.key === key && _dkFreeSnapSwitch.callNo < callNo){
+          _dkFreeSnapSwitch = null;
+          return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
+        }
+        _dkFreeSnapSwitch = { key: key, callNo: callNo };
+        return 'hold';
+      }
+      _dkFreeSnapSwitch = null;
+      return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
     };
     const scanFeature = function(f, cacheIt){
       if(!dkIsRoadFeature(f)) return;
+      const cls = dkFeatClass(f), level = dkFeatLevel(f);
       const g = f.geometry;
       if(!g) return;
       const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
@@ -4994,7 +5056,7 @@ function dkTileSnap(lat, lng, heading){
         for(let si = 0; si < line.length - 1; si++){
           const a = line[si], b = line[si + 1];
           if(!a || !b) continue;
-          consider(a[1], a[0], b[1], b[0], cacheIt);
+          consider(a[1], a[0], b[1], b[0], cacheIt, cls, level);
         }
       }
     };
@@ -5005,7 +5067,8 @@ function dkTileSnap(lat, lng, heading){
       const R = 60;
       const feats = map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]]);
       if(feats) for(let i = 0; i < feats.length; i++) scanFeature(feats[i], true);
-      if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
+      const _r1 = finish(50);
+      if(_r1 && _r1 !== 'hold') return _r1;
     }
     const gate = (zoom >= 14) ? 50 : 80;
     // Tang 2: moi tile da tai (ke ca ngoai man hinh), zoom >= 12
@@ -5039,7 +5102,8 @@ function dkTileSnap(lat, lng, heading){
           }
         }
       }catch(e){}
-      if(best && bestD <= gate) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
+      const _r2 = finish(gate);
+      if(_r2 && _r2 !== 'hold') return _r2;
     }
     // Tang 3: bo nho doan duong da thay (120s)
     try{
@@ -5050,12 +5114,102 @@ function dkTileSnap(lat, lng, heading){
         const mLat = (s.aLat + s.bLat) / 2, mLng = (s.aLng + s.bLng) / 2;
         if(Math.min(Math.abs(s.aLat - lat), Math.abs(s.bLat - lat), Math.abs(mLat - lat)) > 0.002) continue;
         if(Math.min(Math.abs(s.aLng - lng), Math.abs(s.bLng - lng), Math.abs(mLng - lng)) > 0.002) continue;
-        consider(s.aLat, s.aLng, s.bLat, s.bLng, false);
+        consider(s.aLat, s.aLng, s.bLat, s.bLng, false, '', '');
       }
-      if(best && bestD <= 50) return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg };
+      const _r3 = finish(50);
+      if(_r3 && _r3 !== 'hold') return _r3;
     }catch(e){}
+    if(!best) _dkFreeSnapSwitch = null;
+    // Tang 4 [v195]: keo dai doan cu khi mat gach (gia dinh xe van tren duong cu)
+    if(lastSeg && _dkFreeSnap && (Date.now() - _dkFreeSnap.ts) < 10000){
+      const _a = { lat: lastSeg.aLat, lng: lastSeg.aLng }, _b = { lat: lastSeg.bLat, lng: lastSeg.bLng };
+      const _pr = dkProjectOnLine({ lat: lat, lng: lng }, _a, _b);
+      if(_pr){
+        const _endD = Math.min(calcDist(_pr.lat, _pr.lng, _a.lat, _a.lng), calcDist(_pr.lat, _pr.lng, _b.lat, _b.lng));
+        const _beyond = (_pr.t < 0 || _pr.t > 1) ? _endD : 0;
+        const _d = calcDist(lat, lng, _pr.lat, _pr.lng);
+        const _aligned = !hasHeading || dkAngleDiff(dkSegBearing(_a.lat, _a.lng, _b.lat, _b.lng), heading) <= 60;
+        if(_d <= 30 && _beyond <= 100 && _aligned){
+          return { lat: _pr.lat, lng: _pr.lng, dist: _d, seg: lastSeg, cls: _dkFreeSnapClass, level: _dkFreeSnapLevel };
+        }
+      }
+    }
     return null;
   }catch(e){ return null; }
+}
+
+// [v195] Tai truoc gach phia truoc dau xe khi chay nhanh (toi da 12 vien/5s),
+// de xe toi noi la co san du lieu bam. Dung dung template tile cua style dang
+// chay (doc tu source tren map, kem maxzoom), chi fetch de lam am cache.
+function dkPrefetchAhead(lat, lng, heading, speed){
+  try{
+    if(!map || typeof map.getStyle !== 'function' || typeof map.getZoom !== 'function') return;
+    if(!(speed >= 8) || !(typeof heading === 'number' && isFinite(heading))) return;
+    const now = Date.now();
+    if(now - _dkPrefetchAt < 5000) return;
+    _dkPrefetchAt = now;
+    const style = map.getStyle();
+    const srcs = style ? style.sources : null;
+    if(!srcs) return;
+    let tmpl = null, maxz = 14;
+    const ids = Object.keys(srcs);
+    for(let i = 0; i < ids.length; i++){
+      const s = srcs[ids[i]];
+      if(s.type !== 'vector' || !s.tiles || !s.tiles.length) continue;
+      tmpl = s.tiles[0];
+      if(typeof s.maxzoom === 'number') maxz = s.maxzoom;
+      break;
+    }
+    if(!tmpl || tmpl.indexOf('{z}') < 0) return;
+    let z = Math.round(map.getZoom());
+    if(!(z >= 12)) z = 14;
+    if(z > maxz) z = maxz;
+    if(z < 12) z = 12;
+    const brg = heading * Math.PI / 180;
+    const ahead = Math.min(1500, Math.max(300, speed * 10));
+    const cosLat = Math.cos(lat * Math.PI / 180);
+    const cLat = lat + (ahead * Math.cos(brg)) / 111320;
+    const cLng = lng + (ahead * Math.sin(brg)) / (111320 * cosLat);
+    const half = 250;
+    const cosCLat = Math.cos(cLat * Math.PI / 180);
+    const corners = [
+      [cLat + half / 111320, cLng - half / (111320 * cosCLat)],
+      [cLat + half / 111320, cLng + half / (111320 * cosCLat)],
+      [cLat - half / 111320, cLng - half / (111320 * cosCLat)],
+      [cLat - half / 111320, cLng + half / (111320 * cosCLat)],
+      [lat, lng]
+    ];
+    const toTile = function(la, ln){
+      const n = Math.pow(2, z);
+      const x = Math.floor((ln + 180) / 360 * n);
+      const s = Math.sin(la * Math.PI / 180);
+      const y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+      return [x, y];
+    };
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for(let i = 0; i < corners.length; i++){
+      const t = toTile(corners[i][0], corners[i][1]);
+      if(t[0] < minX) minX = t[0];
+      if(t[0] > maxX) maxX = t[0];
+      if(t[1] < minY) minY = t[1];
+      if(t[1] > maxY) maxY = t[1];
+    }
+    let sent = 0;
+    for(let x = minX; x <= maxX && sent < 12; x++){
+      for(let y = minY; y <= maxY && sent < 12; y++){
+        const key = z + '/' + x + '/' + y;
+        if(_dkPrefetchTiles[key] && (now - _dkPrefetchTiles[key]) < 60000) continue;
+        _dkPrefetchTiles[key] = now;
+        const url = tmpl.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+        try{ fetch(url).catch(function(){}); }catch(e){}
+        sent++;
+      }
+    }
+    try{
+      const keys = Object.keys(_dkPrefetchTiles);
+      if(keys.length > 200){ for(let i = 0; i < keys.length; i++){ if(now - _dkPrefetchTiles[keys[i]] >= 60000) delete _dkPrefetchTiles[keys[i]]; } }
+    }catch(e){}
+  }catch(e){}
 }
 
 function startWatching() {
@@ -5144,9 +5298,12 @@ function startWatching() {
           if(_sn){
             _dkFreeSnap = { lat: _sn.lat, lng: _sn.lng, ts: now };
             if(_sn.seg) _dkFreeSnapSeg = _sn.seg;
+            if(_sn.cls) _dkFreeSnapClass = _sn.cls;
+            if(_sn.level) _dkFreeSnapLevel = _sn.level;
             const _off = calcDist(newPos.lat, newPos.lng, _sn.lat, _sn.lng);
             _dkFreeSnapOff = (_off > 12) ? _dkFreeSnapOff + 1 : 0;
           }
+          dkPrefetchAhead(newPos.lat, newPos.lng, displayPos.heading, _spd2);
         }
         if(_dkFreeSnap && (now - _dkFreeSnap.ts) < 4000 && calcDist(newPos.lat, newPos.lng, _dkFreeSnap.lat, _dkFreeSnap.lng) <= 60){
           displayPos = { lat: _dkFreeSnap.lat, lng: _dkFreeSnap.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: displayPos.heading, ts: displayPos.ts };
