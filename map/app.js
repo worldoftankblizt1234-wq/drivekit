@@ -5426,6 +5426,8 @@ async function dkOffDownloadPack(opts) {
     return;
   }
   const assets = dkOffAssetUrls(info);
+  const assetSet = {};
+  assets.forEach(function (u) { assetSet[u] = 1; });
   const tiles = dkOffTileList(bbox, DK_OFF_ZMIN, zMax);
   const jobs = [];
   const seen = {};
@@ -5460,25 +5462,43 @@ async function dkOffDownloadPack(opts) {
     while (idx < jobs.length) {
       if (dkOffAbort.signal.aborted) return;
       const url = jobs[idx++];
-      try {
-        const hit = await cache.match(url);
-        if (hit) { done++; update(); continue; }
-        const res = await fetch(url, { signal: dkOffAbort.signal });
-        if (!res.ok) { failed++; noteFail('HTTP ' + res.status, url); done++; update(); continue; }
-        if (res.type === 'opaque') {
-          await cache.put(url, res);
-          bytes += DK_OFF_AVG_TILE_BYTES;
-        } else {
-          const buf = await res.clone().arrayBuffer();
-          bytes += buf.byteLength;
-          const headers = new Headers(res.headers);
-          headers.set('sw-cached-at', Date.now().toString());
-          await cache.put(url, new Response(buf, { status: res.status, statusText: res.statusText, headers: headers }));
+      let tries = 0;
+      while (true) {
+        tries++;
+        try {
+          const hit = await cache.match(url);
+          if (hit) break;
+          const res = await fetch(url, { signal: dkOffAbort.signal });
+          if (!res.ok) {
+            // 404 o font/icon: tai nguyen khong ton tai tren server (online MapLibre
+            // cung nhan 404) -> bo qua lang, khong tinh la loi.
+            if (res.status === 404 && assetSet[url]) break;
+            failed++; noteFail('HTTP ' + res.status, url);
+            break;
+          }
+          if (res.type === 'opaque') {
+            await cache.put(url, res);
+            bytes += DK_OFF_AVG_TILE_BYTES;
+          } else {
+            const buf = await res.clone().arrayBuffer();
+            bytes += buf.byteLength;
+            const headers = new Headers(res.headers);
+            headers.set('sw-cached-at', Date.now().toString());
+            await cache.put(url, new Response(buf, { status: res.status, statusText: res.statusText, headers: headers }));
+          }
+          break;
+        } catch (e) {
+          if (dkOffAbort.signal.aborted) return;
+          // Loi mang thoang qua (may yeu / chuyen mang / tab bi nen): thu lai 1 lan.
+          if (tries < 2) {
+            await new Promise(function (r) { setTimeout(r, 400); });
+            if (dkOffAbort.signal.aborted) return;
+            continue;
+          }
+          failed++;
+          noteFail('Lỗi ' + (e && e.name ? e.name : 'mạng'), url);
+          break;
         }
-      } catch (e) {
-        if (dkOffAbort.signal.aborted) return;
-        failed++;
-        noteFail('Lỗi ' + (e && e.name ? e.name : 'mạng'), url);
       }
       done++; update();
     }

@@ -4,7 +4,8 @@ const OFFLINE_CACHE = 'drivekit-offline-v1'; // Gói ngoại tuyến do người
 const SHELL_CACHE = 'drivekit-shell-v1'; // Vỏ app (index/app.js/css) để mở được khi mất mạng
 const MAP_HOSTS = [
   'api.maptiler.com',
-  'maps.track-asia.com'
+  'maps.track-asia.com',
+  'tiles.track-asia.com'
 ];
 
 // Thời gian sống của cache: 36 giờ tính bằng mili-giây
