@@ -3978,61 +3978,10 @@ function renderAvoidZonesOnMap() {
   avoidZoneMarkers = [];
   if (map.getLayer('avoid-zones-line')) map.removeLayer('avoid-zones-line');
   if (map.getSource('avoid-zones')) map.removeSource('avoid-zones');
-  if (typeof dvLayers !== 'undefined' && dvLayers.avoid === false) return; // [v175] Lop vung tranh da tat
-  if (allAvoidZones.length === 0) return;
-  const features = [];
-  allAvoidZones.forEach(zone => {
-    if (!zone.lat1 || !zone.lng1) return;
-    const isActive = isZoneCurrentlyActive(zone);
-    let coordsForMarker = [];
-    let hasWaypoints = false;
-    if (zone.waypoints) {
-      try {
-        const wps = typeof zone.waypoints === 'string' ? JSON.parse(zone.waypoints) : zone.waypoints;
-        if (Array.isArray(wps) && wps.length > 0) {
-          const isMulti = Array.isArray(wps[0][0]);
-          if (isMulti) {
-            wps.forEach(seg => {
-              if (seg && seg.length > 1) {
-                features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: seg.map(p => [p[1], p[0]]) } });
-              }
-            });
-            coordsForMarker = wps[0];
-          } else {
-            features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: wps.map(p => [p[1], p[0]]) } });
-            coordsForMarker = wps;
-          }
-          hasWaypoints = true;
-        }
-      } catch (e) {}
-    }
-    if (!hasWaypoints) features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: [[zone.lng1, zone.lat1], [zone.lng2, zone.lat2]] } });
-    let midLat = (zone.lat1 + zone.lat2) / 2;
-    let midLng = (zone.lng1 + zone.lng2) / 2;
-    if (coordsForMarker && coordsForMarker.length > 0) {
-      const midIdx = Math.floor(coordsForMarker.length / 2);
-      midLat = coordsForMarker[midIdx][0];
-      midLng = coordsForMarker[midIdx][1];
-    }
-    const el = document.createElement('div');
-    el.className = 'avoid-zone-pin';
-    el.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg>`;
-    if (!isActive) el.style.opacity = '0.5';
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); openAvoidZoneDetail(zone); });
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([midLng, midLat]).addTo(map);
-    avoidZoneMarkers.push(marker);
-  });
-  if (features.length === 0) return;
-  map.addSource('avoid-zones', { type: 'geojson', data: { type: 'FeatureCollection', features } });
-  map.addLayer({
-    id: 'avoid-zones-line', type: 'line', source: 'avoid-zones',
-    paint: {
-      'line-color': ['case', ['get', 'isActive'], '#ef4444', '#64748b'],
-      'line-width': 8,
-      'line-opacity': ['case', ['get', 'isActive'], 0.85, 0.4],
-      'line-dasharray': [2, 2]
-    }
-  });
+  // [v211] Lê 2026-12-06: vùng cấm ẨN khỏi user — không vẽ line, không marker, không popup.
+  // Chỉ giữ cleanup ở trên để không còn dấu vết cũ. Logic chặn tuyến
+  // (checkRouteAgainstAvoidZones) không đổi và không phụ thuộc hàm này.
+  return;
 }
 
 /* ========== REPORT & SIGNS ========== */
@@ -6308,58 +6257,7 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
 };
 
 /* [v153] Vung cam: bam nut do mo bottom sheet ghi ro xe nao bi cam + thoi gian cam. */
-function avoidZoneBanLines(zone) {
-  const lines = [];
-  const bv = Array.isArray(zone.bannedVehicles) ? zone.bannedVehicles : [];
-  const fmtDate = (s) => {
-    if (!s) return '';
-    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s);
-  };
-  if (bv.includes('bus')) {
-    const seats = Array.isArray(zone.busSeats) ? zone.busSeats : [];
-    if (seats.includes('31')) lines.push({ icon: 'fa-bus', text: 'Xe buýt trên 30 chỗ (31+ chỗ)' });
-    if (seats.includes('9')) lines.push({ icon: 'fa-bus', text: 'Xe buýt từ 9 chỗ trở lên' });
-    if (!seats.length) lines.push({ icon: 'fa-bus', text: 'Tất cả xe buýt' });
-  }
-  if (bv.includes('truck')) {
-    const ax = Array.isArray(zone.truckAxles) ? zone.truckAxles : [];
-    if (ax.length) {
-      const min = Math.min(...ax.map(x => parseInt(x, 10)).filter(n => !isNaN(n)));
-      lines.push({ icon: 'fa-truck', text: `Xe tải từ ${min} trục trở lên` });
-    } else lines.push({ icon: 'fa-truck', text: 'Tất cả xe tải' });
-  }
-  if (bv.includes('car')) {
-    const cs = Array.isArray(zone.carSeats) ? zone.carSeats : [];
-    if (cs.includes('9')) lines.push({ icon: 'fa-car', text: 'Ô tô từ 9 chỗ trở lên' });
-    else if (!cs.length) lines.push({ icon: 'fa-car', text: 'Tất cả ô tô' });
-    else lines.push({ icon: 'fa-car', text: `Ô tô (${cs.join(', ')} chỗ)` });
-  }
-  return { lines, fmtDate };
-}
-window.openAvoidZoneDetail = function(zone) {
-  if (!zone) return;
-  const isActive = isZoneCurrentlyActive(zone);
-  const { lines, fmtDate } = avoidZoneBanLines(zone);
-  const period = zone.startDate || zone.endDate
-    ? `Từ ${fmtDate(zone.startDate) || '…'} đến ${zone.endDate ? fmtDate(zone.endDate) : 'chưa có ngày hết (đang có hiệu lực)'}`
-    : 'Chưa rõ thời gian';
-  const timeRange = (zone.timeStart && zone.timeEnd) ? `Hàng ngày ${zone.timeStart} – ${zone.timeEnd}` : '';
-  const content = document.getElementById('poiDetailContent');
-  content.innerHTML = `
-    <div class="poi-detail-header">
-      <div class="poi-detail-icon" style="background: linear-gradient(135deg, #ef4444, #ef4444dd);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg></div>
-      <div class="poi-detail-header-text">
-        <div class="poi-detail-name">🚫 ${escapeHtml(zone.name || 'Tuyến đường cấm')}</div>
-        <span class="poi-detail-tag-badge" style="background:${isActive ? '#ef4444' : '#64748b'};">${isActive ? 'Đang cấm' : 'Chưa tới giờ cấm'}</span>
-      </div>
-    </div>
-    <div class="mand-avoid-title">Xe bị cấm:</div>
-    ${lines.length ? lines.map(l => `<div class="mand-avoid-row">${dkFaIcon(l.icon)}<span>${escapeHtml(l.text)}</span></div>`).join('') : '<div class="mand-avoid-row"><span>Chưa rõ loại xe</span></div>'}
-    <div class="poi-detail-coords" style="margin-top:12px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><div class="poi-detail-coords-text">${escapeHtml(period)}${timeRange ? `<br>${escapeHtml(timeRange)}` : ''}</div></div>`;
-  document.getElementById('poiDetailSheet').classList.add('open');
-  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
-};
+
 
 window.openPoiDetail = function(source, id) {
   const poi = [...allCommunityPois, ...allRestStops].find(p => p._id === id && p.source === source);
