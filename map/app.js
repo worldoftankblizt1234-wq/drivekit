@@ -1223,6 +1223,14 @@ let touchMarker = null;
 // [FIX 2026-11-24] Khai bao state dieu huong: module la strict mode, doc/gan bien chua khai bao nem ReferenceError -> tap chet ngay dong dau handler.
 let isNavigating = false;
 let navFollowMode = 'free';
+// [v221] Mot ham reset duy nhat cho moi nut "Ve giua": bat lai follow + xoa het co free/keo.
+window.dkResetNavFollow = function(){
+  try{ navFollowMode = 'first-person'; }catch(e){}
+  try{ window._userFreed = false; }catch(e){}
+  try{ _isUserDraggingMap = false; }catch(e){}
+  try{ if(typeof hideRecenterBtn === 'function') hideRecenterBtn(); }catch(e){}
+  try{ const _rb = document.getElementById('gNavRecenterBtn'); if(_rb) _rb.classList.remove('show'); }catch(e){}
+};
 let _isUserDraggingMap = false;
 var updateNavCamera = null; // [PATCH7] khai bao: module strict, gan bien chua khai bao se throw -> camera follow chet
 var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
@@ -7971,9 +7979,13 @@ function checkOffRoute(userLat, userLng) {
     offRouteCount = 0;
     return;
   }
-  // [MOI] Lech >35m, 2 lan lien tiep -> HOI user qua popup, KHONG tu doi tuyen nua
+  // [v221] Nguong hoi lech tuyen lay theo cua snap hien thi (dkSnapGate: toi thieu 40m, theo accuracy, chan tren 60m
+  // vi accuracy>60 da return o tren): khi tam giac van bam duoc len duong xanh thi dung hoi/tinh lai, chi tinh la
+  // lac khi lech vuot ca cua snap. Nguong 35m cu + luat 2 lan lien tiep giu nguyen.
+  const _askDist = Math.max(OFF_ROUTE_ASK_DIST_M, Math.min(60, (typeof dkSnapGate === 'function') ? dkSnapGate() : 40));
+  // [MOI] Lech >nguong, 2 lan lien tiep -> HOI user qua popup, KHONG tu doi tuyen nua
   // (truoc day: autoReroute ngay -> user khong biet vi sao tuyen tu doi)
-  if (minDist > OFF_ROUTE_ASK_DIST_M) {
+  if (minDist > _askDist) {
     // Dang mo popup roi -> chi cap nhat vi tri + khoang cach lech moi nhat, khong mo them popup
     if (isOffRoutePopupOpen) {
       offRoutePendingPos = { lat: userLat, lng: userLng };
@@ -8195,6 +8207,8 @@ window.openEndTripModal = function() {
     document.getElementById('hud').classList.add('hidden');
     document.body.classList.remove('navigating');
     if (watchId) navigator.geolocation.clearWatch(watchId);
+    // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+    try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
     return;
   }
   const totalDist = (currentRouteData.distance / 1000).toFixed(1);
@@ -8271,6 +8285,8 @@ window.endTrip = async function(save) {
   endPoint = null;
   if (lastUserPos) map.flyTo({ center: [lastUserPos.lng, lastUserPos.lat], zoom: 16 });
   alert(save ? '✅ Đã lưu chuyến đi. Cảm ơn bạn đã dùng Đường Việt!' : '🏁 Đã kết thúc chuyến đi.');
+  // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+  try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
 };
 async function saveHistoryToFirestore(start, end, distance) {
   if (!currentUser) return;
@@ -9051,7 +9067,7 @@ try{
       rc.innerHTML = '<button class="gNavRoundBtn" id="gNavCompassBtn" title="La bàn"><span class="compass-arrow"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 2 L15.5 12 L12 22 L8.5 12 Z" fill="#ea4335"/><path d="M12 22 L15.5 12 L8.5 12 Z" fill="#9aa0a6"/></svg></span></button><button class="gNavRoundBtn" id="gNavVoiceBtn" title="Âm thanh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3c4043" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 L6 9 H3 v6 h3 l5 4 Z" fill="#3c4043" stroke="none"/><path d="M15.5 8.5 a5 5 0 0 1 0 7"/><path d="M18.5 5.5 a9 9 0 0 1 0 13"/></svg></button><button class="gNavRoundBtn" id="gNavPoiWarnBtn" title="POI cảnh báo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="#fef3c7"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1" fill="#ea580c" stroke="none"/></svg></button><button class="gNavRoundBtn" id="gNavPoiPublicBtn" title="POI công cộng"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 a6 6 0 0 1 6 6 c0 5 -6 10 -6 10 S6 13 6 8 a6 6 0 0 1 6-6 Z" fill="#d1fae5"/><circle cx="12" cy="8" r="2.2"/></svg></button>';
       document.body.appendChild(rc);
       document.getElementById('gNavCompassBtn').onclick = ()=>{
-        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
+        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){} navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
       };
       
       document.getElementById('gNavVoiceBtn').onclick = (e)=>{
@@ -9074,7 +9090,7 @@ try{
       rb.id = 'gNavRecenterBtn';
       rb.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="#0F766E" stroke="none"/><path d="M12 1 v3 M12 20 v3 M1 12 h3 M20 12 h3"/></svg><span>Về giữa</span>';
       rb.onclick = ()=>{
-        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
+        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){} navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
       };
       document.body.appendChild(rb);
     }
@@ -9337,6 +9353,7 @@ try{
   // Ham Ve giua: tra ve GPS + nhin DOC duong xanh (khong nhin ngang mui ten)
   window.recenterToRouteView = function(){
     try{
+      try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){}
       navFollowMode = 'first-person';
       _isUserDraggingMap = false;
       if(map) map.stop();
@@ -10120,6 +10137,8 @@ try{
       if(save) { if(typeof showCustomToast === 'function') showCustomToast('✅ Đã lưu chuyến đi: ' + (tripName || ''), 'success'); else alert('✅ Đã lưu chuyến đi.'); }
       else { if(typeof showCustomToast === 'function') showCustomToast('🏁 Đã kết thúc chuyến đi.', 'info'); else alert('🏁 Đã kết thúc chuyến đi.'); }
     }catch(e){}
+    // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+    try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
   };
 })();
 
@@ -10445,6 +10464,7 @@ try{
   // ---- 1. Recenter / Located: ve tam + top-down + follow ----
   window.recenterToRouteView = function(){
     try{
+      try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){}
       window._userFreed = false;
       navFollowMode = 'first-person';
       try{ _isUserDraggingMap = false; }catch(e){}
