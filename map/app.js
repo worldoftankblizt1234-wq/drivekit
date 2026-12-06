@@ -1318,7 +1318,7 @@ const POI_TAG_CONFIG = {
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2935,6 +2935,7 @@ function initMap() {
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
     loadTollStations();
+    loadCameras();
     loadMandatoryPlaces();
     loadMarkets();
     renderSavedPlacesOnMap();
@@ -3304,6 +3305,91 @@ function addTollStationLayer() {
     }
     if (typeof dvSyncLayerVis === 'function') dvSyncLayerVis('toll', TOLL_ICON_LAYER, TOLL_LABEL_LAYER); // [v175] Ap lai toggle lop
   } catch (e) { console.warn('Toll layer:', e); }
+}
+
+/* ========== CAMERA TOC DO OSM (v219, 2026-12-06) ==========
+   Dataset 43 camera toc do ca nuoc, trich tu OpenStreetMap
+   (highway=speed_camera, file map/cameras.js, window.DRIVEKIT_CAMERAS).
+   Quan he enforcement KHONG them diem moi (device da nam trong 43 diem);
+   man_made=surveillance (CCTV thuong) KHONG dua vao — khong phai camera
+   phat nguoi. Hien pin tren ban do (lop GeoJSON + symbol, GPU ve, giong
+   tram thu phi). Bam pin mo popup gioi han toc do + ref. Chi hien tren
+   ban do, KHONG canh bao luc dan duong (v219 chi lam muc markers).
+   Icon: anh Le gui, tach 3 icon (file map/camera-icons.js, base64 de day
+   duoc file text): speed = camera toc do (ca 43 diem hien tai), violation
+   = camera phat nguoi/vi pham, ai = camera AI. 2 icon sau duoc dang ky
+   san de diem bao cao cong dong loai tuong ung hien ngay; hien tai 0
+   diem dung chung.
+   ===================================================================== */
+const CAMERA_SRC_ID = 'speed-cameras-src';
+const CAMERA_ICON_LAYER = 'speed-cameras-icon';
+let cameraLayerClickBound = false;
+let allCameras = [];
+// Ten anh map cua 3 icon (khoa = khoa trong window.DRIVEKIT_CAMERA_ICONS).
+const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-violation', ai: 'camera-icon-ai' };
+// Loai diem -> khoa icon (1 cho, doi sau nay khoi sua lung tung):
+// speed_camera (OSM, ca 43 diem hien tai) dung icon toc do,
+// enforcement -> icon vi pham, ai -> icon AI.
+const CAMERA_TYPE_ICON = { speed_camera: 'speed', enforcement: 'violation', ai: 'ai' };
+function loadCameras() {
+  if (allCameras.length) { addCamerasLayer(); return; }
+  try {
+    const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CAMERAS)) ? window.DRIVEKIT_CAMERAS : [];
+    allCameras = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
+    if (allCameras.length) addCamerasLayer();
+  } catch (e) { console.warn('Speed cameras:', e); }
+}
+function camerasGeoJSON() {
+  return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
+}
+function loadCameraIcons() {
+  // Nap ca 3 icon PNG (base64 trong camera-icons.js) vao map. Resolve khi
+  // xong (ke ca khi loi — layer van them duoc, chi la pin tam khong co icon).
+  const icons = (typeof window !== 'undefined' && window.DRIVEKIT_CAMERA_ICONS) || {};
+  return Promise.all(Object.keys(CAMERA_ICON_NAMES).map(key => new Promise(resolve => {
+    const name = CAMERA_ICON_NAMES[key];
+    if (map.hasImage(name)) return resolve(true);
+    const uri = icons[key];
+    if (!uri) return resolve(false);
+    try {
+      map.loadImage(uri, (err, img) => {
+        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  })));
+}
+function addCamerasLayer() {
+  if (!map || !allCameras.length) return;
+  try {
+    if (!map.getSource(CAMERA_SRC_ID)) {
+      map.addSource(CAMERA_SRC_ID, { type: 'geojson', data: camerasGeoJSON() });
+    } else {
+      map.getSource(CAMERA_SRC_ID).setData(camerasGeoJSON());
+    }
+    // Nap icon truoc roi moi them layer icon (de pin khong mat icon).
+    loadCameraIcons().then(() => {
+      if (!map.getLayer(CAMERA_ICON_LAYER)) {
+        try { map.addLayer({ id: CAMERA_ICON_LAYER, type: 'symbol', source: CAMERA_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.6, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!cameraLayerClickBound) {
+      cameraLayerClickBound = true;
+      map.on('click', CAMERA_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        const limit = (p.maxspeed !== null && p.maxspeed !== undefined && p.maxspeed !== '') ? ('Giới hạn: ' + Number(p.maxspeed) + ' km/h') : 'Giới hạn: không rõ';
+        const refLine = p.ref ? `<div style="font-size:0.75rem;color:#666">Mã: ${escapeHtml(String(p.ref))}</div>` : '';
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">Camera tốc độ</div><div style="font-size:0.75rem;color:#666">${limit}</div>${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .addTo(map);
+      });
+    }
+  } catch (e) { console.warn('Speed camera layer:', e); }
 }
 
 /* ========== DIA DIEM DU LICH BAT BUOC (v118, 2026-12-02) ==========
@@ -6341,6 +6427,7 @@ function changeLayer(type, btn) {
       renderSavedPlacesOnMap();
       renderReportsOnMap();
       if (typeof addTollStationLayer === 'function') addTollStationLayer();
+      if (typeof addCamerasLayer === 'function') addCamerasLayer();
       if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
       if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); // [v175] Ap lai toggle lop sau khi doi nen ban do
     }, 100);
