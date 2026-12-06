@@ -1176,6 +1176,7 @@ let allTollStations = [];
 let allMandatoryPlaces = [];
 let allMarkets = [];
 let allDriverServices = [];
+let allHospitals = []; // [v230] hospital.js
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -2003,21 +2004,32 @@ const NEARBY_DROP_HINTS = {
 // (market.js + convenience.js, da gop trong allMarkets). Chi 2 muc co loai
 // Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
 // Cho (kind 'market') khong co muc Nearby — khong map sang superstore.
-const NEARBY_STATIC_KIND = { convenience_store: 'convenience', superstore: 'supermarket' };
+// [v230] Muc Benh vien: hospital + clinic + health_station tu hospital.js.
+const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'] }; // [v230] them muc Benh vien
 function nearbyStaticPoints(lat, lon, radiusKm, category){
-  const kind = NEARBY_STATIC_KIND[category];
-  if(!kind) return [];
+  const kinds = NEARBY_STATIC_KIND[category];
+  if(!kinds) return [];
   try{
     if(typeof allMarkets !== 'undefined' && !allMarkets.length && typeof loadMarkets === 'function') loadMarkets();
   }catch(e){}
-  if(!Array.isArray(allMarkets) || !allMarkets.length) return [];
+  try{
+    if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') loadHospitals();
+  }catch(e){}
   const out = [];
-  for(const p of allMarkets){
-    if(!p || p.kind !== kind) continue;
+  if(Array.isArray(allMarkets)) for(const p of allMarkets){
+    if(!p || !kinds.includes(p.kind)) continue;
     if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
     const d = liveHaversine(lat, lon, p.lat, p.lng);
     if(!(d <= radiusKm)) continue;
     out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static' });
+  }
+  // [v230] Benh vien: cung co che, them nhan hospKind de sheet hien loai.
+  if(Array.isArray(allHospitals)) for(const p of allHospitals){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', hospKind: p.kind });
   }
   return out;
 }
@@ -2166,7 +2178,7 @@ function renderNearbyResultsSheet(results, category) {
   results.forEach(place => {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
-    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -2959,6 +2971,7 @@ function initMap() {
     loadCameras();
     loadMandatoryPlaces();
     loadMarkets();
+    loadHospitals(); // [v230]
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     initMapillarySignsLayer();
@@ -3506,6 +3519,26 @@ function loadMarkets() {
   const raw = mk.concat(cv);
   allMarkets = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name);
   if (allMarkets.length) addMarketsLayer();
+}
+/* ========== BENH VIEN / PHONG KHAM / TRAM Y TE (hospital.js, du lieu tinh) ==========
+   [v230] Du lieu tinh trong map/hospital.js (classic script, load TRUOC app.js nen
+   window.DRIVEKIT_HOSPITALS co san dong bo): 6954 diem {id, name, lat, lon,
+   address, kind, province, region}; kind = hospital | clinic | health_station.
+   Khong ve pin rieng tren ban do (tranh ~7k pin); chi vao TIM KIEM (ten + nhan
+   loai) va Nearby muc Benh vien (qua nearbyStaticPoints). Neu file chua load
+   duoc thi bo qua em, khong loi. */
+const HOSP_KIND_CONFIG = {
+  hospital: { label: 'Bệnh viện', color: '#ef4444', icon: 'fa-hospital' },
+  clinic: { label: 'Phòng khám', color: '#f59e0b', icon: 'fa-clinic-medical' },
+  health_station: { label: 'Trạm y tế', color: '#10b981', icon: 'fa-house-medical' }
+};
+function loadHospitals() {
+  if (allHospitals.length) return;
+  const hs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_HOSPITALS)) ? window.DRIVEKIT_HOSPITALS : [];
+  allHospitals = hs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
+    const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
+    return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: HOSP_KIND_CONFIG[p.kind] ? p.kind : 'hospital', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
+  });
 }
 function marketsGeoJSON() {
   return { type: 'FeatureCollection', features: allMarkets.map(p => {
@@ -4649,6 +4682,35 @@ async function doSearch(query) {
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
     div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectDriverService(place);
+    return div;
+  }}));
+  /* [v230] Benh vien / phong kham / tram y te (hospital.js): tim theo ten (uu tien)
+     + nhan loai (khong dau, khong khoang trang) — vd 'benh vien', 'phong kham',
+     'tram y te'. Ten dung _nn/_nnNoSpace chuan hoa truoc o loadHospitals (6954 diem).
+     Nhan loai xep gan nhat truoc khi co vi tri user; khong co vi tri thi giu thu tu file. */
+  try{ if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') loadHospitals(); }catch(e){}
+  const hospNameHits = [];
+  const hospKindHits = [];
+  const _hospPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
+  for (const p of allHospitals) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { hospNameHits.push(p); continue; }
+    const kl = normalizeVi((HOSP_KIND_CONFIG[p.kind] || HOSP_KIND_CONFIG.hospital).label);
+    const klNoSpace = kl.replace(/\s+/g, '');
+    if (qNorm.length >= 3 && (kl.includes(qNorm) || qNorm.includes(kl) || klNoSpace.includes(qNoSpace) || qNoSpace.includes(klNoSpace))) hospKindHits.push(p);
+  }
+  if (_hospPos) hospKindHits.sort((a, b) => calcDist(_hospPos.lat, _hospPos.lng, a.lat, a.lng) - calcDist(_hospPos.lat, _hospPos.lng, b.lat, b.lng));
+  const hospMatches = hospNameHits.concat(hospKindHits);
+  hospMatches.forEach(place => mergedItems.push({ render: () => {
+    const conf = HOSP_KIND_CONFIG[place.kind] || HOSP_KIND_CONFIG.hospital;
+    const div = document.createElement('div');
+    div.className = 'sug-item';
+    const distTxt = _hospPos ? ' • ' + (calcDist(_hospPos.lat, _hospPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+    const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${provTxt}${distTxt}</div></div>`;
+    div.onclick = () => selectLocation(place.lat, place.lng, place.name);
     return div;
   }}));
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
