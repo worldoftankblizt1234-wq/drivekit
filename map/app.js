@@ -3170,7 +3170,10 @@ const MARKET_KIND_CONFIG = {
 let marketLayerClickBound = false;
 function loadMarkets() {
   if (allMarkets.length) { addMarketsLayer(); return; }
-  const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
+  const mk = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
+  // [v209] convenience.js tach rieng: gop cua hang tien loi vao allMarkets (cung dinh dang, cung xu ly o duoi). Khong co file thi giong nhu cu.
+  const cv = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CONVENIENCE)) ? window.DRIVEKIT_CONVENIENCE : [];
+  const raw = mk.concat(cv);
   allMarkets = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name);
   if (allMarkets.length) addMarketsLayer();
 }
