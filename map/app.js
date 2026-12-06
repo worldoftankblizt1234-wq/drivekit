@@ -6145,7 +6145,7 @@ function startWatching() {
         return;
       }
     }
-    // THROTTLE: GPS ve lien tuc qua thi chi nhan 1 cai / 800ms cho camera, tranh giat
+    // [v224] isFastUpdate KHONG duoc chan camera nua: GPS ve nhanh thi camera phai chay theo, throttle 600ms trong updateNavCamera lo chong giat
     const isFastUpdate = (now - _gpsLastAcceptedAt) < 800;
     let speed = pos.coords.speed;
     if ((speed === null || isNaN(speed)) && lastPosForSpeed && lastTimeForSpeed) {
@@ -6247,7 +6247,7 @@ function startWatching() {
     animateMarkerTo(displayPos);
     // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
     // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
-    if(!_isUserDraggingMap && !isFastUpdate){
+    if(!_isUserDraggingMap){ // [v224] BO !isFastUpdate: GPS ve <800ms thi camera bi bo qua vinh vien, dung yen nhu video - chong giat da co throttle 600ms trong updateNavCamera
       try{
         const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
