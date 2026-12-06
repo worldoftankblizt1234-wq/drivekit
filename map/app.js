@@ -2747,7 +2747,7 @@ function dkRemoveRemainingRoute(){
       if(map.getSource('remaining-route-source')) map.removeSource('remaining-route-source');
     }
   }catch(e){}
-  _dkRemRouteIdx = -1; _dkRemStyleSig = '';
+  _dkRemRouteIdx = -1; _dkRemStartLat = 0; _dkRemStartLng = 0; _dkRemStyleSig = '';
 }
 function dkUpdateRemainingRoute(snappedLat, snappedLng){
   try{
@@ -2761,6 +2761,15 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
       return;
     }
     const _idx = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+    // [v218] Chong day thang: chi so nhay xa nhung diem bam van o gan cho cu
+    // (diem tren tuyen tai chi so moi cach xa diem bam) -> giu chi so da ve truoc do.
+    let _drawIdx = _idx;
+    if(_dkRemRouteIdx >= 0 && _idx > _dkRemRouteIdx + 15){
+      try{
+        const _atIdx = currentRouteCoords[Math.min(_idx, currentRouteCoords.length - 1)];
+        if(_atIdx && calcDist(snappedLat, snappedLng, _atIdx[0], _atIdx[1]) > 200) _drawIdx = _dkRemRouteIdx;
+      }catch(e){}
+    }
     const _moved = calcDist(snappedLat, snappedLng, _dkRemStartLat, _dkRemStartLng);
     // Chi ve lai khi chi so bam tien, diem bam lech >=15m, hoac lop bi quet mat (reroute)
     if(_idx === _dkRemRouteIdx && _dkRemRouteIdx >= 0 && _moved < 15 && map.getSource('remaining-route-source')) return;
@@ -2771,7 +2780,7 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
     const _sig = _color + '/' + _width + '/' + (_hasCasing ? _casingW : 0);
     // Hinh hoc: diem bam hien tai + cac diem tu doan ke tiep tro di (khong slice goc)
     const _coords = [[snappedLng, snappedLat]];
-    const _from = Math.min(_idx + 1, currentRouteCoords.length - 1);
+    const _from = Math.min(_drawIdx + 1, currentRouteCoords.length - 1);
     for(let _i = _from; _i < currentRouteCoords.length; _i++){ _coords.push([currentRouteCoords[_i][1], currentRouteCoords[_i][0]]); }
     const _data = { type: 'Feature', geometry: { type: 'LineString', coordinates: _coords } };
     if(_sig !== _dkRemStyleSig || !map.getSource('remaining-route-source')){
@@ -2786,10 +2795,11 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
     // An duong day du khi dang dan duong, chi hien phan con lai
     try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'none'); }catch(e){}
     try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'none'); }catch(e){}
-    _dkRemRouteIdx = _idx; _dkRemStartLat = snappedLat; _dkRemStartLng = snappedLng;
+    _dkRemRouteIdx = _drawIdx; _dkRemStartLat = snappedLat; _dkRemStartLng = snappedLng;
   }catch(e){}
 }
 function drawCurrentRoute() {
+  try{ if(typeof dkRemoveRemainingRoute === 'function') dkRemoveRemainingRoute(); }catch(e){} // [v218] Tuyen moi: reset trang thai lop phan con lai, tranh chi so cu ghim day thang
   // [FIX 2 DUONG XANH - VIDEO 2] Xoa mui ten trang truoc
   try{ if(typeof whiteArrowMarker!=='undefined' && whiteArrowMarker){ whiteArrowMarker.remove(); whiteArrowMarker=null; } }catch(e){}
   try{ if(typeof whiteArrowAheadMarker!=='undefined' && whiteArrowAheadMarker){ whiteArrowAheadMarker.remove(); whiteArrowAheadMarker=null; } }catch(e){}
@@ -4751,6 +4761,19 @@ function getClosestPointOnSegment(p, a, b) {
   return { lat: a.lat + atob.y * t, lng: a.lng + atob.x * t };
 }
 
+// [v218] Chan lastSnapIndex nhay vot: diem bam moi phai lien tuc voi diem bam
+// truoc (GPS nhay 1 phat khong duoc keo chi so sang doan xa). Tra ve chi so
+// duoc phep: chi so cu neu diem moi cach diem cu >200m trong 1 lan cap nhat.
+function dkBoundSnapIndex(candIdx, candLat, candLng, prevLat, prevLng){
+  try{
+    const cur = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+    if(candIdx <= cur) return candIdx;
+    if(typeof prevLat !== 'number' || typeof prevLng !== 'number' || !isFinite(prevLat) || !isFinite(prevLng)) return candIdx;
+    if(typeof candLat !== 'number' || typeof candLng !== 'number' || !isFinite(candLat) || !isFinite(candLng)) return cur;
+    if(calcDist(prevLat, prevLng, candLat, candLng) <= 200) return candIdx;
+    return cur;
+  }catch(e){ return (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0; }
+}
 function dkSnapPointOnRoute(lat, lng, gateM){
   try{
     if(!currentRouteCoords||currentRouteCoords.length<2) return null;
@@ -4794,6 +4817,7 @@ function updateUserMarkerOnMap(pos, heading) {
 function animateMarkerTo(targetPos) {
   if (!userMarker) { updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
   let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
+  const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
   if (currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1) {
     let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
     const startScan = Math.max(0, lastSnapIndex - 5);
@@ -4805,8 +4829,9 @@ function animateMarkerTo(targetPos) {
         { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
       );
       const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-      if (d < minDist) { minDist = d; bestPoint = pt; bestSegmentIndex = i; if (i > lastSnapIndex) lastSnapIndex = i; }
+      if (d < minDist) { minDist = d; bestPoint = pt; bestSegmentIndex = i; }
     }
+    if (bestPoint && bestSegmentIndex > lastSnapIndex) { lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
     if (bestPoint && minDist < dkSnapGate()) {
       const p1 = currentRouteCoords[bestSegmentIndex];
       const p2 = currentRouteCoords[bestSegmentIndex + 1];
@@ -7839,7 +7864,7 @@ function checkOffRoute(userLat, userLng) {
     if (d < minDist) { minDist = d; _bestIdx = i; }
   }
   // [CLEANUP LOGIC] Cập nhật snap để lần sau scan gần đúng chỗ, không scan từ đầu -> đỡ false reroute
-  if (minDist < 20) lastSnapIndex = _bestIdx;
+  if (minDist < 20) lastSnapIndex = (_bestIdx > lastSnapIndex) ? Math.min(_bestIdx, lastSnapIndex + 15) : _bestIdx; // [v218] Vi tri THO nhieu: chi cho tien toi da 15 doan/lan, khong nhay coc sang doan xa
   // User quay lai dung tuyen (<20m) -> tat popup neu dang mo + xoa cooldown "Khong"
   if (minDist < 20) {
     if (isOffRoutePopupOpen) hideOffRoutePopup();
@@ -7881,14 +7906,40 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
   // [CLEANUP] Anti-stuck: neu apiRoute treo >15s thi reset co
   const _rerouteGuard = setTimeout(()=>{ isRerouting = false; }, 15000);
   const currentMode = currentVehicleMode;
+  // [v218] Snapshot de khoi phuc neu doi tuyen that bai (keo tuyen cu + chi so cu o lai)
+  const _prevSnapIndex = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+  const _prevRouteData = currentRouteData, _prevRouteCoords = currentRouteCoords;
+  const _prevVoiceSteps = voiceRouteSteps, _prevVoiceIdx = voiceStepIndex, _prevArrival = arrivalHandled, _prevOffCount = offRouteCount;
   try {
     const specs = getCurrentVehicleSpecs();
-    let altRoutes = await apiRoute({ lat: userLat, lng: userLng }, endPoint, currentMode, bypassCache, specs);
+    let altRoutes = null, dkOffUsed = false;
+    // [v218] Offline: thu goi do thi da tai TRUOC (giong fetchPreview) - mat mang thi apiRoute chac chan loi
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof dkGraphTryOffline === 'function') {
+      try {
+        const off0 = await dkGraphTryOffline({ lat: userLat, lng: userLng }, endPoint, currentMode);
+        if (off0.routes) { altRoutes = off0.routes; dkOffUsed = true; }
+      } catch (e) { /* roi xuong apiRoute */ }
+    }
+    if (!altRoutes) {
+      try {
+        altRoutes = await apiRoute({ lat: userLat, lng: userLng }, endPoint, currentMode, bypassCache, specs);
+      } catch (apiErr) {
+        let dkOffDone = false;
+        if (typeof dkGraphTryOffline === 'function') {
+          try {
+            const off = await dkGraphTryOffline({ lat: userLat, lng: userLng }, endPoint, currentMode);
+            if (off.routes) { altRoutes = off.routes; dkOffUsed = true; dkOffDone = true; }
+          } catch (e) {}
+        }
+        if (!dkOffDone) throw apiErr;
+      }
+    }
     altRoutes = altRoutes.filter(r => !checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked);
     const r = altRoutes[0];
     if (!r) {
       throw new Error('Không có tuyến thay thế');
     }
+    if (dkOffUsed) { try{ if(typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info'); }catch(e){} }
     if (!r.legs || !Array.isArray(r.legs) || r.legs.length === 0) r.legs = [{ steps: [] }];
     if (!r.legs[0].steps) r.legs[0].steps = [];
     currentRouteData = r;
@@ -7938,7 +7989,19 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
     }
     document.getElementById('hudRemainDist').textContent = (r.distance / 1000).toFixed(1) + ' km';
     document.getElementById('hudRemainTime').textContent = Math.round(r.duration / 60) + ' phút';
-  } catch (e) { console.error('Lỗi Reroute:', e); }
+  } catch (e) {
+    console.error('Lỗi Reroute:', e);
+    // [v218] Doi tuyen that bai: khoi phuc tuyen + chi so cu, ve lai nhu truoc khi thu (khong de day thang)
+    try{
+      lastSnapIndex = _prevSnapIndex; offRouteCount = _prevOffCount;
+      voiceRouteSteps = _prevVoiceSteps; voiceStepIndex = _prevVoiceIdx; arrivalHandled = _prevArrival;
+      if(_prevRouteData && _prevRouteCoords && _prevRouteCoords.length > 1){
+        currentRouteData = _prevRouteData; currentRouteCoords = _prevRouteCoords;
+        try{ dkRemoveRemainingRoute(); }catch(e2){}
+        drawCurrentRoute();
+      }
+    }catch(e2){}
+  }
   finally { clearTimeout(_rerouteGuard); isRerouting = false; }
 }
 
@@ -8409,6 +8472,7 @@ try{
     animateMarkerTo = function(targetPos){
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
       let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
+      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
       if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
         let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
         const startScan = Math.max(0, lastSnapIndex - 5);
@@ -8420,8 +8484,9 @@ try{
             { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
           );
           const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; if(i > lastSnapIndex) lastSnapIndex = i; }
+          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
+        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
         if(bestPoint && minDist < dkSnapGate()){
           const p1 = currentRouteCoords[bestSegmentIndex];
           const p2 = currentRouteCoords[bestSegmentIndex + 1];
@@ -9289,15 +9354,17 @@ try{
       // Google: snap dung tren duong xanh + xoay mui ten theo duong
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
       let snappedLat = targetPos.lat, snappedLng = targetPos.lng;
+      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
       if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
-        let minDist = Infinity, bestPoint = null;
+        let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
         const startScan = Math.max(0, lastSnapIndex - 5);
         const endScan = Math.min(currentRouteCoords.length - 1, lastSnapIndex + 50);
         for(let i=startScan;i<endScan;i++){
           const pt = getClosestPointOnSegment({ lat: targetPos.lat, lng: targetPos.lng }, { lat: currentRouteCoords[i][0], lng: currentRouteCoords[i][1] }, { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] });
           const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; if(i > lastSnapIndex) lastSnapIndex = i; }
+          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
+        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
         if(bestPoint && minDist < dkSnapGate()){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; }
       }
       userMarker.setLngLat([snappedLng, snappedLat]);
