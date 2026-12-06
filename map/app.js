@@ -1909,6 +1909,27 @@ function nearbyIsMiniSupermarket(name){
   const tokens = nn.split(/[^a-z0-9]+/);
   return tokens.some(t => /^bhx\d*$/.test(t));
 }
+// [v217] Ten 'dai ly' (dai ly ban hang) KHONG phai cua hang tien loi (quy tac
+// cua Le 2026-12-06, sau anh chup 'Dai Ly Nuoc Tinh Khiet' trong muc Cua hang
+// tien loi): loai khoi muc Cua hang tien loi o ca 4 nguon, cac muc khac giu
+// nguyen. Chi khop theo TOKEN tren ten da chuan hoa: 2 token lien tiep 'dai'
+// + 'ly' ('Dai Ly', 'DAI LY GAS', 'Dai-Ly'), hoac token don 'daily' ('DaiLy')
+// khi ten khong co dau hieu cua hang ('mart'/'shop'/'store'/'mini') —
+// 'Daily Mart' duoc giu, 'Daiichi' khong dinh (1 token 'daiichi' != 'dai').
+function nearbyIsDealer(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  const toks = nn.split(/[^a-z0-9]+/).filter(Boolean);
+  for(let i = 0; i + 1 < toks.length; i++){
+    if(toks[i] === 'dai' && toks[i + 1] === 'ly') return true;
+  }
+  if(toks.indexOf('daily') !== -1){
+    const shopMarks = ['mart', 'shop', 'store', 'mini'];
+    if(!toks.some(t => shopMarks.indexOf(t) !== -1)) return true;
+  }
+  return false;
+}
 // [v170] Chi giu khach san THAT trong muc Khach san: chuoi khach san hoac ten co chi bao
 // (khach san/hotel/motel/resort/nha nghi/homestay...). Loai cong ty du lich, bac si, spa...
 const NEARBY_HOTEL_HINTS = ['khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay', 'hostel', 'villa', 'aparthotel', 'nha tro', 'muong thanh', 'vinpearl', 'sheraton', 'marriott', 'hilton', 'novotel', 'ibis', 'sofitel', 'pullman', 'hyatt', 'wyndham', 'best western', 'intercontinental'];
@@ -2097,7 +2118,8 @@ window.fetchNearbyPlaces = async function(event) {
     if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
     // [v214] Muc Cua hang tien loi: loai sieu thi mini (WinMart / Bach Hoa Xanh / Maxidi)
     // o ca 4 nguon — chung la sieu thi mini, khong phai cua hang tien loi.
-    if(category === 'convenience_store') results = results.filter(p => !nearbyIsMiniSupermarket(p.name));
+    // [v217] + loai ten 'dai ly' (dai ly ban hang, vd 'Dai Ly Nuoc Tinh Khiet').
+    if(category === 'convenience_store') results = results.filter(p => !nearbyIsMiniSupermarket(p.name) && !nearbyIsDealer(p.name));
     // [v170] Muc Khach san: loc bo cong ty du lich, bac si, spa... chi giu cho o that.
     if(category === 'hotel') results = results.filter(p => nearbyIsHotel(p.name));
     // [v214] Bo loc ten cho cac muc con lai (ap sau khi gop, deu cho 4 nguon):
