@@ -6126,6 +6126,202 @@ window.dkOffDeletePack = async function (i) {
   try { showCustomToast('Đã xoá gói "' + p.name + '".', 'success'); } catch (e) {}
 };
 
+// [v229] NOI SUY GPS (interpolation): mui ten + camera truot mem giua cac fix GPS.
+// Thiet bi tra fix ~5s/lan; ban chay luc dan duong dat marker thang (khong animation)
+// nen mui ten nhay tung phat roi dung yen. Vong lap rAF nay tien vi tri HIEN THI:
+// - dang dan duong: doc tuyen con lai, tu lastSnapIndex, khong lui, khong vuot cuoi tuyen;
+// - chay tu do: doc heading + toc do hien tai.
+// Fix moi -> bat kip mem (chase, tau ~0.9s), khong teleport (tru fix nhay >150m thi snap,
+// giong xu ly nhay GPS san co). Dung yen -> giu nguyen (freeze v191 thang).
+// Camera an theo vi tri noi suy qua dung duong updateNavCamera cu (wrapper tu quyet:
+// keo that thi ngat, co cu >2s thi don, throttle 600ms) — KHONG them gate camera moi,
+// KHONG sua 2 gate v226, KHONG cham dead-reckoning (_drActive thi nhuong han).
+// [v229-CORE-BEGIN] — pure helpers, khong dung global trinh duyet (harness chay Node).
+function dkInterpDistM(lat1, lng1, lat2, lng2){
+  var R = 6371000, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+  var dPhi = p2 - p1, dLam = (lng2 - lng1) * Math.PI / 180;
+  var h = Math.sin(dPhi / 2) * Math.sin(dPhi / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dLam / 2) * Math.sin(dLam / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function dkInterpBearing(lat1, lng1, lat2, lng2){
+  var dLng = (lng2 - lng1) * Math.PI / 180, la1 = lat1 * Math.PI / 180, la2 = lat2 * Math.PI / 180;
+  var y = Math.sin(dLng) * Math.cos(la2);
+  var x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLng);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+function dkInterpEaseAngle(from, to, maxStepDeg){
+  var d = ((to - from + 540) % 360) - 180;
+  if(d > maxStepDeg) d = maxStepDeg; else if(d < -maxStepDeg) d = -maxStepDeg;
+  return (from + d + 360) % 360;
+}
+function dkInterpCumLengths(coords){
+  var cum = [0];
+  for(var i = 1; i < coords.length; i++) cum.push(cum[i - 1] + dkInterpDistM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+  return cum;
+}
+function dkInterpSegPoint(p, a, b){
+  var atobX = b.lng - a.lng, atobY = b.lat - a.lat;
+  var atopX = p.lng - a.lng, atopY = p.lat - a.lat;
+  var len = atobX * atobX + atobY * atobY;
+  if(len === 0) return { lat: a.lat, lng: a.lng, t: 0 };
+  var t = Math.min(1, Math.max(0, (atopX * atobX + atopY * atobY) / len));
+  return { lat: a.lat + atobY * t, lng: a.lng + atobX * t, t: t };
+}
+function dkInterpProjectCore(lat, lng, coords, centerIdx){
+  var start = Math.max(0, (centerIdx || 0) - 5), end = Math.min(coords.length - 2, (centerIdx || 0) + 50);
+  var best = null, bestD = Infinity;
+  for(var i = start; i <= end; i++){
+    var pt = dkInterpSegPoint({ lat: lat, lng: lng }, { lat: coords[i][0], lng: coords[i][1] }, { lat: coords[i + 1][0], lng: coords[i + 1][1] });
+    var d = dkInterpDistM(lat, lng, pt.lat, pt.lng);
+    if(d < bestD){ bestD = d; best = { lat: pt.lat, lng: pt.lng, segIdx: i, dist: d }; }
+  }
+  return best;
+}
+function dkInterpArcPos(cum, coords, segIdx, lat, lng){
+  var i = Math.max(0, Math.min(segIdx, coords.length - 2));
+  return cum[i] + dkInterpDistM(coords[i][0], coords[i][1], lat, lng);
+}
+function dkInterpPointAtArc(cum, coords, s){
+  var last = coords.length - 1;
+  if(s <= 0) return { lat: coords[0][0], lng: coords[0][1], segIdx: 0 };
+  if(s >= cum[last]) return { lat: coords[last][0], lng: coords[last][1], segIdx: last - 1 };
+  var i = 0;
+  while(i < last - 1 && cum[i + 1] < s) i++;
+  var segLen = cum[i + 1] - cum[i], f = segLen > 0 ? (s - cum[i]) / segLen : 0;
+  return { lat: coords[i][0] + (coords[i + 1][0] - coords[i][0]) * f, lng: coords[i][1] + (coords[i + 1][1] - coords[i][1]) * f, segIdx: i };
+}
+// st: {lat,lng,heading,segIdx}; o: {coords,cum,speed,heading,tLat,tLng,tSegIdx,gapMs,dtMs}
+// -> state moi. Khong doi state khi: het han (>5.5s khong fix), dung yen (<2m/s).
+function dkInterpStepCore(st, o){
+  var out = { lat: st.lat, lng: st.lng, heading: st.heading, segIdx: st.segIdx };
+  var dt = Math.min(Math.max(o.dtMs || 0, 0), 100) / 1000;
+  if(dt <= 0 || o.gapMs > 5500) return out;
+  var sp = (typeof o.speed === 'number' && isFinite(o.speed)) ? o.speed : 0;
+  if(sp < 2) return out;
+  var gap = dkInterpDistM(st.lat, st.lng, o.tLat, o.tLng);
+  if(gap < 0.5) return out;
+  var want = Math.max(sp, gap / 0.9) * dt;
+  if(o.coords && o.coords.length > 1 && o.cum && typeof o.tSegIdx === 'number'){
+    var sDisp = dkInterpArcPos(o.cum, o.coords, st.segIdx, st.lat, st.lng);
+    var sTgt = dkInterpArcPos(o.cum, o.coords, o.tSegIdx, o.tLat, o.tLng);
+    if(sTgt <= sDisp + 0.5) return out; // muc tieu o sau lung: dung, khong lui
+    var sNew = Math.min(sDisp + want, sTgt);
+    var pt = dkInterpPointAtArc(o.cum, o.coords, sNew);
+    var moved = dkInterpDistM(st.lat, st.lng, pt.lat, pt.lng);
+    out.lat = pt.lat; out.lng = pt.lng; out.segIdx = pt.segIdx;
+    if(moved > 0.5) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, pt.lat, pt.lng), 240 * dt);
+    else if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = dkInterpEaseAngle(st.heading, o.heading, 240 * dt);
+    return out;
+  }
+  var mv = Math.min(want, gap), f = mv / gap;
+  var nLat = st.lat + (o.tLat - st.lat) * f, nLng = st.lng + (o.tLng - st.lng) * f;
+  var moved2 = dkInterpDistM(st.lat, st.lng, nLat, nLng);
+  out.lat = nLat; out.lng = nLng;
+  if(moved2 > 0.5) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, nLat, nLng), 240 * dt);
+  else if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = dkInterpEaseAngle(st.heading, o.heading, 240 * dt);
+  return out;
+}
+// [v229-CORE-END]
+
+// --- Lop noi DOM (chay trong app) ---
+let _dkIpState = null, _dkIpTarget = null, _dkIpRaf = 0, _dkIpLastFrame = 0, _dkIpLastSnapMs = 0, _dkIpLastCircleMs = 0, _dkIpRouteRef = null, _dkIpCum = null, _dkIpFrameNo = 0;
+function dkInterpReset(){
+  try{ if(_dkIpRaf) cancelAnimationFrame(_dkIpRaf); }catch(e){}
+  _dkIpRaf = 0; _dkIpState = null; _dkIpTarget = null; _dkIpRouteRef = null; _dkIpCum = null;
+}
+function dkInterpOnFix(displayPos){
+  try{
+    var now = Date.now();
+    var fix = { lat: displayPos.lat, lng: displayPos.lng,
+      heading: (typeof displayPos.heading === 'number' && isFinite(displayPos.heading)) ? displayPos.heading : null,
+      speed: (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0,
+      accuracy: displayPos.accuracy || 10, ts: now };
+    var coords = (typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1) ? currentRouteCoords : null;
+    if(coords !== _dkIpRouteRef){
+      _dkIpRouteRef = coords;
+      _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
+      if(_dkIpState && coords){
+        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
+        if(rp) _dkIpState.segIdx = rp.segIdx;
+      }
+    }
+    var tSeg = null, tPt = null;
+    if(coords){
+      var c1 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+      var pr = dkInterpProjectCore(fix.lat, fix.lng, coords, c1);
+      if(pr){ tSeg = pr.segIdx; tPt = { lat: pr.lat, lng: pr.lng }; }
+    }
+    if(!_dkIpState){
+      _dkIpState = { lat: tPt ? tPt.lat : fix.lat, lng: tPt ? tPt.lng : fix.lng, heading: (fix.heading === null ? 0 : fix.heading), segIdx: (tSeg === null ? 0 : tSeg) };
+    }
+    var gap0 = dkInterpDistM(_dkIpState.lat, _dkIpState.lng, fix.lat, fix.lng);
+    if(gap0 > 150){ // nhay xa that (het ham, GPS lac roi bat lai): snap, khong noi suy
+      _dkIpState.lat = fix.lat; _dkIpState.lng = fix.lng;
+      if(tSeg !== null) _dkIpState.segIdx = tSeg;
+    }
+    _dkIpTarget = { lat: fix.lat, lng: fix.lng, heading: fix.heading, speed: fix.speed, accuracy: fix.accuracy, ts: now,
+      segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng };
+    if(!_dkIpRaf){ _dkIpLastFrame = performance.now(); _dkIpRaf = requestAnimationFrame(dkInterpLoop); }
+  }catch(e){}
+}
+function dkInterpLoop(ts){
+  _dkIpRaf = 0;
+  try{
+    if(!_dkIpState || !_dkIpTarget) return;
+    var nowMs = Date.now();
+    var dtMs = ts - _dkIpLastFrame; _dkIpLastFrame = ts;
+    if(!(dtMs >= 0) || dtMs > 250) dtMs = 16;
+    var drOn = false;
+    try{ drOn = (typeof _drActive !== 'undefined' && !!_drActive); }catch(e){}
+    if(drOn){ _dkIpRaf = requestAnimationFrame(dkInterpLoop); return; } // nhuong dead-reckoning
+    var gapMs = nowMs - _dkIpTarget.ts;
+    var coords = (typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1) ? currentRouteCoords : null;
+    if(coords !== _dkIpRouteRef){
+      _dkIpRouteRef = coords;
+      _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
+      if(_dkIpState && coords){
+        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
+        if(rp) _dkIpState.segIdx = rp.segIdx;
+      }
+    }
+    var speed = _dkIpTarget.speed;
+    try{ if(!(speed > 0) && typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed) && smoothedSpeed > 0) speed = smoothedSpeed; }catch(e){}
+    var isNav = false, googleNav = false;
+    try{ isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating'))); }catch(e){}
+    try{ googleNav = !!(document.body && document.body.classList.contains('google-nav')); }catch(e){}
+    var st2 = dkInterpStepCore(_dkIpState, { coords: coords, cum: _dkIpCum, speed: speed,
+      heading: _dkIpTarget.heading, tLat: coords ? _dkIpTarget.ptLat : _dkIpTarget.lat, tLng: coords ? _dkIpTarget.ptLng : _dkIpTarget.lng,
+      tSegIdx: coords ? _dkIpTarget.segIdx : null, gapMs: gapMs, dtMs: dtMs });
+    _dkIpState = st2;
+    var disp = { lat: st2.lat, lng: st2.lng, heading: st2.heading, speed: speed, accuracy: _dkIpTarget.accuracy, ts: nowMs };
+    try{ if(typeof userMarker !== 'undefined' && userMarker) userMarker.setLngLat([st2.lng, st2.lat]); }catch(e){}
+    _dkIpFrameNo++;
+    if(_dkIpFrameNo % 2 === 0){
+      try{ var _el = (typeof userMarker !== 'undefined' && userMarker) ? userMarker.getElement() : null;
+        var _in = _el && _el.querySelector('.user-marker-inner');
+        if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){}
+    }
+    if(isNav && coords && googleNav){
+      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
+    } else if(isNav && coords){
+      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} }
+    } else {
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} }
+    }
+    // Camera: dung dieu kien + duong goi y nhu block GPS handler (v226 giu nguyen).
+    try{
+      var _isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
+      if(_isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function') updateNavCamera(disp, st2.heading || 0);
+    }catch(e){}
+    if(gapMs <= 5500) _dkIpRaf = requestAnimationFrame(dkInterpLoop);
+  }catch(e){ try{ _dkIpRaf = requestAnimationFrame(dkInterpLoop); }catch(e2){} }
+}
+try{ window.dkInterpReset = dkInterpReset; }catch(e){}
+// [v229] het khoi noi suy GPS.
+
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
   try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
@@ -6244,7 +6440,7 @@ function startWatching() {
     lastUserPos = newPos;
     try{ updateGpsAccuracyHUD(newPos.accuracy); }catch(e){}
     try{ _dkLastAcc=newPos.accuracy||null; }catch(e){}
-    animateMarkerTo(displayPos);
+    try{ dkInterpOnFix(displayPos); }catch(e){ try{ animateMarkerTo(displayPos); }catch(e2){} } // [v229] noi suy GPS thay cho dat thang
     // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
     // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
     { // [v226] BO GATE CO KEO: co ket true thi handler khong goi updateNavCamera -> watchdog trong wrapper khong bao gio chay -> co ket vinh vien, camera chet (video 19:50: dung yen ~8s). Wrapper tu quyet dinh: keo that thi ngat, co cu thi don.
