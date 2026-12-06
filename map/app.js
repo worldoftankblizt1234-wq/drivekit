@@ -1584,11 +1584,43 @@ function clearRouteOptionLayers() {
   routeOptionBadges = [];
 }
 
+// [v215] Lam moi diem A tu GPS dang song khi A la "Vi tri cua toi" (startPoint
+// la bien dinh: chi lay GPS khi con null, GPS chay ngam khong ghi de lai).
+// Chi ap dung khi A mang ten GPS; dia diem nguoi dung chon ten ro rang thi giu
+// nguyen. Dung chung cho ca online (apiRoute) va offline (dkGraphTryOffline).
+async function dkRefreshStartFromLiveGps(){
+  try{
+    if(!startPoint || startPoint.name !== 'Vị trí của tôi') return false;
+    var p = (typeof lastUserPos !== 'undefined') ? lastUserPos : null;
+    if(p && isFinite(p.lat) && isFinite(p.lng) && (!p.ts || (Date.now() - p.ts) < 600000)){
+      if(p.lat !== startPoint.lat || p.lng !== startPoint.lng){
+        startPoint = { lat: p.lat, lng: p.lng, name: 'Vị trí của tôi' };
+        try{ var di = document.getElementById('dirInputStart'); if(di) di.value = 'Vị trí của tôi (GPS)'; }catch(e){}
+      }
+      return true;
+    }
+    if(typeof navigator !== 'undefined' && navigator.geolocation){
+      var pos = await new Promise(function(res){
+        try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { timeout: 8000, maximumAge: 0 }); }
+        catch(e){ res(null); }
+      });
+      if(pos && pos.coords && isFinite(pos.coords.latitude) && isFinite(pos.coords.longitude)){
+        lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
+        startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
+        try{ var di2 = document.getElementById('dirInputStart'); if(di2) di2.value = 'Vị trí của tôi (GPS)'; }catch(e){}
+        return true;
+      }
+    }
+    return false;
+  }catch(e){ return false; }
+}
+
 window.fetchAndShowRouteOptions = async function() {
   if (!startPoint || !endPoint || !startPoint.lat || !endPoint.lat) {
     showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
     return;
   }
+  await dkRefreshStartFromLiveGps();
   const mode = currentVehicleMode || 'driving';
   const bodyEl = document.getElementById('routeOptionsBody');
   bodyEl.innerHTML = `<div style="text-align:center; padding:40px;"><svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; color:var(--primary);"><path d="M12 3 a9 9 0 1 0 9 9"/></svg><p style="margin-top:10px; color:var(--text-muted);">Đang tìm tuyến (${VEHICLE_LABELS[mode] || mode})...</p></div>`;
@@ -5029,11 +5061,11 @@ function dkSegDist(a1, a2, b1, b2){
   }catch(e){ return Infinity; }
 }
 
-function dkCacheSeg(aLat, aLng, bLat, bLng){
+function dkCacheSeg(aLat, aLng, bLat, bLng, cls){
   try{
     const k = Math.round(aLat * 1e5) + ',' + Math.round(aLng * 1e5) + ',' + Math.round(bLat * 1e5) + ',' + Math.round(bLng * 1e5);
     for(let i = 0; i < _dkFreeSegCache.length; i++){ if(_dkFreeSegCache[i].k === k) return; }
-    _dkFreeSegCache.push({ k: k, aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng, ts: Date.now() });
+    _dkFreeSegCache.push({ k: k, aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng, cls: cls || '', ts: Date.now() });
     if(_dkFreeSegCache.length > 300) _dkFreeSegCache.splice(0, _dkFreeSegCache.length - 300);
   }catch(e){}
 }
@@ -5053,6 +5085,12 @@ function dkFeatLevel(f){
     if(v === 'bridge' || v === 'tunnel' || v === 'ford') return v;
     return '';
   }catch(e){ return ''; }
+}
+// [v215] Lop hinh hoc danh cho nguoi di bo: dkTileSnap chi xet den khi
+// khong con doan duong xe nao trong cong (tranh bam len via he/loui di bo).
+var DK_FOOTWAY_CLASSES = ['path', 'pedestrian', 'cycleway', 'footway'];
+function dkIsFootwayClass(cls){
+  try{ return DK_FOOTWAY_CLASSES.indexOf(String(cls || '').toLowerCase()) >= 0; }catch(e){ return false; }
 }
 function dkSegKey(seg){
   try{ return Math.round(seg.aLat * 1e5) + ',' + Math.round(seg.aLng * 1e5) + ',' + Math.round(seg.bLat * 1e5) + ',' + Math.round(seg.bLng * 1e5); }catch(e){ return ''; }
@@ -5089,7 +5127,8 @@ function dkTileSnap(lat, lng, heading){
       if(!cp) return;
       const d = calcDist(lat, lng, cp.lat, cp.lng);
       if(d > 80) return;
-      if(cacheIt && d <= 100) dkCacheSeg(aLat, aLng, bLat, bLng);
+      if(!_dkAllowFootway && dkIsFootwayClass(cls)) return;
+      if(cacheIt && d <= 100) dkCacheSeg(aLat, aLng, bLat, bLng, cls);
       let score = d;
       if(hasHeading){
         const ang = dkAngleDiff(dkSegBearing(aLat, aLng, bLat, bLng), heading);
@@ -5141,6 +5180,15 @@ function dkTileSnap(lat, lng, heading){
       }
     };
     const zoom = (typeof map.getZoom === 'function') ? map.getZoom() : 99;
+    const gate = (zoom >= 14) ? 50 : 80;
+    // [v215] Hai luot: luot 1 chi xet duong xe (bo qua via he/loi di bo);
+    // luot 2 moi xet ca via he lam du phong (khu chi co loi di bo). Moi luot
+    // chay lai dung 3 tang (khung nhin / tile da tai / bo nho) va reset
+    // diem tot nhat, giu nguyen co che giu doi duong cua finish().
+    let _dkAllowFootway = false;
+    const scanPass = function(){
+      best = null; bestScore = Infinity; bestD = Infinity; bestSeg = null;
+      bestContPen = false; bestCls = ''; bestLevel = '';
     // Tang 1: khung nhin (chinh xac nhat), zoom >= 14
     if(zoom >= 14 && typeof map.project === 'function'){
       const pt = map.project([lng, lat]);
@@ -5150,7 +5198,6 @@ function dkTileSnap(lat, lng, heading){
       const _r1 = finish(50);
       if(_r1 && _r1 !== 'hold') return _r1;
     }
-    const gate = (zoom >= 14) ? 50 : 80;
     // Tang 2: moi tile da tai (ke ca ngoai man hinh), zoom >= 12
     if(zoom >= 12){
       try{
@@ -5194,12 +5241,17 @@ function dkTileSnap(lat, lng, heading){
         const mLat = (s.aLat + s.bLat) / 2, mLng = (s.aLng + s.bLng) / 2;
         if(Math.min(Math.abs(s.aLat - lat), Math.abs(s.bLat - lat), Math.abs(mLat - lat)) > 0.002) continue;
         if(Math.min(Math.abs(s.aLng - lng), Math.abs(s.bLng - lng), Math.abs(mLng - lng)) > 0.002) continue;
-        consider(s.aLat, s.aLng, s.bLat, s.bLng, false, '', '');
+        consider(s.aLat, s.aLng, s.bLat, s.bLng, false, s.cls || '', '');
       }
       const _r3 = finish(50);
       if(_r3 && _r3 !== 'hold') return _r3;
     }catch(e){}
     if(!best) _dkFreeSnapSwitch = null;
+      return null;
+    };
+    let _passRes = scanPass();
+    if(!_passRes){ _dkAllowFootway = true; _passRes = scanPass(); }
+    if(_passRes) return _passRes;
     // Tang 4 [v195]: keo dai doan cu khi mat gach (gia dinh xe van tren duong cu)
     if(lastSeg && _dkFreeSnap && (Date.now() - _dkFreeSnap.ts) < 10000){
       const _a = { lat: lastSeg.aLat, lng: lastSeg.aLng }, _b = { lat: lastSeg.bLat, lng: lastSeg.bLng };
@@ -11559,6 +11611,7 @@ try{
         if (typeof showCustomToast === 'function') showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
         return;
       }
+      await dkRefreshStartFromLiveGps();
       const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
       // Hien sheet loading nhe
       const sheet = ensureSheet();
