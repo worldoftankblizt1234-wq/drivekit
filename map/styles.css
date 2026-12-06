@@ -200,8 +200,6 @@ body.light-mode .compass-bg { border-color: rgba(0,0,0,0.1); }
 .speed-limit-marker { width: 38px; height: 38px; background: white; border: 5px solid #ef4444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1rem; color: black; box-shadow: 0 4px 12px rgba(0,0,0,0.4); font-family: sans-serif; }
 .community-poi-pin.rest-stop-pin { width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border: 3px solid white; box-shadow: 0 4px 12px rgba(59,130,246,0.6), 0 0 0 4px rgba(59,130,246,0.2); animation: restStopPulse 2s infinite; }
 @keyframes restStopPulse { 0%, 100% { box-shadow: 0 4px 12px rgba(59,130,246,0.6), 0 0 0 4px rgba(59,130,246,0.2); } 50% { box-shadow: 0 4px 12px rgba(59,130,246,0.8), 0 0 0 8px rgba(59,130,246,0.1); } }
-.avoid-zone-pin { width: 36px; height: 36px; background: linear-gradient(135deg, #ef4444, #b91c1c); border-radius: 50%; border: 2px solid white; box-shadow: 0 3px 8px rgba(239,68,68,0.5); display: flex; align-items: center; justify-content: center; }
-.avoid-zone-pin i { color: white; font-size: 0.9rem; }
 
 /* ---------- MODALS ---------- */
 .route-options-modal, .report-modal, .profile-modal, .end-trip-modal { position: fixed; inset: 0; z-index: 2500; background: var(--bg); display: flex; flex-direction: column; transform: translateY(100%); transition: transform 0.3s ease-in-out; }
@@ -364,9 +362,6 @@ body.navigating .fab-rest-stop-filter { display: none; }
 .mand-photos img { flex: 0 0 100%; scroll-snap-align: start; width: 100%; height: 190px; object-fit: cover; border-radius: 14px; background: var(--bg-2); }
 .mand-photo-credit { font-size: 0.65rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
 .mand-place-desc { font-size: 0.9rem; color: var(--text); line-height: 1.5; margin-bottom: 16px; }
-.mand-avoid-title { font-size: 0.85rem; font-weight: 800; color: var(--text); margin-bottom: 8px; }
-.mand-avoid-row { display: flex; align-items: center; gap: 10px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.9rem; font-weight: 700; color: #b91c1c; }
-.mand-avoid-row i { font-size: 1.1rem; }
 .poi-detail-coords i { color: var(--primary); font-size: 1.1rem; }
 .poi-detail-coords-text { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--text); flex: 1; }
 .poi-detail-meta { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; }

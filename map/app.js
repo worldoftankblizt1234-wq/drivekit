@@ -1150,10 +1150,9 @@ let isRerouting = false;
 let isSearchDebugMode = localStorage.getItem('drivekit_search_debug') === '1';
 
 let voiceSettings = JSON.parse(localStorage.getItem('drivekit_voice_settings') || 'null') || {
-  volume: 100, nav: 'always', warning: 'always', poi: 'vibrate', avoid: 'always'
+  volume: 100, nav: 'always', warning: 'always', poi: 'vibrate'
 };
 let warnedReports = new Set();
-let warnedAvoidZones = new Set();
 let warnedPois = new Set();
 
 let voiceEnabled = true;
@@ -1198,7 +1197,6 @@ let communityPoiMarkers = [];
 let restStopMarkers = [];
 let reportMarkers = [];
 let savedPlacesMarkers = [];
-let avoidZoneMarkers = [];
 let searchResultMarkers = [];
 let staticWarningMarkers = [];
 let staticWarningsGridCache = {};
@@ -1353,7 +1351,7 @@ window.setVoiceMode = function(category, mode) {
   updateVoiceSettingsUI();
 };
 function updateVoiceSettingsUI() {
-  ['nav', 'warning', 'poi', 'avoid'].forEach(cat => {
+  ['nav', 'warning', 'poi'].forEach(cat => {
     const container = document.getElementById('seg-' + cat);
     if (!container) return;
     const btns = container.querySelectorAll('.seg-btn');
@@ -1623,10 +1621,9 @@ window.fetchAndShowRouteOptions = async function() {
       const c = r.geometry && r.geometry.coordinates;
       return r.distance > 0 && Array.isArray(c) && c.length >= 2;
     });
-    const total = routes.length;
     routes = routes.filter(r => !checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked);
     if (routes.length === 0) {
-      const why = total > 0 ? 'Tất cả tuyến đều đi qua vùng cấm với loại xe này.' : 'Không tìm được tuyến đường hợp lệ.';
+      const why = 'Không tìm được tuyến đường hợp lệ.';
       bodyEl.innerHTML = `<div style="text-align:center; padding:40px; color:var(--danger);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; margin-bottom:10px;"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg><p>${why}</p></div>`;
       return;
     }
@@ -2535,12 +2532,10 @@ function recomputeAvoidZones() {
   const addedZones = newAvoidZones.filter(n => !previousAvoidZones.some(o => o.id === n.id));
   allAvoidZones = newAvoidZones;
   previousAvoidZones = JSON.parse(JSON.stringify(newAvoidZones));
-  renderAvoidZonesOnMap();
+  // [v212] Lê 2026-12-06: chặn tuyến chạy ngầm — không line/marker/popup, không toast, không giọng, không rung.
   if (addedZones.length > 0 && document.body.classList.contains('navigating')) {
     const check = checkRouteAgainstAvoidZones(currentRouteCoords);
     if (check.blocked) {
-      speak("Phát hiện tuyến đường cấm mới trên lộ trình. Đang tự động tìm đường tránh.", 'avoid');
-      showCustomToast("🚫 Lộ trình bị chặn bởi tuyến cấm mới. Đang Reroute...", "danger");
       localStorage.removeItem('alternativeRoutes');
       if (lastUserPos) autoReroute(lastUserPos.lat, lastUserPos.lng, true);
     }
@@ -2744,7 +2739,6 @@ function initMap() {
     loadMarkets();
     renderSavedPlacesOnMap();
     renderReportsOnMap();
-    renderAvoidZonesOnMap();
     initMapillarySignsLayer();
     // [v175] Ap lai toggle lop da luu (sau khi cac lop async load xong).
     setTimeout(function(){ try{ if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); }catch(e){} }, 2000);
@@ -2793,11 +2787,11 @@ function initMap() {
       const ov = document.getElementById('nearbyResultsOverlay');
       if (ov && ov.style.display === 'block') { window.closeNearbyResultsSheet(); closed = true; }
     } catch (_) {}
-    // dkOffSheet mo bang transform, khong co class 'open'
+    // Sheet "Tai offline" (dkOffSheet gop) mo bang transform, khong co class 'open';
+    // dkOffOpen/dkGraphOpen cung chi 1 sheet, 2 closer deu idempotent.
     try {
       if (typeof dkOffOpen !== 'undefined' && dkOffOpen) { window.dkCloseOffline(); closed = true; }
     } catch (_) {}
-    // dkGraphSheet mo bang transform, khong co class 'open'
     try {
       if (typeof dkGraphOpen !== 'undefined' && dkGraphOpen) { window.dkCloseGraphPacks(); closed = true; }
     } catch (_) {}
@@ -2980,7 +2974,6 @@ function scheduleMarkerRerender(){
     try{ renderRestStopMarkers(); }catch(e){}
     try{ renderSavedPlacesOnMap(); }catch(e){}
     try{ renderReportsOnMap(); }catch(e){}
-    try{ renderAvoidZonesOnMap(); }catch(e){}
   }, 200);
 }
 function renderSavedPlacesOnMap() {
@@ -3972,16 +3965,6 @@ function renderReportsOnMap() {
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([rep.lng, rep.lat]).setPopup(popup).addTo(map);
     reportMarkers.push(marker);
   }
-}
-function renderAvoidZonesOnMap() {
-  avoidZoneMarkers.forEach(m => m.remove());
-  avoidZoneMarkers = [];
-  if (map.getLayer('avoid-zones-line')) map.removeLayer('avoid-zones-line');
-  if (map.getSource('avoid-zones')) map.removeSource('avoid-zones');
-  // [v211] Lê 2026-12-06: vùng cấm ẨN khỏi user — không vẽ line, không marker, không popup.
-  // Chỉ giữ cleanup ở trên để không còn dấu vết cũ. Logic chặn tuyến
-  // (checkRouteAgainstAvoidZones) không đổi và không phụ thuộc hàm này.
-  return;
 }
 
 /* ========== REPORT & SIGNS ========== */
@@ -5543,6 +5526,7 @@ function dkOffRenderStorage() {
 window.dkOpenOffline = function () {
   try { closeMenu(); } catch (e) {}
   dkOffOpen = true;
+  dkGraphOpen = true;
   dkOffExpanded = false;
   dkOffListShown = false;
   dkOffCloseNamePop();
@@ -5565,9 +5549,11 @@ window.dkOpenOffline = function () {
   dkOffRefreshEst();
   dkOffRenderList();
   dkOffRenderStorage();
+  try { if (typeof dkGraphRenderList === 'function') dkGraphRenderList(); } catch (e) {}
 };
 window.dkCloseOffline = function () {
   dkOffOpen = false;
+  dkGraphOpen = false;
   dkOffCloseNamePop();
   dkOffExpanded = false;
   dkOffListShown = false;
@@ -5934,7 +5920,6 @@ function startWatching() {
       }
     }catch(e){}
     checkPoiProximity(displayPos.lat, displayPos.lng);
-    checkAvoidZoneProximity(displayPos.lat, displayPos.lng);
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
   }, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
@@ -5972,49 +5957,13 @@ function checkPoiProximity(lat, lng) {
     }
   });
 }
-function checkAvoidZoneProximity(lat, lng) {
-  if (!allAvoidZones || allAvoidZones.length === 0) return;
-  for (const zone of allAvoidZones) {
-    if (!zone.lat1 || !zone.lng1) continue;
-    if (!isZoneCurrentlyActive(zone)) continue;
-    if (!isVehicleBannedByZone(zone)) continue;
-    let segments = [];
-    if (zone.waypoints) {
-      try {
-        const wps = typeof zone.waypoints === 'string' ? JSON.parse(zone.waypoints) : zone.waypoints;
-        if (Array.isArray(wps) && wps.length > 0) {
-          const isMulti = Array.isArray(wps[0][0]);
-          if (isMulti) {
-            wps.forEach(seg => { for (let i = 0; i < seg.length - 1; i++) segments.push({ a: { lat: seg[i][0], lng: seg[i][1] }, b: { lat: seg[i+1][0], lng: seg[i+1][1] } }); });
-          } else {
-            for (let i = 0; i < wps.length - 1; i++) segments.push({ a: { lat: wps[i][0], lng: wps[i][1] }, b: { lat: wps[i+1][0], lng: wps[i+1][1] } });
-          }
-        }
-      } catch(e) {}
-    }
-    if (segments.length === 0) segments.push({ a: { lat: zone.lat1, lng: zone.lng1 }, b: { lat: zone.lat2, lng: zone.lng2 } });
-    for (const seg of segments) {
-      const closestPt = getClosestPointOnSegment({ lat, lng }, seg.a, seg.b);
-      const dist = calcDist(lat, lng, closestPt.lat, closestPt.lng);
-      if (dist < 50) {
-        if (!warnedAvoidZones.has(zone.id)) {
-          warnedAvoidZones.add(zone.id);
-          speak(`Chú ý, phía trước là khu vực cấm: ${zone.name}`, 'avoid');
-          showCustomToast(`🚫 Đi vào vùng cấm: ${zone.name}`, 'danger');
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-        break;
-      }
-    }
-  }
-}
 function speak(text, category = 'nav') {
   const mode = voiceSettings[category];
   if (mode === 'never') return;
   if (mode === 'vibrate') { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); return; }
   if (!window.speechSynthesis) return;
-  // Không cancel nếu đang nói warning/avoid (tránh cắt lời cảnh báo)
-  if (category !== 'warning' && category !== 'avoid') {
+  // Không cancel nếu đang nói warning (tránh cắt lời cảnh báo)
+  if (category !== 'warning') {
     speechSynthesis.cancel();
   }
   const u = new SpeechSynthesisUtterance(text);
@@ -6067,7 +6016,7 @@ window.toggleLayerMenu = function() {
    Chi giu phan toggle lop du lieu; chip nhanh, cum nut phai, bottom nav cua
    v175 da bo o v176 (quay ve giao dien cu). Khong dong den logic tinh nang. */
 var DV_LS_LAYERS = 'drivekit_layer_toggles';
-var dvLayers = { toll: true, signs: true, markets: true, library: true, avoid: true, community: true, rest: true };
+var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true };
 try {
   var _dvLs = localStorage.getItem(DV_LS_LAYERS);
   // [v177] Lop cho/sieu thi LUON hien: bo qua gia tri markets:false cu trong localStorage.
@@ -6075,7 +6024,7 @@ try {
 } catch (e) {}
 function dvSaveLayers() { try { localStorage.setItem(DV_LS_LAYERS, JSON.stringify(dvLayers)); } catch (e) {} }
 function dvSyncLayerTogglesUI() {
-  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', avoid: 'lyAvoid', community: 'lyCommunity', rest: 'lyRest' };
+  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest' };
   Object.keys(map2).forEach(function (k) { var el = document.getElementById(map2[k]); if (el) el.checked = !!dvLayers[k]; });
   var sw = document.getElementById('signShowSwitch'); if (sw && typeof dvLayers.signs === 'boolean') sw.checked = dvLayers.signs;
 }
@@ -6094,7 +6043,6 @@ function dvApplyLayerToggles() {
     dvSetMapLayerVisible(MANDATORY_ICON_LAYER, dvLayers.library);
     dvSetMapLayerVisible(MANDATORY_LABEL_LAYER, dvLayers.library);
     if (typeof setSignShowMapillary === 'function' && dvLayers.signs !== (signDisplaySettings && signDisplaySettings.show)) setSignShowMapillary(!!dvLayers.signs);
-    if (typeof renderAvoidZonesOnMap === 'function') renderAvoidZonesOnMap();
     if (typeof renderCommunityPoisOnMap === 'function') renderCommunityPoisOnMap();
     if (typeof renderRestStopMarkers === 'function') renderRestStopMarkers();
     dvSyncLayerTogglesUI();
@@ -6153,7 +6101,6 @@ function changeLayer(type, btn) {
       initGpsCircleLayer();
       if (currentRouteCoords.length > 0) drawCurrentRoute();
       initMapillarySignsLayer();
-      renderAvoidZonesOnMap();
       renderCommunityPoisOnMap();
       renderRestStopMarkers();
       renderSavedPlacesOnMap();
@@ -6338,7 +6285,6 @@ setTimeout(() => {
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
   setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
-  setupSwipeDown('dkGraphSheet', 'dkGraphSwipeHandle', () => { try { window.dkCloseGraphPacks(); } catch (e) {} });
 }, 500);
 
 let zoomHintShown = false;
@@ -7728,11 +7674,9 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
   try {
     const specs = getCurrentVehicleSpecs();
     let altRoutes = await apiRoute({ lat: userLat, lng: userLng }, endPoint, currentMode, bypassCache, specs);
-    const beforeCount = altRoutes.length;
     altRoutes = altRoutes.filter(r => !checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked);
     const r = altRoutes[0];
     if (!r) {
-      if (beforeCount > 0) showCustomToast('⚠️ Tất cả tuyến đi qua vùng cấm, giữ tuyến cũ', 'warning');
       throw new Error('Không có tuyến thay thế');
     }
     if (!r.legs || !Array.isArray(r.legs) || r.legs.length === 0) r.legs = [{ steps: [] }];
@@ -7932,7 +7876,7 @@ window.endTrip = async function(save) {
   });
   currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null;
   voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; try{ if(typeof hideOffRoutePopup==='function') hideOffRoutePopup(); offRouteDeclinedUntil = 0; offRoutePendingPos = null; }catch(e){} // [MOI] Ket thuc chuyen -> tat popup lech huong
-  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedAvoidZones.clear(); warnedPois.clear();
+  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear();
   localStorage.removeItem('alternativeRoutes');
   document.body.classList.remove('navigating');
   document.body.classList.remove('google-nav');
@@ -9776,7 +9720,6 @@ try{
     try{ if(typeof alternativeRoutesData !== 'undefined') alternativeRoutesData.forEach((_, i)=>{ if(map && map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`); if(map && map.getSource(`alt-route-source-${i}`)) map.removeSource(`alt-route-source-${i}`); }); }catch(e){}
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
     try{ if(typeof warnedReports !== 'undefined') warnedReports.clear(); }catch(e){}
-    try{ if(typeof warnedAvoidZones !== 'undefined') warnedAvoidZones.clear(); }catch(e){}
     try{ if(typeof warnedPois !== 'undefined') warnedPois.clear(); }catch(e){}
     try{ localStorage.removeItem('alternativeRoutes'); }catch(e){}
     try{ document.body.classList.remove('navigating'); document.body.classList.remove('google-nav'); }catch(e){}
@@ -11583,13 +11526,12 @@ try{
           const c = r.geometry && r.geometry.coordinates;
           return r.distance > 0 && Array.isArray(c) && c.length >= 2;
         });
-        const total = routes.length;
         routes = routes.filter(r=>{
           try{ return !(typeof checkRouteAgainstAvoidZones === 'function' && checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked); }
           catch(e){ return true; }
         });
         if (!routes.length){
-          const why = total > 0 ? 'Tất cả tuyến đều đi qua vùng cấm với loại xe này.' : 'Không tìm được tuyến đường hợp lệ.';
+          const why = 'Không tìm được tuyến đường hợp lệ.';
           if (subEl) subEl.textContent = why;
           if (typeof showCustomToast === 'function') showCustomToast(why, 'warning');
           previewFetching = false;
@@ -15800,10 +15742,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const nearReps = near(reps, 5, 5);
         if (nearReps.length) lines.push('- Báo cáo giao thông gần bạn (≤5 km): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
       }catch(e){}
-      try{
-        const zones = (typeof allAvoidZones !== 'undefined' && allAvoidZones) || [];
-        if (zones.length) lines.push('- Vùng tránh của bạn: ' + zones.length + ' vùng (' + zones.slice(0, 5).map(z => (z.name || 'vùng')).join(', ') + ').');
-      }catch(e){}
       if (action !== 'route' && action !== 'advanced'){
         try{
           if (typeof currentRouteData !== 'undefined' && currentRouteData){
@@ -17586,17 +17524,13 @@ async function dkGraphDeleteAllPacks() {
 
 // --- Browser wiring (window assignments + swipe) — browser only ---
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  // [v213] Hop nhat: 1 muc "Tai offline" — sheet gop dkOffSheet chua ca 2 phan.
+  // dkOpenGraphPacks/dkCloseGraphPacks giu lai lam alias de moi duong mo cu van chay.
   window.dkOpenGraphPacks = function () {
-    try { closeMenu(); } catch (e) {}
-    dkGraphOpen = true;
-    const sheet = document.getElementById('dkGraphSheet');
-    if (sheet) sheet.style.transform = 'translateY(0)';
-    dkGraphRenderList();
+    window.dkOpenOffline();
   };
   window.dkCloseGraphPacks = function () {
-    dkGraphOpen = false;
-    const sheet = document.getElementById('dkGraphSheet');
-    if (sheet) sheet.style.transform = 'translateY(100%)';
+    window.dkCloseOffline();
   };
   window.dkGraphDownload = async function (slug) {
     if (dkGraphBusy) return;
@@ -17636,8 +17570,5 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     try { if (typeof showCustomToast === 'function') showCustomToast('Đã xoá tất cả gói.', 'success'); } catch (e) {}
     dkGraphRenderList();
   };
-  try {
-    if (typeof setupSwipeDown === 'function') setupSwipeDown('dkGraphSheet', 'dkGraphSwipeHandle', function () { try { window.dkCloseGraphPacks(); } catch (e) {} });
-  } catch (e) {}
 }
 // ===== /DK OFFLINE GRAPH ROUTER =====
