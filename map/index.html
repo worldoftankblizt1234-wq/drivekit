@@ -284,7 +284,12 @@
 <div id="dkOffRect" style="display:none; position:fixed; left:10%; right:10%; top:20%; bottom:190px; border:2.5px solid #3b82f6; border-radius:10px; box-shadow:0 0 0 9999px rgba(0,0,0,0.35); z-index:2400; pointer-events:none;"><div style="position:absolute; top:-26px; left:0; right:0; text-align:center; color:#fff; font-size:0.8rem; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,0.8);">Kéo bản đồ để chọn vùng tải</div></div>
 <div id="dkOffSheet" style="position:fixed; bottom:0; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(100%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:74vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="dkOffSwipeHandle" onclick="dkCloseOffline()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+  <div style="display:flex; gap:8px; padding:6px 16px 2px;">
+    <button id="dkOffTabMap" onclick="dkOffSwitchTab('map')" aria-pressed="true" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--primary); color:#fff; font-weight:600; font-size:0.9rem;">Bản đồ ngoại tuyến</button>
+    <button id="dkOffTabGraph" onclick="dkOffSwitchTab('graph')" aria-pressed="false" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-weight:600; font-size:0.9rem;">Chỉ đường ngoại tuyến</button>
+  </div>
   <div style="padding:2px 16px 14px; overflow-y:auto;">
+   <div id="dkOffMapSec">
     <h3 style="margin:4px 0 4px; font-size:1.05rem;">Bản đồ ngoại tuyến</h3>
     <div id="dkOffEst" style="font-size:0.85rem; margin:2px 0 10px;"></div>
     <div id="dkOffProg" style="display:none; margin-bottom:10px;"><div style="background:var(--bg-2); border-radius:8px; height:10px; overflow:hidden;"><div id="dkOffBar" style="background:var(--primary); height:100%; width:0%; transition:width 0.2s;"></div></div><div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;"><span id="dkOffProgText" style="font-size:0.82rem; color:var(--text-muted);"></span><button onclick="dkOffCancel()" style="padding:6px 12px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Dừng</button></div></div>
@@ -306,6 +311,8 @@
         </div>
       </div>
     </div>
+   </div>
+   <div id="dkOffGraphSec" style="display:none;">
     <div style="border-top:1px solid var(--border); margin-top:14px; padding-top:12px;">
       <h3 style="margin:4px 0 4px; font-size:1.05rem;">Gói chỉ đường ngoại tuyến</h3>
       <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">Tải gói đồ thị đường theo tỉnh để chỉ đường cả khi mất mạng, không cần biết trước tuyến. Tìm kiếm địa chỉ và AI vẫn cần mạng.</div>
@@ -315,6 +322,7 @@
       <div id="dkGraphStorage" style="font-size:0.8rem; color:var(--text-muted); margin-top:10px;"></div>
       <button onclick="dkCloseGraphPacks()" style="width:100%; margin-top:12px; padding:11px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text); font-weight:600;">Đóng</button>
     </div>
+   </div>
   </div>
 </div>
 <div id="dkOffNamePop" onclick="if(event.target===this)dkOffCloseNamePop()" style="display:none; position:fixed; inset:0; z-index:2900; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
@@ -605,6 +613,6 @@
 <!-- [v219] camera-icons.js: 3 icon camera (base64, window.DRIVEKIT_CAMERA_ICONS), load TRUOC app.js -->
 <script src="camera-icons.js?v=20261206v219"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script type="module" src="app.js?v=20261206v221"></script>
+<script type="module" src="app.js?v=20261206v222"></script>
 </body>
 </html>

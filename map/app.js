@@ -5864,7 +5864,22 @@ function dkOffRenderStorage() {
     el.textContent = 'Bộ nhớ DriveKit đang dùng: ' + dkOffFmtBytes(q.usage || 0) + (q.quota ? ' / ' + dkOffFmtBytes(q.quota) : '');
   }).catch(function () {});
 }
-window.dkOpenOffline = function () {
+// [v222] Tab sheet tai offline: an muc nao moi hien muc do; khung chon vung chi hien o tab ban do.
+var dkOffTab = 'map';
+window.dkOffSwitchTab = function (tab) {
+  dkOffTab = (tab === 'graph') ? 'graph' : 'map';
+  const mapSec = document.getElementById('dkOffMapSec');
+  const graphSec = document.getElementById('dkOffGraphSec');
+  if (mapSec) mapSec.style.display = (dkOffTab === 'map') ? '' : 'none';
+  if (graphSec) graphSec.style.display = (dkOffTab === 'graph') ? '' : 'none';
+  const tabMap = document.getElementById('dkOffTabMap');
+  const tabGraph = document.getElementById('dkOffTabGraph');
+  if (tabMap) { tabMap.setAttribute('aria-pressed', dkOffTab === 'map' ? 'true' : 'false'); tabMap.style.background = (dkOffTab === 'map') ? 'var(--primary)' : 'var(--bg-2)'; tabMap.style.color = (dkOffTab === 'map') ? '#fff' : 'var(--text)'; }
+  if (tabGraph) { tabGraph.setAttribute('aria-pressed', dkOffTab === 'graph' ? 'true' : 'false'); tabGraph.style.background = (dkOffTab === 'graph') ? 'var(--primary)' : 'var(--bg-2)'; tabGraph.style.color = (dkOffTab === 'graph') ? '#fff' : 'var(--text)'; }
+  const rect = document.getElementById('dkOffRect');
+  if (rect && typeof dkOffOpen !== 'undefined' && dkOffOpen) rect.style.display = (dkOffTab === 'map') ? 'block' : 'none';
+};
+window.dkOpenOffline = function (tab) {
   try { closeMenu(); } catch (e) {}
   dkOffOpen = true;
   dkGraphOpen = true;
@@ -5891,6 +5906,7 @@ window.dkOpenOffline = function () {
   dkOffRenderList();
   dkOffRenderStorage();
   try { if (typeof dkGraphRenderList === 'function') dkGraphRenderList(); } catch (e) {}
+  try { if (typeof window.dkOffSwitchTab === 'function') window.dkOffSwitchTab(tab || 'map'); } catch (e) {}
 };
 window.dkCloseOffline = function () {
   dkOffOpen = false;
@@ -17919,7 +17935,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   // [v213] Hop nhat: 1 muc "Tai offline" — sheet gop dkOffSheet chua ca 2 phan.
   // dkOpenGraphPacks/dkCloseGraphPacks giu lai lam alias de moi duong mo cu van chay.
   window.dkOpenGraphPacks = function () {
-    window.dkOpenOffline();
+    window.dkOpenOffline('graph');
   };
   window.dkCloseGraphPacks = function () {
     window.dkCloseOffline();
