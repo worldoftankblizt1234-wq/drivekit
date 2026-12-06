@@ -1666,6 +1666,7 @@ window.fetchAndShowRouteOptions = async function() {
     clearRouteOptionLayers();
     if (map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
     if (map.getSource('current-route-source')) map.removeSource('current-route-source');
+    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     const bounds = new maplibregl.LngLatBounds();
     // Vẽ tuyến phụ trước, tuyến tốt nhất sau cùng để nằm trên
     const order = routes.map((_, i) => i).reverse();
@@ -2711,6 +2712,61 @@ function createCircleGeoJSON(lng, lat, radiusInMeters) {
   ret.push(ret[0]);
   return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ret] } };
 }
+// [v216] Lop hien thi PHAN CON LAI cua tuyen khi dang dan duong: chi ve tu
+// diem bam hien tai tro di, phan sau lung bien mat. currentRouteCoords KHONG
+// bao gio bi slice (source of truth cho reroute/checkOffRoute) — chi ve
+// rieng mot layer hien thi, theo dung chi dan trong comment o animateMarkerTo.
+let _dkRemRouteIdx = -1, _dkRemStartLat = 0, _dkRemStartLng = 0, _dkRemStyleSig = '';
+function dkRemoveRemainingRoute(){
+  try{
+    if(map){
+      if(map.getLayer('remaining-route-layer')) map.removeLayer('remaining-route-layer');
+      if(map.getLayer('remaining-route-casing')) map.removeLayer('remaining-route-casing');
+      if(map.getSource('remaining-route-source')) map.removeSource('remaining-route-source');
+    }
+  }catch(e){}
+  _dkRemRouteIdx = -1; _dkRemStyleSig = '';
+}
+function dkUpdateRemainingRoute(snappedLat, snappedLng){
+  try{
+    if(!map || typeof map.getStyle !== 'function') return;
+    const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if(!_isNav || !currentRouteCoords || currentRouteCoords.length < 2){
+      // Khong dan duong / preview: tra lai duong day du, xoa lop phan con lai
+      dkRemoveRemainingRoute();
+      try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'visible'); }catch(e){}
+      try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'visible'); }catch(e){}
+      return;
+    }
+    const _idx = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+    const _moved = calcDist(snappedLat, snappedLng, _dkRemStartLat, _dkRemStartLng);
+    // Chi ve lai khi chi so bam tien, diem bam lech >=15m, hoac lop bi quet mat (reroute)
+    if(_idx === _dkRemRouteIdx && _dkRemRouteIdx >= 0 && _moved < 15 && map.getSource('remaining-route-source')) return;
+    // Mau/do day lay theo lop duong day du dang hien (Google: #1a73e8/10, thuong: #3b82f6/8)
+    let _color = '#3b82f6', _width = 8, _hasCasing = false, _casingW = 14;
+    try{ if(map.getLayer('current-route-layer')){ const _c = map.getPaintProperty('current-route-layer', 'line-color'); if(_c) _color = _c; const _w = map.getPaintProperty('current-route-layer', 'line-width'); if(typeof _w === 'number' && isFinite(_w)) _width = _w; } }catch(e){}
+    try{ _hasCasing = !!map.getLayer('current-route-casing'); if(_hasCasing){ const _cw = map.getPaintProperty('current-route-casing', 'line-width'); if(typeof _cw === 'number' && isFinite(_cw)) _casingW = _cw; } }catch(e){}
+    const _sig = _color + '/' + _width + '/' + (_hasCasing ? _casingW : 0);
+    // Hinh hoc: diem bam hien tai + cac diem tu doan ke tiep tro di (khong slice goc)
+    const _coords = [[snappedLng, snappedLat]];
+    const _from = Math.min(_idx + 1, currentRouteCoords.length - 1);
+    for(let _i = _from; _i < currentRouteCoords.length; _i++){ _coords.push([currentRouteCoords[_i][1], currentRouteCoords[_i][0]]); }
+    const _data = { type: 'Feature', geometry: { type: 'LineString', coordinates: _coords } };
+    if(_sig !== _dkRemStyleSig || !map.getSource('remaining-route-source')){
+      dkRemoveRemainingRoute();
+      map.addSource('remaining-route-source', { type: 'geojson', data: _data });
+      if(_hasCasing) map.addLayer({ id: 'remaining-route-casing', type: 'line', source: 'remaining-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': _casingW, 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'remaining-route-layer', type: 'line', source: 'remaining-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': _color, 'line-width': _width } });
+      _dkRemStyleSig = _sig;
+    } else {
+      map.getSource('remaining-route-source').setData(_data);
+    }
+    // An duong day du khi dang dan duong, chi hien phan con lai
+    try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'none'); }catch(e){}
+    try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'none'); }catch(e){}
+    _dkRemRouteIdx = _idx; _dkRemStartLat = snappedLat; _dkRemStartLng = snappedLng;
+  }catch(e){}
+}
 function drawCurrentRoute() {
   // [FIX 2 DUONG XANH - VIDEO 2] Xoa mui ten trang truoc
   try{ if(typeof whiteArrowMarker!=='undefined' && whiteArrowMarker){ whiteArrowMarker.remove(); whiteArrowMarker=null; } }catch(e){}
@@ -2741,7 +2797,7 @@ function drawCurrentRoute() {
   }catch(e){}
   try{
     for(let i=0;i<15;i++){
-      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'current-route-casing'].forEach(id=>{
+      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'current-route-casing','remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
         try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
         try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
       });
@@ -7988,7 +8044,7 @@ window.endTrip = async function(save) {
   try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
   try{
     for(let i=0;i<15;i++){
-      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i].forEach(id=>{
+      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
         try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
         try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
       });
@@ -8001,6 +8057,7 @@ window.endTrip = async function(save) {
   try{ if(typeof _lastCamAt!=='undefined') _lastCamAt=0; }catch(e){}
   try{ if (map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
   try{ if (map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
+  try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
   if (window._routeBadges) { window._routeBadges.forEach(m => m.remove()); window._routeBadges = []; }
   alternativeRoutesData.forEach((_, i) => {
     if (map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`);
@@ -8355,18 +8412,9 @@ try{
           targetHeading = bearing;
         }
       }
-      if(currentRouteCoords && currentRouteCoords.length > 0 && lastSnapIndex > 0){
-        const remaining = currentRouteCoords.slice(lastSnapIndex);
-        if(remaining.length > 1){
-          currentRouteCoords = remaining;
-          lastSnapIndex = 0;
-          drawCurrentRoute();
-        } else {
-          if(map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
-          if(map.getSource('current-route-source')) map.removeSource('current-route-source');
-          currentRouteCoords = [];
-        }
-      }
+      // [v216] Khong slice currentRouteCoords nua (mat tuyen goc -> reroute/checkOffRoute sai);
+      // chi cap nhat lop hien thi phan con lai, giu nguyen source of truth.
+      try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){}
       const startLat = userMarker.getLngLat().lat;
       const startLng = userMarker.getLngLat().lng;
       const startTime = performance.now(), duration = 1000;
@@ -9231,6 +9279,7 @@ try{
         if(bestPoint && minDist < dkSnapGate()){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; }
       }
       userMarker.setLngLat([snappedLng, snappedLat]);
+      try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){} // [v216]
       try{ rotateGoogleUserArrow(targetPos, targetPos.heading); }catch(e){}
       try{
         const acc = Math.min(targetPos.accuracy || 10, 30);
@@ -9343,6 +9392,7 @@ try{
     try{
       if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
       if(map && map.getSource('current-route-source')) map.removeSource('current-route-source');
+      try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -9848,6 +9898,7 @@ try{
     try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
     try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
     try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
+    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     try{ if(window._routeBadges){ window._routeBadges.forEach(m=>m.remove()); window._routeBadges = []; } }catch(e){}
     try{ if(typeof alternativeRoutesData !== 'undefined') alternativeRoutesData.forEach((_, i)=>{ if(map && map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`); if(map && map.getSource(`alt-route-source-${i}`)) map.removeSource(`alt-route-source-${i}`); }); }catch(e){}
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
