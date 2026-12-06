@@ -1834,7 +1834,7 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
 // Day la SAP XEP uu tien, khong phai loc bo — shop nho van hien, o duoi chuoi.
 const NEARBY_CHAIN_NAMES = [
   'lotte', 'co.opmart', 'coopmart', 'big c', 'mega market', 'mm mega', 'aeon',
-  'winmart', 'bach hoa xanh', 'emart', 'satra', 'go!',
+  'winmart', 'win mart', 'maxidi', 'bach hoa xanh', 'emart', 'satra', 'go!',
   'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
   'highlands', 'the coffee house', 'starbucks', 'phuc long', 'trung nguyen',
   'pharmacity', 'long chau', 'an khang',
@@ -1857,6 +1857,25 @@ function nearbyIsSupermarket(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_MARKET_HINTS.some(h => nn.indexOf(h) !== -1);
 }
+// [v214] Sieu thi mini (WinMart / Bach Hoa Xanh / Maxidi) KHONG phai cua hang
+// tien loi (quy tac cua Le 2026-12-06): loai khoi muc Cua hang tien loi o ca
+// 4 nguon, nhung van giu trong muc Sieu thi. Mau ten lay tu du lieu that:
+// 'WinMart', 'Winmart+', 'Win Mart', 'Bach Hoa Xanh' (co dau), 'BHX ...',
+// 'Maxidi', 'MAXIDI - ...' (market.js: 324 WinMart + 319 BHX + 11 Maxidi,
+// tat ca kind 'supermarket'; convenience.js: 0 muc nao).
+function nearbyIsMiniSupermarket(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  // Dang viet lien/tach/gach noi deu ve mot dang: 'Win Mart' -> 'winmart',
+  // 'Bach Hoa Xanh' -> 'bachhoaxanh', 'Winmart+' -> 'winmart+'.
+  const compact = nn.replace(/[\s\-]+/g, '');
+  if(compact.indexOf('winmart') !== -1 || compact.indexOf('bachhoaxanh') !== -1 || compact.indexOf('maxidi') !== -1) return true;
+  // 'BHX' chi tinh khi la token rieng (vd 'BHX Nguyen Trai', 'BHX - Chi nhanh 1',
+  // 'BHX123'), khong phai chu cai nam trong mot tu khac (vd 'Nhabhx Mart').
+  const tokens = nn.split(/[^a-z0-9]+/);
+  return tokens.some(t => /^bhx\d*$/.test(t));
+}
 // [v170] Chi giu khach san THAT trong muc Khach san: chuoi khach san hoac ten co chi bao
 // (khach san/hotel/motel/resort/nha nghi/homestay...). Loai cong ty du lich, bac si, spa...
 const NEARBY_HOTEL_HINTS = ['khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay', 'hostel', 'villa', 'aparthotel', 'nha tro', 'muong thanh', 'vinpearl', 'sheraton', 'marriott', 'hilton', 'novotel', 'ibis', 'sofitel', 'pullman', 'hyatt', 'wyndham', 'best western', 'intercontinental'];
@@ -1866,6 +1885,57 @@ function nearbyIsHotel(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_HOTEL_HINTS.some(h => nn.indexOf(h) !== -1);
 }
+// [v214] Bo loc ten theo muc cho Nearby Me (Lê 2026-12-06: loc cho TAT CA cac
+// muc, khong chi cua hang tien loi). Sau khi gop 4 nguon, ket qua chi con
+// name/lat/lon/distance_km/source nen TEN la tin hieu duy nhat con lai.
+// - keep: muc co ten dac trung ro (cay xang, tram sac, ATM, bai xe, benh vien,
+//   nha thuoc, nha ve sinh, don cong an) — chi giu ten khop dau hieu dung loai.
+// - drop: muc ten tu do kho phan biet (nha hang, cafe, do an nhanh) — chi bo
+//   ten thuoc loai sai ro rang (kham, sieu thi, cay xang, nha thuoc, ngan hang,
+//   benh vien, bai xe, cong an, karaoke, massage, cua hang tien loi).
+// has = chuoi con tren ten da chuan hoa; tok = token nguyen tu (tranh 'ev'/
+// 'wc'/'sac' dinh trong tu khac nhu 'seven', 'sacombank').
+function nearbyHintMatch(name, spec){
+  if(!name || !spec) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  if(Array.isArray(spec.has) && spec.has.some(h => nn.indexOf(h) !== -1)) return true;
+  if(Array.isArray(spec.tok) && spec.tok.length){
+    const toks = nn.split(/[^a-z0-9]+/);
+    if(spec.tok.some(t => toks.indexOf(t) !== -1)) return true;
+  }
+  return false;
+}
+const NEARBY_KEEP_SPECS = {
+  gas_station: { has: ['xang', 'petrol', 'pvoil', 'saigon petro', 'comec', 'petec', 'totalenergies', 'caltex', 'eneos', 'idemitsu'], tok: ['gas'] },
+  ev_charging_station: { has: ['charging', 'tram sac', 'vinfast', 'chargepoint', 'eboost', 'sac dien'], tok: ['ev', 'sac'] },
+  atm: { has: ['atm', 'ngan hang', 'bank', 'rut tien', 'vietcombank', 'agribank', 'techcombank', 'sacombank', 'vietinbank', 'tpbank', 'vpbank', 'hdbank', 'seabank', 'eximbank', 'abbank', 'pvcombank', 'kienlongbank', 'vietbank', 'saigonbank', 'baovietbank', 'oceanbank', 'gpbank', 'lienvietpostbank', 'cbbank', 'dong a', 'bac a', 'nam a', 'phuong dong'], tok: ['acb', 'vib', 'scb', 'msb', 'ocb', 'ncb', 'bidv', 'shb', 'mb'] },
+  parking: { has: ['bai xe', 'bai do', 'do xe', 'dau xe', 'giu xe', 'nha xe', 'parking', 'bai giu xe', 'diem do xe'] },
+  hospital: { has: ['benh vien', 'hospital', 'tram y te', 'phong kham', 'clinic', 'medical', 'trung tam y te', 'benh xa', 'cap cuu'] },
+  pharmacy_and_drug_store: { has: ['nha thuoc', 'hieu thuoc', 'quay thuoc', 'pharmacy', 'drugstore', 'pharmacity', 'long chau', 'an khang', 'thuoc tay'] },
+  public_restroom: { has: ['nha ve sinh', 've sinh cong cong', 'toilet', 'restroom', 'wc cong cong'], tok: ['wc'] },
+  police_station: { has: ['cong an', 'police', 'canh sat'] },
+};
+// Ten thuoc loai sai ro rang — dung chung cho 3 muc ten tu do.
+const NEARBY_WRONG_KIND_HINTS = [
+  'khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay',
+  'winmart', 'bach hoa xanh', 'maxidi', 'sieu thi', 'supermarket',
+  'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
+  'cay xang', 'tram xang', 'petrolimex', 'pvoil',
+  'nha thuoc', 'pharmacy', 'pharmacity',
+  'ngan hang', 'vietcombank', 'agribank', 'atm',
+  'benh vien', 'hospital', 'phong kham',
+  'bai xe', 'bai do xe', 'parking',
+  'cong an', 'police',
+  'karaoke', 'massage',
+];
+const NEARBY_DROP_HINTS = {
+  restaurant: NEARBY_WRONG_KIND_HINTS,
+  cafe: NEARBY_WRONG_KIND_HINTS,
+  fast_food_restaurant: NEARBY_WRONG_KIND_HINTS,
+  hospital: ['thu y', 'nha khoa', 'tham my', 'rang ham mat'],
+  pharmacy_and_drug_store: ['thu y'],
+};
 // [v210] Nguon thu 4 cho Nearby Me: du lieu tinh cho/sieu thi/cua hang tien loi
 // (market.js + convenience.js, da gop trong allMarkets). Chi 2 muc co loai
 // Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
@@ -1992,8 +2062,18 @@ window.fetchNearbyPlaces = async function(event) {
     let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon, staticResults);
     // [v169] Muc Sieu thi: loc bo shop khong phai sieu thi (noi that, ca canh, vai, phun xam...).
     if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
+    // [v214] Muc Cua hang tien loi: loai sieu thi mini (WinMart / Bach Hoa Xanh / Maxidi)
+    // o ca 4 nguon — chung la sieu thi mini, khong phai cua hang tien loi.
+    if(category === 'convenience_store') results = results.filter(p => !nearbyIsMiniSupermarket(p.name));
     // [v170] Muc Khach san: loc bo cong ty du lich, bac si, spa... chi giu cho o that.
     if(category === 'hotel') results = results.filter(p => nearbyIsHotel(p.name));
+    // [v214] Bo loc ten cho cac muc con lai (ap sau khi gop, deu cho 4 nguon):
+    // keep = chi giu ten khop dau hieu dung loai; drop = chi bo ten thuoc
+    // loai sai ro rang. superstore/hotel/convenience_store giu duong loc rieng o tren.
+    const _keepSpec = NEARBY_KEEP_SPECS[category];
+    if(_keepSpec) results = results.filter(p => nearbyHintMatch(p.name, _keepSpec));
+    const _dropHints = NEARBY_DROP_HINTS[category];
+    if(_dropHints) results = results.filter(p => !nearbyHintMatch(p.name, { has: _dropHints }));
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
