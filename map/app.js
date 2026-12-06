@@ -1234,6 +1234,7 @@ window.dkResetNavFollow = function(){
 let _isUserDraggingMap = false;
 var updateNavCamera = null; // [PATCH7] khai bao: module strict, gan bien chua khai bao se throw -> camera follow chet
 var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
+var _dkDragAt = 0; // [v223] moc thoi gian lan cuoi co keo/cham map - de don co keo ket
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
 var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
 var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh huong hien thi, khong anh huong vi tri tho)
@@ -9117,7 +9118,7 @@ try{
   }
   function showGoogleNavUI(){ ensureGoogleNavUI(); try{ patchExistingGoogleNav(); }catch(e){} try{ bindBottomSheetDrag(); }catch(e){} ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.add('show'); }); try{ const bot=document.getElementById('gNavBottomSheet'); if(bot) bot.classList.remove('collapsed'); const exp=document.getElementById('gNavBottomExpandBtn'); if(exp) exp.classList.remove('show'); const rc=document.getElementById('gNavRightControls'); if(rc) rc.style.bottom=''; }catch(e){} }
   function hideGoogleNavUI(){ ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls','gNavRecenterBtn','gNavBottomExpandBtn'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.remove('show'); }); try{ const bot=document.getElementById('gNavBottomSheet'); if(bot) bot.classList.remove('collapsed'); const rc=document.getElementById('gNavRightControls'); if(rc) rc.style.bottom=''; }catch(e){} }
-  function showRecenterBtn(){ const el=document.getElementById('gNavRecenterBtn'); if(el) el.classList.add('show'); }
+  function showRecenterBtn(){ let el=document.getElementById('gNavRecenterBtn'); if(!el){ try{ if(typeof ensureGoogleNavUI==='function') ensureGoogleNavUI(); }catch(e){} el=document.getElementById('gNavRecenterBtn'); } if(el) el.classList.add('show'); } // [v223] nut Ve giua mat nut thi tu tao lai, khong im lang bo qua
   function hideRecenterBtn(){ const el=document.getElementById('gNavRecenterBtn'); if(el) el.classList.remove('show'); }
   // --- Bottom sheet MOBILE: keo vuot de thu / mo ---
   function bindBottomSheetDrag(){
@@ -9567,12 +9568,13 @@ try{
         }catch(e){}
         // Keo map -> danh dau dang keo, chuyen sang free de camera khong giat lai
   // (ca khi dang dan duong Google lan dan duong thuong)
-  map.on('dragstart', ()=>{ _isUserDraggingMap = true; /* [FIX Claude] Bo map.stop() - chi dat co free, khong dung animation */ if(typeof isNavigating !== 'undefined' && isNavigating){ navFollowMode = 'free'; } if(document.body.classList.contains('google-nav')){ navFollowMode = 'free'; showRecenterBtn(); } });
-  map.on('movestart', (e)=>{ if(e && e.originalEvent){ _isUserDraggingMap = true; } });
-  map.on('touchstart', ()=>{ _isUserDraggingMap = true; });
+  map.on('dragstart', ()=>{ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} /* [FIX Claude] Bo map.stop() - chi dat co free, khong dung animation */ if(typeof isNavigating !== 'undefined' && isNavigating){ navFollowMode = 'free'; } if(document.body.classList.contains('google-nav')){ navFollowMode = 'free'; showRecenterBtn(); } });
+  map.on('movestart', (e)=>{ if(e && e.originalEvent){ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} } });
+  map.on('touchstart', ()=>{ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} });
   map.on('dragend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
   map.on('moveend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
   map.on('touchend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
+  map.on('touchcancel', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 200); }); // [v223] cham bi huy giua chung thi khong co touchend - don co ngay keo camera khoi chet im
         map.on('zoomstart', ()=>{ if(document.body.classList.contains('google-nav')){ /* giu follow khi zoom */ } });
       }
     }catch(e){}
@@ -10523,10 +10525,18 @@ try{
       const _orig = updateNavCamera;
       updateNavCamera = function(pos, heading){
         try{
+          if(!isNavigating && !document.body.classList.contains('google-nav') && !document.body.classList.contains('navigating')) return;
+          // [v223] Nut Ve giua la duong ve duy nhat khi follow gãy - luc nao dang dan duong ma free thi phai hien, ke ca khi no tung bi mat.
+          if(typeof navFollowMode!=='undefined' && navFollowMode!=='first-person'){ try{ if(typeof showRecenterBtn==='function') showRecenterBtn(); }catch(e){} }
+          // [v223] Co keo ket: dung yen qua 2s ma khong con cu chi nao dang chay thi don co. Dang keo/xoay that thi khong dong vao.
+          if(typeof _isUserDraggingMap!=='undefined' && _isUserDraggingMap && typeof _dkDragAt!=='undefined' && Date.now()-_dkDragAt>2000){
+            let _gestActive = true;
+            try{ _gestActive = !!((map.dragPan && map.dragPan.isActive && map.dragPan.isActive()) || (map.touchZoomRotate && map.touchZoomRotate.isActive && map.touchZoomRotate.isActive())); }catch(e){ _gestActive = true; }
+            if(!_gestActive){ try{ _isUserDraggingMap = false; }catch(e){} }
+          }
           if(typeof navFollowMode!=='undefined' && navFollowMode!=='first-person') return;
           if(window._userFreed && typeof navFollowMode!=='undefined' && navFollowMode==='free') return;
           if(typeof _isUserDraggingMap!=='undefined' && _isUserDraggingMap) return;
-          if(!isNavigating && !document.body.classList.contains('google-nav') && !document.body.classList.contains('navigating')) return;
         }catch(e){}
         try{
           if(!map) return;
@@ -10551,7 +10561,7 @@ try{
       if(!_isNav) return;
       navFollowMode = 'free';
       window._userFreed = true;
-      try{ _isUserDraggingMap = true; }catch(e){}
+      try{ _isUserDraggingMap = true; _dkDragAt = Date.now(); }catch(e){}
       /* [FIX Claude v8] Bo map.stop() - stop lam chet cu keo, chi dat co free */
       try{ if(typeof showRecenterBtn==='function') showRecenterBtn(); }catch(e){}
       try{ const rb=document.getElementById('gNavRecenterBtn'); if(rb) rb.classList.add('show'); }catch(e){}
@@ -10568,6 +10578,7 @@ try{
       try{ map.on('dragend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
       try{ map.on('moveend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
       try{ map.on('touchend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
+      try{ map.on('touchcancel', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 200); }); }catch(e){} // [v223] nhu tren, cho ban bọc top-down
       // Dam bao map luon keo duoc
       try{
         if(map.dragPan && !map.dragPan.isEnabled()) map.dragPan.enable();
