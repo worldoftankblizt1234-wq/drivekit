@@ -6253,12 +6253,11 @@ function startWatching() {
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
           updateNavCamera(displayPos, displayPos.heading || 0);
         }
-        else if (typeof _freeDriveActive !== 'undefined' && _freeDriveActive && typeof map !== 'undefined' && map) {
-          // [v192] Chay tu do: ban do bam theo diem hien thi, giu zoom/huong hien tai.
-          // Keo map thi _isUserDraggingMap=true nen khoi nay tu dung; bam nut vi
-          // tri (centerToLocation) thi follow chay lai.
-          try{ map.easeTo({ center: [displayPos.lng, displayPos.lat], duration: 700 }); }catch(e){}
-        }
+        // [v225] RULE 1 (Le 18:04): chua an Bat dau dan duong thi camera KHONG duoc
+        // bam theo, du mui ten co di chuyen. Nhanh chay-tu-do easeTo o day (v192)
+        // da tu bam theo moi tick GPS khi toc do >=2m/s, cang ro sau v224 -> XOA
+        // han. Mui ten van cap nhat qua animateMarkerTo; nut vi tri van dinh tam
+        // 1 lan khi bam. Chi nhanh if tren (dang dan duong) moi goi updateNavCamera.
       }catch(e){}
     }
     checkReportProximity(displayPos.lat, displayPos.lng);
