@@ -5188,7 +5188,7 @@ function _drTick(){
     try{ animateMarkerTo(drPos); }catch(e){}
     try{
       const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
-      if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function' && !_isUserDraggingMap){
+      if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){ // [v226] nhu tren, duong dead-reckoning
         updateNavCamera(drPos, drPos.heading || 0);
       }
     }catch(e){}
@@ -6247,7 +6247,7 @@ function startWatching() {
     animateMarkerTo(displayPos);
     // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
     // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
-    if(!_isUserDraggingMap){ // [v224] BO !isFastUpdate: GPS ve <800ms thi camera bi bo qua vinh vien, dung yen nhu video - chong giat da co throttle 600ms trong updateNavCamera
+    { // [v226] BO GATE CO KEO: co ket true thi handler khong goi updateNavCamera -> watchdog trong wrapper khong bao gio chay -> co ket vinh vien, camera chet (video 19:50: dung yen ~8s). Wrapper tu quyet dinh: keo that thi ngat, co cu thi don.
       try{
         const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
