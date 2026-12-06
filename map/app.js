@@ -16639,14 +16639,14 @@ function dkGraphBuildAdj(g) {
   const off = new Int32Array(n + 1);
   for (let i = 0; i < n; i++) off[i + 1] = off[i] + deg[i];
   const total = off[n];
-  const to = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total);
+  const to = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total), edir = new Uint8Array(total);
   const cur = Int32Array.from(off);
   for (let e = 0; e < m; e++) {
     const t = g.eLen[e] / (g.eSpd[e] * 1000 / 3600);
-    if (g.eOw[e] === 0 || g.eOw[e] === 1) { const k = cur[g.eFrom[e]]++; to[k] = g.eTo[e]; tim[k] = t; ei[k] = e; }
-    if (g.eOw[e] === 0 || g.eOw[e] === 2) { const k = cur[g.eTo[e]]++; to[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; }
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) { const k = cur[g.eFrom[e]]++; to[k] = g.eTo[e]; tim[k] = t; ei[k] = e; edir[k] = 1; }
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) { const k = cur[g.eTo[e]]++; to[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; edir[k] = 2; }
   }
-  return { off: off, to: to, tim: tim, ei: ei };
+  return { off: off, to: to, tim: tim, ei: ei, edir: edir };
 }
 
 // --- Pure core: snap grid index (cell 0.02 deg, edge bbox expanded 0.02) ---
@@ -16764,7 +16764,7 @@ function dkGraphHeapPop(hf, hu) {
 }
 
 // --- Pure core: A* (time weights, straight-line / 130 kmh heuristic) ---
-function dkGraphAstar(g, adj, start, goals) {
+function dkGraphAstar(g, adj, start, goals, forbid) {
   const n = g.lats.length;
   const gScore = new Float64Array(n).fill(Infinity);
   const prevNode = new Int32Array(n).fill(-1);
@@ -16794,6 +16794,7 @@ function dkGraphAstar(g, adj, start, goals) {
     for (let k = 0; k < goals.length; k++) if (u === goals[k]) return { goal: u, time: gScore[u], prevNode: prevNode, prevEdge: prevEdge };
     const gu = gScore[u];
     for (let k = adj.off[u]; k < adj.off[u + 1]; k++) {
+      if (forbid && forbid(adj.ei[k], adj.edir[k])) continue;
       const v = adj.to[k];
       const ng = gu + adj.tim[k];
       if (ng < gScore[v]) {
@@ -16850,7 +16851,7 @@ function dkGraphShapeSlice(g, ei, f0, f1) {
 }
 
 // --- Pure core: route with direction-aware edge snapping (reference rules) ---
-function dkGraphRoute(g, aLat, aLon, bLat, bLon) {
+function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn) {
   dkGraphPrepareGraph(g);
   const sa = dkGraphSnapEdge(g, aLat, aLon);
   const sb = dkGraphSnapEdge(g, bLat, bLon);
@@ -16869,7 +16870,7 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon) {
     for (const gopt of goalOpts) {
       const nodeB = gopt[0], partialB = gopt[1];
       const cb = partialB / (g.eSpd[eb] * 1000 / 3600);
-      const r = dkGraphAstar(g, g._adj, nodeA, [nodeB]);
+      const r = dkGraphAstar(g, g._adj, nodeA, [nodeB], restrictFn);
       if (!r) continue;
       const total = ca + r.time + cb;
       if (!best || total < best.total) best = { total: total, nodeA: nodeA, nodeB: nodeB, path: r };
@@ -17001,24 +17002,325 @@ async function dkGraphGunzipJson(buf) {
   return JSON.parse(text);
 }
 
+// --- Browser: truck-restriction overlays (v208) ---
+// File phu cam tai theo tinh, khoa theo chi so canh cua goi build5
+// (restrictions-index-json.gz + <slug>-restrictions.json.gz, qua route
+// /api/graph/ nhu goi do thi). Overlay chi ap dung khi che do xe tai +
+// da nhap kich thuoc/can nang; tag :conditional duoc giu nhung KHONG
+// danh gia trong v1; goods/hazmat khong danh gia vi app chua co
+// thong tin loai hang.
+const DK_GRAPH_RESTR_INDEX_GZ = 'restrictions-index-json.gz';
+const DK_GRAPH_RESTR_NODES_GZ = 'restrictions-nodes.json.gz';
+const DK_GRAPH_TRUCK_NODE_SNAP_M = 60;
+var dkGraphRestrIndexCache = null; // null=chua tai, false=tai loi
+var dkGraphOverlayCache = {}; // slug -> overlay doc | null (khong co / bi loai)
+var dkGraphNodesCache; // undefined=chua tai, null=khong co, doc=da tai
+var dkGraphTruckState = { rejected: {}, missing: {}, conditional: 0, hazmatGoods: 0, nodesSnapped: 0, nodesUnsnapped: 0, overlaysApplied: 0 };
+
+async function dkGraphRestrictionsIndex() {
+  if (dkGraphRestrIndexCache) return dkGraphRestrIndexCache;
+  if (dkGraphRestrIndexCache === false) return null;
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  const urls = [DK_GRAPH_WORKER + '/api/graph/' + DK_GRAPH_RESTR_INDEX_GZ];
+  for (let ui = 0; ui < urls.length; ui++) {
+    const url = urls[ui];
+    const gz = url.slice(-3) === '.gz';
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        const doc = gz ? await dkGraphGunzipJson(buf) : JSON.parse(new TextDecoder().decode(buf));
+        if (doc && doc.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(doc.packs)) {
+          dkGraphRestrIndexCache = doc;
+          try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': gz ? 'application/gzip' : 'application/json' } })); } catch (e) {}
+          return doc;
+        }
+      }
+    } catch (e) {}
+    try {
+      if (cache) {
+        const hit = await cache.match(url);
+        if (hit) {
+          const buf = await hit.arrayBuffer();
+          const doc = gz ? await dkGraphGunzipJson(buf) : JSON.parse(new TextDecoder().decode(buf));
+          if (doc && doc.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(doc.packs)) { dkGraphRestrIndexCache = doc; return doc; }
+        }
+      }
+    } catch (e) {}
+  }
+  dkGraphRestrIndexCache = false;
+  return null;
+}
+
+async function dkGraphFetchOverlayBytes(url, sha256) {
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  if (cache) {
+    try {
+      const hit = await cache.match(url);
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (await dkGraphSha256Hex(buf) === sha256) return buf;
+        try { await cache.delete(url); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const res = await fetch(url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('overlay-http-' + res.status);
+  const buf = await res.arrayBuffer();
+  if (await dkGraphSha256Hex(buf) !== sha256) throw new Error('overlay-sha-mismatch');
+  try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
+  return buf;
+}
+
+// Tai + kiem chung overlay cua 1 tinh. Tra doc hoac null (khong co / bi
+// loai). Khong bao gio nem loi: loi -> ghi nhan + tra null, tuyen van chay.
+async function dkGraphLoadOverlay(slug, packSha256) {
+  if (Object.prototype.hasOwnProperty.call(dkGraphOverlayCache, slug)) return dkGraphOverlayCache[slug];
+  let doc = null;
+  try {
+    const idx = await dkGraphRestrictionsIndex();
+    if (idx) {
+      if ((idx.emptyProvinces || []).indexOf(slug) !== -1) { dkGraphOverlayCache[slug] = null; return null; }
+      let entry = null;
+      for (let i = 0; i < idx.packs.length; i++) if (idx.packs[i].slug === slug) { entry = idx.packs[i]; break; }
+      if (!entry) { dkGraphOverlayCache[slug] = null; return null; }
+      const buf = await dkGraphFetchOverlayBytes(DK_GRAPH_WORKER + '/api/graph/' + entry.file, entry.sha256);
+      if (buf === null) {
+        dkGraphTruckState.missing[slug] = true;
+      } else {
+        const d = await dkGraphGunzipJson(buf);
+        if (d && d.graphVersion === DK_GRAPH_BBOX_VERSION && d.packSha256 === packSha256 && Array.isArray(d.restrictions)) doc = d;
+        else dkGraphTruckState.rejected[slug] = 'mismatch';
+      }
+      dkGraphOverlayCache[slug] = doc;
+      return doc;
+    }
+  } catch (e) {
+    dkGraphTruckState.rejected[slug] = 'fetch';
+  }
+  return null;
+}
+
+async function dkGraphLoadNodes() {
+  if (dkGraphNodesCache !== undefined) return dkGraphNodesCache;
+  let doc = null;
+  try {
+    const idx = await dkGraphRestrictionsIndex();
+    if (idx && idx.nodes && idx.nodes.file) {
+      const buf = await dkGraphFetchOverlayBytes(DK_GRAPH_WORKER + '/api/graph/' + idx.nodes.file, idx.nodes.sha256);
+      if (buf !== null) {
+        const d = await dkGraphGunzipJson(buf);
+        if (d && d.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(d.nodes)) doc = d;
+        else dkGraphTruckState.rejected['__nodes__'] = 'mismatch';
+      } else {
+        dkGraphTruckState.missing['__nodes__'] = true;
+      }
+      dkGraphNodesCache = doc;
+      return doc;
+    }
+  } catch (e) {
+    dkGraphTruckState.rejected['__nodes__'] = 'fetch';
+  }
+  return null;
+}
+
+// Ho so xe tai hien tai (dung lai userVehicleSpecs cua app). Tra null khi
+// chua nhap kich thuoc/can nang nao -> overlay khong ap dung.
+function dkTruckProfile() {
+  try {
+    if (typeof userVehicleSpecs === 'undefined' || !userVehicleSpecs) return null;
+    function num(v) {
+      const n = (v === null || v === undefined) ? NaN : +v;
+      return (isFinite(n) && n > 0) ? n : null;
+    }
+    const w = num(userVehicleSpecs.truckWeight);
+    const h = num(userVehicleSpecs.truckHeight);
+    const l = num(userVehicleSpecs.truckLength);
+    const wi = num(userVehicleSpecs.truckWidth);
+    if (w === null && h === null && l === null && wi === null) return null;
+    const ax = num(userVehicleSpecs.axles) || 2;
+    return { weight: w, height: h, length: l, width: wi, axles: ax, axleLoad: (w !== null ? w / ax : null) };
+  } catch (e) { return null; }
+}
+
+function dkTruckNum(v) {
+  if (v === null || v === undefined) return NaN;
+  const m = String(v).match(/-?\d+(?:[.,]\d+)?/);
+  if (!m) return NaN;
+  return parseFloat(m[0].replace(',', '.'));
+}
+
+// Tag cam co cam xe nay khong? Tag :conditional KHONG danh gia (v1).
+// hgv=yes cho phep; chi hgv=no cam. goods/hazmat khong danh gia vi app
+// chua co thong tin loai hang.
+function dkTruckRecordBans(tags, profile) {
+  for (const k in tags) {
+    if (k.indexOf('conditional') !== -1) continue;
+    const base = k.split(':')[0];
+    const v = tags[k];
+    if (base === 'hgv') {
+      if (String(v).trim() === 'no') return true;
+    } else if (base === 'maxweight') {
+      const lim = dkTruckNum(v);
+      if (profile.weight !== null && isFinite(lim) && profile.weight > lim) return true;
+    } else if (base === 'maxheight') {
+      const lim = dkTruckNum(v);
+      if (profile.height !== null && isFinite(lim) && profile.height > lim) return true;
+    } else if (base === 'maxlength') {
+      const lim = dkTruckNum(v);
+      if (profile.length !== null && isFinite(lim) && profile.length > lim) return true;
+    } else if (base === 'maxwidth') {
+      const lim = dkTruckNum(v);
+      if (profile.width !== null && isFinite(lim) && profile.width > lim) return true;
+    } else if (base === 'maxaxleload') {
+      const lim = dkTruckNum(v);
+      if (profile.axleLoad !== null && isFinite(lim) && profile.axleLoad > lim) return true;
+    }
+  }
+  return false;
+}
+
+function dkTruckRestrictFn(g, profile) {
+  if (!profile || !g._restrict || !g._restrict.size) return null;
+  const map = g._restrict;
+  return function (e, d) {
+    const recs = map.get(e);
+    if (!recs) return false;
+    for (let i = 0; i < recs.length; i++) {
+      const r = recs[i];
+      if (r.dir !== 0 && r.dir !== d) continue;
+      if (dkTruckRecordBans(r.tags, profile)) return true;
+    }
+    return false;
+  };
+}
+
+// Ap overlay + node len do thi da gop: chi so canh goi -> chi so canh gop
+// (gop noi goi theo thu tu, giu nguyen huong luu tru). Chay lai duoc
+// (idempotent) khi goi tu cache.
+async function dkGraphApplyRestrictions(loaded) {
+  const g = loaded.graph;
+  const restrict = new Map();
+  let conditional = 0, hazmatGoods = 0, applied = 0, oob = 0;
+  let off = 0;
+  for (let pi = 0; pi < loaded.packs.length; pi++) {
+    const slug = loaded.packs[pi];
+    const nEdges = loaded.packEdgeCounts[pi] || 0;
+    const packSha = loaded.packShas[pi] || null;
+    const doc = await dkGraphLoadOverlay(slug, packSha);
+    if (doc) {
+      applied++;
+      for (let i = 0; i < doc.restrictions.length; i++) {
+        const r = doc.restrictions[i];
+        if (r.e < 0 || r.e >= nEdges) { oob++; continue; }
+        const e = off + (r.e | 0);
+        let arr = restrict.get(e);
+        if (!arr) { arr = []; restrict.set(e, arr); }
+        arr.push({ dir: r.dir | 0, tags: r.tags || {} });
+        for (const k in (r.tags || {})) {
+          if (k.indexOf('conditional') !== -1) conditional++;
+          else if (k === 'hazmat' || k === 'goods') hazmatGoods++;
+        }
+      }
+    }
+    off += nEdges;
+  }
+  let nodesSnapped = 0, nodesUnsnapped = 0;
+  if (!g._snappedNodes) {
+    const snapped = [];
+    let unsnapped = 0;
+    try {
+      const nodesDoc = await dkGraphLoadNodes();
+      if (nodesDoc) {
+        for (let i = 0; i < nodesDoc.nodes.length; i++) {
+          const nd = nodesDoc.nodes[i];
+          const snap = dkGraphSnapEdge(g, nd.lat, nd.lon);
+          if (snap && snap.dist <= DK_GRAPH_TRUCK_NODE_SNAP_M) snapped.push({ edge: snap.edge, tags: nd.tags || {} });
+          else unsnapped++;
+        }
+      }
+    } catch (e) {}
+    g._snappedNodes = snapped;
+    g._snappedNodesUnsnapped = unsnapped;
+  }
+  for (let i = 0; i < g._snappedNodes.length; i++) {
+    const sn = g._snappedNodes[i];
+    let arr = restrict.get(sn.edge);
+    if (!arr) { arr = []; restrict.set(sn.edge, arr); }
+    arr.push({ dir: 0, tags: sn.tags, node: true });
+    nodesSnapped++;
+    for (const k in sn.tags) {
+      if (k.indexOf('conditional') !== -1) conditional++;
+      else if (k === 'hazmat' || k === 'goods') hazmatGoods++;
+    }
+  }
+  nodesUnsnapped = g._snappedNodesUnsnapped || 0;
+  g._restrict = restrict;
+  g._restrictInfo = { applied: applied, conditional: conditional, hazmatGoods: hazmatGoods, nodesSnapped: nodesSnapped, nodesUnsnapped: nodesUnsnapped, oob: oob };
+  dkGraphTruckState.conditional = conditional;
+  dkGraphTruckState.hazmatGoods = hazmatGoods;
+  dkGraphTruckState.nodesSnapped = nodesSnapped;
+  dkGraphTruckState.nodesUnsnapped = nodesUnsnapped;
+  dkGraphTruckState.overlaysApplied = applied;
+  dkGraphUpdateTruckNote();
+  return g;
+}
+
+function dkGraphTruckNoteText() {
+  const parts = [];
+  const miss = Object.keys(dkGraphTruckState.missing).filter(function (s) { return s !== '__nodes__'; });
+  const rej = Object.keys(dkGraphTruckState.rejected).filter(function (s) { return s !== '__nodes__'; });
+  if (miss.length) parts.push('Chưa có file phủ cấm tải trên máy chủ cho ' + miss.length + ' tỉnh (chưa tải lên Tigris).');
+  if (rej.length) parts.push('File phủ cấm tải của ' + rej.length + ' tỉnh không khớp, đã bỏ qua.');
+  const info = (typeof dkGraphLoaded !== 'undefined' && dkGraphLoaded && dkGraphLoaded.graph) ? dkGraphLoaded.graph._restrictInfo : null;
+  if (info && info.conditional > 0) parts.push(info.conditional + ' lượt cấm theo giờ chưa áp dụng.');
+  if (info && info.hazmatGoods > 0) parts.push(info.hazmatGoods + ' lượt cấm hàng hoá/chất nguy hiểm chưa áp dụng (chưa nhập loại hàng).');
+  return parts.join(' ');
+}
+
+function dkGraphUpdateTruckNote() {
+  try {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('dkGraphTruckNote');
+    if (!el) return;
+    const t = dkGraphTruckNoteText();
+    el.textContent = t;
+    el.style.display = t ? '' : 'none';
+  } catch (e) {}
+}
+
 async function dkGraphEnsureGraph(slugs) {
   const key = slugs.join(',');
-  if (dkGraphLoaded && dkGraphLoaded.key === key) return dkGraphLoaded;
+  if (dkGraphLoaded && dkGraphLoaded.key === key) {
+    await dkGraphApplyRestrictions(dkGraphLoaded);
+    return dkGraphLoaded;
+  }
   const man = await dkGraphManifest();
   const bySlug = {};
   man.packs.forEach(function (p) { bySlug[p.slug] = p; });
   const packs = [];
+  const packEdgeCounts = [];
+  const packShas = [];
+  const loadedSlugs = [];
   for (const s of slugs) {
     const pack = bySlug[s];
     if (!pack) continue;
     const buf = await dkGraphFetchPackBytes(pack);
     const doc = await dkGraphGunzipJson(buf);
-    packs.push(dkGraphDecodePack(doc));
+    const decoded = dkGraphDecodePack(doc);
+    packEdgeCounts.push(decoded.eFrom.length);
+    packShas.push(pack.sha256);
+    loadedSlugs.push(s);
+    packs.push(decoded);
   }
   if (!packs.length) throw new Error('no-packs-loaded');
   const g = dkGraphMerge(packs);
   dkGraphPrepareGraph(g);
-  dkGraphLoaded = { key: key, graph: g, packs: slugs.slice() };
+  dkGraphLoaded = { key: key, graph: g, packs: loadedSlugs, packEdgeCounts: packEdgeCounts, packShas: packShas };
+  await dkGraphApplyRestrictions(dkGraphLoaded);
   return dkGraphLoaded;
 }
 
@@ -17051,11 +17353,21 @@ async function dkGraphTryOffline(origin, dest, mode) {
     if (!slugs.length) return { error: 'no-packs' };
     const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
     if (!corridor.length) return { error: 'no-coverage' };
+    const m = mode || 'driving';
     let loaded = await dkGraphEnsureGraph(corridor);
-    let r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng);
+    let restrictFn = null;
+    if (m === 'truck') {
+      const prof = dkTruckProfile();
+      if (prof) restrictFn = dkTruckRestrictFn(loaded.graph, prof);
+    }
+    let r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
     if (!r && slugs.length > corridor.length) {
       loaded = await dkGraphEnsureGraph(slugs);
-      r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng);
+      if (m === 'truck') {
+        const prof = dkTruckProfile();
+        restrictFn = prof ? dkTruckRestrictFn(loaded.graph, prof) : null;
+      }
+      r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
     }
     if (!r) return { error: 'no-coverage' };
     return { routes: [{ geometry: { coordinates: r.coords }, distance: Math.round(r.lenM), duration: Math.round(r.timeS), legs: [{ steps: [] }], provider: 'Offline', mode: mode || 'driving' }] };
@@ -17123,6 +17435,7 @@ async function dkGraphRenderList() {
   listEl.innerHTML = dkGraphAllRowHtml(man, meta, offlineNow) + (rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>');
   if (statusEl) statusEl.textContent = 'Tổng ' + man.total_packs + ' tỉnh • ' + dkGraphFmtMB(man.total_bytes_gz || 0) + ' • đã tải ' + doneCount + '/' + man.total_packs + '. Chỉ đường ngoại tuyến dùng đồ thị đã tải trên máy.';
   dkGraphRenderStorage();
+  dkGraphUpdateTruckNote();
 }
 
 function dkGraphRenderStorage() {
@@ -17148,6 +17461,9 @@ async function dkGraphDownloadOne(slug, signal, onProgress) {
   meta[slug] = { downloaded: true, file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
   dkGraphSaveMeta(meta);
   dkGraphLoaded = null;
+  // [v208] Tai kem file phu cam tai + node (best-effort, khong lam hong luot tai goi).
+  try { await dkGraphLoadOverlay(slug, pack.sha256); } catch (e) {}
+  try { await dkGraphLoadNodes(); } catch (e) {}
   return pack;
 }
 
@@ -17163,6 +17479,13 @@ async function dkGraphDeleteOne(slug) {
   const meta = dkGraphMeta();
   delete meta[slug];
   dkGraphSaveMeta(meta);
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache2 = await caches.open(DK_GRAPH_CACHE);
+      try { await cache2.delete(DK_GRAPH_WORKER + '/api/graph/' + slug + '-restrictions.json.gz'); } catch (e) {}
+    }
+  } catch (e) {}
+  try { delete dkGraphOverlayCache[slug]; } catch (e) {}
   dkGraphLoaded = null;
 }
 
@@ -17327,6 +17650,7 @@ async function dkGraphDeleteAllPacks() {
   dkGraphSaveMeta({});
   dkGraphLoaded = null;
   dkGraphAllState.failed = [];
+  try { dkGraphOverlayCache = {}; dkGraphNodesCache = undefined; dkGraphRestrIndexCache = null; } catch (e) {}
 }
 
 // --- Browser wiring (window assignments + swipe) — browser only ---
