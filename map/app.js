@@ -2772,7 +2772,7 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
     }
     const _moved = calcDist(snappedLat, snappedLng, _dkRemStartLat, _dkRemStartLng);
     // Chi ve lai khi chi so bam tien, diem bam lech >=15m, hoac lop bi quet mat (reroute)
-    if(_idx === _dkRemRouteIdx && _dkRemRouteIdx >= 0 && _moved < 15 && map.getSource('remaining-route-source')) return;
+    if(_idx === _dkRemRouteIdx && _dkRemRouteIdx >= 0 && _moved < 15 && map.getSource('remaining-route-source') && map.getLayer('remaining-route-layer')) return;
     // Mau/do day lay theo lop duong day du dang hien (Google: #1a73e8/10, thuong: #3b82f6/8)
     let _color = '#3b82f6', _width = 8, _hasCasing = false, _casingW = 14;
     try{ if(map.getLayer('current-route-layer')){ const _c = map.getPaintProperty('current-route-layer', 'line-color'); if(_c) _color = _c; const _w = map.getPaintProperty('current-route-layer', 'line-width'); if(typeof _w === 'number' && isFinite(_w)) _width = _w; } }catch(e){}
@@ -2783,7 +2783,7 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
     const _from = Math.min(_drawIdx + 1, currentRouteCoords.length - 1);
     for(let _i = _from; _i < currentRouteCoords.length; _i++){ _coords.push([currentRouteCoords[_i][1], currentRouteCoords[_i][0]]); }
     const _data = { type: 'Feature', geometry: { type: 'LineString', coordinates: _coords } };
-    if(_sig !== _dkRemStyleSig || !map.getSource('remaining-route-source')){
+    if(_sig !== _dkRemStyleSig || !map.getSource('remaining-route-source') || !map.getLayer('remaining-route-layer')){
       dkRemoveRemainingRoute();
       map.addSource('remaining-route-source', { type: 'geojson', data: _data });
       if(_hasCasing) map.addLayer({ id: 'remaining-route-casing', type: 'line', source: 'remaining-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': _casingW, 'line-opacity': 0.9 } });
@@ -2795,6 +2795,8 @@ function dkUpdateRemainingRoute(snappedLat, snappedLng){
     // An duong day du khi dang dan duong, chi hien phan con lai
     try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'none'); }catch(e){}
     try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'none'); }catch(e){}
+    // [v220] Fail-safe: neu lop phan con lai khong ton tai thi tra lai duong day du, khong de ca hai cung an
+    try{ if(!map.getLayer('remaining-route-layer')){ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'visible'); if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'visible'); } }catch(e){}
     _dkRemRouteIdx = _drawIdx; _dkRemStartLat = snappedLat; _dkRemStartLng = snappedLng;
   }catch(e){}
 }
@@ -2844,9 +2846,19 @@ function drawCurrentRoute() {
   try{ if(map && map.getLayer('current-route-casing')) map.removeLayer('current-route-casing'); }catch(e){}
   try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
   try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
-  if (!currentRouteCoords || currentRouteCoords.length === 0) return;
-  map.addSource('current-route-source', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: currentRouteCoords.map(c => [c[1], c[0]]) } } });
-  map.addLayer({ id: 'current-route-layer', type: 'line', source: 'current-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3b82f6', 'line-width': 8 } });
+  if (!currentRouteCoords || currentRouteCoords.length === 0) return false;
+  // [v220] Ve that bai phai LOUD: thu lai 1 lan neu source/layer cu sot, kiem tra layer ton tai roi moi tra ve.
+  const _geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: currentRouteCoords.map(c => [c[1], c[0]]) } };
+  let _drew = false;
+  for (let _try = 0; _try < 2 && !_drew; _try++) {
+    try {
+      if (_try > 0) { try{ if(map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(_){} try{ if(map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(_){} }
+      map.addSource('current-route-source', { type: 'geojson', data: _geo });
+      map.addLayer({ id: 'current-route-layer', type: 'line', source: 'current-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3b82f6', 'line-width': 8 } });
+      _drew = !!(map && map.getLayer && map.getLayer('current-route-layer'));
+    } catch (e) { _drew = false; }
+  }
+  return _drew;
 }
 function updateCompassNeedle() {
   if (!map) return;
@@ -11815,7 +11827,7 @@ try{
       // Dong preview, ve tuyen da chon, bat dau dan
       closePreview();
       try{ if (typeof clearRouteOptionLayers === 'function') clearRouteOptionLayers(); }catch(e){}
-      try{ if (typeof drawCurrentRoute === 'function') drawCurrentRoute(); }catch(e){}
+      try{ const _drew = (typeof drawCurrentRoute === 'function') ? drawCurrentRoute() : false; if(!_drew && typeof showCustomToast === 'function') showCustomToast('Không vẽ được đường xanh, thử bấm Bắt đầu lại.', 'danger'); }catch(e){ try{ if (typeof showCustomToast === 'function') showCustomToast('Không vẽ được đường xanh: ' + (e && e.message ? e.message : e), 'danger'); }catch(_){} }
       try{ if (typeof window.closeRouteOptions === 'function') window.closeRouteOptions(); }catch(e){}
       // An modal cu neu con mo (de phong truong hop goi tu modal cu)
       try{ const m = document.getElementById('routeOptionsModal'); if (m) m.classList.remove('open'); }catch(e){}
