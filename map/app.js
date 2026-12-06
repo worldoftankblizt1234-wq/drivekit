@@ -1869,9 +1869,31 @@ function nearbyIsHotel(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_HOTEL_HINTS.some(h => nn.indexOf(h) !== -1);
 }
-// Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
+// [v210] Nguon thu 4 cho Nearby Me: du lieu tinh cho/sieu thi/cua hang tien loi
+// (market.js + convenience.js, da gop trong allMarkets). Chi 2 muc co loai
+// Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
+// Cho (kind 'market') khong co muc Nearby — khong map sang superstore.
+const NEARBY_STATIC_KIND = { convenience_store: 'convenience', superstore: 'supermarket' };
+function nearbyStaticPoints(lat, lon, radiusKm, category){
+  const kind = NEARBY_STATIC_KIND[category];
+  if(!kind) return [];
+  try{
+    if(typeof allMarkets !== 'undefined' && !allMarkets.length && typeof loadMarkets === 'function') loadMarkets();
+  }catch(e){}
+  if(!Array.isArray(allMarkets) || !allMarkets.length) return [];
+  const out = [];
+  for(const p of allMarkets){
+    if(!p || p.kind !== kind) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static' });
+  }
+  return out;
+}
+// Gop ket qua API + POI cong dong + NEARBY ME (D1) + du lieu tinh: bo trung (cung ten chuan hoa + trong 50m),
 // giu ban API (ten chuan OSM), xep CHUOI truoc roi moi den khoang cach gan nhat.
-function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
+function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon, staticResults){
   const merged = (Array.isArray(apiResults) ? apiResults : []).map(p => ({
     name: p.name, lat: p.lat, lon: p.lon,
     distance_km: (typeof p.distance_km === 'number' && p.distance_km != null) ? p.distance_km : Math.round(liveHaversine(clat, clon, p.lat, p.lon)*10)/10,
@@ -1884,6 +1906,10 @@ function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
   for(const dp of (Array.isArray(d1Results) ? d1Results : [])){
     const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(dp.name) && liveHaversine(m.lat, m.lon, dp.lat, dp.lon) <= 0.05);
     if(!dup) merged.push(dp);
+  }
+  for(const sp of (Array.isArray(staticResults) ? staticResults : [])){
+    const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(sp.name) && liveHaversine(m.lat, m.lon, sp.lat, sp.lon) <= 0.05);
+    if(!dup) merged.push(sp);
   }
   merged.sort((a,b) => ((nearbyIsChain(b.name)?1:0) - (nearbyIsChain(a.name)?1:0)) || (a.distance_km - b.distance_km));
   return merged;
@@ -1961,8 +1987,12 @@ window.fetchNearbyPlaces = async function(event) {
     // 2b) NEARBY ME: diem Overture tu 3 Worker D1 (song song, Worker nao loi thi bo qua).
     let d1Results = [];
     try { d1Results = await fetchNearbyMeD1(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('NearbyMe D1:', e); }
-    // 3) Gop 3 nguon, bo trung, xep theo khoang cach.
-    let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
+    // 2c) [v210] Du lieu tinh (market.js + convenience.js): nguon thu 4, chi muc
+    // convenience_store/superstore moi co diem; muc khac tra [].
+    let staticResults = [];
+    try { staticResults = nearbyStaticPoints(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('Nearby static:', e); }
+    // 3) Gop 4 nguon, bo trung, xep theo khoang cach.
+    let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon, staticResults);
     // [v169] Muc Sieu thi: loc bo shop khong phai sieu thi (noi that, ca canh, vai, phun xam...).
     if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
     // [v170] Muc Khach san: loc bo cong ty du lich, bac si, spa... chi giu cho o that.
