@@ -3446,7 +3446,7 @@ const CCTV_SRC_ID = 'cctv-src';
 const CCTV_ICON_LAYER = 'cctv-icon';
 const CCTV_ICON_NAME = 'camera-icon-cctv';
 const CCTV_MAX_POINTS = 500;
-const CCTV_MAX_BBOX_DEG = 0.4;
+const CCTV_MAX_BBOX_DEG = 0.12;
 const CCTV_MIN_ZOOM_FETCH = 13;
 const CCTV_WARN_DIST_M = 300;
 const CCTV_ROUTE_SNAP_M = 60;
@@ -3566,7 +3566,7 @@ async function dkCctvRefresh() {
     _dkCctvLastFetchAt = Date.now();
     const seq = ++_dkCctvSeq;
     try {
-      const r = await fetch(dkCctvBuildUrl(DK_GRAPH_WORKER, cl[0], cl[1], cl[2], cl[3]), { signal: AbortSignal.timeout(15000) });
+      const r = await fetch(dkCctvBuildUrl(DK_GRAPH_WORKER, cl[0], cl[1], cl[2], cl[3]), { signal: AbortSignal.timeout(60000) });
       if (!r.ok) return;
       const d = await r.json();
       if (seq !== _dkCctvSeq) return;
