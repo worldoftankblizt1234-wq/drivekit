@@ -687,7 +687,8 @@
     } catch (e) { /* giu dau '…' */ }
   })();
   // Tong du lieu dia diem: POI cong dong + tram dung nghi (Firebase) + tram
-  // dung nghi tinh (rest_area.js) + dia diem du lich (mandatory_places.json).
+  // dung nghi tinh (rest_area.js) + dia diem du lich (mandatory_places.json)
+  // + benh vien/phong kham/tram y te (hospital.js, so ghi chet, cap nhat tay khi file doi).
   // KHONG ghi so chet: tai loi thi giu dau '…'.
   (async () => {
     try {
@@ -716,7 +717,8 @@
       const j = await r.json();
       const tourismN = (j && Array.isArray(j.places)) ? j.places.length : null;
       if (tourismN == null) return;
-      const n = snapPois.data().count + snapStops.data().count + staticArr.length + tourismN;
+      const HOSPITAL_N = 6954; // hospital.js: 3408 benh vien + 2590 phong kham + 956 tram y te
+      const n = snapPois.data().count + snapStops.data().count + staticArr.length + tourismN + HOSPITAL_N;
       if (Number.isFinite(n) && n >= 0) el.textContent = String(n);
     } catch (e) { /* giu dau '…' */ }
   })();
