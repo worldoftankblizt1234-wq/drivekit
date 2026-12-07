@@ -5332,6 +5332,12 @@ function updateUserMarkerOnMap(pos, heading) {
 
 function animateMarkerTo(targetPos) {
   if (!userMarker) { updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
+  // [v237] Dung yen / cham (toc do < 2 m/s): GIU NGUYEN mui ten — khong bam lai, khong xoay.
+  // Nhanh google-nav goi ham nay moi 200ms; phan bam lai rieng (cua 40-150m, cua so 50 doan)
+  // lam mui ten nhay sang doan khac + quay theo huong doan do ngay ca khi dung yen (video 22:07,
+  // vong tron GPS dung yen, 0 km/h). Vong noi suy da dung khi toc do < 2; chi cho nay pha vo.
+  // Chi giu khi co so toc do; khong co so (dead reckoning) thi giu nguyen hanh vi cu.
+  if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
   let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
   const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
   if (currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1) {
