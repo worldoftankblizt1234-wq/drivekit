@@ -2969,6 +2969,7 @@ function initMap() {
     renderRestStopMarkers();
     loadTollStations();
     loadCameras();
+    dkInitCctvLayer(); // [v228b]
     loadMandatoryPlaces();
     loadMarkets();
     loadHospitals(); // [v230]
@@ -3359,8 +3360,8 @@ const CAMERA_SRC_ID = 'speed-cameras-src';
 const CAMERA_ICON_LAYER = 'speed-cameras-icon';
 let cameraLayerClickBound = false;
 let allCameras = [];
-// Ten anh map cua 3 icon (khoa = khoa trong window.DRIVEKIT_CAMERA_ICONS).
-const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-violation', ai: 'camera-icon-ai' };
+// Ten anh map cua cac icon (khoa = khoa trong window.DRIVEKIT_CAMERA_ICONS).
+const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-violation', ai: 'camera-icon-ai', cctv: 'camera-icon-cctv' };
 // Loai diem -> khoa icon (1 cho, doi sau nay khoi sua lung tung):
 // speed_camera (OSM, ca 43 diem hien tai) dung icon toc do,
 // enforcement -> icon vi pham, ai -> icon AI.
@@ -3377,7 +3378,7 @@ function camerasGeoJSON() {
   return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
 }
 function loadCameraIcons() {
-  // Nap ca 3 icon PNG (base64 trong camera-icons.js) vao map. Resolve khi
+  // Nap cac icon PNG (base64 trong camera-icons.js) vao map. Resolve khi
   // xong (ke ca khi loi — layer van them duoc, chi la pin tam khong co icon).
   const icons = (typeof window !== 'undefined' && window.DRIVEKIT_CAMERA_ICONS) || {};
   return Promise.all(Object.keys(CAMERA_ICON_NAMES).map(key => new Promise(resolve => {
@@ -3426,6 +3427,175 @@ function addCamerasLayer() {
   } catch (e) { console.warn('Speed camera layer:', e); }
 }
 
+/* ========== CCTV MAPILLARY (v228b, 2026-12-07) ==========
+   Diem CCTV do AI Mapillary nhan dien tu anh duong pho
+   (object--cctv-camera), qua endpoint /api/signs cua Worker
+   birthday-maps (DK_GRAPH_WORKER, cung origin voi /api/graph/ —
+   KHONG dung Worker map-birthday cho CCTV). Route /api/signs chua
+   co tren Worker do nen client phai im lang khi rong/loi: khong
+   hien gi, khong toast, khong retry. Icon cctv da co san trong
+   map/camera-icons.js (v228-icon). Popup noi that: moi loai CCTV,
+   khong rieng camera phat nguoi. Canh bao voice chi khi dang dan
+   duong, diem cach <=300m phia truoc tren phan tuyen con lai,
+   1 lan/id/chuyen, qua speak() san co. Lop + fetch giong mau
+   speed-cameras-icon (v219): GeoJSON + symbol, minzoom 14. Fetch
+   theo viewport (debounce moveend, zoom >= 13, bbox toi da 0.4 do,
+   dedupe theo id, toi da 500 diem; luc dan duong toi da 1 lan/30s).
+   ===================================================================== */
+const CCTV_SRC_ID = 'cctv-src';
+const CCTV_ICON_LAYER = 'cctv-icon';
+const CCTV_ICON_NAME = 'camera-icon-cctv';
+const CCTV_MAX_POINTS = 500;
+const CCTV_MAX_BBOX_DEG = 0.4;
+const CCTV_MIN_ZOOM_FETCH = 13;
+const CCTV_WARN_DIST_M = 300;
+const CCTV_ROUTE_SNAP_M = 60;
+let cctvLayerClickBound = false;
+let cctvMoveendBound = false;
+let allCctv = [];
+let warnedCctv = new Set();
+let _dkCctvFetchTimer = null;
+let _dkCctvFetching = false;
+let _dkCctvLastKey = '';
+let _dkCctvLastFetchAt = 0;
+let _dkCctvSeq = 0;
+function dkCctvClampBbox(minLng, minLat, maxLng, maxLat) {
+  const w = Math.min(minLng, maxLng), e = Math.max(minLng, maxLng);
+  const s = Math.min(minLat, maxLat), n = Math.max(minLat, maxLat);
+  const cl = (lo, hi) => { const span = hi - lo; if (span <= CCTV_MAX_BBOX_DEG) return [lo, hi]; const c = (lo + hi) / 2, h = CCTV_MAX_BBOX_DEG / 2; return [c - h, c + h]; };
+  const ln = cl(w, e), lt = cl(s, n);
+  return [ln[0], lt[0], ln[1], lt[1]];
+}
+function dkCctvBuildUrl(base, minLng, minLat, maxLng, maxLat) {
+  return base + '/api/signs?minLng=' + minLng + '&minLat=' + minLat + '&maxLng=' + maxLng + '&maxLat=' + maxLat;
+}
+function dkCctvFilterSigns(signs) {
+  const out = [];
+  if (!Array.isArray(signs)) return out;
+  const seen = new Set();
+  for (const s of signs) {
+    if (!s || s.value !== 'object--cctv-camera') continue;
+    const id = String(s.id || '');
+    if (!id || seen.has(id)) continue;
+    const lat = Number(s.lat), lon = Number(s.lng);
+    if (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+    seen.add(id);
+    out.push({ id: id, lat: lat, lon: lon, last_seen_at: s.last_seen_at || null });
+    if (out.length >= CCTV_MAX_POINTS) break;
+  }
+  return out;
+}
+function dkCctvRouteDist(lat, lng, route, fromIdx) {
+  try {
+    if (!Array.isArray(route) || route.length < 2) return null;
+    const start = (typeof fromIdx === 'number' && isFinite(fromIdx)) ? Math.max(0, Math.min(Math.floor(fromIdx), route.length - 2)) : 0;
+    const rad = Math.PI / 180;
+    const lat0 = route[start][0], lng0 = route[start][1];
+    const kx = 111320 * Math.cos(lat0 * rad), ky = 110540;
+    const px = (lng - lng0) * kx, py = (lat - lat0) * ky;
+    let acc = 0, bestPerp = Infinity, bestAlong = 0, bestIdx = start;
+    for (let i = start; i < route.length - 1; i++) {
+      const ax = (route[i][1] - lng0) * kx, ay = (route[i][0] - lat0) * ky;
+      const bx = (route[i + 1][1] - lng0) * kx, by = (route[i + 1][0] - lat0) * ky;
+      const dx = bx - ax, dy = by - ay;
+      const seg2 = dx * dx + dy * dy;
+      let t = 0, tRaw = 0;
+      if (seg2 > 1e-9) { tRaw = ((px - ax) * dx + (py - ay) * dy) / seg2; t = Math.max(0, Math.min(1, tRaw)); }
+      const qx = ax + t * dx, qy = ay + t * dy;
+      const perp = Math.hypot(px - qx, py - qy);
+      const segLen = Math.sqrt(seg2);
+      if (perp < bestPerp) { bestPerp = perp; bestAlong = acc + tRaw * segLen; bestIdx = i; }
+      acc += segLen;
+    }
+    if (!isFinite(bestPerp)) return null;
+    return { segIdx: bestIdx, alongM: bestAlong, perpM: bestPerp };
+  } catch (e) { return null; }
+}
+function dkCctvGeoJSON() {
+  return { type: 'FeatureCollection', features: allCctv.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', icon: CCTV_ICON_NAME, lat: p.lat, lon: p.lon } })) };
+}
+function dkInitCctvLayer() {
+  try {
+    if (!map) return;
+    if (!map.getSource(CCTV_SRC_ID)) {
+      map.addSource(CCTV_SRC_ID, { type: 'geojson', data: dkCctvGeoJSON() });
+    }
+    loadCameraIcons().then(() => {
+      if (!map.getLayer(CCTV_ICON_LAYER)) {
+        try { map.addLayer({ id: CCTV_ICON_LAYER, type: 'symbol', source: CCTV_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': CCTV_ICON_NAME, 'icon-size': 0.6, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!cctvLayerClickBound) {
+      cctvLayerClickBound = true;
+      map.on('click', CCTV_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">Camera</div><div style="font-size:0.75rem;color:#666">Camera — AI nhận diện từ ảnh Mapillary, mọi loại CCTV, không riêng camera phạt nguội</div><div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .addTo(map);
+      });
+    }
+    if (!cctvMoveendBound) {
+      cctvMoveendBound = true;
+      map.on('moveend', () => {
+        try { if (_dkCctvFetchTimer) clearTimeout(_dkCctvFetchTimer); } catch (e) {}
+        _dkCctvFetchTimer = setTimeout(() => { dkCctvRefresh(); }, 600);
+      });
+    }
+    dkCctvRefresh();
+  } catch (e) {}
+}
+async function dkCctvRefresh() {
+  try {
+    if (!map) return;
+    const z = map.getZoom();
+    if (typeof z !== 'number' || z < CCTV_MIN_ZOOM_FETCH) return;
+    const b = map.getBounds();
+    if (!b) return;
+    const cl = dkCctvClampBbox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+    const key = cl.map(v => v.toFixed(3)).join(',');
+    if (key === _dkCctvLastKey) return;
+    if (_dkCctvFetching) return;
+    const _isNavFt = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if (_isNavFt && _dkCctvLastKey && Date.now() - _dkCctvLastFetchAt < 30000) return;
+    _dkCctvFetching = true;
+    _dkCctvLastFetchAt = Date.now();
+    const seq = ++_dkCctvSeq;
+    try {
+      const r = await fetch(dkCctvBuildUrl(DK_GRAPH_WORKER, cl[0], cl[1], cl[2], cl[3]), { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (seq !== _dkCctvSeq) return;
+      allCctv = dkCctvFilterSigns(d && d.signs);
+      _dkCctvLastKey = key;
+      if (map.getSource(CCTV_SRC_ID)) map.getSource(CCTV_SRC_ID).setData(dkCctvGeoJSON());
+    } catch (e) { /* im lang: endpoint rong/loi thi khong hien gi, khong retry */ } finally { _dkCctvFetching = false; }
+  } catch (e) {}
+}
+function dkCheckCctvProximity(lat, lng) {
+  try {
+    const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if (!_isNav) return;
+    if (!allCctv.length || !currentRouteCoords || currentRouteCoords.length < 2) return;
+    if (typeof voiceSettings !== 'undefined' && voiceSettings.warning === 'never') return;
+    const fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
+    for (const p of allCctv) {
+      if (warnedCctv.has(p.id)) continue;
+      if (calcDist(lat, lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
+      const rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
+      if (!rd) continue;
+      if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
+        warnedCctv.add(p.id);
+        speak('Chú ý, phía trước có camera', 'warning');
+        break;
+      }
+    }
+  } catch (e) {}
+}
 /* ========== DIA DIEM DU LICH BAT BUOC (v118, 2026-12-02) ==========
    Dataset 174 cho du lich ca nuoc (52 tinh, 3 mien) — map/mandatory_places.json.
    Hien pin tren ban do (lop GeoJSON + symbol, GPU ve, giong tram thu phi —
@@ -6548,6 +6718,7 @@ function startWatching() {
       }
     }catch(e){}
     checkPoiProximity(displayPos.lat, displayPos.lng);
+    dkCheckCctvProximity(displayPos.lat, displayPos.lng); // [v228b]
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
   }, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
@@ -8550,7 +8721,7 @@ window.endTrip = async function(save) {
   });
   currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null;
   voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; try{ if(typeof hideOffRoutePopup==='function') hideOffRoutePopup(); offRouteDeclinedUntil = 0; offRoutePendingPos = null; }catch(e){} // [MOI] Ket thuc chuyen -> tat popup lech huong
-  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear();
+  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear(); warnedCctv.clear();
   localStorage.removeItem('alternativeRoutes');
   document.body.classList.remove('navigating');
   document.body.classList.remove('google-nav');
@@ -10399,6 +10570,7 @@ try{
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
     try{ if(typeof warnedReports !== 'undefined') warnedReports.clear(); }catch(e){}
     try{ if(typeof warnedPois !== 'undefined') warnedPois.clear(); }catch(e){}
+    try{ if(typeof warnedCctv !== 'undefined') warnedCctv.clear(); }catch(e){}
     try{ localStorage.removeItem('alternativeRoutes'); }catch(e){}
     try{ document.body.classList.remove('navigating'); document.body.classList.remove('google-nav'); }catch(e){}
     // Ket thuc chuyen -> thoat han che do chi duong: tat Google HUD, tra map ve 2D, xoa mui ten trang / minimap
