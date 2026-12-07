@@ -3538,7 +3538,7 @@ function dkInitCctvLayer() {
     }
     loadCameraIcons().then(() => {
       if (!map.getLayer(CCTV_ICON_LAYER)) {
-        try { map.addLayer({ id: CCTV_ICON_LAYER, type: 'symbol', source: CCTV_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': CCTV_ICON_NAME, 'icon-size': 0.6, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: CCTV_ICON_LAYER, type: 'symbol', source: CCTV_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': CCTV_ICON_NAME, 'icon-size': 0.2, 'icon-allow-overlap': true } }); } catch (e) {}
       }
     });
     if (!cctvLayerClickBound) {
