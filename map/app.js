@@ -8652,10 +8652,30 @@ window.switchToRoute = function(index) {
 
 window.openEndTripModal = function() {
   if (!currentRouteData) {
+    // [v235] Nhanh loi truoc day chi an HUD + bo class 'navigating' roi bat lai GPS,
+    // de lai isNavigating/navFollowMode/coords/lop duong xanh + vong noi suy chay tiep
+    // -> ve man hinh chinh nhung duong xanh van con, map van khong keo duoc.
+    // Don dep DAY DU nhu endTrip truoc khi bat lai GPS.
     alert('Dữ liệu chuyến đi bị lỗi. Hệ thống sẽ đóng chế độ dẫn đường.');
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){}
+    try{ if(typeof navFollowMode !== 'undefined') navFollowMode = 'free'; }catch(e){}
+    try{ if(typeof isNavigating !== 'undefined') isNavigating = false; }catch(e){}
+    try{ if(typeof _lastCamAt !== 'undefined') _lastCamAt = 0; }catch(e){}
+    try{
+      for(let i=0;i<15;i++){
+        ['current-route-layer','current-route-source','current-route-casing','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
+          try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
+          try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
+        });
+      }
+    }catch(e){}
+    try{ if(typeof dkRemoveRemainingRoute === 'function') dkRemoveRemainingRoute(); }catch(e){}
+    try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; }catch(e){}
+    try{ if(typeof window.stopNavigationMode === 'function') window.stopNavigationMode(); }catch(e){}
     document.getElementById('hud').classList.add('hidden');
     document.body.classList.remove('navigating');
-    if (watchId) navigator.geolocation.clearWatch(watchId);
+    document.body.classList.remove('google-nav');
+    if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
     try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
     return;
@@ -8673,6 +8693,7 @@ window.openEndTripModal = function() {
 window.closeEndTripModal = function() { document.getElementById('endTripModal').classList.remove('open'); };
 window.endTrip = async function(save) {
   closeEndTripModal();
+  try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu, khong de vong cu chay tren tuyen cu sau khi ket thuc
   if (save && currentRouteData && currentUser) {
     try {
       await addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
@@ -8691,7 +8712,7 @@ window.endTrip = async function(save) {
   try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
   try{
     for(let i=0;i<15;i++){
-      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
+      ['current-route-layer','current-route-source','current-route-casing','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
         try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
         try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
       });
@@ -10019,6 +10040,7 @@ try{
     isNavigating = false;
     // [FIX] Thoat han che do follow - de map khong bi giat lai ve goc dan duong
     try{ navFollowMode = 'free'; _isUserDraggingMap = false; }catch(e){}
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu khi thoat dan duong
     hideGoogleNavUI();
     // [FIX] Tra map ve 2D hoan toan: pitch 0, bearing 0 (Bac len tren), zoom ve muc binh thuong, giu center hien tai
     try{
@@ -10567,6 +10589,7 @@ try{
     // Ket thuc chuyen -> thoat han che do chi duong: tat Google HUD, tra map ve 2D, xoa mui ten trang / minimap
     try{ if(typeof isNavigating !== 'undefined') isNavigating = false; }catch(e){}
     try{ if(typeof navFollowMode !== 'undefined') navFollowMode = 'free'; }catch(e){}
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu khi ket thuc chuyen (duong luu chuyen)
     // [FIX 2026-11-25] deactivateGoogleNav/hideGoogleNavUI nam trong IIFE 4497-5446, goi truc tiep tu IIFE nay (5756-5932) bi typeof guard bo qua nen UI dan duong khong bao gio an. Dung cau window.stopNavigationMode + an truc tiep het UI dan duong.
     try{ if(typeof window.stopNavigationMode === 'function') window.stopNavigationMode(); }catch(e){}
     try{ ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls','gNavRecenterBtn','gNavLeftStack','gNavBottomExpandBtn'].forEach(function(id){ var el = document.getElementById(id); if(el){ el.classList.remove('show'); el.style.display = 'none'; } }); }catch(e){}
