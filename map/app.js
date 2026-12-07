@@ -3378,20 +3378,36 @@ function camerasGeoJSON() {
   return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
 }
 function loadCameraIcons() {
-  // Nap cac icon PNG (base64 trong camera-icons.js) vao map. Resolve khi
-  // xong (ke ca khi loi — layer van them duoc, chi la pin tam khong co icon).
+  // [v228d] Nap icon PNG (base64 trong camera-icons.js) KHONG qua map.loadImage
+  // cho data: URI: loadImage di qua XHR arraybuffer, khong chac chay voi data:
+  // URI tren WebView -> layer them xong nhung khong co anh nen khong hien pin.
+  // Giai ma thang: fetch(dataURI) -> blob -> createImageBitmap -> addImage.
+  // Loi thi roi ve loadImage cu. Resolve khi xong (ke ca khi loi).
   const icons = (typeof window !== 'undefined' && window.DRIVEKIT_CAMERA_ICONS) || {};
   return Promise.all(Object.keys(CAMERA_ICON_NAMES).map(key => new Promise(resolve => {
     const name = CAMERA_ICON_NAMES[key];
     if (map.hasImage(name)) return resolve(true);
     const uri = icons[key];
     if (!uri) return resolve(false);
+    const done = (ok) => resolve(!!ok);
+    const viaLoadImage = () => {
+      try {
+        map.loadImage(uri, (err, img) => {
+          if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+          done(!err && !!img);
+        });
+      } catch (e) { done(false); }
+    };
     try {
-      map.loadImage(uri, (err, img) => {
-        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
-        resolve(!err && !!img);
-      });
-    } catch (e) { resolve(false); }
+      if (typeof fetch === 'function' && typeof createImageBitmap === 'function' && String(uri).indexOf('data:') === 0) {
+        fetch(uri).then(r => r.blob()).then(b => createImageBitmap(b)).then(bmp => {
+          try { map.addImage(name, bmp, { pixelRatio: 2 }); done(true); }
+          catch (e) { viaLoadImage(); }
+        }).catch(viaLoadImage);
+      } else {
+        viaLoadImage();
+      }
+    } catch (e) { viaLoadImage(); }
   })));
 }
 function addCamerasLayer() {
