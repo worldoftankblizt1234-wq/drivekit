@@ -4967,6 +4967,19 @@ function calcDist(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
+// [v232] An vong tron GPS khi dang dan duong (Le: an khi move): chi hien khi khong dan duong.
+var _dkGpsCircleHidden = null;
+function dkSyncGpsCircleVisibility(){
+  try{
+    var _inNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    var _hide = !!_inNav;
+    if(_dkGpsCircleHidden === _hide) return;
+    _dkGpsCircleHidden = _hide;
+    var _v = _hide ? 'none' : 'visible';
+    if(map && map.getLayer('gps-circle-layer')) map.setLayoutProperty('gps-circle-layer', 'visibility', _v);
+    if(map && map.getLayer('gps-circle-outline')) map.setLayoutProperty('gps-circle-outline', 'visibility', _v);
+  }catch(e){}
+}
 function updateUserMarkerOnMap(pos, heading) {
   const lngLat = [pos.lng, pos.lat];
   if (!userMarker) {
@@ -4980,7 +4993,7 @@ function updateUserMarkerOnMap(pos, heading) {
     if (inner) inner.style.transform = `rotate(${dkArrowRot(heading)}deg)`;
   }
   gpsCircleGeoJSON = createCircleGeoJSON(pos.lng, pos.lat, pos.accuracy || 10);
-  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
+  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON); dkSyncGpsCircleVisibility();
 }
 
 function animateMarkerTo(targetPos) {
@@ -5037,7 +5050,7 @@ function animateMarkerTo(targetPos) {
     _markerAnimId = requestAnimationFrame(_step);
   }
   gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
-  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
+  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON); dkSyncGpsCircleVisibility();
 }
 
 // Loc Kalman 2D (vi tri + van toc) cho GPS: tin fix tot hon fix xau (theo accuracy),
@@ -6369,7 +6382,7 @@ function dkInterpLoop(ts){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
     } else if(isNav && coords){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
-      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
     } else {
       if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} }
     }
@@ -9673,8 +9686,9 @@ try{
   try{
     if(map){
       const toFree = ()=>{ if(isNavigating){ navFollowMode = 'free'; if(typeof showRecenterBtn === 'function') showRecenterBtn(); } };
-      map.on('rotatestart', toFree);
-      map.on('pitchstart', toFree);
+      const toFreeUser = (e)=>{ if(e && !e.originalEvent) return; toFree(); }; // [v233] rotatestart/pitchstart cua chinh easeTo camera (khong originalEvent) khong duoc pha follow
+      map.on('rotatestart', toFreeUser);
+      map.on('pitchstart', toFreeUser);
       map.on('dragstart', toFree);
     }
   }catch(e){}
@@ -9819,8 +9833,9 @@ try{
         // [FIX] Bat cu thao tac tu do nao (keo, xoay 2 ngon, nghien, zoom) deu -> free, khong giat camera lai
         try{
           const _toFree = ()=>{ if(isNavigating){ navFollowMode = 'free'; const _rb2 = document.getElementById('gNavRecenterBtn'); if(_rb2) _rb2.classList.add('show'); } };
-          map.on('rotatestart', _toFree);
-          map.on('pitchstart', _toFree);
+          const _toFreeUser = (e)=>{ if(e && !e.originalEvent) return; _toFree(); }; // [v233] nhu tren
+          map.on('rotatestart', _toFreeUser);
+          map.on('pitchstart', _toFreeUser);
           /* [FIX Claude v8] Bo zoomstart - zoom khong can pha lock */
         }catch(e){}
         // Keo map -> danh dau dang keo, chuyen sang free de camera khong giat lai
@@ -10830,7 +10845,7 @@ try{
       if(map._fixTopDownV7Bound) return true;
       map._fixTopDownV7Bound = true;
       // [FIX Claude v8] Chi nghe dragstart/rotatestart/pitchstart - bo touchstart/zoomstart/wheel/movestart (chung no ban vao dau cu keo va goi stop)
-      ['dragstart','rotatestart','pitchstart'].forEach(ev=>{ try{ map.on(ev, toFree); }catch(e){} });
+      ['dragstart','rotatestart','pitchstart'].forEach(ev=>{ try{ map.on(ev, (e)=>{ if(ev!=='dragstart' && e && !e.originalEvent) return; toFree(); }); }catch(e){} }); // [v233] chi thao tac that cua user moi pha follow
       // [FIX Claude v8] Bo map.on('wheel') va movestart - zoom/wheel khong can pha lock, de keo khong bi ngat
       try{ map.on('dragend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
       try{ map.on('moveend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
