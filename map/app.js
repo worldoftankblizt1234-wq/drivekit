@@ -1177,6 +1177,7 @@ let allMandatoryPlaces = [];
 let allMarkets = [];
 let allDriverServices = [];
 let allHospitals = []; // [v230] hospital.js
+let allVaccines = []; // [v236] vaccine.js
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1326,9 +1327,10 @@ const POI_TAG_CONFIG = {
   car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
+  medical: { icon: 'fa-hospital', label: 'Y tế', color: '#16a34a' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, vaccine: 12, vaccineLabel: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2005,7 +2007,7 @@ const NEARBY_DROP_HINTS = {
 // Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
 // Cho (kind 'market') khong co muc Nearby — khong map sang superstore.
 // [v230] Muc Benh vien: hospital + clinic + health_station tu hospital.js.
-const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'] }; // [v230] them muc Benh vien
+const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'], medical: ['vaccine'] }; // [v230] them muc Benh vien; [v236] them muc Y te (diem tiem chung)
 function nearbyStaticPoints(lat, lon, radiusKm, category){
   const kinds = NEARBY_STATIC_KIND[category];
   if(!kinds) return [];
@@ -2030,6 +2032,17 @@ function nearbyStaticPoints(lat, lon, radiusKm, category){
     const d = liveHaversine(lat, lon, p.lat, p.lng);
     if(!(d <= radiusKm)) continue;
     out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', hospKind: p.kind });
+  }
+  // [v236] Diem tiem chung: cung co che, them nhan vaxKind de sheet hien loai Y te.
+  try {
+    if(typeof allVaccines !== 'undefined' && !allVaccines.length && typeof loadVaccines === 'function') loadVaccines();
+  }catch(e){}
+  if(Array.isArray(allVaccines)) for(const p of allVaccines){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', vaxKind: p.kind });
   }
   return out;
 }
@@ -2078,6 +2091,7 @@ const NEARBY_CATEGORY_KINDS = {
   parking: ['parking'],
   hotel: ['hotel'],
   hospital: ['hospital'],
+  medical: [],
   pharmacy_and_drug_store: ['pharmacy'],
   public_restroom: [],
   police_station: ['police'],
@@ -2178,7 +2192,7 @@ function renderNearbyResultsSheet(results, category) {
   results.forEach(place => {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
-    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -2973,6 +2987,7 @@ function initMap() {
     loadMandatoryPlaces();
     loadMarkets();
     loadHospitals(); // [v230]
+    loadVaccines(); // [v236]
     renderSavedPlacesOnMap();
     renderReportsOnMap();
     initMapillarySignsLayer();
@@ -3810,6 +3825,107 @@ window.openMarketDetail = function(props, coords) {
         <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
       </div>
     </div>
+    <div class="poi-detail-coords">
+      <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
+/* ========== DIEM TIEM CHUNG (vaccine.js, du lieu tinh) ==========
+   [v236] Du lieu tinh trong map/vaccine.js (classic script, load TRUOC app.js
+   nen window.DRIVEKIT_VACCINES co san dong bo): 937 diem {id, name, lat, lon,
+   chain, kind, province, region, address, source}; kind = center | preventive.
+   Ve PIN tren ban do (nhu cho/sieu thi), vao TIM KIEM (ten + tu khoa tiem
+   chung) va Nearby muc Y te (qua nearbyStaticPoints). Neu file chua load
+   duoc thi bo qua em, khong loi. */
+const VACCINE_SRC_ID = 'vaccines-src';
+const VACCINE_ICON_LAYER = 'vaccines-icon';
+const VACCINE_LABEL_LAYER = 'vaccines-label';
+const VACCINE_KIND_CONFIG = {
+  vaccine: { label: 'Điểm tiêm chủng', color: '#16a34a', icon: 'fa-hospital' }
+};
+const VACCINE_CHAIN_LABEL = { vnvc: 'VNVC', longchau: 'Long Châu', dnvc: 'DNVC', safpo: 'Safpo', potec: 'Potec' };
+let vaccineLayerClickBound = false;
+function loadVaccines() {
+  if (allVaccines.length) { addVaccinesLayer(); return; }
+  const vs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_VACCINES)) ? window.DRIVEKIT_VACCINES : [];
+  allVaccines = vs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
+    const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
+    return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: 'vaccine', chain: p.chain || 'other', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
+  });
+  if (allVaccines.length) addVaccinesLayer();
+}
+function vaccinesGeoJSON() {
+  return { type: 'FeatureCollection', features: allVaccines.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind: 'vaccine', chain: p.chain, address: p.address || '', province: p.province || '', icon: 'vaccine-icon' } })) };
+}
+// [v236] Icon SVG: dau chu thap y te trang tren nen tron xanh la — giong cach
+// ve icon cho/sieu thi (SVG data URI qua map.loadImage), net tren moi mat hinh.
+function vaccineSvgDataUri() {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#16a34a" stroke="#ffffff" stroke-width="4"/><path d="M27 14 h10 v13 h13 v10 h-13 v13 h-10 v-13 h-13 v-10 h13 z" fill="#fff"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function loadVaccineSvgIcon() {
+  return new Promise(resolve => {
+    if (map.hasImage('vaccine-icon')) return resolve(true);
+    try {
+      map.loadImage(vaccineSvgDataUri(), (err, img) => {
+        if (!err && img) { try { map.addImage('vaccine-icon', img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  });
+}
+function addVaccinesLayer() {
+  if (!map || !allVaccines.length) return;
+  try {
+    if (!map.getSource(VACCINE_SRC_ID)) {
+      map.addSource(VACCINE_SRC_ID, { type: 'geojson', data: vaccinesGeoJSON() });
+    } else {
+      map.getSource(VACCINE_SRC_ID).setData(vaccinesGeoJSON());
+    }
+    loadVaccineSvgIcon().then(() => {
+      if (!map.getLayer(VACCINE_ICON_LAYER)) {
+        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!vaccineLayerClickBound) {
+      vaccineLayerClickBound = true;
+      map.on('click', VACCINE_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openVaccineDetail(p, coords);
+      });
+    }
+    if (!map.getLayer(VACCINE_LABEL_LAYER)) {
+      map.addLayer({ id: VACCINE_LABEL_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccineLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#334155', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Vaccine layer:', e); }
+}
+/* [v236] Bam pin tiem chung -> bottom sheet (tai dung poiDetailSheet + nut
+   "Di toi dia diem nay" nhu pin cho/sieu thi). */
+window.openVaccineDetail = function(props, coords) {
+  const conf = VACCINE_KIND_CONFIG.vaccine;
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const chainLabel = VACCINE_CHAIN_LABEL[props.chain] || '';
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} Y tế${chainLabel ? ' • ' + escapeHtml(chainLabel) : ''}</span>
+      </div>
+    </div>
+    ${props.address ? `<div class="poi-detail-coords"><div class="poi-detail-coords-text">${escapeHtml(props.address)}</div></div>` : ''}
     <div class="poi-detail-coords">
       <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
@@ -4896,6 +5012,38 @@ async function doSearch(query) {
     const distTxt = _hospPos ? ' • ' + (calcDist(_hospPos.lat, _hospPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
     const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
     div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${provTxt}${distTxt}</div></div>`;
+    div.onclick = () => selectLocation(place.lat, place.lng, place.name);
+    return div;
+  }}));
+  /* [v236] Diem tiem chung (vaccine.js): tim theo ten (uu tien) + tu khoa
+     loai/chuoi ('tiem chung', 'vaccine', 'vnvc', 'long chau'...). Nhan tu khoa
+     xep gan nhat truoc khi co vi tri user; khong co vi tri thi giu thu tu file. */
+  try{ if(typeof allVaccines !== 'undefined' && !allVaccines.length && typeof loadVaccines === 'function') loadVaccines(); }catch(e){}
+  const vaxNameHits = [];
+  const vaxKeyHits = [];
+  const _vaxPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
+  const VAX_KEY_CHAIN = { vnvc: 'vnvc', 'long chau': 'longchau', longchau: 'longchau', dnvc: 'dnvc', safpo: 'safpo', potec: 'potec' };
+  for (const p of allVaccines) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { vaxNameHits.push(p); continue; }
+    if (qNorm.length >= 3) {
+      const generic = ['tiem chung', 'tiemchung', 'vaccine', 'vaccin', 'tiem vaccine', 'tiem phong'].some(k => qNorm.includes(k));
+      const chainKey = Object.keys(VAX_KEY_CHAIN).find(k => qNorm.includes(k));
+      const chainHit = chainKey && (p.chain === VAX_KEY_CHAIN[chainKey] || nn.includes(chainKey.replace(/\s+/g, '')) || nn.includes(chainKey));
+      if (generic || chainHit) vaxKeyHits.push(p);
+    }
+  }
+  if (_vaxPos) vaxKeyHits.sort((a, b) => calcDist(_vaxPos.lat, _vaxPos.lng, a.lat, a.lng) - calcDist(_vaxPos.lat, _vaxPos.lng, b.lat, b.lng));
+  const vaxMatches = vaxNameHits.concat(vaxKeyHits);
+  vaxMatches.forEach(place => mergedItems.push({ render: () => {
+    const div = document.createElement('div');
+    div.className = 'sug-item';
+    const distTxt = _vaxPos ? ' • ' + (calcDist(_vaxPos.lat, _vaxPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+    const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
+    const chainTxt = VACCINE_CHAIN_LABEL[place.chain] ? ' • ' + escapeHtml(VACCINE_CHAIN_LABEL[place.chain]) : '';
+    div.innerHTML = `${dkFaIcon('fa-hospital', 'color:#16a34a;font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#16a34a;font-weight:700;margin-top:2px;">Y tế${chainTxt}${provTxt}${distTxt}</div></div>`;
     div.onclick = () => selectLocation(place.lat, place.lng, place.name);
     return div;
   }}));
