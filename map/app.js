@@ -8544,21 +8544,7 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
     // [AUTO-REROUTE] Bao user + xoay goc ngay theo tuyen moi, khong doi GPS chay moi xoay
     try{ if(typeof showCustomToast==='function') showCustomToast('🔄 Đã tự đổi tuyến mới vì bạn đi sai đường', 'info'); }catch(e){}
     try{ if(typeof speak==='function') speak('Đã đổi tuyến mới.', 'nav'); }catch(e){}
-    try{ if(typeof _lastCamAt!=='undefined') _lastCamAt=0; }catch(e){}
-    try{
-      if(lastUserPos && currentRouteCoords && currentRouteCoords.length>1){
-        let _bi2=0,_bd2=Infinity;
-        currentRouteCoords.forEach((c,i)=>{ const d=Math.hypot(c[0]-lastUserPos.lat, c[1]-lastUserPos.lng); if(d<_bd2){_bd2=d;_bi2=i;} });
-        const _a=currentRouteCoords[_bi2], _b=currentRouteCoords[Math.min(currentRouteCoords.length-1,_bi2+3)];
-        if(_a&&_b&&typeof bearingBetween==='function'){
-          const _br=bearingBetween(_a[0],_a[1],_b[0],_b[1]);
-          if(map && isFinite(_br)){
-            try{ navFollowMode='first-person'; window._userFreed=false; }catch(e){}
-            map.easeTo({ center:[lastUserPos.lng, lastUserPos.lat], bearing:_br, pitch:0, zoom:Math.max(map.getZoom(),17.5), duration:600 });
-          }
-        }
-      }
-    }catch(e){}
+    // [v234] Camera qua updateNavCamera() o duoi (co kiem tra co keo/mode) — khong reset throttle, khong gan lai follow, khong easeTo truc tiep khi doi tuyen.
     try{ if(typeof updateWhiteTurnArrow==='function') setTimeout(()=>{ try{ updateWhiteTurnArrow(); }catch(e){} }, 100); }catch(e){}
     try{ if(typeof updateNextManeuverHUD==='function' && lastUserPos) updateNextManeuverHUD(lastUserPos.lat, lastUserPos.lng); }catch(e){}
     // Khi dang dan duong: KHONG fitBounds (no se zoom ra xa + danh nhau voi camera follow -> do map)
@@ -8655,19 +8641,8 @@ window.switchToRoute = function(index) {
   }
   document.getElementById('hudRemainDist').textContent = (selectedRoute.distance / 1000).toFixed(1) + ' km';
   document.getElementById('hudRemainTime').textContent = Math.round(selectedRoute.duration / 60) + ' phút';
-  // [FIX DOI TUYEN] Ep xoay camera + mui ten NGAY, khong doi GPS chay moi cap nhat
+  // [FIX DOI TUYEN] Cap nhat mui ten + HUD NGAY (camera qua updateNavCamera o tren, co kiem tra co keo/mode) [v234]
   try{
-    if(typeof _lastCamAt!=='undefined') _lastCamAt=0; // pha throttle camera de no xoay lien
-    // Tinh bearing theo tuyen moi: tu vi tri user -> diem tuyen phia truoc gan nhat (khong dung heading GPS cu)
-    if(lastUserPos && currentRouteCoords && currentRouteCoords.length>1){
-      let _bi=0,_bd=Infinity;
-      currentRouteCoords.forEach((c,i)=>{ const d=Math.hypot(c[0]-lastUserPos.lat, c[1]-lastUserPos.lng); if(d<_bd){_bd=d;_bi=i;} });
-      const _a=currentRouteCoords[_bi], _b=currentRouteCoords[Math.min(currentRouteCoords.length-1,_bi+3)];
-      if(_a&&_b&&typeof bearingBetween==='function'){
-        const _br=bearingBetween(_a[0],_a[1],_b[0],_b[1]);
-        if(map && isFinite(_br)) map.easeTo({ center:[lastUserPos.lng, lastUserPos.lat], bearing:_br, pitch:0, zoom:Math.max(map.getZoom(),17.5), duration:600 });
-      }
-    }
     if(typeof updateWhiteTurnArrow==='function') setTimeout(()=>{ try{ updateWhiteTurnArrow(); }catch(e){} }, 80);
     if(typeof updateNextManeuverHUD==='function' && lastUserPos) updateNextManeuverHUD(lastUserPos.lat, lastUserPos.lng);
   }catch(e){}
@@ -10031,7 +10006,7 @@ try{
   map.on('movestart', (e)=>{ if(e && e.originalEvent){ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} } });
   map.on('touchstart', ()=>{ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} });
   map.on('dragend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
-  map.on('moveend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
+  // [v234] Bo clearer moveend: moveend do chinh easeTo camera ban ra, xoa co keo oan — chi don co o dragend/touchend/touchcancel.
   map.on('touchend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
   map.on('touchcancel', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 200); }); // [v223] cham bi huy giua chung thi khong co touchend - don co ngay keo camera khoi chet im
         map.on('zoomstart', ()=>{ if(document.body.classList.contains('google-nav')){ /* giu follow khi zoom */ } });
@@ -11036,7 +11011,7 @@ try{
       ['dragstart','rotatestart','pitchstart'].forEach(ev=>{ try{ map.on(ev, (e)=>{ if(ev!=='dragstart' && e && !e.originalEvent) return; toFree(); }); }catch(e){} }); // [v233] chi thao tac that cua user moi pha follow
       // [FIX Claude v8] Bo map.on('wheel') va movestart - zoom/wheel khong can pha lock, de keo khong bi ngat
       try{ map.on('dragend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
-      try{ map.on('moveend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
+      // [v234] Bo clearer moveend: moveend do chinh easeTo camera ban ra, xoa co keo oan — chi don co o dragend/touchend/touchcancel.
       try{ map.on('touchend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
       try{ map.on('touchcancel', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 200); }); }catch(e){} // [v223] nhu tren, cho ban bọc top-down
       // Dam bao map luon keo duoc
