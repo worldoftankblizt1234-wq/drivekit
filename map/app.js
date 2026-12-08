@@ -2917,11 +2917,11 @@ let _trafficTimer = null;
 function addTrafficLayer(){
   if(!map || map.getLayer(TRAFFIC_LAYER_ID)) return;
   if(!map.getSource(TRAFFIC_SOURCE_ID)){
+    // [v252] Giao thong VECTOR TomTom: tu ve vet giua duong, mau theo toc do (traffic_level = km/h).
     map.addSource(TRAFFIC_SOURCE_ID, {
-      type: 'raster',
-      tiles: [WORKER_URL + '/api/traffic/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 22
+      type: 'vector',
+      tiles: [WORKER_URL + '/api/traffic-vec/{z}/{x}/{y}.pbf'],
+      maxzoom: 18
     });
   }
   // Chen duoi lop nhan (symbol) dau tien de chu tren ban do khong bi che
@@ -2931,7 +2931,14 @@ function addTrafficLayer(){
     for(const l of layers){ if(l.type === 'symbol'){ beforeId = l.id; break; } }
   }catch(e){}
   try{
-    const layerDef = { id: TRAFFIC_LAYER_ID, type: 'raster', source: TRAFFIC_SOURCE_ID, paint: { 'raster-opacity': 0.85 } };
+    const layerDef = { id: TRAFFIC_LAYER_ID, type: 'line', source: TRAFFIC_SOURCE_ID, 'source-layer': 'Traffic flow',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
+          5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3, 15, 4.5, 17, 6.5, 19, 9],
+        'line-opacity': 0.9
+      } };
     if(beforeId) map.addLayer(layerDef, beforeId);
     else map.addLayer(layerDef);
   }catch(e){ console.warn('[Traffic] khong them duoc layer:', e); }
@@ -2945,7 +2952,7 @@ function startTrafficRefresh(){
   stopTrafficRefresh();
   _trafficTimer = setInterval(() => {
     if(!_trafficOn || !map || !map.getSource(TRAFFIC_SOURCE_ID)) return;
-    try{ map.getSource(TRAFFIC_SOURCE_ID).setTiles([WORKER_URL + '/api/traffic/{z}/{x}/{y}.png?v=' + Date.now()]); }catch(e){}
+    try{ map.getSource(TRAFFIC_SOURCE_ID).setTiles([WORKER_URL + '/api/traffic-vec/{z}/{x}/{y}.pbf?v=' + Date.now()]); }catch(e){}
   }, 5 * 60 * 1000);
 }
 function stopTrafficRefresh(){ if(_trafficTimer){ clearInterval(_trafficTimer); _trafficTimer = null; } }
@@ -10088,13 +10095,14 @@ try{
     }catch(e){ return null; }
   }
   function rotateGoogleUserArrow(pos, heading){
+    try{ if(!document.getElementById('dkArrowDebug')){ var _d=document.createElement('div'); _d.id='dkArrowDebug'; _d.style.cssText='position:fixed;top:70px;left:8px;z-index:9999;background:#000;color:#0f0;font:12px monospace;padding:3px 6px;border-radius:4px;'; document.body.appendChild(_d); } }catch(e){} // [v252] debug tam thoi
     try{
       if(!userMarker || !map) return;
       let br = null;
       try{ br = dkRouteHeadingAt(pos); }catch(e){}
       if(br === null || br === undefined){ try{ if(typeof getRouteBearingAhead === 'function' && pos) br = getRouteBearingAhead(pos); }catch(e){} }
       const h = (br !== null && br !== undefined && isFinite(br)) ? br : (heading || (pos && pos.heading) || 0);
-      try{ window._dkArrowH = h; window._dkArrowBr = br; }catch(e){} // [v251] debug huong mui ten
+      try{ window._dkArrowH = h; window._dkArrowBr = br; var _dbg=document.getElementById('dkArrowDebug'); if(_dbg) _dbg.textContent='H:'+Math.round(h)+' BR:'+(br===null?'null':Math.round(br))+' CAM:'+Math.round(map.getBearing()); }catch(e){} // [v252] debug huong mui ten (tam thoi)
       // [v246] Marker xoay theo ban do (rotationAlignment map): dat goc dia ly truc tiep, MapLibre tu bu khi camera xoay.
       try{ if(typeof userMarker.setRotation === 'function') userMarker.setRotation(h); }catch(e){}
       const _el = userMarker.getElement();
@@ -10102,6 +10110,7 @@ try{
       if(inner) inner.style.transform = 'rotate(0deg)';
     }catch(e){}
   }
+  try{ window.rotateGoogleUserArrow = rotateGoogleUserArrow; }catch(e){} // [v252] vong noi suy ngoai IIFE goi duoc
   // ---- 6. User kieu Google: MUI TEN XANH (spec 2026-11-25), khong phai cham ----
   try{
     const _origUserMarkerGoogle = updateUserMarkerOnMap;
@@ -15302,7 +15311,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v251';
+  const AI_APP_VERSION = 'v252';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'

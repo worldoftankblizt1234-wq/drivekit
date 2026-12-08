@@ -731,6 +731,24 @@ async function handleTrafficTile(z, x, y, env){
     return emptyTile('fetch-error');
   }
 }
+// GET /api/traffic-vec/{z}/{x}/{y}.pbf -> TomTom Traffic Flow VECTOR tile (absolute).
+// Frontend tu ve vet giua duong bang MapLibre line layer (2026-12-08).
+async function handleTrafficVectorTile(z, x, y, env){
+  const key = env.TOMTOM_KEY;
+  if(!key) return new Response(null, { status: 204, headers: CORS });
+  if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return new Response(null, { status: 204, headers: CORS });
+  if(z < 0 || z > 22) return new Response(null, { status: 204, headers: CORS });
+  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.pbf?key=${encodeURIComponent(key)}`;
+  try{
+    const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
+    if(!res.ok) return new Response(null, { status: 204, headers: CORS });
+    const buf = await res.arrayBuffer();
+    if(buf.byteLength === 0) return new Response(null, { status: 204, headers: CORS });
+    return new Response(buf, { headers:{ ...CORS, 'Content-Type':'application/x-protobuf', 'Cache-Control':'public, max-age=120' } });
+  }catch(err){
+    return new Response(null, { status: 204, headers: CORS });
+  }
+}
 async function handleMapillaryGraph(path, url, env){
   const token=getMapillaryToken(env);
   if(!token) return json({ error:'missing mapillary_api secret' }, 500);
@@ -1471,6 +1489,11 @@ export default {
         return json({
           ok:true
         });
+      }
+      if(path.startsWith('/api/traffic-vec/')){
+        const m = path.match(/^\/api\/traffic-vec\/(\d+)\/(\d+)\/(\d+)\.pbf$/);
+        if(m) return handleTrafficVectorTile(+m[1], +m[2], +m[3], env);
+        return new Response(null, { status: 204, headers: CORS });
       }
       if(path.startsWith('/api/traffic/')){
         const parts = path.split('/');
