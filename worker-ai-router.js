@@ -77,7 +77,8 @@ async function callOpenAICompatible(url, key, model, messages, maxTokens, temper
   const j = await r.json();
   const text = j && j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : null;
   if (!text) throw new Error('empty reply');
-  return text;
+  const u = (j && j.usage) || null;
+  return { text, usage: u ? { prompt: Number(u.prompt_tokens) || 0, completion: Number(u.completion_tokens) || 0 } : null };
 }
 
 async function callProvider(provider, keyName, key, env, messages, maxTokens, temperature) {
@@ -106,7 +107,8 @@ async function callProvider(provider, keyName, key, env, messages, maxTokens, te
       const j = await r.json();
       const text = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] ? j.candidates[0].content.parts[0].text : null;
       if (!text) throw new Error('empty reply');
-      return text;
+      const um = (j && j.usageMetadata) || null;
+      return { text, usage: um ? { prompt: Number(um.promptTokenCount) || 0, completion: Number(um.candidatesTokenCount) || 0 } : null };
     }
     case 'cloudflare': {
       const acct = CF_ACCOUNTS[keyName];
@@ -120,7 +122,8 @@ async function callProvider(provider, keyName, key, env, messages, maxTokens, te
       const j = await r.json();
       const text = j && j.result ? j.result.response : null;
       if (!text) throw new Error('empty reply');
-      return text;
+      const cu = (j && j.result && j.result.usage) || null;
+      return { text, usage: cu ? { prompt: Number(cu.prompt_tokens) || 0, completion: Number(cu.completion_tokens) || 0 } : null };
     }
     default:
       throw new Error('unknown provider');
@@ -260,6 +263,99 @@ async function handleNearbyMe(p, env){
   return ok({ok:true, results:out});
 }
 
+/* [v265 TC 2026-12-08] TC (AI credit) tru linh hoat theo token:
+   cu 300 token = 1 TC (lam tron len); tong >1000 nhan doi; >1950 cong 25%;
+   >5000 moi 100 token doi ra cong 10%. Token tinh = (prompt - system prompt)
+   + completion; nha nao khong tra usage thi uoc tinh theo ky tu/3.
+   TC_ENFORCE=false: ghi nhan + bao so du, chua chan khi het (bat khi mo ban). */
+const TC_ENFORCE = false;
+const TC_ALLOWANCE = { free: 30, plus: 300, premium: 1000, connect: 100 };
+const TC_AI_PLAN_BONUS = 2000;
+const TC_PERIOD_MS = 30 * 24 * 3600 * 1000;
+function tcCostFromTokens(t) {
+  t = Math.max(0, Math.floor(t) || 0);
+  let tc = Math.ceil(t / 300);
+  if (t > 1000) tc *= 2;
+  if (t > 1950) tc = Math.ceil(tc * 1.25);
+  if (t > 5000) tc = Math.ceil(tc * (1 + 0.1 * Math.ceil((t - 5000) / 100)));
+  return Math.max(1, tc);
+}
+function tcTokensFor(messages, reply, usage) {
+  let sysChars = 0, otherChars = 0;
+  for (const m of messages || []) {
+    const c = String((m && m.content) || '').length;
+    if (m && m.role === 'system') sysChars += c; else otherChars += c;
+  }
+  if (usage && (usage.prompt > 0 || usage.completion > 0)) {
+    const promptPart = Math.max(0, usage.prompt - Math.ceil(sysChars / 3));
+    return promptPart + usage.completion;
+  }
+  return Math.ceil((otherChars + String(reply || '').length) / 3);
+}
+let tcTableReady = false;
+async function tcEnsureTable(env) {
+  if (tcTableReady || !env.CHAT_D1) return;
+  await env.CHAT_D1.prepare(`CREATE TABLE IF NOT EXISTS tc_accounts (uid TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'free', plan_expires INTEGER NOT NULL DEFAULT 0, ai_expires INTEGER NOT NULL DEFAULT 0, period_start INTEGER NOT NULL DEFAULT 0, tc_used INTEGER NOT NULL DEFAULT 0, payg_balance INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`).run();
+  tcTableReady = true;
+}
+async function tcGetAccount(env, uid) {
+  await tcEnsureTable(env);
+  const now = Date.now();
+  let row = await env.CHAT_D1.prepare(`SELECT * FROM tc_accounts WHERE uid = ?1`).bind(uid).first();
+  if (!row) {
+    await env.CHAT_D1.prepare(`INSERT INTO tc_accounts (uid, plan, plan_expires, ai_expires, period_start, tc_used, payg_balance, updated_at) VALUES (?1, 'free', 0, 0, ?2, 0, 0, ?2)`).bind(uid, now).run();
+    row = { uid, plan: 'free', plan_expires: 0, ai_expires: 0, period_start: now, tc_used: 0, payg_balance: 0 };
+  }
+  let dirty = false;
+  if (row.plan !== 'free' && row.plan_expires > 0 && row.plan_expires < now) { row.plan = 'free'; dirty = true; }
+  if (!row.period_start || now >= row.period_start + TC_PERIOD_MS) { row.period_start = now; row.tc_used = 0; dirty = true; }
+  if (dirty) await env.CHAT_D1.prepare(`UPDATE tc_accounts SET plan = ?1, period_start = ?2, tc_used = ?3, updated_at = ?4 WHERE uid = ?5`).bind(row.plan, row.period_start, row.tc_used, now, uid).run();
+  return row;
+}
+function tcAllowance(row) {
+  const base = TC_ALLOWANCE[row.plan] !== undefined ? TC_ALLOWANCE[row.plan] : TC_ALLOWANCE.free;
+  return base + (row.ai_expires > Date.now() ? TC_AI_PLAN_BONUS : 0);
+}
+function tcView(row) {
+  const allow = tcAllowance(row);
+  return { plan: row.plan, ai_plan: row.ai_expires > Date.now(), allowance: allow, monthly_left: allow - row.tc_used, payg_left: row.payg_balance, period_end: row.period_start + TC_PERIOD_MS };
+}
+async function tcDeduct(env, row, cost) {
+  const allow = tcAllowance(row);
+  const beforeOver = Math.max(0, row.tc_used - allow);
+  row.tc_used += cost;
+  const afterOver = Math.max(0, row.tc_used - allow);
+  const over = afterOver - beforeOver;
+  if (over > 0) row.payg_balance = Math.max(0, row.payg_balance - over);
+  await env.CHAT_D1.prepare(`UPDATE tc_accounts SET tc_used = ?1, payg_balance = ?2, updated_at = ?3 WHERE uid = ?4`).bind(row.tc_used, row.payg_balance, Date.now(), row.uid).run();
+  return tcView(row);
+}
+let tcJwksCache = null;
+async function tcVerifyFirebaseToken(idToken) {
+  try {
+    if (!idToken || typeof idToken !== 'string') return null;
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return null;
+    const b64 = (x) => { x = x.replace(/-/g, '+').replace(/_/g, '/'); while (x.length % 4) x += '='; return atob(x); };
+    const header = JSON.parse(b64(parts[0]));
+    const payload = JSON.parse(b64(parts[1]));
+    const now = Math.floor(Date.now() / 1000);
+    if (!payload || payload.exp < now || payload.aud !== 'drivekit-c88ef' || payload.iss !== 'https://securetoken.google.com/drivekit-c88ef' || !payload.sub) return null;
+    if (!tcJwksCache || tcJwksCache.at < Date.now() - 3600000) {
+      const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+      if (!r.ok) return null;
+      tcJwksCache = { at: Date.now(), keys: (await r.json()).keys || [] };
+    }
+    const jwk = tcJwksCache.keys.find(k => k.kid === header.kid);
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const sig = Uint8Array.from(b64(parts[2]), c => c.charCodeAt(0));
+    const data = new TextEncoder().encode(parts[0] + '.' + parts[1]);
+    const okSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
+    return okSig ? String(payload.sub) : null;
+  } catch (e) { return null; }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -267,6 +363,14 @@ export default {
     }
     if (new URL(request.url).pathname === '/chat-history') {
       return handleChatHistory(request, env);
+    }
+    if (new URL(request.url).pathname === '/tc-balance' && request.method === 'POST') {
+      let b = {};
+      try { b = await request.json(); } catch (e) {}
+      const uid = await tcVerifyFirebaseToken(b.idToken);
+      if (!uid) return new Response(JSON.stringify({ error: 'login required' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const row = await tcGetAccount(env, uid);
+      return new Response(JSON.stringify({ ok: true, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if (new URL(request.url).pathname === '/api/nearby-me' && request.method === 'GET') {
       return handleNearbyMe(new URL(request.url).searchParams, env);
@@ -312,13 +416,39 @@ export default {
       return new Response(JSON.stringify({ error: 'all providers excluded', attempts: [] }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     const attempts = [];
+    // [v265 TC] Xac thuc user + kiem tra so du truoc khi goi AI (internal = goi noi bo, khong tru TC)
+    const tcInternal = body.internal === true;
+    let tcRow = null;
+    if (!tcInternal && body.idToken) {
+      const uid = await tcVerifyFirebaseToken(body.idToken);
+      if (uid) {
+        try { tcRow = await tcGetAccount(env, uid); } catch (e) { tcRow = null; }
+        if (tcRow && TC_ENFORCE) {
+          const v = tcView(tcRow);
+          if (v.monthly_left + v.payg_left <= 0) {
+            return new Response(JSON.stringify({ error: 'tc_insufficient', tc: v }), { status: 402, headers: { ...CORS, 'Content-Type': 'application/json' } });
+          }
+        }
+      }
+    }
     for (const provider of providers) {
       for (const keyName of provider.keys) {
         const key = env[keyName];
         if (!key) { attempts.push(provider.name + '/' + keyName + ':missing'); continue; }
         try {
-          const reply = await callProvider(provider, keyName, key, env, messages, maxTokens, temperature);
-          return new Response(JSON.stringify({ reply, provider: provider.name, model: provider.model, key: keyName, attempts, excluded: exclude }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+          const out = await callProvider(provider, keyName, key, env, messages, maxTokens, temperature);
+          const reply = (out && typeof out === 'object') ? out.text : out;
+          const usage = (out && typeof out === 'object') ? out.usage : null;
+          let tc = null;
+          if (!tcInternal) {
+            const tokens = tcTokensFor(messages, reply, usage);
+            const cost = tcCostFromTokens(tokens);
+            tc = { cost, tokens };
+            if (tcRow) {
+              try { Object.assign(tc, await tcDeduct(env, tcRow, cost)); } catch (e) {}
+            }
+          }
+          return new Response(JSON.stringify({ reply, provider: provider.name, model: provider.model, key: keyName, attempts, excluded: exclude, tc }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
         } catch (e) {
           attempts.push(provider.name + '/' + keyName + ':' + (e && e.message ? e.message : 'error'));
         }

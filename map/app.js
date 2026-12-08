@@ -15554,7 +15554,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v262';
+  const AI_APP_VERSION = 'v265';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -15926,6 +15926,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (done) done();
     }catch(e){}
   }
+  // [v265] Chip so du TC tren dau bang AI
+  function aiTcSetChip(left){
+    const chip = aiEl('aiTcChip');
+    if (chip) chip.textContent = ' · TC: ' + Number(left).toLocaleString('vi-VN');
+  }
+  async function aiTcLoadBalance(){
+    try{
+      if (!currentUser || !currentUser.getIdToken) return;
+      const idToken = await currentUser.getIdToken();
+      const r = await fetch(AI_WORKER_URL + 'tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
+      const j = await r.json().catch(() => null);
+      if (j && j.tc) aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0));
+    }catch(e){}
+  }
   function aiAddMsg(role, text, provider){
     const list = aiEl('aiChatList');
     if (!list) return null;
@@ -15958,6 +15972,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const body = { messages, max_tokens: maxTokens, temperature };
       if (exclude && exclude.length) body.exclude = exclude;
       if (opts.feature) body.feature = opts.feature; // [v261] Worker chon thu tu nha cung cap theo loai viec
+      if (opts.internal) body.internal = true; // [v265] Goi noi bo (phan loai) khong tru TC
+      // [v265] Gui Firebase ID token de Worker tru TC theo tai khoan
+      try{ if (!opts.internal && currentUser && currentUser.getIdToken) body.idToken = await currentUser.getIdToken(); }catch(e){}
       const r = await fetch(AI_WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -15965,9 +15982,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         signal: ctrl.signal,
       });
       const j = await r.json().catch(() => null);
+      if (r.status === 402 && j && j.error === 'tc_insufficient'){ const err = new Error('TC_INSUFFICIENT'); err.tc = j.tc || null; throw err; }
       if (!r.ok || !j || !j.reply) throw new Error('WORKER_ERROR');
       return j;
     }catch(e){
+      if (e && e.message === 'TC_INSUFFICIENT') throw e;
       if (e && e.name === 'AbortError') throw new Error('AI_TIMEOUT');
       if (e && e.message === 'WORKER_ERROR') throw new Error('AI hiện không trả lời được, vui lòng thử lại sau.');
       throw new Error('Không kết nối được tới AI, kiểm tra mạng rồi thử lại.');
@@ -16719,13 +16738,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     };
     try{
       // Lan 1: bo 100milionseek (cham nhat) — Gemini/Groq/GitHub/Cloudflare tra loi nhanh.
-      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 10, temperature: 0 });
+      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 10, temperature: 0, internal: true });
       const v1 = readVerdict(r1 && r1.reply);
       if (v1) return v1;
     }catch(e){}
     try{
       // Lan 2 (chi khi lan 1 loi het): 100milionseek o cuoi — chi goi minh no.
-      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 10, temperature: 0 });
+      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 10, temperature: 0, internal: true });
       const v2 = readVerdict(r2 && r2.reply);
       if (v2) return v2;
     }catch(e){}
@@ -16756,13 +16775,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     };
     try{
       // Lan 1: bo 100milionseek (cham nhat) — Gemini/Groq tra loi nhanh.
-      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 100, temperature: 0 });
+      const r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 20000, maxTokens: 100, temperature: 0, internal: true });
       const v1 = read(r1 && r1.reply);
       if (v1) return v1;
     }catch(e){}
     try{
       // Lan 2 (chi khi lan 1 loi het): 100milionseek o cuoi — chi goi minh no.
-      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 100, temperature: 0 });
+      const r2 = await aiCallWorker(messages, ['gemini', 'groq', 'github', 'cloudflare'], { timeoutMs: 60000, maxTokens: 100, temperature: 0, internal: true });
       const v2 = read(r2 && r2.reply);
       if (v2) return v2;
     }catch(e){}
@@ -17549,7 +17568,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       // cap dau tien (milionseek) de Worker chuyen sang Gemini/Groq.
       for (let attempt = 0; attempt < 2; attempt++){
         try{
-          res = await aiCallWorker(messages, exclude, { feature: action || 'qa' });
+          // [v265] Gioi han token tra loi theo tinh nang: vua du chat luong, TC tru du doan duoc
+          const AI_MAXTOK = { qa: 800, places: 800, place: 800, route: 1500, plan: 2500, advanced: 2500 };
+          res = await aiCallWorker(messages, exclude, { feature: action || 'qa', maxTokens: AI_MAXTOK[action] || 800 });
           break;
         }catch(e){
           const isTimeout = e && e.message === 'AI_TIMEOUT';
@@ -17567,6 +17588,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       if (typing) typing.remove();
       aiHideError();
+      if (res && res.tc && typeof res.tc.monthly_left === 'number') aiTcSetChip(Math.max(0, res.tc.monthly_left) + (res.tc.payg_left || 0));
       // [Luu lich trinh v126] AI tu hieu lich trinh da day du thi them
       // <!--SAVE_TRIP--> cuoi cau tra loi — app boc marker ra (user khong
       // thay), luu bai do lam aiLastPlanText va hien nut Luu ngay duoi tin.
@@ -17587,6 +17609,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (sm){ aiSuggests = sm[1].split('|').map(x => x.trim()).filter(Boolean).slice(0, 3); replyText = replyText.replace(/<!--\s*SUGGEST:[^>]*?-->/g, '').trim(); }
       }catch(e){}
       const aiMsgDiv = aiAddMsg('ai', replyText, res.provider || '');
+      // [v265] Hien TC tru o luot nay + so du con lai
+      try{
+        if (res.tc && typeof res.tc.cost === 'number'){
+          const line = document.createElement('div');
+          line.style.cssText = 'font-size:11.5px;color:var(--text-muted);margin-top:6px;';
+          let txt = '−' + res.tc.cost + ' TC';
+          if (typeof res.tc.monthly_left === 'number'){
+            const left = Math.max(0, res.tc.monthly_left) + (res.tc.payg_left || 0);
+            txt += ' · còn ' + left.toLocaleString('vi-VN') + ' TC';
+            aiTcSetChip(left);
+          }
+          line.textContent = txt;
+          if (aiMsgDiv) aiMsgDiv.appendChild(line);
+        }
+      }catch(e){}
       try{
         if (aiSuggests.length && aiMsgDiv){
           const row = document.createElement('div');
@@ -17651,6 +17688,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
     }catch(e){
       if (typing) typing.remove();
+      // [v265] Het TC: bao ro + dan sang bang gia (chi xay ra khi TC_ENFORCE bat)
+      if (e && e.message === 'TC_INSUFFICIENT'){
+        aiAddMsg('ai', 'Bạn đã dùng hết TC của kỳ này. Nạp thêm TC hoặc nâng gói để dùng tiếp Trợ lý AI — bản đồ, dẫn đường và lệnh nhanh trên máy vẫn miễn phí. Xem bảng giá tại trang chủ Đường Việt.');
+        aiTcSetChip(0);
+        aiBusy = false;
+        if (sendBtn) sendBtn.disabled = false;
+        return;
+      }
       const isTimeout = e && e.message === 'AI_TIMEOUT';
       aiShowError(isTimeout
         ? 'AI phản hồi quá lâu (hơn 2 phút). Bấm nút dưới để thử lại với nhà cung cấp khác.'
@@ -18090,6 +18135,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (sheet.classList.contains('open')){ closeAiSheet(); return; }
     sheet.classList.add('open');
     try{ aiUpdateGpsLine(); }catch(e){}
+    try{ aiTcLoadBalance(); }catch(e){} // [v265] Tai so du TC khi mo bang AI
     if (!aiWelcomed){
       aiWelcomed = true;
       let hadHistory = false;
