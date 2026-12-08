@@ -365,6 +365,123 @@ async function tcVerifyFirebaseToken(idToken) {
   } catch (e) { return null; }
 }
 
+
+/* ================= [v277 Quan ly user] Admin xoa user: Auth + du lieu lien quan =================
+   Xoa: Firebase Auth, Firestore users/{uid} (+ savedPlaces/savedRoutes/savedTrips/history),
+   RTDB public_users + thanh vien live_rooms, D1 tc_accounts + ai_chat_history.
+   KHONG dung toi POI (project account-service-f81f3) va du lieu canh bao.
+   Can secret FIREBASE_SA_JSON (service account JSON cua project drivekit-c88ef). */
+const FB_PROJECT = 'drivekit-c88ef';
+const FB_RTDB = 'https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app';
+let saTokenCache = null;
+function pemToArrayBuffer(pem) {
+  const b64 = String(pem).replace(/-----BEGIN PRIVATE KEY-----/, '').replace(/-----END PRIVATE KEY-----/, '').replace(/\s/g, '');
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return buf.buffer;
+}
+function b64url(data) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function saAccessToken(env) {
+  if (saTokenCache && saTokenCache.exp > Date.now() + 60000) return saTokenCache.token;
+  if (!env.FIREBASE_SA_JSON) return null;
+  let sa;
+  try { sa = JSON.parse(env.FIREBASE_SA_JSON); } catch (e) { return null; }
+  if (!sa.client_email || !sa.private_key) return null;
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64url(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const key = await crypto.subtle.importKey('pkcs8', pemToArrayBuffer(sa.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(header + '.' + claim));
+  const jwt = header + '.' + claim + '.' + b64url(sig);
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + jwt });
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (!j.access_token) return null;
+  saTokenCache = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return j.access_token;
+}
+async function fbAdminFetch(token, method, url, body) {
+  const r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const txt = await r.text();
+  let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  return { status: r.status, ok: r.ok, json: j, text: txt.slice(0, 300) };
+}
+async function adminListUsers(env) {
+  const token = await saAccessToken(env);
+  if (!token) return { error: 'sa_not_configured' };
+  const users = [];
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {
+    const url = 'https://identitytoolkit.googleapis.com/v1/projects/' + FB_PROJECT + '/accounts:batchGet?maxResults=200' + (pageToken ? '&nextPageToken=' + encodeURIComponent(pageToken) : '');
+    const r = await fbAdminFetch(token, 'GET', url);
+    if (!r.ok) return { error: 'auth_list_failed', status: r.status, detail: r.text };
+    for (const u of (r.json.users || [])) {
+      users.push({ uid: u.localId, email: u.email || '', name: u.displayName || '', createdAt: u.createdAt ? Number(u.createdAt) : null, lastLoginAt: u.lastLoginAt ? Number(u.lastLoginAt) : null, disabled: !!u.disabled, providers: (u.providerUserInfo || []).map(p => p.providerId) });
+    }
+    pageToken = r.json.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  // Ghep thong tin goi/TC tu D1
+  try {
+    await tcEnsureTable(env);
+    const rows = await env.CHAT_D1.prepare('SELECT uid, plan, tc_used, payg_balance FROM tc_accounts').all();
+    const byUid = {};
+    for (const row of (rows.results || [])) byUid[row.uid] = row;
+    for (const u of users) { const t = byUid[u.uid]; u.plan = t ? t.plan : 'free'; u.tc_used = t ? t.tc_used : 0; u.payg = t ? t.payg_balance : 0; u.role = TC_ADMIN_UIDS.has(u.uid) || (u.email && TC_ADMIN_EMAILS.has(u.email.toLowerCase())) ? 'admin' : 'user'; }
+  } catch (e) {}
+  users.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return { users };
+}
+async function adminDeleteUser(env, targetUid) {
+  const token = await saAccessToken(env);
+  if (!token) return { error: 'sa_not_configured' };
+  const steps = {};
+  const fsBase = 'https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents';
+  // 1) Firestore subcollections + user doc
+  try {
+    let deletedDocs = 0;
+    for (const sub of ['savedPlaces', 'savedRoutes', 'savedTrips', 'history']) {
+      const list = await fbAdminFetch(token, 'GET', fsBase + '/users/' + targetUid + '/' + sub + '?pageSize=300');
+      for (const d of ((list.json && list.json.documents) || [])) {
+        const del = await fbAdminFetch(token, 'DELETE', 'https://firestore.googleapis.com/v1/' + d.name);
+        if (del.ok) deletedDocs++;
+      }
+    }
+    const delDoc = await fbAdminFetch(token, 'DELETE', fsBase + '/users/' + targetUid);
+    steps.firestore = { ok: delDoc.ok || delDoc.status === 404, deletedDocs };
+  } catch (e) { steps.firestore = { ok: false, error: String(e && e.message || e) }; }
+  // 2) RTDB public_users + live_rooms members
+  try {
+    const delPub = await fbAdminFetch(token, 'DELETE', FB_RTDB + '/public_users/' + targetUid + '.json');
+    let roomsCleaned = 0;
+    const rooms = await fbAdminFetch(token, 'GET', FB_RTDB + '/live_rooms.json?shallow=true');
+    for (const room of Object.keys((rooms.json && typeof rooms.json === 'object') ? rooms.json : {})) {
+      const d = await fbAdminFetch(token, 'DELETE', FB_RTDB + '/live_rooms/' + room + '/members/' + targetUid + '.json');
+      if (d.ok) roomsCleaned++;
+    }
+    steps.rtdb = { ok: delPub.ok, roomsCleaned };
+  } catch (e) { steps.rtdb = { ok: false, error: String(e && e.message || e) }; }
+  // 3) D1 TC + lich su chat AI
+  try {
+    await tcEnsureTable(env);
+    await env.CHAT_D1.prepare('DELETE FROM tc_accounts WHERE uid = ?1').bind(targetUid).run();
+    try { await env.CHAT_D1.prepare('DELETE FROM ai_chat_history WHERE uid = ?1').bind(targetUid).run(); } catch (e) {}
+    steps.d1 = { ok: true };
+  } catch (e) { steps.d1 = { ok: false, error: String(e && e.message || e) }; }
+  // 4) Firebase Auth
+  try {
+    const del = await fbAdminFetch(token, 'POST', 'https://identitytoolkit.googleapis.com/v1/projects/' + FB_PROJECT + '/accounts:batchDelete', { localIds: [targetUid], force: true });
+    steps.auth = { ok: del.ok, status: del.status, detail: del.ok ? undefined : del.text };
+  } catch (e) { steps.auth = { ok: false, error: String(e && e.message || e) }; }
+  return { steps };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -382,6 +499,21 @@ export default {
       if (tcIsAdmin(auth)) return new Response(JSON.stringify({ ok: true, tc: { unlimited: true, role: 'admin', plan: 'admin', monthly_left: null, payg_left: null } }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
       const row = await tcGetAccount(env, auth.uid);
       return new Response(JSON.stringify({ ok: true, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    if ((_path === '/admin/users/list' || _path === '/admin/users/delete') && request.method === 'POST') {
+      let b = {};
+      try { b = await request.json(); } catch (e) {}
+      const auth = await tcVerifyFirebaseToken(b.idToken);
+      if (!auth || !tcIsAdmin(auth)) return new Response(JSON.stringify({ error: 'admin_only' }), { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (_path === '/admin/users/list') {
+        const out = await adminListUsers(env);
+        return new Response(JSON.stringify(out.error ? { ok: false, ...out } : { ok: true, users: out.users }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
+      const targetUid = String(b.uid || '');
+      if (!targetUid) return new Response(JSON.stringify({ ok: false, error: 'missing_uid' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (targetUid === auth.uid || TC_ADMIN_UIDS.has(targetUid)) return new Response(JSON.stringify({ ok: false, error: 'cannot_delete_admin' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const out = await adminDeleteUser(env, targetUid);
+      return new Response(JSON.stringify(out.error ? { ok: false, ...out } : { ok: true, steps: out.steps }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if (_path === '/api/nearby-me' && request.method === 'GET') {
       return handleNearbyMe(new URL(request.url).searchParams, env);

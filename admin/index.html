@@ -140,6 +140,9 @@
     <button class="mode-btn" id="btn-mode-manage" onclick="switchMode('manage')">
       <i class="fas fa-database"></i> Dữ liệu (Manage)
     </button>
+    <button class="mode-btn" id="btn-mode-users" onclick="switchMode('users'); loadUsers();">
+      <i class="fas fa-users-cog"></i> Quản lý
+    </button>
   </div>
 
   <!-- NỘI DUNG: MODE EDIT -->
@@ -310,6 +313,16 @@
   </div>
 
   <!-- NỘI DUNG: MODE MANAGE -->
+  <div class="mode-content" id="mode-users">
+    <div class="form-group">
+      <label>Tìm user (email / tên / UID)</label>
+      <input type="text" id="userSearchInput" class="form-control" placeholder="Nhập để lọc..." oninput="renderUsers()" />
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="loadUsers()"><i class="fas fa-sync"></i> Tải lại danh sách</button>
+    <div id="usersStatus" class="status-box" style="margin-top:12px"></div>
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-top:12px">Xóa user sẽ xóa tài khoản đăng nhập và dữ liệu cá nhân trên Firebase (địa điểm đã lưu, chuyến đi, lịch sử, TC, lịch sử chat AI). Dữ liệu POI cộng đồng và cảnh báo không bị đụng tới.</p>
+  </div>
+
   <div class="mode-content" id="mode-manage">
     <div class="manage-tabs">
       <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase; font-weight:700;">Firestore & Realtime Database</p>
@@ -332,6 +345,21 @@
 <div class="main-area">
   <div id="view-edit" class="active">
     <div id="map" class="no-draw"></div>
+  </div>
+
+  <div id="view-users">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h2 style="color: var(--text);">Quản lý user</h2>
+      <span id="users-count" style="font-weight: 700; color: var(--primary);"></span>
+    </div>
+    <div style="flex: 1; overflow-y: auto;">
+      <table>
+        <thead>
+          <tr><th>Email</th><th>Tên</th><th>Role</th><th>Gói</th><th>TC đã dùng</th><th>Ngày tạo</th><th>Đăng nhập cuối</th><th>Thao tác</th></tr>
+        </thead>
+        <tbody id="usersTableBody"><tr><td colspan="8" style="text-align:center;padding:20px">Bấm "Tải lại danh sách" để xem user.</td></tr></tbody>
+      </table>
+    </div>
   </div>
 
   <div id="view-manage">
@@ -483,6 +511,68 @@ onAuthStateChanged(auth, (user) => {
     document.getElementById('authScreen').classList.remove('hidden');
   }
 });
+
+/* [v277] Quan ly user: danh sach + xoa (Auth + du lieu lien quan) */
+const AI_WORKER_URL = 'https://ai.adofminh123.workers.dev';
+let _usersCache = [];
+async function adminApi(path, body) {
+  const idToken = await currentUser.getIdToken();
+  const r = await fetch(AI_WORKER_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, ...(body || {}) }) });
+  return r.json().catch(() => ({ ok: false, error: 'bad_response' }));
+}
+window.loadUsers = async function() {
+  const st = document.getElementById('usersStatus');
+  const tb = document.getElementById('usersTableBody');
+  if (!currentUser) return;
+  st.textContent = 'Đang tải danh sách user...'; st.style.display = 'block';
+  try {
+    const j = await adminApi('/admin/users/list');
+    if (!j.ok) {
+      st.textContent = j.error === 'sa_not_configured'
+        ? 'Chưa cấu hình khóa quản trị Firebase (FIREBASE_SA_JSON) trên Worker. Xem hướng dẫn để bật tính năng này.'
+        : 'Lỗi tải user: ' + (j.error || 'không rõ') + (j.detail ? ' — ' + j.detail : '');
+      return;
+    }
+    _usersCache = j.users || [];
+    st.textContent = 'Đã tải ' + _usersCache.length + ' user.';
+    renderUsers();
+  } catch (e) { st.textContent = 'Lỗi mạng: ' + e.message; }
+};
+window.renderUsers = function() {
+  const tb = document.getElementById('usersTableBody');
+  const q = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
+  const list = _usersCache.filter(u => !q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.uid || '').toLowerCase().includes(q));
+  document.getElementById('users-count').textContent = list.length + ' user';
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px">Không có user nào khớp.</td></tr>'; return; }
+  const fmtDate = (t) => t ? new Date(t).toLocaleDateString('vi-VN') : '—';
+  tb.innerHTML = list.map(u => `
+    <tr>
+      <td>${u.email || '—'}<div style="font-size:0.7rem;color:var(--text-muted)">${u.uid}</div></td>
+      <td>${u.name || '—'}</td>
+      <td>${u.role === 'admin' ? '<b style="color:#0f766e">Admin</b>' : 'User'}${u.disabled ? ' <span style="color:#b91c1c">(đã khóa)</span>' : ''}</td>
+      <td>${(u.plan || 'free').toUpperCase()}</td>
+      <td>${u.tc_used || 0}</td>
+      <td>${fmtDate(u.createdAt)}</td>
+      <td>${fmtDate(u.lastLoginAt)}</td>
+      <td>${u.role === 'admin' ? '<span style="color:var(--text-muted)">Không xóa được</span>' : `<button class="btn btn-danger" onclick="deleteUser('${u.uid}', '${(u.email || '').replace(/'/g, '')}')">Xóa user</button>`}</td>
+    </tr>`).join('');
+};
+window.deleteUser = async function(uid, email) {
+  const typed = prompt('Xóa vĩnh viễn user ' + (email || uid) + '?\nSẽ xóa: tài khoản đăng nhập, địa điểm đã lưu, chuyến đi, lịch sử, TC và lịch sử chat AI. Dữ liệu POI và cảnh báo được giữ nguyên.\n\nGõ lại email của user để xác nhận:');
+  if (typed === null) return;
+  if (email && typed.trim().toLowerCase() !== email.trim().toLowerCase()) { alert('Email xác nhận không khớp. Đã hủy.'); return; }
+  const st = document.getElementById('usersStatus');
+  st.textContent = 'Đang xóa user ' + (email || uid) + '...'; st.style.display = 'block';
+  try {
+    const j = await adminApi('/admin/users/delete', { uid });
+    if (!j.ok) { st.textContent = 'Xóa thất bại: ' + (j.error || 'không rõ'); return; }
+    const s = j.steps || {};
+    const part = (name, v) => name + ': ' + (v && v.ok ? 'OK' : 'LỖI');
+    st.textContent = 'Đã xóa ' + (email || uid) + ' — ' + [part('Auth', s.auth), part('Firestore', s.firestore), part('RTDB', s.rtdb), part('D1', s.d1)].join(' · ');
+    _usersCache = _usersCache.filter(u => u.uid !== uid);
+    renderUsers();
+  } catch (e) { st.textContent = 'Lỗi mạng khi xóa: ' + e.message; }
+};
 
 window.switchMode = function(mode) {
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
