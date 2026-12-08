@@ -10094,6 +10094,7 @@ try{
       try{ br = dkRouteHeadingAt(pos); }catch(e){}
       if(br === null || br === undefined){ try{ if(typeof getRouteBearingAhead === 'function' && pos) br = getRouteBearingAhead(pos); }catch(e){} }
       const h = (br !== null && br !== undefined && isFinite(br)) ? br : (heading || (pos && pos.heading) || 0);
+      try{ window._dkArrowH = h; window._dkArrowBr = br; }catch(e){} // [v251] debug huong mui ten
       // [v246] Marker xoay theo ban do (rotationAlignment map): dat goc dia ly truc tiep, MapLibre tu bu khi camera xoay.
       try{ if(typeof userMarker.setRotation === 'function') userMarker.setRotation(h); }catch(e){}
       const _el = userMarker.getElement();
@@ -11212,10 +11213,17 @@ try{
       navFollowMode = 'first-person';
       try{ _isUserDraggingMap = false; }catch(e){}
       try{ if(typeof map !== 'undefined' && map) map.stop(); }catch(e){}
-      if(typeof lastUserPos !== 'undefined' && lastUserPos && typeof map !== 'undefined' && map){
-        const br = getBearing();
-        var _spR=null; try{ _spR=dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, dkSnapGate()); }catch(e){}
-        map.easeTo({ center:[_spR?_spR.lng:lastUserPos.lng, _spR?_spR.lat:lastUserPos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:[0,0], duration:500, essential:true });
+      // [v251] Ve giua dung duoc ca truoc fix GPS dau tien: moc = GPS -> diem bam -> dau tuyen.
+      var _rcB = null;
+      try{ _rcB = (typeof lastUserPos !== 'undefined' && lastUserPos) ? lastUserPos : ((typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? lastSnappedPos : ((typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords[0]) ? { lat: currentRouteCoords[0][0], lng: currentRouteCoords[0][1] } : null)); }catch(e){}
+      if(_rcB && typeof map !== 'undefined' && map){
+        var _spR=null; try{ _spR=dkSnapPointOnRoute(_rcB.lat, _rcB.lng, (typeof window!=='undefined'&&window._dkForceSnap)?200:dkSnapGate()); }catch(e){}
+        const _ctr = _spR ? { lat:_spR.lat, lng:_spR.lng } : _rcB;
+        let br = null; try{ br = dkRouteHeadingAt(_ctr); }catch(e){}
+        if(br === null || br === undefined || !isFinite(br)) br = getBearing();
+        try{ window._dkCamBearing = br; }catch(e){}
+        const _offY = (window.innerWidth <= 768) ? Math.round(map.getContainer().clientHeight * 0.16) : 110;
+        map.easeTo({ center:[_ctr.lng, _ctr.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:[0, _offY], duration:500, essential:true });
         try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
       }
       try{ if(typeof hideRecenterBtn==='function') hideRecenterBtn(); }catch(e){}
@@ -15294,7 +15302,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v250';
+  const AI_APP_VERSION = 'v251';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
