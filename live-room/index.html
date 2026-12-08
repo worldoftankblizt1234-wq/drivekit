@@ -204,7 +204,9 @@
 
   <div class="topbar">
     <div class="chip"><i class="fas fa-satellite-dish" style="color:#10b981;"></i> Phòng <span class="code" id="roomCodeText">------</span>
-      <button id="btnCopyCode" title="Copy mã"><i class="fas fa-copy"></i></button></div>
+      <button id="btnCopyCode" title="Copy mã"><i class="fas fa-copy"></i></button>
+      <button id="btnRoomQR" title="Mã QR mời vào phòng"><i class="fas fa-qrcode"></i></button>
+      <button id="btnRoomShare" title="Chia sẻ link phòng"><i class="fas fa-share-alt"></i></button></div>
     <div class="chip"><i class="fas fa-users"></i> <span id="memberCount">1</span></div>
     <div class="chip" id="fbChip" title="Firebase đang dùng cho phòng">FB: <b>cũ</b></div>
     <div class="chip" id="weatherChip"><i class="fas fa-cloud-sun"></i> <span id="weatherText">--°</span></div>
@@ -348,6 +350,14 @@
 </div>
 
 <script src="../map/dictionary.js"></script>
-<script type="module" src="app.js?v=20261203v6"></script>
+<div id="roomQRModal" class="hidden" style="position:fixed;inset:0;z-index:3000;background:rgba(2,6,23,.7);display:flex;align-items:center;justify-content:center">
+  <div style="background:#fff;color:#0f172a;border-radius:18px;padding:20px;text-align:center;width:min(88vw,320px)">
+    <b style="font-size:16px">Quét để vào phòng</b>
+    <div id="roomQRImg" style="margin:14px auto;width:220px;height:220px"></div>
+    <div style="font-size:13px;color:#475569">Mã phòng: <b id="roomQRCode">------</b></div>
+    <button id="btnCloseQR" style="margin-top:14px;border:0;background:#0f766e;color:#fff;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer">Đóng</button>
+  </div>
+</div>
+<script type="module" src="app.js?v=20261208v7"></script>
 </body>
 </html>

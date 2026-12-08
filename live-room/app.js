@@ -338,6 +338,24 @@ $('btnCopyCode').addEventListener('click', () => {
   if (!roomCode) return;
   if (navigator.clipboard) navigator.clipboard.writeText(roomCode).then(() => toast('Đã copy mã phòng!'));
 });
+/* [v276 UX] QR + chia se link phong */
+function roomJoinUrl(){
+  return 'https://drive-kit.pages.dev/map/?room=' + encodeURIComponent(roomCode || '');
+}
+$('btnRoomQR')?.addEventListener('click', () => {
+  if (!roomCode) return;
+  const m = $('roomQRModal'); if (!m) return;
+  $('roomQRCode').textContent = roomCode;
+  $('roomQRImg').innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(roomJoinUrl()) + '" alt="QR vào phòng" style="width:220px;height:220px" onerror="this.outerHTML=\'<div style=\'padding:20px;color:#b91c1c\'>Không tải được QR, hãy copy mã phòng.</div>\'">';
+  m.classList.remove('hidden');
+});
+$('btnCloseQR')?.addEventListener('click', () => { $('roomQRModal')?.classList.add('hidden'); });
+$('btnRoomShare')?.addEventListener('click', async () => {
+  if (!roomCode) return;
+  const url = roomJoinUrl();
+  if (navigator.share) { try { await navigator.share({ title: 'Đường Việt Live Room', text: 'Vào phòng Live Room mã ' + roomCode, url }); } catch (e) {} }
+  else if (navigator.clipboard) { await navigator.clipboard.writeText(url); toast('Đã copy link phòng!'); }
+});
 
 async function joinRoomInner(code, asHost) {
   roomCode = code; isHost = asHost;
