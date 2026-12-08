@@ -12,7 +12,7 @@
       '#dkObDim.on{opacity:1}',
       '.dk-ob-hl{position:relative !important;z-index:11995 !important;border-radius:14px;box-shadow:0 0 0 3px #14b8a6,0 0 0 9999px rgba(2,6,23,.55) !important;animation:dkObPulse 1.1s ease-in-out infinite}',
       '@keyframes dkObPulse{0%,100%{box-shadow:0 0 0 3px #0f766e,0 0 0 9999px rgba(2,6,23,.55)}50%{box-shadow:0 0 0 5px #5eead4,0 0 0 9999px rgba(2,6,23,.55)}}',
-      '#dkObCard{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,430px);max-height:40vh;overflow-y:auto;background:var(--card,#fff);color:var(--text,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:18px;padding:14px 16px 12px;box-shadow:0 16px 44px rgba(0,0,0,.35);z-index:12000;animation:dkObIn .22s ease}',
+      '#dkObCard{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,430px);max-height:42vh;overflow-y:auto;background:var(--card,#fff);color:var(--text,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:18px;padding:14px 16px 12px;box-shadow:0 16px 44px rgba(0,0,0,.35);z-index:12000;animation:dkObIn .22s ease}',
       '@keyframes dkObIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}',
       '#dkObCard.dk-ob-center{top:50%;transform:translate(-50%,-50%);text-align:center;max-height:70vh;animation:dkObInC .22s ease}',
       '@keyframes dkObInC{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}',
@@ -66,13 +66,13 @@
       tips: ['Bấm nút mũi tên cạnh Điểm đi để cập nhật lại GPS'],
       verify: function(){ return has('dirSheet','open'); },
       doneText: 'Đúng rồi! Bảng chỉ đường đã mở. Giờ chọn loại xe ở bước tiếp theo.' },
-    { sel: '.vehicle-mode-btn[data-mode="motorcycle"]', icon: 'fa-motorcycle', title: 'Chọn loại xe',
+    { sel: '.vehicle-mode-btn[data-mode="motorcycle"]', panel: '#dirSheet', icon: 'fa-motorcycle', title: 'Chọn loại xe',
       action: 'Chạm nút "Xe máy" đang sáng trong bảng chỉ đường.',
       text: 'Có 8 chế độ: Ô tô, Kẹt xe (né tắc đường), Xe CN, Xe tải, Xe buýt, Xe máy, Đi bộ và Xe đạp. Chọn đúng xe thì app tránh đường cấm theo loại xe, tránh tuyến cấm tải trọng với xe tải/xe buýt và tính phí thu phí đúng nhóm xe.',
       tips: ['Đi xe nào chọn xe đó, đừng để mặc định ô tô khi đi xe máy'],
       verify: function(){ var b = document.querySelector('.vehicle-mode-btn[data-mode="motorcycle"]'); return !!(b && b.classList.contains('active')); },
       doneText: 'Đúng rồi! Đã chọn xe máy. Từ giờ tuyến đường tính theo xe máy.' },
-    { sel: '#dirInputEnd', icon: 'fa-flag-checkered', title: 'Nhập điểm đến và xem tuyến',
+    { sel: '#dirInputEnd', panel: '#dirSheet', icon: 'fa-flag-checkered', title: 'Nhập điểm đến và xem tuyến',
       action: 'Chạm ô "Điểm đến" đang sáng.',
       text: 'Nhập điểm đến xong, bấm "Xem tất cả tuyến đường" để so sánh các tuyến: thời gian, quãng đường, phí trạm thu phí từng trạm, thời tiết dọc tuyến theo giờ đến và giờ đến dự kiến. Trong bản xem tuyến bạn thêm được điểm dừng giữa đường và chia sẻ lộ trình cho người khác.',
       tips: ['Tuyến có phí thu phí sẽ hiện rõ từng trạm và giá theo nhóm xe', 'Thời tiết dọc tuyến cảnh báo đoạn nào sắp mưa để bạn chuẩn bị'],
@@ -85,7 +85,7 @@
       tips: ['Vệ tinh giúp nhìn rõ lối vào, bãi xe và mặt tiền địa điểm'],
       verify: function(){ return has('layerMenu','show'); },
       doneText: 'Đúng rồi! Bảng lớp bản đồ đã mở. Bước sau mình mở thêm lớp dữ liệu.' },
-    { sel: '#btnLayerMore', icon: 'fa-database', title: 'Lớp dữ liệu trên bản đồ',
+    { sel: '#btnLayerMore', panel: '#layerMenu', icon: 'fa-database', title: 'Lớp dữ liệu trên bản đồ',
       action: 'Chạm nút "Thêm lớp dữ liệu" đang sáng.',
       text: 'Bật tắt từng lớp: Thư viện địa điểm nổi bật khắp cả nước (dấu sao), trạm dừng nghỉ, biển báo giao thông, trạm thu phí kèm giá. Chợ, siêu thị và cửa hàng tiện lợi tự hiện khi bạn phóng to bản đồ. Chạm vào pin bất kỳ để xem thẻ chi tiết và ảnh 360° nếu nơi đó có.',
       tips: ['Tắt bớt lớp khi bản đồ rối, bật lại khi cần tra cứu'],
@@ -103,13 +103,13 @@
       action: 'Chạm nút định vị đang sáng.',
       text: 'Nút này đưa bản đồ về vị trí GPS của bạn. Khi dẫn đường: mũi tên bám sát tuyến, giọng nói tiếng Việt nhắc rẽ, vòng tròn tốc độ kèm giới hạn tốc độ, cảnh báo biển báo và camera phía trước, quãng đường và thời gian còn lại. Đi sai đường, app tự tính lại tuyến.',
       tips: ['Kéo bản đồ xem trước đường đi, bấm nút này để quay lại vị trí', 'Đang dẫn đường, hỏi AI "còn bao xa" để nghe trả lời ngay'],
-      verify: function(){ return true; },
+      verify: null,
       doneText: 'Đúng rồi! Bản đồ đã về vị trí của bạn.' },
     { sel: '#btnCompass', icon: 'fa-compass', title: 'La bàn và xoay bản đồ',
       action: 'Chạm nút la bàn đang sáng.',
       text: 'Xoay bản đồ theo hướng bạn đang đi hoặc đưa về hướng bắc ở trên. Khi dẫn đường, bản đồ tự xoay theo hướng di chuyển để bạn luôn nhìn về phía trước.',
       tips: ['Chạm la bàn một lần nữa để khóa hướng bắc cố định'],
-      verify: function(){ return true; },
+      verify: null,
       doneText: 'Đúng rồi! Bạn vừa chạm la bàn. Thử xoay bản đồ bằng hai ngón tay xem sao.' },
     { sel: '#btnAiFab', icon: 'fa-robot', title: 'Trợ lý AI',
       action: 'Chạm nút AI đang sáng.',
@@ -124,27 +124,27 @@
       tips: ['Chế độ tối tự bật ban đêm nếu bạn chưa chọn thủ công'],
       verify: function(){ return has('profileModal','open'); },
       doneText: 'Đúng rồi! Đây là menu chính. Giữ nguyên menu, mình xem Live Room trước.' },
-    { sel: '#liveRoomCard button', icon: 'fa-users', title: 'Live Room: đi cùng nhau',
+    { sel: '#liveRoomCard button', panel: '#profileModal', icon: 'fa-users', title: 'Live Room: đi cùng nhau',
       action: 'Chạm nút "Mở Live Room" đang sáng.',
       text: 'Live Room chia sẻ vị trí trực tiếp với cả nhóm: tạo phòng nhận mã 6 ký tự, gửi mã hoặc link/QR cho bạn bè vào phòng, mọi người thấy nhau trên bản đồ theo thời gian thực. Rất tiện khi đi phượt hoặc đón nhau.',
       tips: ['Đóng Live Room bằng dấu X đỏ ở góc trên'],
       verify: function(){ var w = document.getElementById('liveRoomFrameWrap'); return !!(w && w.style.display === 'block'); },
       doneText: 'Đúng rồi! Live Room đã mở. Tạo phòng thử hoặc bấm Tiếp theo để đi tiếp.',
       cleanup: function(){ call('closeLiveRoomFrame'); call('openMenu'); } },
-    { sel: 'button[onclick="dkOpenOffline()"]', icon: 'fa-download', title: 'Tải bản đồ offline',
+    { sel: 'button[onclick="dkOpenOffline()"]', panel: '#profileModal', icon: 'fa-download', title: 'Tải bản đồ offline',
       action: 'Chạm nút "Tải offline" đang sáng trong menu.',
       text: 'Tải trước bản đồ của vùng bạn sắp đi, kèm dữ liệu chỉ đường offline, để mất sóng vẫn xem bản đồ và dẫn đường được. Kéo bản đồ chọn vùng, xem dung lượng rồi bấm Tải xuống.',
       tips: ['Nên tải offline trước chuyến đi xa hoặc vùng núi ít sóng'],
       verify: function(){ var sh = document.getElementById('dkOffSheet'); return !!(sh && sh.getBoundingClientRect().top < window.innerHeight * 0.9); },
       doneText: 'Đúng rồi! Đây là màn hình tải offline. Vuốt xuống để đóng, hoặc bấm Tiếp theo.',
       cleanup: function(){ call('dkCloseOffline'); call('openMenu'); } },
-    { sel: '#savedRoutesList', icon: 'fa-bookmark', title: 'Đã lưu và lịch sử',
+    { sel: '#savedRoutesList', panel: '#profileModal', icon: 'fa-bookmark', title: 'Đã lưu và lịch sử',
       action: 'Chạm vào mục "Lộ trình đã lưu" đang sáng.',
       text: 'Mọi thứ bạn lưu đều ở đây: địa điểm đã lưu như Nhà và Công ty (lưu từ thẻ chi tiết của pin), lộ trình đã lưu, chuyến đi đã lưu kể cả chuyến AI lập cho bạn, lịch sử chuyến đi và các link bạn đã chia sẻ. Bấm vào một mục để mở lại ngay.',
       tips: ['Nút "Chia sẻ lộ trình hiện tại" ở trên gửi tuyến đường cho người khác mở'],
-      verify: function(){ return true; },
+      verify: null,
       doneText: 'Đúng rồi! Sau này lưu gì, cứ vào menu tìm tại đây.' },
-    { sel: 'button[onclick="openSettings()"]', icon: 'fa-gear', title: 'Cài đặt',
+    { sel: 'button[onclick="openSettings()"]', panel: '#profileModal', icon: 'fa-gear', title: 'Cài đặt',
       action: 'Chạm nút "Cài đặt" đang sáng.',
       text: 'Ba nhóm cài đặt: Giọng nói (âm lượng, nhắc rẽ, cảnh báo), Hiển thị biển báo (bật tắt biển, chỉ hiện biển tốc độ, cỡ biển nhỏ vừa lớn) và Tuyến đường (khi đi sai đường: hỏi bạn hay tự động đổi tuyến).',
       tips: ['Đi xe máy nên bật cảnh báo giọng nói để không phải nhìn màn hình'],
@@ -177,15 +177,28 @@
     if (targetEl && clickHandler){ targetEl.removeEventListener('click', clickHandler); }
     clickHandler = null;
   }
-  function placeCard(el){
-    if (!el){ card.className = 'dk-ob-center'; card.style.top = ''; card.style.bottom = ''; return; }
+  function anchorRect(step, el){
+    if (step && step.panel){
+      var p = document.querySelector(step.panel);
+      if (p){ var pr = p.getBoundingClientRect(); if (pr.height > 40) return pr; }
+    }
+    return el ? el.getBoundingClientRect() : null;
+  }
+  function placeCard(step, el){
+    if (!el){ card.className = 'dk-ob-center'; card.style.top = ''; card.style.bottom = ''; card.style.maxHeight = ''; return; }
     card.className = '';
-    var r = el.getBoundingClientRect();
-    var centerY = r.top + r.height / 2;
-    if (centerY < window.innerHeight * 0.5){
+    var vh = window.innerHeight;
+    var ar = anchorRect(step, el);
+    var tr = el.getBoundingClientRect();
+    var avoidTop = Math.min(ar.top, tr.top);
+    var avoidBottom = Math.max(ar.bottom, tr.bottom);
+    var centerY = (avoidTop + avoidBottom) / 2;
+    if (centerY < vh * 0.5){
       card.style.top = ''; card.style.bottom = 'calc(150px + var(--safe-bottom, 0px))';
+      card.style.maxHeight = Math.max(170, Math.min(vh * 0.42, vh - avoidBottom - 165)) + 'px';
     } else {
-      card.style.bottom = ''; card.style.top = 'calc(150px + var(--safe-top, 0px))';
+      card.style.bottom = ''; card.style.top = 'calc(132px + var(--safe-top, 0px))';
+      card.style.maxHeight = Math.max(170, Math.min(vh * 0.42, avoidTop - 147)) + 'px';
     }
   }
   function render(){
@@ -220,24 +233,21 @@
     clearHl();
     if (dim) dim.classList.remove('on');
     render();
+    var step = steps[idx];
+    if (step && targetEl) placeCard(step, targetEl);
   }
   function watch(step){
     stopWatch();
-    if (!targetEl) return;
-    clickHandler = function(){
-      var tries = 0;
-      if (pollTimer) clearInterval(pollTimer);
+    if (step.verify){
       pollTimer = setInterval(function(){
-        tries++;
-        var ok = true;
-        try{ ok = step.verify ? !!step.verify() : true; }catch(e){ ok = true; }
-        if (ok){ markDone(); }
-        else if (tries > 30){ clearInterval(pollTimer); pollTimer = null; }
-      }, 100);
-    };
-    targetEl.addEventListener('click', clickHandler);
-    /* Truong hop panel da mo san tu truoc: coi nhu da tuong tac */
-    try{ if (step.verify && step.verify() && idx > 0 && steps[idx - 1] && steps[idx - 1].cleanup == null) markDone(); }catch(e){}
+        var ok = false;
+        try{ ok = !!step.verify(); }catch(e){ ok = false; }
+        if (ok) markDone();
+      }, 300);
+    } else if (targetEl){
+      clickHandler = function(){ markDone(); };
+      targetEl.addEventListener('click', clickHandler);
+    }
   }
   function show(i){
     stopWatch(); clearHl();
@@ -250,7 +260,7 @@
     ensure();
     if (el){ el.classList.add('dk-ob-hl'); dim.classList.remove('on'); }
     else { dim.classList.add('on'); }
-    placeCard(el);
+    placeCard(step, el);
     render();
     if (el) watch(step);
   }
