@@ -2987,15 +2987,12 @@ function dkTrafficBuildRoadGrid(){
 }
 function dkTrafficSnapLine(line, grid){
   const pts = dkTrafficDensify(line, 8);
-  const outLines = [];
-  let cur = [];
-  let snapped = 0;
-  let prevSeg = null;
-  let prevQ = null;
-  function flush(){
-    if (cur.length >= 2) outLines.push(cur);
-    cur = [];
-  }
+  if (pts.length < 2) return [line];
+  // [v259] Noi lien mach: diem nao nan duoc thi nam tren tim duong, diem nao khong nan
+  // duoc (TomTom lech >30m o doan cong/hep) thi giu nguyen toa do TomTom de vet khong
+  // bi dut thanh manh roi mat han. Chi cat vet khi buoc nhay >150m (qua tile khac).
+  const out = [];
+  let prevSeg = null, snappedCount = 0, prevOut = null;
   for (const p of pts){
     const cx = Math.round(p[0] / DK_TR_CELL), cy = Math.round(p[1] / DK_TR_CELL);
     let best = null, bestD = Infinity, bestSeg = null;
@@ -3012,19 +3009,17 @@ function dkTrafficSnapLine(line, grid){
       const rp = dkTrafficClosestOnSeg(p, prevSeg.a, prevSeg.b);
       if (rp.d <= bestD + 4){ best = rp.q; bestD = rp.d; bestSeg = prevSeg; }
     }
-    if (best && bestD <= DK_TR_SNAP_R){
-      snapped++;
-      if (prevQ && dkTrafficDistM(prevQ, best) > 60) flush();
-      if (!cur.length || dkTrafficDistM(cur[cur.length - 1], best) >= 1.5) cur.push(best);
-      prevSeg = bestSeg; prevQ = best;
-    } else {
-      flush();
-      prevSeg = null; prevQ = null;
+    let q;
+    if (best && bestD <= DK_TR_SNAP_R){ q = best; prevSeg = bestSeg; snappedCount++; }
+    else { q = p; prevSeg = null; }
+    if (prevOut && dkTrafficDistM(prevOut, q) > 150){
+      if (out.length >= 2) return [out];
+      out.length = 0;
     }
+    out.push(q); prevOut = q;
   }
-  flush();
-  if (!outLines.length || snapped < pts.length * 0.5) return [line];
-  return outLines;
+  if (snappedCount / pts.length < 0.5) return [line];
+  return out.length >= 2 ? [out] : [line];
 }
 const DK_TR_COLOR_EXPR = ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
   5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'];
@@ -3054,7 +3049,8 @@ function dkTrafficRebuild(){
     return;
   }
   _trafficRetryCount = 0;
-  const grid = dkTrafficBuildRoadGrid();
+  let grid = null;
+  try{ grid = dkTrafficBuildRoadGrid(); }catch(e){ grid = null; }
   const seen = new Set();
   const out = [];
   for (const f of feats){
@@ -3067,7 +3063,9 @@ function dkTrafficRebuild(){
       const key = level + '|' + line[0][0].toFixed(5) + ',' + line[0][1].toFixed(5) + '|' + line[line.length - 1][0].toFixed(5) + ',' + line[line.length - 1][1].toFixed(5) + '|' + line.length;
       if (seen.has(key)) continue;
       seen.add(key);
-      const snappedLines = grid ? dkTrafficSnapLine(line, grid) : [line];
+      let snappedLines = null;
+      try{ snappedLines = grid ? dkTrafficSnapLine(line, grid) : [line]; }catch(e){ snappedLines = [line]; }
+      if (!snappedLines || !snappedLines.length) snappedLines = [line];
       for (const sl of snappedLines){
         if (sl.length >= 2) out.push({ type: 'Feature', properties: { traffic_level: level }, geometry: { type: 'LineString', coordinates: sl } });
       }
@@ -3084,7 +3082,13 @@ function dkTrafficScheduleRebuild(){
   _trafficRebuildTimer = setTimeout(dkTrafficRebuild, 250);
 }
 function dkTrafficOnSourceData(e){
-  if (e && e.sourceId === TRAFFIC_SOURCE_ID && e.isSourceLoaded) dkTrafficScheduleRebuild();
+  if (!e || !e.isSourceLoaded) return;
+  if (e.sourceId === TRAFFIC_SOURCE_ID){ dkTrafficScheduleRebuild(); return; }
+  // Tile duong nen tai xong thi nan lai (lan nan truoc co the thieu luoi duong).
+  try{
+    const rs = (typeof dk360FindRoadSource === 'function') ? dk360FindRoadSource() : null;
+    if (rs && e.sourceId === rs.source) dkTrafficScheduleRebuild();
+  }catch(_){}
 }
 function addTrafficLayer(){
   if(!map) return;
@@ -3104,7 +3108,14 @@ function addTrafficLayer(){
   let beforeId = null;
   try{
     const layers = (map.getStyle() && map.getStyle().layers) || [];
-    for(const l of layers){ if(l.type === 'symbol'){ beforeId = l.id; break; } }
+    // [v259] Chen vet giao thong TREN lop duong nhung DUOI nhan chu: tim lop symbol
+    // dau tien nam SAU lop duong cuoi cung. (Style TrackAsia co lop symbol o vi tri 37
+    // truoc cac lop duong 41-120 nen chen truoc symbol dau tien se bi mat duong trang de len.)
+    let lastRoadIdx = -1;
+    layers.forEach((l, i) => {
+      if (l && l.type === 'line' && (l['source-layer'] === 'road' || l['source-layer'] === 'transportation')) lastRoadIdx = i;
+    });
+    for(let i = lastRoadIdx + 1; i < layers.length; i++){ if(layers[i].type === 'symbol'){ beforeId = layers[i].id; break; } }
   }catch(e){}
   // [v257] Lop giu tile: MapLibre chi tai tile cho nguon duoc lop dang hien tham chieu.
   // Lop GeoJSON khong tham chieu nguon vector nen tile khong bao gio tai -> khong co vet mau.
