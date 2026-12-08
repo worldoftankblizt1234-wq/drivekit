@@ -4706,7 +4706,9 @@ function snapPosToRoute(lat, lng){
   try{
     if(typeof isNavigating === 'undefined' || !isNavigating) return null;
     if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
-    const gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
+    let gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
+    // [FIX v181] Tre snap: dang bam duoc roi thi gate rong hon de khong bat/tat snap o bien -> mui ten khong nhay.
+    try{ if(typeof lastSnappedPos !== 'undefined' && lastSnappedPos) gate = Math.min(180, Math.max(gate, gate * 1.6)); }catch(e){}
     const pt = dkSnapPointOnRoute(lat, lng, gate);
     if(pt) return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
     // [FIX v180] Luc moi bat dau (chua tien tren tuyen): user co the dung ngoai duong (san/nha) cach diem dau tuyen xa hon gate -> bam mui ten + camera vao diem dau tuyen trong 150m, tranh mui ten lech khoi duong xanh + camera khung sai ngay sau khi may noi "di ve huong ...".
@@ -7254,9 +7256,12 @@ try{
   try{
     updateRemainingHUD = function(){
       if(!lastUserPos || !endPoint || !currentRouteCoords || currentRouteCoords.length === 0) return;
+      // [FIX v181] Quang duong con lai tinh tu lastSnapIndex (tuyen khong con bi cat nua).
+      const _si = Math.max(0, Math.min((typeof lastSnapIndex!=='undefined' ? lastSnapIndex : 0), currentRouteCoords.length-1));
+      const _next = Math.min(_si+1, currentRouteCoords.length-1);
       let remainDist = 0;
-      remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]);
-      for(let i=0;i<currentRouteCoords.length-1;i++){
+      remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[_next][0], currentRouteCoords[_next][1]);
+      for(let i=_next;i<currentRouteCoords.length-1;i++){
         remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
       }
       let speed = (typeof smoothedSpeed !== 'undefined' ? smoothedSpeed * 3.6 : 0);
@@ -7322,9 +7327,12 @@ try{
             { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
           );
           const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; if(i > lastSnapIndex) lastSnapIndex = i; }
+          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
         if(bestPoint && minDist < dkSnapGate()){
+          // [FIX v181] Chi tien lastSnapIndex khi snap duoc chap nhan VA dang di chuyen - GPS rung luc dung yen khong duoc lam snap nhay + tat start-gate som.
+          var _spdM = (typeof targetPos.speed === 'number' && isFinite(targetPos.speed)) ? targetPos.speed : 0;
+          if(bestSegmentIndex > lastSnapIndex && _spdM > 0.5) lastSnapIndex = bestSegmentIndex;
           const p1 = currentRouteCoords[bestSegmentIndex];
           const p2 = currentRouteCoords[bestSegmentIndex + 1];
           const dLat = p2[0] - p1[0];
@@ -7336,32 +7344,28 @@ try{
           targetHeading = bearing;
         }
       }
-      if(currentRouteCoords && currentRouteCoords.length > 0 && lastSnapIndex > 0){
-        const remaining = currentRouteCoords.slice(lastSnapIndex);
-        if(remaining.length > 1){
-          currentRouteCoords = remaining;
-          lastSnapIndex = 0;
-          drawCurrentRoute();
-        } else {
-          if(map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
-          if(map.getSource('current-route-source')) map.removeSource('current-route-source');
-          currentRouteCoords = [];
-        }
-      }
+      // [FIX v181] Bo han viec cat currentRouteCoords + ve lai duong moi tick GPS (gay do map, mui ten nhay, duong xanh sot sau ket thuc). Giu nguyen tuyen goc; lastSnapIndex theo doi tien do.
       const startLat = userMarker.getLngLat().lat;
       const startLng = userMarker.getLngLat().lng;
-      const startTime = performance.now(), duration = 1000;
-      function step(time){
-        const progress = Math.min((time - startTime) / duration, 1);
-        const ease = 1 - Math.pow(1 - progress, 3);
-        const currentLat = startLat + (snappedLat - startLat) * ease;
-        const currentLng = startLng + (snappedLng - startLng) * ease;
-        userMarker.setLngLat([currentLng, currentLat]);
-        const inner = userMarker.getElement().querySelector('.user-marker-inner');
-        if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
-        if(progress < 1) requestAnimationFrame(step);
+      try{ if(window._dkMarkerAnimId) cancelAnimationFrame(window._dkMarkerAnimId); }catch(e){}
+      if(calcDist(startLat, startLng, snappedLat, snappedLng) < 10){
+        userMarker.setLngLat([snappedLng, snappedLat]);
+        const inner0 = userMarker.getElement().querySelector('.user-marker-inner');
+        if(inner0) inner0.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
+      } else {
+        const startTime = performance.now(), duration = 350;
+        const step = (time) => {
+          const progress = Math.min((time - startTime) / duration, 1);
+          const ease = 1 - Math.pow(1 - progress, 3);
+          const currentLat = startLat + (snappedLat - startLat) * ease;
+          const currentLng = startLng + (snappedLng - startLng) * ease;
+          userMarker.setLngLat([currentLng, currentLat]);
+          const inner = userMarker.getElement().querySelector('.user-marker-inner');
+          if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
+          if(progress < 1) window._dkMarkerAnimId = requestAnimationFrame(step);
+        };
+        window._dkMarkerAnimId = requestAnimationFrame(step);
       }
-      requestAnimationFrame(step);
       gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
       if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
     };
@@ -8251,6 +8255,7 @@ try{
     navFollowMode = 'first-person';
     // [FIX v180] Vao dan duong thi xoa tuyen xem truoc (rp-route) - khong de net xem truoc chong len tuyen dang di / sot lai sau khi ket thuc.
     try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
+    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
     // [FIX] Google Nav KHONG xoa minimap - de no hien trong khung nho keo duoc, chi an panel cu
     try{
       const nc = document.getElementById('navControls'); if(nc) nc.style.display = 'none';
@@ -8823,10 +8828,15 @@ try{
     try{ if(typeof watchId !== 'undefined' && watchId){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     try{ if(typeof voiceCheckTimer !== 'undefined' && voiceCheckTimer){ clearInterval(voiceCheckTimer); voiceCheckTimer = null; } }catch(e){}
     try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
-    // [FIX v180] Xoa casing truoc layer/source (neu khong removeSource bi 'source in use' -> duong xanh con sot sau khi ket thuc) + xoa ca tuyen xem truoc rp-route.
-    try{ if(map && map.getLayer('current-route-casing')) map.removeLayer('current-route-casing'); }catch(e){}
-    try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
-    try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
+    // [FIX v181] Quet sach moi layer/source tuyen (current-route, rp-route, route-opt, alt-route...) - lop truoc source sau, tranh sot duong xanh sau khi ket thuc.
+    try{
+      if(map && map.getStyle){
+        const _stE = map.getStyle();
+        ((_stE && _stE.layers) || []).forEach(l=>{ const id=(l&&l.id)||''; if(id.includes('route')){ try{ if(map.getLayer(id)) map.removeLayer(id); }catch(_){} } });
+        Object.keys((_stE && _stE.sources) || {}).forEach(sid=>{ if(sid.includes('route')){ try{ if(map.getSource(sid)) map.removeSource(sid); }catch(_){} } });
+      }
+    }catch(e){}
+    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
     try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
     try{ if(window._routeBadges){ window._routeBadges.forEach(m=>m.remove()); window._routeBadges = []; } }catch(e){}
     try{ if(typeof alternativeRoutesData !== 'undefined') alternativeRoutesData.forEach((_, i)=>{ if(map && map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`); if(map && map.getSource(`alt-route-source-${i}`)) map.removeSource(`alt-route-source-${i}`); }); }catch(e){}
@@ -9243,6 +9253,13 @@ try{
           if(typeof lastSnapIndex!=='undefined' && lastSnapIndex===0) _gateC = Math.max(_gateC, 150);
           var _sp=null; try{ _sp=dkSnapPointOnRoute(pos.lat, pos.lng, _gateC); }catch(e){}
           var _offC = (window.innerWidth <= 640) ? [0, Math.round(window.innerHeight * 0.16)] : [0, 110];
+          // [FIX v181] Da khung dung (tam lech <8m, huong lech <6 do) thi khong easeTo lai - tranh re-render lien tuc gay do tren may yeu + danh nhau voi thao tac keo.
+          try{
+            const _cc = map.getCenter();
+            const _dd = calcDist(_cc.lat, _cc.lng, _sp?_sp.lat:pos.lat, _sp?_sp.lng:pos.lng);
+            const _bd = Math.abs(((map.getBearing()||0) - br + 540) % 360 - 180);
+            if(_dd < 8 && _bd < 6){ try{ const compS=document.querySelector('#gNavCompassBtn .compass-arrow'); if(compS) compS.style.transform='rotate('+(-br)+'deg)'; }catch(e){} return; }
+          }catch(e){}
           map.easeTo({ center:[_sp?_sp.lng:pos.lng, _sp?_sp.lat:pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:_offC, duration:350, essential:false });
           try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
         }catch(e){}
@@ -10665,6 +10682,7 @@ try{
 
   // Expose de test tu Console
   window._previewRoutesV8 = ()=> previewRoutes;
+  window._dkClearPreviewRoutes = ()=>{ previewRoutes = []; };
   window._previewSelectedV8 = ()=> previewSelected;
 })();
 
@@ -13201,7 +13219,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v180';
+  const AI_APP_VERSION = 'v181';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
