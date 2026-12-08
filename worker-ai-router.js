@@ -263,22 +263,25 @@ async function handleNearbyMe(p, env){
   return ok({ok:true, results:out});
 }
 
-/* [v265 TC 2026-12-08] TC (AI credit) tru linh hoat theo token:
-   cu 300 token = 1 TC (lam tron len); tong >1000 nhan doi; >1950 cong 25%;
-   >5000 moi 100 token doi ra cong 10%. Token tinh = (prompt - system prompt)
-   + completion; nha nao khong tra usage thi uoc tinh theo ky tu/3.
+/* [v265 TC 2026-12-08, cong thuc v267] TC (AI credit) tru linh hoat theo token:
+   token lam tron len moc 50; 300 token = 1 TC, moi +50 token +0,5 TC;
+   tru them: >1000 moi 500 doi ra +0,5; >1950 moi 100 doi ra +0,5; >5000 moi 500 doi ra +0,5.
+   Han muc: FREE 300, PLUS 500, PREMIUM 1500, CONNECT 1250; goi AI +2000.
+   Token tinh = (prompt - system prompt) + completion; khong co usage thi uoc tinh ky tu/3.
    TC_ENFORCE=false: ghi nhan + bao so du, chua chan khi het (bat khi mo ban). */
 const TC_ENFORCE = false;
-const TC_ALLOWANCE = { free: 30, plus: 300, premium: 1000, connect: 100 };
+const TC_ALLOWANCE = { free: 300, plus: 500, premium: 1500, connect: 1250 };
 const TC_AI_PLAN_BONUS = 2000;
 const TC_PERIOD_MS = 30 * 24 * 3600 * 1000;
 function tcCostFromTokens(t) {
-  t = Math.max(0, Math.floor(t) || 0);
-  let tc = Math.ceil(t / 300);
-  if (t > 1000) tc *= 2;
-  if (t > 1950) tc = Math.ceil(tc * 1.25);
-  if (t > 5000) tc = Math.ceil(tc * (1 + 0.1 * Math.ceil((t - 5000) / 100)));
-  return Math.max(1, tc);
+  // [v267] Token lam tron len moc 50. Goc: 300 token = 1 TC, moi +50 token +0,5 TC.
+  // Tru them theo tang: >1000 moi 500 doi ra +0,5; >1950 moi 100 doi ra +0,5; >5000 moi 500 doi ra +0,5.
+  t = Math.ceil(Math.max(0, Math.floor(t) || 0) / 50) * 50;
+  let tc = t <= 300 ? 1 : 1 + 0.5 * ((t - 300) / 50);
+  if (t > 1000) tc += 0.5 * Math.ceil((t - 1000) / 500);
+  if (t > 1950) tc += 0.5 * Math.ceil((t - 1950) / 100);
+  if (t > 5000) tc += 0.5 * Math.ceil((t - 5000) / 500);
+  return Math.max(1, Math.round(tc * 2) / 2);
 }
 function tcTokensFor(messages, reply, usage) {
   let sysChars = 0, otherChars = 0;
