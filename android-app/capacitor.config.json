@@ -1,0 +1,22 @@
+{
+  "appId": "vn.duongviet.app",
+  "appName": "Đường Việt",
+  "webDir": "www",
+  "server": {
+    "url": "https://drive-kit.pages.dev/map/",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": true,
+      "backgroundColor": "#0f172a",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    }
+  }
+}
