@@ -3026,10 +3026,28 @@ function dkTrafficSnapLine(line, grid){
   if (!outLines.length || snapped < pts.length * 0.5) return [line];
   return outLines;
 }
+const DK_TR_COLOR_EXPR = ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
+  5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'];
+const DK_TR_WIDTH_EXPR = ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 15, 5, 17, 8, 19, 11];
+// [v258] Du phong: neu nan tim duong khong ra vet nao ma TomTom co du lieu thi ve thang
+// hinh hoc goc cua TomTom (co the lech mep nhung khong bao gio mat han vet mau).
+function dkTrafficSetRawFallback(on){
+  try{
+    if (map.getLayer(TRAFFIC_TILE_LAYER_ID)){
+      map.setPaintProperty(TRAFFIC_TILE_LAYER_ID, 'line-color', on ? DK_TR_COLOR_EXPR : '#000000');
+      map.setPaintProperty(TRAFFIC_TILE_LAYER_ID, 'line-width', on ? DK_TR_WIDTH_EXPR : 1);
+      map.setPaintProperty(TRAFFIC_TILE_LAYER_ID, 'line-opacity', on ? 0.9 : 0);
+    }
+    if (map.getLayer(TRAFFIC_LAYER_ID)){
+      map.setLayoutProperty(TRAFFIC_LAYER_ID, 'visibility', on ? 'none' : 'visible');
+    }
+  }catch(e){}
+  try{ window.__dkTrafficDebug = Object.assign(window.__dkTrafficDebug || {}, { rawFallback: !!on }); }catch(e){}
+}
 function dkTrafficRebuild(){
   if (!_trafficOn || !map || !map.getSource(TRAFFIC_SOURCE_ID) || !map.getSource(TRAFFIC_GEOJSON_ID)) return;
   let feats = [];
-  try{ feats = map.querySourceFeatures(TRAFFIC_SOURCE_ID, { sourceLayer: 'Traffic flow' }) || []; }catch(e){ return; }
+  try{ feats = map.querySourceFeatures(TRAFFIC_SOURCE_ID, { sourceLayer: 'Traffic flow' }) || []; }catch(e){ dkTrafficSetRawFallback(true); return; }
   if (!feats.length){
     // Tile vector chua tai xong: thu lai sau 1s (toi da 15 lan) thay vi bo cuoc.
     if (_trafficRetryCount < 15){ _trafficRetryCount++; setTimeout(dkTrafficRebuild, 1000); }
@@ -3055,8 +3073,10 @@ function dkTrafficRebuild(){
       }
     }
   }
-  if (!out.length) return;
-  try{ map.getSource(TRAFFIC_GEOJSON_ID).setData({ type: 'FeatureCollection', features: out }); }catch(e){}
+  try{ window.__dkTrafficDebug = { vec: feats.length, out: out.length, grid: !!grid, rawFallback: false }; }catch(e){}
+  if (!out.length){ dkTrafficSetRawFallback(true); return; }
+  dkTrafficSetRawFallback(false);
+  try{ map.getSource(TRAFFIC_GEOJSON_ID).setData({ type: 'FeatureCollection', features: out }); }catch(e){ dkTrafficSetRawFallback(true); }
 }
 function dkTrafficScheduleRebuild(){
   _trafficRetryCount = 0;
@@ -3086,29 +3106,31 @@ function addTrafficLayer(){
     const layers = (map.getStyle() && map.getStyle().layers) || [];
     for(const l of layers){ if(l.type === 'symbol'){ beforeId = l.id; break; } }
   }catch(e){}
+  // [v257] Lop giu tile: MapLibre chi tai tile cho nguon duoc lop dang hien tham chieu.
+  // Lop GeoJSON khong tham chieu nguon vector nen tile khong bao gio tai -> khong co vet mau.
+  // Lop nay ve trong suot (opacity 0) chi de ep tai tile giao thong; [v258] tach try rieng
+  // de loi lop nay khong keo sap lop ve chinh va nguoc lai.
   try{
-    // [v257] Lop giu tile: MapLibre chi tai tile cho nguon duoc lop dang hien tham chieu.
-    // Lop GeoJSON khong tham chieu nguon vector nen tile khong bao gio tai -> khong co vet mau.
-    // Lop nay ve trong suot (opacity 0) chi de ep tai tile giao thong.
     if (!map.getLayer(TRAFFIC_TILE_LAYER_ID)){
       const keeperDef = { id: TRAFFIC_TILE_LAYER_ID, type: 'line', source: TRAFFIC_SOURCE_ID, 'source-layer': 'Traffic flow',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#000000', 'line-width': 1, 'line-opacity': 0 } };
       if (beforeId) map.addLayer(keeperDef, beforeId); else map.addLayer(keeperDef);
     }
+  }catch(e){ console.warn('[Traffic] khong them duoc lop giu tile:', e); }
+  try{
     const layerDef = { id: TRAFFIC_LAYER_ID, type: 'line', source: TRAFFIC_GEOJSON_ID,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
-          5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 15, 5, 17, 8, 19, 11],
+        'line-color': DK_TR_COLOR_EXPR,
+        'line-width': DK_TR_WIDTH_EXPR,
         'line-opacity': 0.9
       } };
     if (!map.getLayer(TRAFFIC_LAYER_ID)){
       if(beforeId) map.addLayer(layerDef, beforeId);
       else map.addLayer(layerDef);
     }
-  }catch(e){ console.warn('[Traffic] khong them duoc layer:', e); }
+  }catch(e){ console.warn('[Traffic] khong them duoc layer:', e); dkTrafficSetRawFallback(true); }
   try{ map.on('idle', dkTrafficScheduleRebuild); map.on('moveend', dkTrafficScheduleRebuild); map.on('sourcedata', dkTrafficOnSourceData); }catch(e){}
   dkTrafficScheduleRebuild();
 }
