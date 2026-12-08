@@ -1379,6 +1379,15 @@ body.rp-preview-open #btnAiFab { display: none !important; }
 }
 .ai-send:active { transform: scale(0.92); }
 .ai-send:disabled { opacity: 0.5; }
+/* [v256] Nut micro nhap giong noi trong bang AI */
+.ai-mic {
+  width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+  background: var(--bg-2); border: 1px solid var(--border); color: var(--text); font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.ai-mic:active { transform: scale(0.92); }
+.ai-mic.listening { background: #ef4444; border-color: #ef4444; color: #fff; animation: aiMicPulse 1.2s ease-in-out infinite; }
+@keyframes aiMicPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); } 50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); } }
 
 /* [v134] Popup xem noi dung chuyen di da luu (noidung.html trong iframe) */
 .noidung-modal { position: fixed; inset: 0; z-index: 2600; background: rgba(2, 6, 23, .55); display: none; align-items: center; justify-content: center; padding: 12px; }

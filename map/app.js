@@ -15477,7 +15477,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v253';
+  const AI_APP_VERSION = 'v256';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -16912,6 +16912,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
     const vlabel = (typeof VEHICLE_LABELS !== 'undefined' && VEHICLE_LABELS[vehicleMode]) || vehicleMode;
     aiAddMsg('ai', 'Đã tìm thấy ' + dest.name + ', đang hiện tuyến đường bằng ' + vlabel + ' trên bản đồ — bấm Bắt đầu để dẫn đường.', 'Đường Việt');
+    aiMaybeSpeakReply('Đã tìm thấy ' + dest.name + ', đang hiện tuyến đường trên bản đồ. Bấm Bắt đầu để dẫn đường.');
   }
 
   // Xu ly cau tra loi cho luong chi duong dang doi (2026-12-01). Tra true
@@ -17442,6 +17443,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (hasPlan) replyText = replyText.replace(/<!--\s*SAVE_TRIP\s*-->/g, '').trim();
       if (hasAutoCal) replyText = replyText.replace(/<!--\s*AUTO_CALENDAR\s*-->/g, '').trim();
       const aiMsgDiv = aiAddMsg('ai', replyText, res.provider || '');
+      aiMaybeSpeakReply(replyText);
       aiHistory.push({ role: 'assistant', content: replyText });
       try{ aiLogChat('assistant', replyText, res.provider || ''); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
@@ -17475,6 +17477,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           if (planDest){
             const navReply = await aiDoNavigate(planDest);
             aiAddMsg('ai', navReply, 'Đường Việt');
+            aiMaybeSpeakReply(navReply);
             aiHistory.push({ role: 'assistant', content: navReply });
             try{ aiLogChat('assistant', navReply, 'Đường Việt'); }catch(e){}
             if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
@@ -17500,6 +17503,216 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
   }
 
+  /* --- [v256] Tang lenh cuc bo (prompt.js) + nhap giong noi ---
+     Lenh ngan (phong to, ve nha, tim cay xan gan nhat...) chay ngay tren
+     may, khong goi Worker AI: khong ton TC, mat mang van chay. Cau nao
+     prompt.js tra null thi di tiep luong LLM nhu cu. */
+  let aiLastInputWasVoice = false;
+  let aiSpeakThisTurn = false;
+  let aiVoiceReplyOn = true;
+  let aiRecog = null;
+  let aiListening = false;
+
+  function aiLocalUserMsg(userText){
+    aiAddMsg('user', userText);
+    aiHistory.push({ role: 'user', content: userText });
+    try{ aiLogChat('user', userText); }catch(e){}
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+  }
+  function aiLocalReply(replyText){
+    aiAddMsg('ai', replyText, 'Đường Việt');
+    aiHistory.push({ role: 'assistant', content: replyText });
+    try{ aiLogChat('assistant', replyText, 'Đường Việt'); }catch(e){}
+    if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+    aiMaybeSpeakReply(replyText);
+  }
+  function aiLocalExchange(userText, replyText){
+    aiLocalUserMsg(userText);
+    aiLocalReply(replyText);
+  }
+  /* Doc cau tra loi thanh tieng khi user vua noi (khong doc khi go chu) */
+  function aiMaybeSpeakReply(text){
+    try{
+      if (!aiSpeakThisTurn || !aiVoiceReplyOn || !window.speechSynthesis) return;
+      let t = String(text || '').replace(/\*\*/g, '').replace(/[#>`•]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!t) return;
+      if (t.length > 320){
+        const cut = t.slice(0, 320);
+        const dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+        t = (dot > 80 ? cut.slice(0, dot + 1) : cut) + ' Chi tiết bạn xem trên màn hình nhé.';
+      }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = 'vi-VN';
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function aiSavedPlaceByType(type){
+    try{
+      if (typeof _fsSavedPlaces === 'undefined' || !_fsSavedPlaces) return null;
+      const arr = Object.values(_fsSavedPlaces);
+      return arr.find(p => p && p.type === type && isFinite(p.lat) && isFinite(p.lng)) || null;
+    }catch(e){ return null; }
+  }
+  function aiRunLocalCmd(cmd, userText){
+    const act = cmd.action;
+    if (act === 'help'){
+      aiLocalExchange(userText, (window.dkLocalCmd && window.dkLocalCmd.HELP_TEXT) || 'Bạn thử ra lệnh: phóng to, về nhà, tìm cây xăn gần nhất.');
+      return;
+    }
+    if (act === 'zoom_in' || act === 'zoom_out'){
+      const m = window.map || null;
+      if (m && typeof m.zoomIn === 'function'){
+        if (act === 'zoom_in') m.zoomIn({ duration: 300 }); else m.zoomOut({ duration: 300 });
+        aiLocalExchange(userText, act === 'zoom_in' ? 'Đã phóng to bản đồ.' : 'Đã thu nhỏ bản đồ.');
+      } else {
+        aiLocalExchange(userText, 'Bản đồ chưa sẵn sàng, bạn thử lại sau vài giây nhé.');
+      }
+      return;
+    }
+    if (act === 'recenter'){
+      let ok = false;
+      try{ if (typeof window.recenterToUser === 'function'){ window.recenterToUser(); ok = true; } }catch(e){}
+      if (!ok){ try{ if (typeof window.recenterToRouteView === 'function'){ window.recenterToRouteView(); ok = true; } }catch(e){} }
+      aiLocalExchange(userText, ok ? 'Đã đưa bản đồ về vị trí của bạn.' : 'Chưa lấy được vị trí GPS nên tôi chưa đưa bản đồ về giữa được. Bật định vị rồi thử lại nhé.');
+      return;
+    }
+    if (act === 'stop_nav'){
+      const navigating = document.body.classList.contains('navigating');
+      try{ if (typeof window.stopNavigationMode === 'function') window.stopNavigationMode(); }catch(e){}
+      aiLocalExchange(userText, navigating ? 'Đã dừng dẫn đường.' : 'Bạn chưa bắt đầu dẫn đường nên không có gì để dừng.');
+      return;
+    }
+    if (act === 'go_home' || act === 'go_company'){
+      const type = act === 'go_home' ? 'home' : 'company';
+      const label = act === 'go_home' ? 'Nhà riêng' : 'Công ty';
+      const p = aiSavedPlaceByType(type);
+      if (!p){
+        aiLocalExchange(userText, 'Bạn chưa lưu địa điểm "' + label + '". Chạm giữ lên bản đồ tại vị trí đó, chọn lưu địa điểm "' + label + '", rồi nói lại "' + (act === 'go_home' ? 'về nhà' : 'về công ty') + '" là tôi chỉ đường ngay.');
+        return;
+      }
+      aiLocalUserMsg(userText);
+      aiNavigateWith({ lat: p.lat, lng: p.lng, name: p.address || label }, (typeof currentVehicleMode !== 'undefined' ? currentVehicleMode : 'car'), null);
+      return;
+    }
+    if (act === 'nearby'){
+      const hasCenter = (typeof currentNearbyCenter !== 'undefined' && currentNearbyCenter) || (typeof lastUserPos !== 'undefined' && lastUserPos);
+      if (!hasCenter){
+        aiLocalExchange(userText, 'Chưa có vị trí GPS nên tôi chưa tìm được ' + cmd.label + ' quanh bạn. Bật định vị rồi thử lại nhé.');
+        return;
+      }
+      aiLocalExchange(userText, 'Đang tìm ' + cmd.label + ' gần bạn, xem kết quả trên bản đồ nhé.');
+      try{
+        const sel = document.getElementById('nearbyCategory');
+        if (sel) sel.value = cmd.cat;
+        if (typeof window.openNearbySearchPanel === 'function') window.openNearbySearchPanel();
+        closeAiSheet();
+        setTimeout(() => { try{ if (typeof window.fetchNearbyPlaces === 'function') window.fetchNearbyPlaces(); }catch(e){} }, 200);
+      }catch(e){}
+      return;
+    }
+    if (act === 'traffic_on' || act === 'traffic_off'){
+      const on = act === 'traffic_on';
+      try{ if (typeof window.toggleTraffic === 'function') window.toggleTraffic(on); }catch(e){}
+      const cb = document.getElementById('trafficToggle'); if (cb) cb.checked = on;
+      aiLocalExchange(userText, on ? 'Đã bật lớp giao thông trên bản đồ.' : 'Đã tắt lớp giao thông.');
+      return;
+    }
+    if (act === 'satellite_on' || act === 'satellite_off'){
+      const on = act === 'satellite_on';
+      let ok = false;
+      try{ if (typeof changeLayer === 'function'){ changeLayer(on ? 'satellite' : 'trackasia-maplibre', null); ok = true; } }catch(e){}
+      aiLocalExchange(userText, ok ? (on ? 'Đã chuyển sang bản đồ vệ tinh.' : 'Đã chuyển về bản đồ thường.') : 'Chưa chuyển được lớp bản đồ, bạn thử lại nhé.');
+      return;
+    }
+    if (act === 'mode360_on' || act === 'mode360_off' || act === 'mode360_toggle'){
+      let ok = false, nowOn = false;
+      try{
+        if (typeof dk360SetMode === 'function'){
+          nowOn = act === 'mode360_toggle' ? !(typeof dk360Mode !== 'undefined' && dk360Mode) : act === 'mode360_on';
+          dk360SetMode(nowOn);
+          ok = true;
+        }
+      }catch(e){}
+      aiLocalExchange(userText, ok ? (nowOn ? 'Đã bật chế độ 360°.' : 'Đã tắt chế độ 360°.') : 'Chưa bật được chế độ 360°, bạn thử lại nhé.');
+      return;
+    }
+    if (act === 'mute'){
+      aiVoiceReplyOn = false;
+      try{ if (window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+      aiLocalExchange(userText, 'Đã tắt giọng đọc của trợ lý. Nói "bật tiếng" khi muốn bật lại nhé.');
+      return;
+    }
+    if (act === 'unmute'){
+      aiVoiceReplyOn = true;
+      aiLocalExchange(userText, 'Đã bật giọng đọc của trợ lý.');
+      return;
+    }
+    if (act === 'speed_info'){
+      let kmh = null;
+      try{ if (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) kmh = Math.round(smoothedSpeed * 3.6); }catch(e){}
+      if (kmh == null){
+        try{
+          const hs = document.getElementById('hudSpeed');
+          const m = hs && hs.textContent.match(/(\d+)/);
+          if (m) kmh = parseInt(m[1], 10);
+        }catch(e){}
+      }
+      let reply = kmh != null
+        ? 'Bạn đang chạy khoảng ' + kmh + ' km/h.'
+        : 'Chưa có dữ liệu tốc độ — cần GPS đang chạy mới đo được.';
+      if (cmd.limitAsked) reply += ' Giới hạn tốc độ ở đoạn này tôi chưa đọc trực tiếp được, bạn nhìn biển tròn giới hạn trên màn hình dẫn đường nhé.';
+      aiLocalExchange(userText, reply);
+      return;
+    }
+    aiAsk(userText, 'qa', '');
+  }
+
+  /* Nut micro: noi -> chu -> gui nhu go tay (Web Speech API, tieng Viet) */
+  function aiToggleVoiceInput(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = aiEl('aiMicBtn');
+    if (!SR){
+      aiAddMsg('ai', 'Trình duyệt này không hỗ trợ nhập bằng giọng nói. Bạn gõ chữ giúp tôi nhé, hoặc mở Đường Việt bằng Chrome trên Android.', 'Đường Việt');
+      return;
+    }
+    if (aiListening && aiRecog){ try{ aiRecog.stop(); }catch(e){} return; }
+    aiRecog = new SR();
+    aiRecog.lang = 'vi-VN';
+    aiRecog.interimResults = true;
+    aiRecog.maxAlternatives = 1;
+    aiRecog.onstart = () => {
+      aiListening = true;
+      if (btn) btn.classList.add('listening');
+      const inp = aiEl('aiInput'); if (inp) inp.placeholder = 'Đang nghe... bạn nói đi';
+    };
+    aiRecog.onresult = (ev) => {
+      let finalTxt = '', interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++){
+        const r = ev.results[i];
+        if (r.isFinal) finalTxt += r[0].transcript; else interim += r[0].transcript;
+      }
+      const inp = aiEl('aiInput');
+      if (inp) inp.value = finalTxt || interim;
+      if (finalTxt){ aiLastInputWasVoice = true; aiSendFromInput(); }
+    };
+    aiRecog.onerror = (ev) => {
+      aiListening = false;
+      if (btn) btn.classList.remove('listening');
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+        aiAddMsg('ai', 'Bạn chưa cấp quyền micro cho trang này. Bấm biểu tượng ổ khóa trên thanh địa chỉ, cho phép Micro rồi thử lại nhé.', 'Đường Việt');
+      } else if (ev.error === 'no-speech'){
+        aiAddMsg('ai', 'Tôi chưa nghe rõ tiếng nào. Bạn bấm micro rồi nói lại nhé.', 'Đường Việt');
+      }
+    };
+    aiRecog.onend = () => {
+      aiListening = false;
+      if (btn) btn.classList.remove('listening');
+      const inp = aiEl('aiInput'); if (inp) inp.placeholder = 'Nhắn cho Trợ lý AI...';
+    };
+    try{ aiRecog.start(); }catch(e){}
+  }
+
   function aiSendFromInput(){
     const input = aiEl('aiInput');
     if (!input) return;
@@ -17508,6 +17721,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     input.value = '';
     // Khong gan toa do o day nua — aiAsk tu lay GPS + ten dia danh chinh xac
     // (Photon/Nominatim qua Worker) roi gui kem cho AI.
+    aiSpeakThisTurn = aiLastInputWasVoice;
+    aiLastInputWasVoice = false;
+    // [v256] Tang lenh cuc bo chay truoc: lenh ngan thuc thi ngay tren may,
+    // khong goi Worker AI. Dang cho tra loi luong chi duong (aiPendingNav)
+    // thi chi cho phep lenh ban do an toan, con lai de aiAsk xu ly cau tra loi.
+    try{
+      const lc = (window.dkLocalCmd && typeof window.dkLocalCmd.classify === 'function') ? window.dkLocalCmd.classify(text) : null;
+      if (lc){
+        const safeDuringPending = ['zoom_in', 'zoom_out', 'recenter', 'stop_nav', 'mute', 'unmute'].includes(lc.action);
+        if (!aiPendingNav || safeDuringPending){ aiRunLocalCmd(lc, text); return; }
+      }
+    }catch(e){}
     aiAsk(text, 'qa', '');
   }
 
@@ -17637,7 +17862,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiWelcomed = true;
       let hadHistory = false;
       try{ hadHistory = await aiLoadHistory(); }catch(e){}
-      if (!hadHistory) aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cần giúp gì?');
+      if (!hadHistory) aiAddMsg('ai', 'Chào bạn! Tôi là Trợ lý AI của Đường Việt. Tôi có thể trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi và phân tích tuyến đường của bạn. Bạn cũng có thể bấm nút micro để nói, hoặc ra lệnh nhanh như "phóng to", "về nhà", "tìm cây xăn gần nhất". Bạn cần giúp gì?');
     }
     const input = aiEl('aiInput');
     if (input) setTimeout(() => { try{ input.focus(); }catch(e){} }, 350);
@@ -17662,6 +17887,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   window.aiSetLastPlanText = function(t){ aiLastPlanText = t; };
   window.aiQuickAction = aiQuickAction;
   window.aiSendFromInput = aiSendFromInput;
+  window.aiToggleVoiceInput = aiToggleVoiceInput;
   window.aiAsk = aiAsk;
   window.aiRetryWithNextProvider = aiRetryWithNextProvider;
 
