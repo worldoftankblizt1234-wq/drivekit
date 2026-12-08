@@ -2963,8 +2963,10 @@ function dkTrafficBuildRoadGrid(){
   const grid = {};
   let segId = 0;
   const seen = new Set();
+  let fidSeq = 0;
   for (const f of feats){
     if (!f.geometry) continue;
+    const fid = fidSeq++;
     const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : null);
     if (!lines) continue;
     for (const raw of lines){
@@ -2975,7 +2977,7 @@ function dkTrafficBuildRoadGrid(){
       const line = dkTrafficDensify(raw, 15);
       for (let s = 0; s < line.length - 1; s++){
         const a = line[s], b = line[s + 1];
-        const seg = { id: segId++, a: a, b: b };
+        const seg = { id: segId++, a: a, b: b, fid: fid };
         const cx = Math.round(((a[0] + b[0]) / 2) / DK_TR_CELL), cy = Math.round(((a[1] + b[1]) / 2) / DK_TR_CELL);
         const k = cx + ':' + cy;
         if (!grid[k]) grid[k] = [];
@@ -2988,38 +2990,60 @@ function dkTrafficBuildRoadGrid(){
 function dkTrafficSnapLine(line, grid){
   const pts = dkTrafficDensify(line, 8);
   if (pts.length < 2) return [line];
-  // [v259] Noi lien mach: diem nao nan duoc thi nam tren tim duong, diem nao khong nan
-  // duoc (TomTom lech >30m o doan cong/hep) thi giu nguyen toa do TomTom de vet khong
-  // bi dut thanh manh roi mat han. Chi cat vet khi buoc nhay >150m (qua tile khac).
+  // [v259/v260] Nan tung diem vao tim duong nen. Lien tuc theo CUNG mot duong (fid):
+  // giu duong dang di neu khoang cach khong thua duong khac qua 6m, tranh vet nhay
+  // qua lai giua cac duong song song (QL1 co duong gom ben canh) gay zigzag.
+  // Diem nao khong nan duoc thi giu toa do TomTom de vet khong dut.
   const out = [];
-  let prevSeg = null, snappedCount = 0, prevOut = null;
+  let prevFid = -1, snappedCount = 0, prevOut = null;
   for (const p of pts){
     const cx = Math.round(p[0] / DK_TR_CELL), cy = Math.round(p[1] / DK_TR_CELL);
     let best = null, bestD = Infinity, bestSeg = null;
+    let same = null, sameD = Infinity, sameSeg = null;
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++){
       const arr = grid[(cx + dx) + ':' + (cy + dy)];
       if (!arr) continue;
       for (const seg of arr){
         const r = dkTrafficClosestOnSeg(p, seg.a, seg.b);
         if (r.d < bestD){ bestD = r.d; best = r.q; bestSeg = seg; }
+        if (seg.fid === prevFid && r.d < sameD){ sameD = r.d; same = r.q; sameSeg = seg; }
       }
     }
-    // Lien tuc: giu doan truoc neu gan nhu cung khoang cach (tranh nhay sang duong song song o nga ba)
-    if (prevSeg && bestD <= DK_TR_SNAP_R){
-      const rp = dkTrafficClosestOnSeg(p, prevSeg.a, prevSeg.b);
-      if (rp.d <= bestD + 4){ best = rp.q; bestD = rp.d; bestSeg = prevSeg; }
-    }
+    if (same && sameD <= bestD + 6){ best = same; bestD = sameD; bestSeg = sameSeg; }
     let q;
-    if (best && bestD <= DK_TR_SNAP_R){ q = best; prevSeg = bestSeg; snappedCount++; }
-    else { q = p; prevSeg = null; }
+    if (best && bestD <= DK_TR_SNAP_R){ q = best; prevFid = bestSeg.fid; snappedCount++; }
+    else { q = p; prevFid = -1; }
     if (prevOut && dkTrafficDistM(prevOut, q) > 150){
-      if (out.length >= 2) return [out];
+      if (out.length >= 2) return [dkTrafficFinishLine(out)];
       out.length = 0;
     }
     out.push(q); prevOut = q;
   }
   if (snappedCount / pts.length < 0.5) return [line];
-  return out.length >= 2 ? [out] : [line];
+  return out.length >= 2 ? [dkTrafficFinishLine(out)] : [line];
+}
+// [v260] Loc gai zigzag con sot + lech vet sang phai 3,2m theo chieu xe chay
+// de hai chieu duong (xanh/do) nam hai ben tim duong thay vi de len nhau.
+function dkTrafficFinishLine(pts){
+  const n = pts.length;
+  if (n < 3) return pts;
+  const sm = pts.map(p => [p[0], p[1]]);
+  for (let i = 1; i < n - 1; i++){
+    const a = sm[i - 1], b = sm[i], c = sm[i + 1];
+    if (dkTrafficDistM(a, b) > 18 && dkTrafficDistM(b, c) > 18 && dkTrafficDistM(a, c) < 20){
+      sm[i] = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+    }
+  }
+  const OFF = 3.2;
+  return sm.map((p, i) => {
+    const p1 = sm[Math.max(0, i - 2)], p2 = sm[Math.min(n - 1, i + 2)];
+    const kx = 111320 * Math.cos(p[1] * Math.PI / 180);
+    let dx = (p2[0] - p1[0]) * kx, dy = (p2[1] - p1[1]) * 111320;
+    const len = Math.hypot(dx, dy);
+    if (!len) return p;
+    dx /= len; dy /= len;
+    return [p[0] + (dy * OFF) / kx, p[1] - (dx * OFF) / 111320];
+  });
 }
 const DK_TR_COLOR_EXPR = ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
   5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'];
@@ -12405,21 +12429,18 @@ try{
       html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport{
         background:linear-gradient(135deg,var(--danger),#f97316) !important; color:#fff !important;
       }
-      /* [v255] Tuong phan icon la ban/vi tri/lop: nen sang icon den, nen toi icon trang */
-      html body:not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
-      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
-      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
-      html body:not(.navigating):not(.google-nav) #btnCompass,
-      html body:not(.navigating):not(.google-nav) #mainLocateBtn,
-      html body:not(.navigating):not(.google-nav) #btnLayerMenu{ color:#0f172a !important; }
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #btnCompass,
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #mainLocateBtn,
-      html body:not(.light-mode):not(.navigating):not(.google-nav) #btnLayerMenu{ color:#f1f5f9 !important; }
+      /* [v260] Tuong phan icon la ban/vi tri/lop: 3 nut nen TRANG o ca hai giao dien
+         nen icon luon den #0f172a (nen trang -> icon den), ep thang len net ve SVG. */
+      html body #fabClusterLeft #btnCompass, html body #fabClusterLeft #mainLocateBtn,
+      html body #fabClusterRight #btnLayerMenu,
+      html body #btnCompass, html body #mainLocateBtn, html body #btnLayerMenu{
+        background:#ffffff !important; color:#0f172a !important;
+      }
+      html body #btnCompass svg, html body #mainLocateBtn svg, html body #btnLayerMenu svg{ color:#0f172a !important; }
+      html body #mainLocateBtn svg *, html body #btnLayerMenu svg *{ stroke:#0f172a !important; }
+      html body #btnLayerMenu svg path{ fill:#0f172a !important; }
+      html body #btnCompass #compassNeedle path:nth-of-type(1){ fill:#ef4444 !important; }
       html body #btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; }
-      html body:not(.light-mode) #btnCompass #compassNeedle path:nth-of-type(2){ fill:#cbd5e1 !important; }
       html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64748b !important; stroke-width:1 !important; }
       html body #fabClusterLeft .fab-divider, html body #fabClusterRight .fab-divider{
         height:1px !important; background:var(--border) !important; margin:2px 10px !important;

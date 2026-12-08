@@ -1533,21 +1533,17 @@ html body .floating-search input{
 @keyframes dkSpin{ to{ transform:rotate(360deg); } }
 .dk-spin{ animation:dkSpin 1s linear infinite; }
 
-/* [v255] Tuong phan icon 3 nut: la ban / vi tri / lop ban do.
-   Nen sang (light-mode) -> icon den #0f172a; nen toi -> icon trang #f1f5f9.
-   Kim Nam cua la ban: xam dam tren nen sang, xam sang tren nen toi (truoc day #e5e7eb trang tren nen trang). */
-html body:not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
-html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
-html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
-html body:not(.navigating):not(.google-nav) #btnCompass,
-html body:not(.navigating):not(.google-nav) #mainLocateBtn,
-html body:not(.navigating):not(.google-nav) #btnLayerMenu{ color:#0f172a !important; }
-html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
-html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
-html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
-html body:not(.light-mode):not(.navigating):not(.google-nav) #btnCompass,
-html body:not(.light-mode):not(.navigating):not(.google-nav) #mainLocateBtn,
-html body:not(.light-mode):not(.navigating):not(.google-nav) #btnLayerMenu{ color:#f1f5f9 !important; }
+/* [v260] Tuong phan icon 3 nut: la ban / vi tri / lop ban do.
+   3 nut nay nen TRANG o ca hai giao dien nen icon luon den #0f172a (nen trang -> icon den).
+   Ban v255 theo mau giao dien nen khi giao dien toi ma nut trang thi icon trang tren nen trang. */
+html body #fabClusterLeft #btnCompass, html body #fabClusterLeft #mainLocateBtn,
+html body #fabClusterRight #btnLayerMenu,
+html body #btnCompass, html body #mainLocateBtn, html body #btnLayerMenu{
+  background:#ffffff !important; color:#0f172a !important;
+}
+html body #btnCompass svg, html body #mainLocateBtn svg, html body #btnLayerMenu svg{ color:#0f172a !important; }
+html body #mainLocateBtn svg *, html body #btnLayerMenu svg *{ stroke:#0f172a !important; }
+html body #btnLayerMenu svg path{ fill:#0f172a !important; }
+html body #btnCompass #compassNeedle path:nth-of-type(1){ fill:#ef4444 !important; }
 html body #btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; }
-html body:not(.light-mode) #btnCompass #compassNeedle path:nth-of-type(2){ fill:#cbd5e1 !important; }
 html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64748b !important; stroke-width:1 !important; }
