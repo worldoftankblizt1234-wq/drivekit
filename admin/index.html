@@ -520,6 +520,12 @@ async function adminApi(path, body) {
   const r = await fetch(AI_WORKER_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, ...(body || {}) }) });
   return r.json().catch(() => ({ ok: false, error: 'bad_response' }));
 }
+/* [v279] Moi ghi POI qua Worker ai (Worker chi cho Admin); Firebase POI chan ghi truc tiep. */
+async function poiWrite(op, payload) {
+  const j = await adminApi('/poi/write', { op, ...(payload || {}) });
+  if (!j.ok) throw new Error(j.error || 'poi_write_failed');
+  return j;
+}
 window.loadUsers = async function() {
   const st = document.getElementById('usersStatus');
   const tb = document.getElementById('usersTableBody');
@@ -907,9 +913,7 @@ window.submitRestStop = async function() {
   showStatus('statusRestStop', 'Đang lưu...', 'loading');
   try {
     const payload = { lat, lng, name, tag: 'rest_stop', uid: currentUser.uid, authorName: 'Admin', timestamp: Date.now(), upvotes: 0 };
-    const docRef = await addDoc(collection(db, "rest_stops"), payload);
-    await set(ref(rtdb, `communityPois/${docRef.id}`), payload);
-    await updateVersion('rest_stops');
+    await poiWrite('admin_create', { collection: 'rest_stops', data: payload, rtdbRoot: 'communityPois', versionCollection: 'rest_stops' });
     showStatus('statusRestStop', '✅ Đã lưu: ' + name, 'success');
     document.getElementById('poiName').value = ''; document.getElementById('poiGmapsUrl').value = '';
     if (currentRestStopMarker) { currentRestStopMarker.remove(); currentRestStopMarker = null; }
@@ -957,16 +961,14 @@ window.saveAvoidZone = async function() {
       bannedVehicles, carSeats, truckAxles, busSeats,
       timestamp: Date.now() 
     };
-    const docRef = await addDoc(collection(db, "avoid_zones"), payload);
-    await set(ref(rtdb, `avoid_zones/${docRef.id}`), payload);
-    await updateVersion('avoid_zones');
+    await poiWrite('admin_create', { collection: 'avoid_zones', data: payload, rtdbRoot: 'avoid_zones', versionCollection: 'avoid_zones' });
     showStatus('statusAvoid', '✅ Đã lưu đoạn cấm!', 'success');
     resetZoneDrawing(); document.getElementById('zoneName').value = '';
   } catch (err) { showStatus('statusAvoid', 'Lỗi: ' + err.message, 'error'); }
 };
 
 async function updateVersion(collectionName) {
-  try { await setDoc(doc(db, "system_meta", "version"), { [collectionName]: Date.now() }, { merge: true }); } 
+  try { await poiWrite('admin_version', { collection: collectionName }); } 
   catch(e) { console.warn(e); }
 }
 
@@ -1004,7 +1006,7 @@ window.migratePoiToNewFirebase = async function(){
         const snap = await getDocs(collection(oldDb, coll));
         let copied = 0, failed = 0, firstErr = '';
         for (const d of snap.docs){
-          try{ await setDoc(doc(db, coll, d.id), d.data()); copied++; }catch(e){ failed++; if (!firstErr) firstErr = (e && (e.code || e.message)) || String(e); }
+          try{ await poiWrite('admin_set', { collection: coll, id: d.id, data: d.data(), merge: false }); copied++; }catch(e){ failed++; if (!firstErr) firstErr = (e && (e.code || e.message)) || String(e); }
         }
         log(`Firestore ${coll}: ${copied}/${snap.size} đã copy${failed ? ` (${failed} lỗi${firstErr ? ' — ' + firstErr : ''})` : ''}.`);
         if (failed === 0 && snap.size > 0){
@@ -1029,7 +1031,7 @@ window.migratePoiToNewFirebase = async function(){
         }
         const data = snap.val();
         const count = Object.keys(data).length;
-        await update(ref(rtdb, path), data);
+        await poiWrite('admin_set', { target: 'rtdb', path, mode: 'update', data });
         log(`RTDB ${path}: đã copy ${count} mục.`);
         await remove(ref(oldRtdb, path));
         log(`RTDB ${path}: đã xóa ở Firebase cũ.`);
@@ -1172,9 +1174,9 @@ window.saveEditedData = async function() {
     } else {
       const mapConf = COLLECTION_MAP[currentManageCollection];
       if (currentEditSource === 'firestore') {
-        await setDoc(doc(db, mapConf.fs, currentEditId), parsed, { merge: true });
+        await poiWrite('admin_set', { collection: mapConf.fs, id: currentEditId, data: parsed, merge: true });
       } else if (currentEditSource === 'rtdb') {
-        await set(ref(rtdb, `${mapConf.rtdb}/${currentEditId}`), parsed);
+        await poiWrite('admin_set', { target: 'rtdb', path: `${mapConf.rtdb}/${currentEditId}`, data: parsed });
       }
       await updateVersion(currentManageCollection);
     }
@@ -1196,9 +1198,9 @@ window.deleteManageData = async function(source, id) {
     } else {
       const mapConf = COLLECTION_MAP[currentManageCollection];
       if (source === 'firestore') {
-        await deleteDoc(doc(db, mapConf.fs, id)).catch(()=>{});
+        await poiWrite('admin_delete', { collection: mapConf.fs, id }).catch(()=>{});
       } else {
-        await remove(ref(rtdb, `${mapConf.rtdb}/${id}`)).catch(()=>{});
+        await poiWrite('admin_delete', { target: 'rtdb', path: `${mapConf.rtdb}/${id}` }).catch(()=>{});
       }
       await updateVersion(currentManageCollection);
     }

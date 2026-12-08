@@ -108,6 +108,20 @@ try {
   try { console.warn('[Đường Việt] Firebase POI init failed:', e); } catch (_) {}
 }
 
+/* [v279] Ghi POI qua Worker ai: Worker kiem tra dang nhap + quyen, Firebase POI
+   chi con doc cong khai va chan ghi truc tiep. Doc van truc tiep tu poiFsdb/poiDb. */
+async function dkPoiWrite(op, payload) {
+  if (!currentUser || !currentUser.getIdToken) throw new Error('Chưa đăng nhập!');
+  const idToken = await currentUser.getIdToken();
+  const r = await fetch('https://ai.adofminh123.workers.dev/poi/write', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, op, ...(payload || {}) })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
 /* [V2-Nhom1] Bao mat mang mat / co lai: chi toast, khong doi luong dang nhap hay ban do. */
 try {
   window.addEventListener('offline', function(){ try{ if (typeof showCustomToast === 'function') showCustomToast('Mất kết nối mạng. Bản đồ và dẫn đường có thể không cập nhật.', 'warning'); }catch(e){} });
@@ -4890,7 +4904,7 @@ async function submitSignReport(type) {
       loadStaticWarnings();
     } else if (type === 'toll') {
       const ttl = 86400000 * 30;
-      await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'toll', timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
+      await dkPoiWrite('create_report', { data: { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'toll', timestamp: now, expiresAt: now + ttl, uid: currentUser.uid } });
       showCustomToast('Đã gửi cảnh báo Trạm thu phí!', 'success');
     }
   } catch (e) { alert('Lỗi: ' + e.message); }
@@ -4905,7 +4919,7 @@ window.submitReport = async function(type) {
   else if (type === 'traffic') ttl = 1800000;
   else if (type === 'bridge_collapse' || type === 'road_collapse') ttl = 604800000;
   try {
-    await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), { lat: lastUserPos.lat, lng: lastUserPos.lng, type, timestamp: now, expiresAt: now + ttl, uid: currentUser.uid });
+    await dkPoiWrite('create_report', { data: { lat: lastUserPos.lat, lng: lastUserPos.lng, type, timestamp: now, expiresAt: now + ttl, uid: currentUser.uid } });
     showCustomToast('Đã gửi báo cáo!', 'success');
   } catch (e) { alert('Lỗi: ' + e.message); }
 };
@@ -7399,12 +7413,12 @@ window.submitCommunityPoi = async function() {
   btn.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang lưu...';
   try {
     const collectionName = tempPoiTag === 'rest_stop' ? 'rest_stops' : 'community_pois';
-    await addDoc(collection(poiFsdb, collectionName), {
+    await dkPoiWrite('create_poi', { collection: collectionName, data: {
       lat: tempPoiLatLng.lat, lng: tempPoiLatLng.lng, name, tag: tempPoiTag,
       uid: currentUser.uid,
       authorName: currentUser.displayName || currentUser.email.split('@')[0],
       timestamp: Date.now(), upvotes: 0
-    });
+    } });
     closePoiSheet();
     showCustomToast('Đã thêm địa điểm!', 'success');
   } catch (e) {
@@ -9247,12 +9261,12 @@ try{
     btn.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang lưu...';
     try{
       const collectionName = tempPoiTag === 'rest_stop' ? 'rest_stops' : 'community_pois';
-      await addDoc(collection(poiFsdb, collectionName), {
+      await dkPoiWrite('create_poi', { collection: collectionName, data: {
         lat: tempPoiLatLng.lat, lng: tempPoiLatLng.lng, name, tag: tempPoiTag,
         uid: currentUser.uid,
         authorName: currentUser.displayName || currentUser.email.split('@')[0],
         timestamp: Date.now(), upvotes: 0
-      });
+      } });
       // SUCCESS: reset TRUOC khi dong, de lan sau mo khong con spinner
       btn.disabled = false;
       btn.innerHTML = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg> Lưu địa điểm';

@@ -92,6 +92,21 @@ try {
   poiDb = getDatabase(poiApp); poiFsdb = getFirestore(poiApp);
 } catch (e) { console.warn('[LiveRoom] Firebase POI init failed:', e); }
 
+/* [v279] Ghi POI/canh bao qua Worker ai (Worker kiem tra dang nhap + quyen);
+   Firebase POI chi doc cong khai, chan ghi truc tiep. Du lieu phong failover
+   (live_rooms) van ghi truc tiep nhu cu. */
+async function lrPoiWrite(op, payload) {
+  if (!currentUser || !currentUser.getIdToken) throw new Error('Chưa đăng nhập!');
+  const idToken = await currentUser.getIdToken();
+  const r = await fetch('https://ai.adofminh123.workers.dev/poi/write', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, op, ...(payload || {}) })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
 const VEHICLES = [
   { mode: 'driving', label: 'Ô tô', icon: 'fa-car' },
   { mode: 'driving-traffic', label: 'Ô tô (kẹt xe)', icon: 'fa-car' },
@@ -1852,10 +1867,10 @@ $('btnSavePoi').addEventListener('click', async () => {
   if (name.length < 2) return toast('Tên địa điểm quá ngắn!');
   const tag = $('poiTypeSelect').value;
   try {
-    await addDoc(collection(poiFsdb, tag === 'rest_stop' ? 'rest_stops' : 'community_pois'), {
+    await lrPoiWrite('create_poi', { collection: tag === 'rest_stop' ? 'rest_stops' : 'community_pois', data: {
       lat: pos.lat, lng: pos.lng, name, tag, uid: currentUser.uid,
       authorName: myName(), timestamp: Date.now(), upvotes: 0,
-    });
+    } });
     $('poiPanel').classList.add('hidden'); $('poiNameInput').value = '';
     lrPopupCoords = null;
     toast('Đã thêm địa điểm!');
@@ -1869,10 +1884,10 @@ $('btnSaveWarn').addEventListener('click', async () => {
   const type = $('warnTypeSelect').value;
   const now = Date.now();
   try {
-    await set(ref(poiDb, `reports/${now}_${currentUser.uid}`), {
+    await lrPoiWrite('create_report', { data: {
       lat: myPos.lat, lng: myPos.lng, type, timestamp: now,
       expiresAt: now + (WARN_TTL[type] || 3600000), uid: currentUser.uid,
-    });
+    } });
     $('warnPanel').classList.add('hidden');
     toast('Đã gửi cảnh báo!');
   } catch (e) { toast('Lỗi: ' + (e.message || e)); }

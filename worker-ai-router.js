@@ -376,6 +376,195 @@ async function tcVerifyFirebaseToken(idToken) {
 }
 
 
+/* ================= [v279 Khoa POI] Ghi POI qua Worker =================
+   Du lieu POI o project rieng account-service-f81f3; app dang nhap bang Auth
+   project cu nen Rules POI khong nhan dien duoc user/Admin. Worker kiem tra
+   ID token project cu, roi ghi bang tai khoan dich vu cua project POI
+   (secret POI_SERVICE_EMAIL / POI_SERVICE_PASSWORD / POI_API_KEY).
+   Rules POI: doc cong khai, chi tai khoan dich vu duoc ghi. */
+const POI_PROJECT = 'account-service-f81f3';
+const POI_FS_BASE = 'https://firestore.googleapis.com/v1/projects/' + POI_PROJECT + '/databases/(default)/documents';
+const POI_RTDB_BASE = 'https://account-service-f81f3-default-rtdb.asia-southeast1.firebasedatabase.app';
+const POI_FS_COLLECTIONS = new Set(['community_pois', 'rest_stops', 'avoid_zones', 'system_meta', 'reports']);
+const POI_RTDB_ROOTS = new Set(['reports', 'avoid_zones', 'communityPois']);
+let poiTokenCache = null;
+async function poiServiceToken(env) {
+  if (poiTokenCache && poiTokenCache.exp > Date.now() + 60000) return poiTokenCache.token;
+  if (!env.POI_API_KEY || !env.POI_SERVICE_EMAIL || !env.POI_SERVICE_PASSWORD) return null;
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + env.POI_API_KEY, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.POI_SERVICE_EMAIL, password: env.POI_SERVICE_PASSWORD, returnSecureToken: true })
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (!j.idToken) return null;
+  poiTokenCache = { token: j.idToken, exp: Date.now() + (Number(j.expiresIn) || 3600) * 1000 };
+  return j.idToken;
+}
+function poiFsVal(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(poiFsVal) } };
+  if (typeof v === 'object') return { mapValue: { fields: poiFsFields(v) } };
+  return { stringValue: String(v) };
+}
+function poiFsFields(obj) {
+  const out = {};
+  for (const k of Object.keys(obj || {})) out[k] = poiFsVal(obj[k]);
+  return out;
+}
+async function poiFsCreate(env, collection, data, id) {
+  const token = await poiServiceToken(env);
+  if (!token) return { ok: false, status: 503, error: 'poi_service_not_configured' };
+  const url = POI_FS_BASE + '/' + collection + (id ? '?documentId=' + encodeURIComponent(id) : '');
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: poiFsFields(data) }) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) return { ok: false, status: 502, error: 'poi_fs_create_failed', detail: r.status };
+  return { ok: true, id: String((j && j.name) || '').split('/').pop() };
+}
+async function poiFsPatch(env, collection, id, data, merge) {
+  const token = await poiServiceToken(env);
+  if (!token) return { ok: false, status: 503, error: 'poi_service_not_configured' };
+  let url = POI_FS_BASE + '/' + collection + '/' + encodeURIComponent(id);
+  if (merge) {
+    const mask = Object.keys(data || {}).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+    if (mask) url += '?' + mask;
+  }
+  const r = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: poiFsFields(data) }) });
+  if (!r.ok) return { ok: false, status: 502, error: 'poi_fs_patch_failed', detail: r.status };
+  return { ok: true, id };
+}
+async function poiFsDelete(env, collection, id) {
+  const token = await poiServiceToken(env);
+  if (!token) return { ok: false, status: 503, error: 'poi_service_not_configured' };
+  const r = await fetch(POI_FS_BASE + '/' + collection + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok && r.status !== 404) return { ok: false, status: 502, error: 'poi_fs_delete_failed', detail: r.status };
+  return { ok: true, id };
+}
+function poiRtdbPathOk(path) {
+  const parts = String(path || '').split('/').filter(Boolean);
+  if (!parts.length || parts.length > 3 || !POI_RTDB_ROOTS.has(parts[0])) return null;
+  if (!parts.every(p => /^[A-Za-z0-9_-]{1,160}$/.test(p))) return null;
+  return parts.join('/');
+}
+async function poiRtdbWrite(env, method, path, data) {
+  const token = await poiServiceToken(env);
+  if (!token) return { ok: false, status: 503, error: 'poi_service_not_configured' };
+  const r = await fetch(POI_RTDB_BASE + '/' + path + '.json', { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
+  if (!r.ok) return { ok: false, status: 502, error: 'poi_rtdb_failed', detail: r.status };
+  return { ok: true, path };
+}
+function poiIdOk(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(id); }
+function poiLatLngOk(d) {
+  return d && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)) && Math.abs(Number(d.lat)) <= 90 && Math.abs(Number(d.lng)) <= 180;
+}
+function poiJson(out, status) {
+  return new Response(JSON.stringify(out), { status: status || (out.ok ? 200 : 400), headers: { ...CORS, 'Content-Type': 'application/json' } });
+}
+async function handlePoiWrite(request, env) {
+  let b = {};
+  try { b = await request.json(); } catch (e) {}
+  const auth = await tcVerifyFirebaseToken(b.idToken);
+  if (!auth) return poiJson({ ok: false, error: 'login required' }, 401);
+  const admin = tcIsAdmin(auth);
+  const op = String(b.op || '');
+  const data = (b.data && typeof b.data === 'object' && !Array.isArray(b.data)) ? b.data : null;
+  if (op === 'create_poi') {
+    const collection = String(b.collection || '');
+    if (!['community_pois', 'rest_stops'].includes(collection) || !data || !poiLatLngOk(data)) return poiJson({ ok: false, error: 'bad_poi' }, 400);
+    const name = String(data.name || '').trim();
+    if (name.length < 2 || name.length > 200) return poiJson({ ok: false, error: 'bad_poi_name' }, 400);
+    const clean = {
+      lat: Number(data.lat), lng: Number(data.lng), name,
+      tag: String(data.tag || 'other').slice(0, 50),
+      uid: auth.uid,
+      authorName: String(data.authorName || (auth.email ? auth.email.split('@')[0] : '')).slice(0, 100),
+      timestamp: Number(data.timestamp) || Date.now(), upvotes: 0
+    };
+    const out = await poiFsCreate(env, collection, clean);
+    return poiJson(out.ok ? { ok: true, id: out.id } : out, out.ok ? 200 : out.status);
+  }
+  if (op === 'create_report') {
+    if (!data || !poiLatLngOk(data)) return poiJson({ ok: false, error: 'bad_report' }, 400);
+    const now = Date.now();
+    const clean = {
+      lat: Number(data.lat), lng: Number(data.lng),
+      type: String(data.type || 'other').slice(0, 50),
+      timestamp: Number(data.timestamp) || now,
+      expiresAt: Number(data.expiresAt) || (now + 3600000),
+      uid: auth.uid
+    };
+    const out = await poiRtdbWrite(env, 'PUT', 'reports/' + now + '_' + auth.uid, clean);
+    return poiJson(out.ok ? { ok: true, id: now + '_' + auth.uid } : out, out.ok ? 200 : out.status);
+  }
+  if (!admin) return poiJson({ ok: false, error: 'admin_only' }, 403);
+  if (op === 'admin_create') {
+    const collection = String(b.collection || '');
+    if (!POI_FS_COLLECTIONS.has(collection) || !data) return poiJson({ ok: false, error: 'bad_admin_create' }, 400);
+    const out = await poiFsCreate(env, collection, data, poiIdOk(b.id) ? b.id : undefined);
+    if (!out.ok) return poiJson(out, out.status);
+    const rtdbRoot = String(b.rtdbRoot || '');
+    if (rtdbRoot) {
+      if (!POI_RTDB_ROOTS.has(rtdbRoot)) return poiJson({ ok: false, error: 'bad_rtdb_root' }, 400);
+      const w = await poiRtdbWrite(env, 'PUT', rtdbRoot + '/' + out.id, data);
+      if (!w.ok) return poiJson(w, w.status);
+    }
+    if (b.versionCollection && POI_FS_COLLECTIONS.has(String(b.versionCollection))) {
+      await poiFsPatch(env, 'system_meta', 'version', { [String(b.versionCollection)]: Date.now() }, true);
+    }
+    return poiJson({ ok: true, id: out.id });
+  }
+  if (op === 'admin_set') {
+    if (!data) return poiJson({ ok: false, error: 'bad_admin_set' }, 400);
+    if (b.target === 'rtdb') {
+      const path = poiRtdbPathOk(b.path);
+      if (!path) return poiJson({ ok: false, error: 'bad_path' }, 400);
+      const out = await poiRtdbWrite(env, b.mode === 'update' ? 'PATCH' : 'PUT', path, data);
+      return poiJson(out, out.ok ? 200 : out.status);
+    }
+    const collection = String(b.collection || '');
+    if (!POI_FS_COLLECTIONS.has(collection) || !poiIdOk(b.id)) return poiJson({ ok: false, error: 'bad_admin_set' }, 400);
+    const out = await poiFsPatch(env, collection, b.id, data, b.merge !== false);
+    return poiJson(out, out.ok ? 200 : out.status);
+  }
+  if (op === 'admin_delete') {
+    if (b.target === 'rtdb') {
+      const path = poiRtdbPathOk(b.path);
+      if (!path) return poiJson({ ok: false, error: 'bad_path' }, 400);
+      const out = await poiRtdbWrite(env, 'DELETE', path);
+      return poiJson(out, out.ok ? 200 : out.status);
+    }
+    const collection = String(b.collection || '');
+    if (!POI_FS_COLLECTIONS.has(collection) || !poiIdOk(b.id)) return poiJson({ ok: false, error: 'bad_admin_delete' }, 400);
+    const out = await poiFsDelete(env, collection, b.id);
+    return poiJson(out, out.ok ? 200 : out.status);
+  }
+  if (op === 'admin_version') {
+    const collection = String(b.collection || '');
+    if (!POI_FS_COLLECTIONS.has(collection)) return poiJson({ ok: false, error: 'bad_version' }, 400);
+    const out = await poiFsPatch(env, 'system_meta', 'version', { [collection]: Date.now() }, true);
+    return poiJson(out, out.ok ? 200 : out.status);
+  }
+  if (op === 'admin_batch') {
+    const items = Array.isArray(b.items) ? b.items.slice(0, 200) : [];
+    let done = 0, failed = 0;
+    for (const it of items) {
+      let out;
+      if (it && it.target === 'rtdb') {
+        const path = poiRtdbPathOk(it.path);
+        out = path ? await poiRtdbWrite(env, it.mode === 'update' ? 'PATCH' : 'PUT', path, it.data || {}) : { ok: false };
+      } else if (it && POI_FS_COLLECTIONS.has(String(it.collection || '')) && poiIdOk(it.id)) {
+        out = await poiFsPatch(env, String(it.collection), it.id, it.data || {}, false);
+      } else out = { ok: false };
+      if (out.ok) done++; else failed++;
+    }
+    return poiJson({ ok: failed === 0, done, failed }, failed === 0 ? 200 : 502);
+  }
+  return poiJson({ ok: false, error: 'bad_op' }, 400);
+}
+
 /* ================= [v277 Quan ly user] Admin xoa user: Auth + du lieu lien quan =================
    Xoa: Firebase Auth, Firestore users/{uid} (+ savedPlaces/savedRoutes/savedTrips/history),
    RTDB public_users + thanh vien live_rooms, D1 tc_accounts + ai_chat_history.
@@ -540,6 +729,9 @@ export default {
       if (targetUid === auth.uid || TC_ADMIN_UIDS.has(targetUid)) return new Response(JSON.stringify({ ok: false, error: 'cannot_delete_admin' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
       const out = await adminDeleteUser(env, targetUid);
       return new Response(JSON.stringify(out.error ? { ok: false, ...out } : { ok: true, steps: out.steps }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    if (_path === '/poi/write' && request.method === 'POST') {
+      return handlePoiWrite(request, env);
     }
     if (_path === '/api/nearby-me' && request.method === 'GET') {
       return handleNearbyMe(new URL(request.url).searchParams, env);
