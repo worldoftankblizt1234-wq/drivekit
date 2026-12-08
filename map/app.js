@@ -10191,13 +10191,16 @@ try{
         }
         if(_bP){
           lastSnapIndex = _bI;
-          lastSnappedPos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, distToRoute: _bD, ts: Date.now() };
+          // [v245] Huong mui ten luc bat dau = huong tuyen phia truoc diem bam (chua co heading GPS thi mui ten van chi dung huong di).
+          let _hd = _base.heading || 0;
+          try{ const _rb = (typeof getRouteBearingAhead === 'function') ? getRouteBearingAhead({ lat: _bP.lat, lng: _bP.lng }) : null; if(_rb !== null && _rb !== undefined && isFinite(_rb)) _hd = _rb; }catch(e){}
+          lastSnappedPos = { lat: _bP.lat, lng: _bP.lng, heading: _hd, distToRoute: _bD, ts: Date.now() };
           window._dkSnapMiss = 0;
-          try{ window._dkNavLock = { state: 'locked', raw: { lat: _base.lat, lng: _base.lng }, prevRaw: { lat: _base.lat, lng: _base.lng }, disp: { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0 }, stillCount: 0, unlockCount: 0 }; }catch(e){}
-          try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0 }; }catch(e){}
-          try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, accuracy: 10 }, _base.heading || 0); }catch(e){}
+          try{ window._dkNavLock = { state: 'locked', raw: { lat: _base.lat, lng: _base.lng }, prevRaw: { lat: _base.lat, lng: _base.lng }, disp: { lat: _bP.lat, lng: _bP.lng, heading: _hd }, stillCount: 0, unlockCount: 0 }; }catch(e){}
+          try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: _hd }; }catch(e){}
+          try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _hd, accuracy: 10 }, _hd); }catch(e){}
           try{ dkUpdateRemainingRoute(_bP.lat, _bP.lng); }catch(e){}
-          try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, _base.heading || 0); }catch(e){}
+          try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, _hd); }catch(e){}
         }
       }
     }catch(e){}
@@ -15242,7 +15245,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v244';
+  const AI_APP_VERSION = 'v245';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
