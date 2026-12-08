@@ -246,6 +246,98 @@
       <p style="margin:0 0 12px;color:#475569"><b>Gói Đường Việt AI — 49.000đ/30 ngày:</b> thêm 2.000 TC mỗi kỳ, mua riêng hoặc cộng dồn với gói chính, lưu trữ đoạn chat nâng lên 50&nbsp;MB.</p>
       <p style="margin:0 0 12px;color:#475569"><b>Nạp thêm TC (PAYG):</b> 10.000đ = 500 TC · 30.000đ = 1.800 TC · 50.000đ = 3.500 TC (1.000đ ≈ 50 TC). TC nạp thêm không reset theo tháng, dùng tới khi hết là hết, và được trừ sau TC của gói tháng. Mua càng nhiều càng rẻ: đơn trên 2.000 TC giảm 1,2%, trên 5.000 TC giảm 2,2%, trên 8.000 TC giảm 3%. Đơn trên 20.000 TC giảm 5% và tặng thêm 1 tháng trải nghiệm một trong ba gói PLUS, PREMIUM hoặc CONNECT — TC của tháng trải nghiệm dùng trong tháng đó, hết tháng trải nghiệm thì số TC tặng còn dư cũng hết theo.</p>
       <p style="margin:0 0 6px;color:#475569">TC được trừ theo lượng AI xử lý cho từng lượt: lượt ngắn trừ ít, lượt lập kế hoạch chi tiết trừ nhiều hơn. Lượt lỗi không trừ TC, và số TC trừ cùng số còn lại hiện rõ ngay dưới mỗi câu trả lời để bạn luôn kiểm soát được.</p>
+      <button type="button" id="tcMoreBtn" style="margin-top:14px;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-weight:600;cursor:pointer">Xem thêm</button>
+      <div id="tcMorePanel" style="display:none;margin-top:16px">
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:14px">
+          <h4 style="margin:0 0 4px">Tính giá nạp TC</h4>
+          <p style="margin:0 0 12px;color:#475569;font-size:14px">Kéo thanh trượt hoặc nhập số TC bạn muốn nạp, giá sau ưu đãi mua nhiều hiện ngay bên dưới.</p>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <input type="range" id="tcBuyRange" min="0" max="1000000" step="100" value="3500" style="flex:1;min-width:180px;accent-color:#0f766e">
+            <span style="display:inline-flex;align-items:center;gap:6px"><input type="number" id="tcBuyInput" min="0" max="1000000" step="100" value="3500" style="width:110px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px"> TC</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:4px"><span>0</span><span>200.000</span><span>1.000.000</span></div>
+          <div id="tcBuyResult" style="margin-top:14px;background:#0f766e;color:#fff;border-radius:12px;padding:16px"></div>
+        </div>
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px">
+          <h4 style="margin:0 0 4px">Ước tính nhu cầu dùng AI</h4>
+          <p style="margin:0 0 12px;color:#475569;font-size:14px">Kéo thanh trượt hoặc nhập số lượt hỏi Trợ lý AI mỗi tháng, Đường Việt gợi ý gói phù hợp cho bạn.</p>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <input type="range" id="tcUseRange" min="0" max="1000" step="5" value="100" style="flex:1;min-width:180px;accent-color:#0f766e">
+            <span style="display:inline-flex;align-items:center;gap:6px"><input type="number" id="tcUseInput" min="0" max="100000" step="5" value="100" style="width:110px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px"> lượt/tháng</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:4px"><span>0</span><span>500</span><span>1.000</span></div>
+          <div id="tcUseResult" style="margin-top:14px;background:#0f766e;color:#fff;border-radius:12px;padding:16px"></div>
+          <p style="margin:10px 0 0;color:#94a3b8;font-size:12px">Ước tính theo mức dùng trung bình (đa số lượt hỏi ngắn, một phần lượt lập kế hoạch). Số TC trừ thật hiện rõ sau mỗi câu trả lời.</p>
+        </div>
+      </div>
+      <script>
+      (function(){
+        var fmt=function(n){return Math.round(n).toLocaleString('vi-VN');};
+        var packs=[{tc:3500,price:50000},{tc:1800,price:30000},{tc:500,price:10000}];
+        function bestCost(want){
+          if(want<=0)return{cost:0,got:0};
+          var best=null;
+          for(var a=Math.floor(want/3500);a<=Math.floor(want/3500)+1;a++){
+            var rem=want-a*3500;
+            for(var b=Math.max(0,Math.floor(rem/1800));b<=Math.max(0,Math.floor(rem/1800))+1;b++){
+              var rem2=rem-b*1800;
+              var c=Math.ceil(Math.max(0,rem2)/500);
+              var cost=a*50000+b*30000+c*10000, got=a*3500+b*1800+c*500;
+              if(got>=want&&(!best||cost<best.cost||(cost===best.cost&&got>best.got)))best={cost:cost,got:got};
+            }
+          }
+          return best;
+        }
+        function discount(got){
+          if(got>20000)return{pct:5,gift:true};
+          if(got>8000)return{pct:3,gift:false};
+          if(got>5000)return{pct:2.2,gift:false};
+          if(got>2000)return{pct:1.2,gift:false};
+          return{pct:0,gift:false};
+        }
+        function renderBuy(){
+          var want=parseInt(document.getElementById('tcBuyInput').value,10)||0;
+          want=Math.max(0,Math.min(1000000,want));
+          var r=document.getElementById('tcBuyResult');
+          if(want<=0){r.innerHTML='<div style="font-size:15px">Kéo thanh trượt hoặc nhập số TC để xem giá.</div>';return;}
+          var bc=bestCost(want), d=discount(bc.got);
+          var final=Math.round(bc.cost*(1-d.pct/100)/100)*100;
+          var html='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span style="font-size:15px">'+fmt(bc.got)+' TC</span><span style="font-size:26px;font-weight:700">'+fmt(final)+'đ</span></div>';
+          if(d.pct>0)html+='<div style="font-size:13px;opacity:.9;margin-top:4px">Giá gốc '+fmt(bc.cost)+'đ — đã giảm '+String(d.pct).replace('.',',')+'% cho đơn trên '+fmt(bc.got>20000?20000:(bc.got>8000?8000:(bc.got>5000?5000:2000)))+' TC</div>';
+          if(d.gift)html+='<div style="font-size:13px;margin-top:4px">Tặng thêm 1 tháng trải nghiệm PLUS, PREMIUM hoặc CONNECT</div>';
+          html+='<div style="font-size:12px;opacity:.85;margin-top:6px">TC nạp thêm không hết hạn, dùng tới khi hết là hết.</div>';
+          r.innerHTML=html;
+        }
+        function renderUse(){
+          var turns=parseInt(document.getElementById('tcUseInput').value,10)||0;
+          turns=Math.max(0,turns);
+          var need=Math.round(turns*18);
+          var r=document.getElementById('tcUseResult');
+          if(turns<=0){r.innerHTML='<div style="font-size:15px">Kéo thanh trượt hoặc nhập số lượt hỏi mỗi tháng để xem gợi ý.</div>';return;}
+          var sug;
+          if(need<=300)sug='Gói FREE 0đ đã đủ cho bạn (300 TC/tháng).';
+          else if(need<=500)sug='Gói PLUS 39.000đ/tháng (500 TC) là vừa.';
+          else if(need<=1500)sug='Gói PREMIUM 69.000đ/tháng (1.500 TC) là vừa.';
+          else if(need<=2000)sug='Gói Đường Việt AI 49.000đ/tháng (2.000 TC) là vừa.';
+          else sug='PREMIUM 1.500 TC cộng gói AI 2.000 TC (3.500 TC), hoặc nạp thêm PAYG khi cần.';
+          r.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span style="font-size:15px">'+fmt(turns)+' lượt/tháng</span><span style="font-size:26px;font-weight:700">≈ '+fmt(need)+' TC</span></div><div style="font-size:14px;margin-top:4px">'+sug+'</div>';
+        }
+        function bind(rangeId,inputId,render){
+          var range=document.getElementById(rangeId), input=document.getElementById(inputId);
+          range.addEventListener('input',function(){input.value=range.value;render();});
+          input.addEventListener('input',function(){var v=parseInt(input.value,10)||0;range.value=Math.min(parseInt(range.max,10),Math.max(0,v));render();});
+        }
+        bind('tcBuyRange','tcBuyInput',renderBuy);
+        bind('tcUseRange','tcUseInput',renderUse);
+        renderBuy();renderUse();
+        var btn=document.getElementById('tcMoreBtn'), panel=document.getElementById('tcMorePanel');
+        btn.addEventListener('click',function(){
+          var open=panel.style.display!=='none';
+          panel.style.display=open?'none':'block';
+          btn.textContent=open?'Xem thêm':'Thu gọn';
+        });
+      })();
+      </script>
     </div>
   </section>
 
