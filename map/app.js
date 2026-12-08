@@ -10095,14 +10095,13 @@ try{
     }catch(e){ return null; }
   }
   function rotateGoogleUserArrow(pos, heading){
-    try{ if(!document.getElementById('dkArrowDebug')){ var _d=document.createElement('div'); _d.id='dkArrowDebug'; _d.style.cssText='position:fixed;top:70px;left:8px;z-index:9999;background:#000;color:#0f0;font:12px monospace;padding:3px 6px;border-radius:4px;'; document.body.appendChild(_d); } }catch(e){} // [v252] debug tam thoi
     try{
       if(!userMarker || !map) return;
       let br = null;
       try{ br = dkRouteHeadingAt(pos); }catch(e){}
       if(br === null || br === undefined){ try{ if(typeof getRouteBearingAhead === 'function' && pos) br = getRouteBearingAhead(pos); }catch(e){} }
       const h = (br !== null && br !== undefined && isFinite(br)) ? br : (heading || (pos && pos.heading) || 0);
-      try{ window._dkArrowH = h; window._dkArrowBr = br; var _dbg=document.getElementById('dkArrowDebug'); if(_dbg) _dbg.textContent='H:'+Math.round(h)+' BR:'+(br===null?'null':Math.round(br))+' CAM:'+Math.round(map.getBearing()); }catch(e){} // [v252] debug huong mui ten (tam thoi)
+      try{ window._dkArrowH = h; window._dkArrowBr = br; }catch(e){}
       // [v246] Marker xoay theo ban do (rotationAlignment map): dat goc dia ly truc tiep, MapLibre tu bu khi camera xoay.
       try{ if(typeof userMarker.setRotation === 'function') userMarker.setRotation(h); }catch(e){}
       const _el = userMarker.getElement();
@@ -15311,7 +15310,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v252';
+  const AI_APP_VERSION = 'v253';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
