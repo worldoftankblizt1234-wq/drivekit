@@ -5,15 +5,16 @@
    Hai che do: Hoc nhanh (cac buoc cot loi) va Hoc het (toan bo tinh nang,
    tru phan cong dong). Mo lai: Menu -> Huong dan su dung. */
 (function(){
-  var OB_KEY = 'drivekit_onboard_v5';
+  var OB_KEY = 'drivekit_onboard_v6';
 
   try{
     var css = document.createElement('style');
     css.textContent = [
       '#dkObDim{position:fixed;inset:0;background:rgba(2,6,23,.55);z-index:11990;opacity:0;transition:opacity .25s;pointer-events:none}',
       '#dkObDim.on{opacity:1}',
-      '.dk-ob-hl{position:relative !important;z-index:11995 !important;border-radius:14px;box-shadow:0 0 0 3px #14b8a6,0 0 0 9999px rgba(2,6,23,.55) !important;animation:dkObPulse 1.1s ease-in-out infinite}',
-      '@keyframes dkObPulse{0%,100%{box-shadow:0 0 0 3px #0f766e,0 0 0 9999px rgba(2,6,23,.55)}50%{box-shadow:0 0 0 5px #5eead4,0 0 0 9999px rgba(2,6,23,.55)}}',
+      '.dk-ob-dim{position:fixed;background:rgba(2,6,23,.62);z-index:11990;pointer-events:auto}',
+      '#dkObRing{position:fixed;border:3px solid #2dd4bf;border-radius:16px;z-index:11996;pointer-events:none;box-shadow:0 0 0 3px rgba(20,184,166,.35),0 0 22px rgba(45,212,191,.75);animation:dkObRingPulse 1.1s ease-in-out infinite}',
+      '@keyframes dkObRingPulse{0%,100%{box-shadow:0 0 0 3px rgba(20,184,166,.35),0 0 18px rgba(45,212,191,.65)}50%{box-shadow:0 0 0 6px rgba(20,184,166,.25),0 0 30px rgba(45,212,191,.95)}}',
       '#dkObCard{position:fixed;width:min(88vw,360px);background:var(--card,#fff);color:var(--text,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:16px;padding:13px 15px 11px;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:12000;animation:dkObIn .2s ease}',
       '@keyframes dkObIn{from{opacity:0}to{opacity:1}}',
       '#dkObCard.dk-ob-center{left:50% !important;top:50% !important;transform:translate(-50%,-50%);text-align:center;width:min(92vw,400px);max-height:78vh;overflow-y:auto}',
@@ -73,7 +74,7 @@
       verify: function(){ return has('suggestionsBox','show') || document.activeElement === document.getElementById('topSearchInput'); },
       doneText: 'Đúng rồi! Bạn vừa mở tìm kiếm. Thử gõ tên một nơi bạn muốn đến.',
       cleanup: function(){ call('closeSearch'); } },
-    { core: true, chapter: 'Tìm và đi', sel: '#mainDirBtn', icon: 'fa-diamond-turn-right', title: 'Mở chỉ đường',
+    { core: true, chapter: 'Tìm và đi', sel: ['#hbDir', '#mainDirBtn'], icon: 'fa-diamond-turn-right', title: 'Mở chỉ đường',
       hook: 'Nút này tính đường đi cho bạn.',
       action: 'Chạm nút chỉ đường màu xanh đang sáng.',
       text: 'Bảng chỉ đường gồm ô Điểm đi (mặc định là vị trí GPS của bạn) và ô Điểm đến. Bạn có thể chọn điểm trên bản đồ, đổi chiều đi về, và xem mọi tuyến đường khả thi.',
@@ -110,7 +111,7 @@
       verify: function(){ var s = document.getElementById('layerDataSection'); return !!(s && s.style.display !== 'none'); },
       doneText: 'Đúng rồi! Thử tắt bật một lớp, ví dụ Trạm thu phí.',
       cleanup: function(){ var m = document.getElementById('layerMenu'); if (m) m.classList.remove('show'); } },
-    { chapter: 'Khám phá bản đồ', sel: '#btnNearbySearch', icon: 'fa-location-dot', title: 'Quanh đây',
+    { chapter: 'Khám phá bản đồ', sel: ['#hbNearby', '#btnNearbySearch'], icon: 'fa-location-dot', title: 'Quanh đây',
       hook: 'Cần gì gần bạn, tìm tại đây.',
       action: 'Chạm nút "Quanh đây" đang sáng.',
       text: 'Tìm nhanh thứ bạn cần gần vị trí hiện tại: cây xăn, trạm dừng nghỉ, khách sạn, quán ăn, bệnh viện, chợ... kèm khoảng cách và nút chỉ đường. Bạn cũng chọn được tâm tìm kiếm khác trên bản đồ, không nhất thiết là vị trí của bạn.',
@@ -192,9 +193,59 @@
   ];
 
   var steps = ALL, idx = 0, card = null, dim = null, done = false;
+  var spotEls = [], ringEl = null, expandTried = false;
   var pollTimer = null, autoTimer = null, clickHandler = null, targetEl = null, detailOpen = false;
 
-  function clearHl(){ document.querySelectorAll('.dk-ob-hl').forEach(function(el){ el.classList.remove('dk-ob-hl'); }); }
+  function clearHl(){
+    spotEls.forEach(function(el){ el.remove(); }); spotEls = [];
+    if (ringEl){ ringEl.remove(); ringEl = null; }
+  }
+  function isVisible(el){
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) return false;
+    var cs = window.getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  }
+  function pickEl(step){
+    var sels = Array.isArray(step.sel) ? step.sel : [step.sel];
+    for (var i = 0; i < sels.length; i++){
+      var el = document.querySelector(sels[i]);
+      if (isVisible(el)) return el;
+    }
+    return null;
+  }
+  function expandHomeSheet(){
+    var sheet = document.getElementById('homeBottomSheet');
+    if (sheet && sheet.classList.contains('hb-collapsed')){
+      var t = sheet.querySelector('#hbToggle');
+      if (t) t.click();
+      return true;
+    }
+    return false;
+  }
+  function placeSpotlight(el){
+    clearHl();
+    if (!el) return;
+    var r = el.getBoundingClientRect(), pad = 6;
+    var x1 = Math.max(0, r.left - pad), y1 = Math.max(0, r.top - pad);
+    var x2 = Math.min(window.innerWidth, r.right + pad), y2 = Math.min(window.innerHeight, r.bottom + pad);
+    function piece(l, t, w, h){
+      if (w <= 0 || h <= 0) return;
+      var d = document.createElement('div'); d.className = 'dk-ob-dim';
+      d.style.left = l + 'px'; d.style.top = t + 'px'; d.style.width = w + 'px'; d.style.height = h + 'px';
+      document.body.appendChild(d); spotEls.push(d);
+    }
+    piece(0, 0, window.innerWidth, y1);
+    piece(0, y2, window.innerWidth, window.innerHeight - y2);
+    piece(0, y1, x1, y2 - y1);
+    piece(x2, y1, window.innerWidth - x2, y2 - y1);
+    ringEl = document.createElement('div'); ringEl.id = 'dkObRing';
+    ringEl.style.left = x1 + 'px'; ringEl.style.top = y1 + 'px';
+    ringEl.style.width = (x2 - x1) + 'px'; ringEl.style.height = (y2 - y1) + 'px';
+    document.body.appendChild(ringEl);
+  }
   function ensure(){
     if (!dim){ dim = document.createElement('div'); dim.id = 'dkObDim'; document.body.appendChild(dim); }
     if (!card){ card = document.createElement('div'); card.id = 'dkObCard'; document.body.appendChild(card); }
@@ -317,15 +368,26 @@
     if (i >= steps.length){ finish(); return; }
     if (i < 0) i = 0;
     var step = steps[i];
-    var el = step.sel ? document.querySelector(step.sel) : null;
+    var el = step.sel ? pickEl(step) : null;
+    if (step.sel && !el && !expandTried && expandHomeSheet()){
+      expandTried = true;
+      setTimeout(function(){ show(i); }, 450);
+      return;
+    }
+    expandTried = false;
     if (step.sel && !el){ show(i + 1); return; }
     idx = i; done = false; detailOpen = false; targetEl = el;
     ensure();
-    if (el){ el.classList.add('dk-ob-hl'); dim.classList.remove('on'); }
+    if (el){ dim.classList.remove('on'); try{ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){} }
     else { dim.classList.add('on'); }
     render();
-    placeBubble(step, el);
-    if (el) watch(step);
+    card.style.visibility = 'hidden';
+    setTimeout(function(){
+      if (el) placeSpotlight(el);
+      placeBubble(step, el);
+      card.style.visibility = '';
+      if (el) watch(step);
+    }, el ? 320 : 30);
   }
   function go(i){
     stopWatch();
@@ -342,6 +404,9 @@
     if (card){ card.remove(); card = null; }
     steps = ALL;
   }
+  window.addEventListener('resize', function(){
+    if (card && targetEl && !done){ placeSpotlight(targetEl); placeBubble(steps[idx], targetEl); }
+  });
   window.dkStartOnboard = function(){
     try{ if (typeof closeMenu === 'function') closeMenu(); }catch(e){}
     steps = ALL;
