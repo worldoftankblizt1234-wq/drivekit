@@ -45,6 +45,11 @@ const PROVIDERS = [
   { name: 'groq', keys: ['Groq_api1', 'Groq_api2', 'Groq_api3'], model: 'qwen/qwen3.8-27b', timeout: 30000 },
   { name: 'github', keys: ['Api_AI_github1', 'API_AI_github2', 'API_AI_github3'], model: 'openai/gpt-4o-mini', timeout: 30000 },
   { name: 'cloudflare', keys: ['WorkerAI_api', 'WorkerAI_api2'], model: '@cf/meta/llama-3.1-8b-instruct', timeout: 30000 },
+  // [v263] Mistral La Plateforme (Experiment mien phi, khong can the): ~1 req/giay/model,
+  // 500k token/phut, 1 ty token/thang/model. Key them dan: Mistral_api1..6.
+  { name: 'mistral', keys: ['Mistral_api1', 'Mistral_api2', 'Mistral_api3', 'Mistral_api4', 'Mistral_api5', 'Mistral_api6'], model: 'mistral-large-latest', timeout: 30000 },
+  // [v263] OpenRouter model :free (20 req/phut, 50/ngay; mua 10$ credit len 1000/ngay).
+  { name: 'openrouter', keys: ['OpenRouter_api1', 'OpenRouter_api2', 'OpenRouter_api3'], model: 'openrouter/free', timeout: 30000 },
 ];
 
 function toGeminiBody(messages, maxTokens, temperature) {
@@ -82,6 +87,10 @@ async function callProvider(provider, keyName, key, env, messages, maxTokens, te
       return callOpenAICompatible('https://api.groq.com/openai/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
     case 'github':
       return callOpenAICompatible('https://models.inference.ai.azure.com/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
+    case 'mistral':
+      return callOpenAICompatible('https://api.mistral.ai/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
+    case 'openrouter':
+      return callOpenAICompatible('https://openrouter.ai/api/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
     case 'gemini': {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + provider.model + ':generateContent?key=' + key, {
         method: 'POST',
@@ -283,11 +292,11 @@ export default {
     //   con 100 luot/ngay/to chuc, TPM 8k rat nho so voi prompt cua minh).
     // - khong co feature: giu Cach 2 (milionseek dau) nhu cu.
     const FEATURE_ORDER = {
-      plan: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
-      advanced: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
-      route: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare'],
-      qa: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare'],
-      places: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare']
+      plan: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cloudflare'],
+      advanced: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cloudflare'],
+      route: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare'],
+      qa: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare'],
+      places: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare']
     };
     const feature = typeof body.feature === 'string' ? body.feature : '';
     const orderNames = FEATURE_ORDER[feature] || null;
