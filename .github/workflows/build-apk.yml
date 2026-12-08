@@ -1,0 +1,73 @@
+name: Build Android APK (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Capacitor
+        working-directory: android-app
+        run: |
+          npm install
+          npm install -D @capacitor/cli@^7
+          npx cap add android
+          npx cap sync android
+      - name: Icons, splash, permissions, version
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open('assets/icons/icon-maskable-512.png').convert('RGBA')
+          res = 'android-app/android/app/src/main/res'
+          for d,s in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
+              base = f'{res}/mipmap-{d}'
+              src.resize((s,s), Image.LANCZOS).save(f'{base}/ic_launcher.png')
+              src.resize((s,s), Image.LANCZOS).save(f'{base}/ic_launcher_round.png')
+              fg = Image.new('RGBA',(s,s),(0,0,0,0))
+              inner = src.resize((int(s*0.72),int(s*0.72)), Image.LANCZOS)
+              fg.paste(inner, ((s-inner.width)//2,(s-inner.height)//2), inner)
+              fg.save(f'{base}/ic_launcher_foreground.png')
+          def splash(w,h,path):
+              img = Image.new('RGB',(w,h),(15,23,42))
+              ic = src.resize((int(min(w,h)*0.42),)*2, Image.LANCZOS)
+              img.paste(ic, ((w-ic.width)//2,(h-ic.height)//2), ic)
+              img.save(path)
+          splash(1080,1920,f'{res}/drawable/splash.png')
+          for d,(w,h) in {'mdpi':(320,480),'hdpi':(480,800),'xhdpi':(720,1280),'xxhdpi':(960,1600),'xxxhdpi':(1280,1920)}.items():
+              splash(w,h,f'{res}/drawable-port-{d}/splash.png')
+              splash(h,w,f'{res}/drawable-land-{d}/splash.png')
+          p='android-app/android/app/src/main/AndroidManifest.xml'; s=open(p,encoding='utf-8').read()
+          s=s.replace('<uses-permission android:name="android.permission.INTERNET" />',
+           '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />')
+          open(p,'w',encoding='utf-8').write(s)
+          p='android-app/android/app/build.gradle'; s=open(p,encoding='utf-8').read()
+          s=s.replace('versionName "1.0"','versionName "1.0.0"')
+          open(p,'w',encoding='utf-8').write(s)
+          print('assets ok')
+          PY
+      - name: Build unsigned release APK
+        working-directory: android-app/android
+        run: |
+          ./gradlew assembleRelease --console=plain
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../../DuongViet-unsigned.apk
+          ls -la ../../DuongViet-unsigned.apk
+      - name: Publish unsigned APK to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v1.0.0
+          name: Duong Viet Android v1.0.0 (unsigned build)
+          files: DuongViet-unsigned.apk
