@@ -6787,6 +6787,46 @@ function startWatching() {
         lastSnappedPos = null;
       }
     }catch(e){}
+    // [v244] KHOA DUNG YEN MANH: dang dan duong, mui ten chi di khi nguoi dung that su di chuyen.
+    // Dung yen: GPS rung trong 12m quanh moc -> mui ten dong cung tai diem bam, khong truot doc tuyen.
+    // Di chuyen: GPS dich >=12m (2 fix lien tiep xac nhan, chong spike 1 fix) -> mui ten di theo GPS chieu len tuyen.
+    // Dang di ma dung lai (3 fix gan nhu khong dich + toc do thap) -> khoa lai.
+    try{
+      if(typeof window !== 'undefined' && window._dkForceSnap && (typeof isNavigating !== 'undefined' && isNavigating)){
+        const _lk = window._dkNavLock;
+        if(_lk && _lk.raw && _lk.disp){
+          const _dLock = calcDist(_lk.raw.lat, _lk.raw.lng, newPos.lat, newPos.lng);
+          if(_lk.state === 'locked'){
+            if(_dLock >= 12){
+              _lk.unlockCount = (_lk.unlockCount || 0) + 1;
+              if(_lk.unlockCount >= 2){
+                _lk.state = 'moving'; _lk.stillCount = 0; _lk.unlockCount = 0;
+                _lk.anchorRaw = { lat: newPos.lat, lng: newPos.lng }; _lk.anchorTs = now;
+                _lk.raw = { lat: newPos.lat, lng: newPos.lng };
+                _lk.prevRaw = { lat: newPos.lat, lng: newPos.lng };
+                _lk.disp = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+              } else {
+                displayPos = { lat: _lk.disp.lat, lng: _lk.disp.lng, speed: 0, accuracy: displayPos.accuracy, heading: _lk.disp.heading, ts: displayPos.ts };
+              }
+            } else {
+              _lk.unlockCount = 0;
+              displayPos = { lat: _lk.disp.lat, lng: _lk.disp.lng, speed: 0, accuracy: displayPos.accuracy, heading: _lk.disp.heading, ts: displayPos.ts };
+            }
+          } else {
+            // Dang di: moc neo di theo khi GPS dich >=8m; 3 giay khong dich khoi moc + toc do thap -> dung lai, khoa.
+            const _spdL = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
+            const _dAnch = _lk.anchorRaw ? calcDist(_lk.anchorRaw.lat, _lk.anchorRaw.lng, newPos.lat, newPos.lng) : 99;
+            if(_dAnch >= 8){ _lk.anchorRaw = { lat: newPos.lat, lng: newPos.lng }; _lk.anchorTs = now; }
+            _lk.prevRaw = { lat: newPos.lat, lng: newPos.lng };
+            _lk.raw = { lat: newPos.lat, lng: newPos.lng };
+            _lk.disp = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+            if(_lk.anchorTs && (now - _lk.anchorTs) >= 3000 && _spdL < 0.8){ _lk.state = 'locked'; _lk.unlockCount = 0; _lk.raw = { lat: newPos.lat, lng: newPos.lng }; }
+          }
+        } else {
+          window._dkNavLock = { state: 'locked', raw: { lat: newPos.lat, lng: newPos.lng }, prevRaw: { lat: newPos.lat, lng: newPos.lng }, disp: { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading }, stillCount: 0, unlockCount: 0 };
+        }
+      }
+    }catch(e){}
     // [v194] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
     // duong gan nhat NGAY TREN MAY tu vector tile (3 tang + loc huong + lien
     // tuc). Chi khi dang chay (>=2m/s). Khong bam duoc thi giu vi tri tho.
@@ -10153,6 +10193,7 @@ try{
           lastSnapIndex = _bI;
           lastSnappedPos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, distToRoute: _bD, ts: Date.now() };
           window._dkSnapMiss = 0;
+          try{ window._dkNavLock = { state: 'locked', raw: { lat: _base.lat, lng: _base.lng }, prevRaw: { lat: _base.lat, lng: _base.lng }, disp: { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0 }, stillCount: 0, unlockCount: 0 }; }catch(e){}
           try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0 }; }catch(e){}
           try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, accuracy: 10 }, _base.heading || 0); }catch(e){}
           try{ dkUpdateRemainingRoute(_bP.lat, _bP.lng); }catch(e){}
@@ -10245,6 +10286,7 @@ try{
       try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
       try{ currentRouteCoords = []; currentRouteData = null; lastSnapIndex = 0; lastSnappedPos = null; }catch(e){}
       try{ window._dkForceSnap = false; }catch(e){}
+      try{ window._dkNavLock = null; }catch(e){}
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -15200,7 +15242,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v243';
+  const AI_APP_VERSION = 'v244';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
