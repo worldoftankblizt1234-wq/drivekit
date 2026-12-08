@@ -2916,11 +2916,13 @@ window.resetNorth = function() { if (map) map.easeTo({ bearing: 0, pitch: 0, dur
 const TRAFFIC_SOURCE_ID = 'tomtom-traffic-source';
 const TRAFFIC_GEOJSON_ID = 'tomtom-traffic-geojson';
 const TRAFFIC_LAYER_ID = 'tomtom-traffic-layer';
+const TRAFFIC_TILE_LAYER_ID = 'tomtom-traffic-tile-keeper';
 const DK_TR_CELL = 0.0003; // ~33m
 const DK_TR_SNAP_R = 30; // m
 let _trafficOn = false;
 let _trafficTimer = null;
 let _trafficRebuildTimer = null;
+let _trafficRetryCount = 0;
 function dkTrafficDistM(a, b){
   const kx = 111320 * Math.cos(a[1] * Math.PI / 180);
   return Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 111320);
@@ -3028,7 +3030,12 @@ function dkTrafficRebuild(){
   if (!_trafficOn || !map || !map.getSource(TRAFFIC_SOURCE_ID) || !map.getSource(TRAFFIC_GEOJSON_ID)) return;
   let feats = [];
   try{ feats = map.querySourceFeatures(TRAFFIC_SOURCE_ID, { sourceLayer: 'Traffic flow' }) || []; }catch(e){ return; }
-  if (!feats.length) return;
+  if (!feats.length){
+    // Tile vector chua tai xong: thu lai sau 1s (toi da 15 lan) thay vi bo cuoc.
+    if (_trafficRetryCount < 15){ _trafficRetryCount++; setTimeout(dkTrafficRebuild, 1000); }
+    return;
+  }
+  _trafficRetryCount = 0;
   const grid = dkTrafficBuildRoadGrid();
   const seen = new Set();
   const out = [];
@@ -3052,8 +3059,12 @@ function dkTrafficRebuild(){
   try{ map.getSource(TRAFFIC_GEOJSON_ID).setData({ type: 'FeatureCollection', features: out }); }catch(e){}
 }
 function dkTrafficScheduleRebuild(){
+  _trafficRetryCount = 0;
   if (_trafficRebuildTimer) clearTimeout(_trafficRebuildTimer);
   _trafficRebuildTimer = setTimeout(dkTrafficRebuild, 250);
+}
+function dkTrafficOnSourceData(e){
+  if (e && e.sourceId === TRAFFIC_SOURCE_ID && e.isSourceLoaded) dkTrafficScheduleRebuild();
 }
 function addTrafficLayer(){
   if(!map) return;
@@ -3068,7 +3079,7 @@ function addTrafficLayer(){
   if(!map.getSource(TRAFFIC_GEOJSON_ID)){
     map.addSource(TRAFFIC_GEOJSON_ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   }
-  if(map.getLayer(TRAFFIC_LAYER_ID)){ dkTrafficScheduleRebuild(); return; }
+  if(map.getLayer(TRAFFIC_LAYER_ID) && map.getLayer(TRAFFIC_TILE_LAYER_ID)){ dkTrafficScheduleRebuild(); return; }
   // Chen duoi lop nhan (symbol) dau tien de chu tren ban do khong bi che
   let beforeId = null;
   try{
@@ -3076,6 +3087,15 @@ function addTrafficLayer(){
     for(const l of layers){ if(l.type === 'symbol'){ beforeId = l.id; break; } }
   }catch(e){}
   try{
+    // [v257] Lop giu tile: MapLibre chi tai tile cho nguon duoc lop dang hien tham chieu.
+    // Lop GeoJSON khong tham chieu nguon vector nen tile khong bao gio tai -> khong co vet mau.
+    // Lop nay ve trong suot (opacity 0) chi de ep tai tile giao thong.
+    if (!map.getLayer(TRAFFIC_TILE_LAYER_ID)){
+      const keeperDef = { id: TRAFFIC_TILE_LAYER_ID, type: 'line', source: TRAFFIC_SOURCE_ID, 'source-layer': 'Traffic flow',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#000000', 'line-width': 1, 'line-opacity': 0 } };
+      if (beforeId) map.addLayer(keeperDef, beforeId); else map.addLayer(keeperDef);
+    }
     const layerDef = { id: TRAFFIC_LAYER_ID, type: 'line', source: TRAFFIC_GEOJSON_ID,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
@@ -3084,17 +3104,20 @@ function addTrafficLayer(){
         'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 15, 5, 17, 8, 19, 11],
         'line-opacity': 0.9
       } };
-    if(beforeId) map.addLayer(layerDef, beforeId);
-    else map.addLayer(layerDef);
+    if (!map.getLayer(TRAFFIC_LAYER_ID)){
+      if(beforeId) map.addLayer(layerDef, beforeId);
+      else map.addLayer(layerDef);
+    }
   }catch(e){ console.warn('[Traffic] khong them duoc layer:', e); }
-  try{ map.on('idle', dkTrafficScheduleRebuild); map.on('moveend', dkTrafficScheduleRebuild); }catch(e){}
+  try{ map.on('idle', dkTrafficScheduleRebuild); map.on('moveend', dkTrafficScheduleRebuild); map.on('sourcedata', dkTrafficOnSourceData); }catch(e){}
   dkTrafficScheduleRebuild();
 }
 function removeTrafficLayer(){
   if(!map) return;
-  try{ map.off('idle', dkTrafficScheduleRebuild); map.off('moveend', dkTrafficScheduleRebuild); }catch(e){}
+  try{ map.off('idle', dkTrafficScheduleRebuild); map.off('moveend', dkTrafficScheduleRebuild); map.off('sourcedata', dkTrafficOnSourceData); }catch(e){}
   if (_trafficRebuildTimer){ clearTimeout(_trafficRebuildTimer); _trafficRebuildTimer = null; }
   try{ if(map.getLayer(TRAFFIC_LAYER_ID)) map.removeLayer(TRAFFIC_LAYER_ID); }catch(e){}
+  try{ if(map.getLayer(TRAFFIC_TILE_LAYER_ID)) map.removeLayer(TRAFFIC_TILE_LAYER_ID); }catch(e){}
   try{ if(map.getSource(TRAFFIC_GEOJSON_ID)) map.removeSource(TRAFFIC_GEOJSON_ID); }catch(e){}
   try{ if(map.getSource(TRAFFIC_SOURCE_ID)) map.removeSource(TRAFFIC_SOURCE_ID); }catch(e){}
 }
