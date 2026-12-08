@@ -370,10 +370,11 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }
-    if (new URL(request.url).pathname === '/chat-history') {
+    const _path = new URL(request.url).pathname.replace(/\/{2,}/g, '/');
+    if (_path === '/chat-history') {
       return handleChatHistory(request, env);
     }
-    if (new URL(request.url).pathname === '/tc-balance' && request.method === 'POST') {
+    if (_path === '/tc-balance' && request.method === 'POST') {
       let b = {};
       try { b = await request.json(); } catch (e) {}
       const auth = await tcVerifyFirebaseToken(b.idToken);
@@ -382,7 +383,7 @@ export default {
       const row = await tcGetAccount(env, auth.uid);
       return new Response(JSON.stringify({ ok: true, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
-    if (new URL(request.url).pathname === '/api/nearby-me' && request.method === 'GET') {
+    if (_path === '/api/nearby-me' && request.method === 'GET') {
       return handleNearbyMe(new URL(request.url).searchParams, env);
     }
     if (request.method === 'GET') {

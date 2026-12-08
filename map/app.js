@@ -15554,7 +15554,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v272';
+  const AI_APP_VERSION = 'v273';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -15668,7 +15668,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // loi oan khi Worker/D1 cham mot nhip. Luu chay ngam, khong chan UI.
     for (let attempt = 0; attempt < 2; attempt++){
       try{
-        const r = await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
+        const r = await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
         if (r.ok){ if (aiChatLog === logRef) aiChatLogSaved = logRef.length; return; }
         if (attempt === 0){ await new Promise(res => setTimeout(res, 3000)); continue; }
         if (!aiSaveErrShown){
@@ -15698,8 +15698,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{ storedConv = localStorage.getItem('drivekit_ai_conv') || null; }catch(e){}
       const conv = storedConv || aiConvId();
       const url = storedConv
-        ? AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
-        : AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
+        ? AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
+        : AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
       const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return false;
       const j = await r.json();
@@ -15709,7 +15709,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
         // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
-        try{ await fetch(AI_WORKER_URL + '/chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
+        try{ await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
       if (!msgs.length) return false;
       const list = aiEl('aiChatList');
@@ -15724,7 +15724,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiClearHistory(){
     if (!confirm('Xóa toàn bộ lịch sử trò chuyện với AI trên mọi máy?')) return;
     const uid = aiChatUid();
-    try{ if (uid) await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+    try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
     try{ aiLocalClearAll(); }catch(e){}
     aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
     const list = aiEl('aiChatList');
@@ -15780,7 +15780,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đang tải...</div>';
       let d1convs = [];
       try{
-        const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
+        const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
         const j = r.ok ? await r.json() : {};
         d1convs = Array.isArray(j.convs) ? j.convs : [];
       }catch(e){ d1convs = []; }
@@ -15813,7 +15813,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let msgs = [];
       if (uid){
         try{
-          const r = await fetch(AI_WORKER_URL + '/chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+          const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
           if (r.ok){
             const j = await r.json();
             msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -15852,7 +15852,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const uid = aiChatUid();
       const unsaved = aiChatLog.slice(aiChatLogSaved);
-      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + '/chat-history', new Blob([JSON.stringify({ uid, conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
+      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + 'chat-history', new Blob([JSON.stringify({ uid, conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
     }catch(e){}
   });
   let aiBusy = false;
