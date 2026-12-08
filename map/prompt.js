@@ -119,6 +119,30 @@
     var t = stripFiller(dkNorm(rawText));
     if (!t) return null;
     if (t.length > 60) return null; /* lenh cuc bo la cau ngan */
+    /* Con bao xa / bao lau nua toi */
+    if (has(t, ['con bao xa', 'con may km', 'bao xa nua', 'bao lau nua toi', 'bao lau nua den', 'may phut nua toi', 'may phut nua den', 'con xa khong', 'sap toi chua', 'sap den chua', 'gan toi chua', 'con bao nhieu km', 'con bao nhieu phut'])) {
+      return { action: 'remaining' };
+    }
+
+    /* Tram thu phi phia truoc (hoi phi di noi khac -> LLM co du lieu tuyen) */
+    if (has(t, ['tram thu phi phia truoc', 'tram thu phi sap toi', 'sap toi tram thu phi', 'tram thu phi gan nhat', 'co tram thu phi khong', 'phi cau duong bao nhieu', 'phi bao nhieu', 'het bao nhieu phi', 'tong phi'])) {
+      if (!(has(t, ['di ']) && !has(t, ['phia truoc', 'sap toi', 'gan nhat']))) return { action: 'toll_ahead' };
+    }
+
+    /* Thoi tiet hien tai tai cho (hoi noi khac/ngay khac -> LLM) */
+    if (t.length <= 25 && !has(t, ['ngay mai', 'tuan', 'o dau']) && has(t, ['thoi tiet', 'co mua khong', 'troi mua', 'mua khong', 'nang khong', 'bao nhieu do', 'nhiet do'])) {
+      return { action: 'weather_now' };
+    }
+
+    /* Doi loai xe: chi khi co y doi/chuyen/chon ro rang (tranh cau hoi ve xe) */
+    var vehIntent = has(t, ['doi sang', 'doi thanh', 'chuyen sang', 'chuyen thanh', 'di bang', 'chon', 'doi xe', 'doi loai xe', 'che do']) || t.length <= 12;
+    if (vehIntent && has(t, ['xe may'])) return { action: 'set_vehicle', mode: 'motorcycle' };
+    if (vehIntent && has(t, ['xe tai'])) return { action: 'set_vehicle', mode: 'truck' };
+    if (vehIntent && has(t, ['xe buyt', 'xe bus', 'xe khach'])) return { action: 'set_vehicle', mode: 'bus' };
+    if (vehIntent && has(t, ['o to', 'xe hoi'])) return { action: 'set_vehicle', mode: 'driving' };
+    if (vehIntent && has(t, ['xe dap'])) return { action: 'set_vehicle', mode: 'bicycle' };
+    if (t === 'di bo' || has(t, ['che do di bo', 'doi sang di bo', 'chuyen sang di bo'])) return { action: 'set_vehicle', mode: 'walking' };
+
     if (has(t, EXCLUDE)) return null;
     if (hasWord(t, ['dep', 'ngon'])) return null; /* hoi goi y -> LLM */
 
@@ -187,30 +211,6 @@
       return { action: 'unmute' };
     }
 
-    /* Con bao xa / bao lau nua toi */
-    if (has(t, ['con bao xa', 'con may km', 'bao xa nua', 'bao lau nua toi', 'bao lau nua den', 'may phut nua toi', 'may phut nua den', 'con xa khong', 'sap toi chua', 'sap den chua', 'gan toi chua', 'con bao nhieu km', 'con bao nhieu phut'])) {
-      return { action: 'remaining' };
-    }
-
-    /* Tram thu phi phia truoc */
-    if (has(t, ['tram thu phi phia truoc', 'tram thu phi sap toi', 'sap toi tram thu phi', 'tram thu phi gan nhat', 'co tram thu phi khong', 'phi cau duong bao nhieu', 'phi bao nhieu', 'het bao nhieu phi', 'tong phi'])) {
-      return { action: 'toll_ahead' };
-    }
-
-    /* Thoi tiet hien tai */
-    if (has(t, ['thoi tiet', 'co mua khong', 'troi mua', 'mua khong', 'nang khong', 'bao nhieu do', 'nhiet do'])) {
-      return { action: 'weather_now' };
-    }
-
-    /* Doi loai xe: chi khi co y doi/chuyen/chon ro rang (tranh cau hoi ve xe) */
-    var vehIntent = has(t, ['doi sang', 'doi thanh', 'chuyen sang', 'chuyen thanh', 'di bang', 'chon', 'doi xe', 'doi loai xe', 'che do']) || t.length <= 12;
-    if (vehIntent && has(t, ['xe may'])) return { action: 'set_vehicle', mode: 'motorcycle' };
-    if (vehIntent && has(t, ['xe tai'])) return { action: 'set_vehicle', mode: 'truck' };
-    if (vehIntent && has(t, ['xe buyt', 'xe bus', 'xe khach'])) return { action: 'set_vehicle', mode: 'bus' };
-    if (vehIntent && has(t, ['o to', 'xe hoi'])) return { action: 'set_vehicle', mode: 'driving' };
-    if (vehIntent && has(t, ['xe dap'])) return { action: 'set_vehicle', mode: 'bicycle' };
-    if (t === 'di bo' || has(t, ['che do di bo', 'doi sang di bo', 'chuyen sang di bo'])) return { action: 'set_vehicle', mode: 'walking' };
-
     /* Toc do hien tai / gioi han */
     if (has(t, ['toc do hien tai', 'toc do cua toi', 'toc do cua minh', 'dang chay bao nhieu', 'chay bao nhieu', 'toc do bao nhieu', 'toc do luc nay', 'toc do bay gio', 'gioi han toc do', 'toc do toi da', 'chay nhanh khong', 'toc do the nao'])) {
       return { action: 'speed_info', limitAsked: has(t, ['gioi han', 'toi da']) };
@@ -243,6 +243,6 @@
     classify: classify,
     norm: dkNorm,
     HELP_TEXT: HELP_TEXT,
-    version: 'v261'
+    version: 'v262'
   };
 })();
