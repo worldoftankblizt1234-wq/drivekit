@@ -279,14 +279,15 @@ export default {
     const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string') : [];
     // [v261] Thu tu nha cung cap theo loai viec (feature tu app gui):
     // - plan/advanced/route (viec nang, can chat luong): Gemini truoc.
-    // - qa/places (hoi nhanh): Groq truoc cho nhanh, Gemini ke.
+    // - qa/places (hoi nhanh): Gemini truoc (Groq cat quota mien phi tu 14/12/2026:
+    //   con 100 luot/ngay/to chuc, TPM 8k rat nho so voi prompt cua minh).
     // - khong co feature: giu Cach 2 (milionseek dau) nhu cu.
     const FEATURE_ORDER = {
       plan: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
       advanced: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
       route: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare'],
-      qa: ['groq', 'gemini', '100milionseek', 'github', 'cloudflare'],
-      places: ['groq', 'gemini', '100milionseek', 'github', 'cloudflare']
+      qa: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare'],
+      places: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare']
     };
     const feature = typeof body.feature === 'string' ? body.feature : '';
     const orderNames = FEATURE_ORDER[feature] || null;
