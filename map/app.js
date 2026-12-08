@@ -15554,7 +15554,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v273';
+  const AI_APP_VERSION = 'v274';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -15711,7 +15711,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         aiConvAdopted = true;
         try{ await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
-      if (!msgs.length) return false;
+      if (!msgs.length){
+        // [v274] D1 trong nhung may co ban local: nap local roi day len D1.
+        const localMsgs = aiLocalMessages(conv);
+        if (!localMsgs.length) return false;
+        const list0 = aiEl('aiChatList');
+        if (list0) list0.innerHTML = '';
+        aiHistory = localMsgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
+        aiChatLog = localMsgs.map(m => ({ role: m.role, content: m.content, provider: m.provider || '', ts: m.ts || Date.now() }));
+        aiChatLogSaved = 0;
+        aiSaveHistorySoon();
+        for (const m of localMsgs) aiAddMsg(m.role, m.content, m.provider || '');
+        return true;
+      }
       const list = aiEl('aiChatList');
       if (list) list.innerHTML = '';
       aiHistory = msgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
@@ -15821,10 +15833,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }catch(e){ msgs = []; }
       }
       // D1 trong (chua kip luu / loi mang) -> doc ban local tren may.
-      if (!msgs.length) msgs = aiLocalMessages(conv);
+      let fromLocal = false;
+      if (!msgs.length){ msgs = aiLocalMessages(conv); fromLocal = msgs.length > 0; }
       aiHistory = msgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
       aiChatLog = msgs.map(m => ({ role: m.role, content: m.content, provider: m.provider || '', ts: m.ts || Date.now() }));
-      aiChatLogSaved = aiChatLog.length;
+      // [v274] Tin doc tu local ma D1 chua co: danh dau chua luu de day len D1.
+      aiChatLogSaved = fromLocal ? 0 : aiChatLog.length;
+      if (fromLocal) aiSaveHistorySoon();
       for (const m of msgs) aiAddMsg(m.role, m.content, m.provider || '');
       if (!msgs.length) aiAddMsg('ai', 'Đoạn chat này trống. Bạn cần giúp gì?');
     }catch(e){}
