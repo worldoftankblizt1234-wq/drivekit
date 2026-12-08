@@ -10008,11 +10008,13 @@ try{
       _isUserDraggingMap = false;
       if(map) map.stop();
       if(lastUserPos){
-        const rb = getRouteBearingAhead(lastUserPos);
+        let rb = null; try{ rb = dkRouteHeadingAt((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? lastSnappedPos : lastUserPos); }catch(e){}
+        if(rb === null || rb === undefined || !isFinite(rb)) rb = getRouteBearingAhead(lastUserPos);
         const useBearing = (rb !== null && rb !== undefined) ? rb : (lastUserPos.heading || 0);
         const isMobile = window.innerWidth <= 640;
         const off = isMobile ? [0, window.innerHeight * 0.16] : [0, 110];
         var _sp2=null; try{ _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, (window._dkForceSnap?200:dkSnapGate())); }catch(e){}
+        try{ window._dkCamBearing = useBearing; }catch(e){}
         map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true }); // [v243] ve giua cung khung 1/3 duoi nhu camera bam
         const comp2 = document.querySelector('#gNavCompassBtn .compass-arrow');
         if(comp2) comp2.style.transform = 'rotate(' + (-useBearing) + 'deg)';
@@ -10096,9 +10098,11 @@ try{
     updateUserMarkerOnMap = function(pos, heading){
       const isGoogle = document.body.classList.contains('google-nav');
       if(!isGoogle) return _origUserMarkerGoogle(pos, heading);
-      // Google mode: cham xanh duong (snap len duong xanh khi trong 40m)
-      let _spG=null; try{ _spG=dkSnapPointOnRoute(pos.lat, pos.lng, dkSnapGate()); }catch(e){}
-      const lngLat = _spG?[_spG.lng, _spG.lat]:[pos.lng, pos.lat];
+      // [v247] Dang dan duong + khoa dung yen: moi duong dat mui ten deu dung diem khoa duy nhat, tranh hai noi dat mui ten khac nhau gay nhay qua lai.
+      let lngLat;
+      const _lkG = (typeof window !== 'undefined' && window._dkForceSnap && window._dkNavLock && window._dkNavLock.disp) ? window._dkNavLock.disp : null;
+      if(_lkG){ lngLat = [_lkG.lng, _lkG.lat]; }
+      else { let _spG=null; try{ _spG=dkSnapPointOnRoute(pos.lat, pos.lng, (typeof window!=='undefined'&&window._dkForceSnap)?200:dkSnapGate()); }catch(e){} lngLat = _spG?[_spG.lng, _spG.lat]:[pos.lng, pos.lat]; }
       if(!userMarker || !userMarker._dkMapAligned){
         // [v246] Tao lai marker xoay theo ban do de mui ten luon chi dung huong dia ly ke ca khi camera xoay.
         try{ if(userMarker) userMarker.remove(); }catch(e){}
@@ -10223,6 +10227,7 @@ try{
           try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: _hd }; }catch(e){}
           try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _hd, accuracy: 10 }, _hd); }catch(e){}
           try{ dkUpdateRemainingRoute(_bP.lat, _bP.lng); }catch(e){}
+          try{ window._dkCamBearing = _hd; }catch(e){}
           try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, _hd); }catch(e){}
         }
       }
@@ -10313,6 +10318,7 @@ try{
       try{ currentRouteCoords = []; currentRouteData = null; lastSnapIndex = 0; lastSnappedPos = null; }catch(e){}
       try{ window._dkForceSnap = false; }catch(e){}
       try{ window._dkNavLock = null; }catch(e){}
+      try{ window._dkCamBearing = null; }catch(e){}
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -11252,7 +11258,16 @@ try{
           const nowC = Date.now();
           if(nowC - _lastCamAt < 600) return;
           _lastCamAt = nowC;
-          const br = getBearing();
+          let br = null; try{ br = dkRouteHeadingAt(pos); }catch(e){}
+          if(br === null || br === undefined || !isFinite(br)) br = getBearing();
+          // [v247] Lam muot huong camera: tien toi huong dich tung buoc nho (toi da 20 do/lan), tranh camera xoay giat qua lai khi GPS rung o goc re lam mui ten nhay nhu flash sau khi ve giua.
+          try{
+            if(typeof window._dkCamBearing !== 'number' || !isFinite(window._dkCamBearing)) window._dkCamBearing = (map.getBearing() || 0);
+            let _dBr = ((br - window._dkCamBearing + 540) % 360) - 180;
+            let _step = _dBr * 0.35; if(_step > 20) _step = 20; if(_step < -20) _step = -20;
+            window._dkCamBearing = (window._dkCamBearing + _step + 360) % 360;
+            br = window._dkCamBearing;
+          }catch(e){}
           // [v240 Google-style] Camera bam dung vi tri hien thi (pos = displayPos da xu ly o GPS handler) - mot nguon vi tri duy nhat cho mui ten + camera, mui ten o 1/3 duoi man hinh de thay duong phia truoc.
           var _offC = (window.innerWidth <= 640) ? [0, Math.round(window.innerHeight * 0.16)] : [0, 110];
           // [v240] Da khung dung (tam lech <8m, huong lech <6 do) thi khong easeTo lai - tranh re-render lien tuc gay do tren may yeu.
@@ -15268,7 +15283,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v246';
+  const AI_APP_VERSION = 'v247';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
