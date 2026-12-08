@@ -15581,7 +15581,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v285';
+  const AI_APP_VERSION = 'v286';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -20107,5 +20107,53 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       list.parentNode.insertBefore(inp, list);
     });
     offObs.observe(document.body, { childList: true, subtree: true });
+  }catch(e){}
+})();
+
+/* [v286 ANDROID BRIDGE] Chi chay khi web duoc mo trong app Android (Capacitor).
+   Web thuong khong co window.Capacitor nen doan nay khong lam gi ca. */
+(function(){
+  try{
+    if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) return;
+    var P = Capacitor.Plugins || {};
+    // Xin quyen vi tri cua Android ngay khi mo app
+    if (P.Geolocation && P.Geolocation.requestPermissions) P.Geolocation.requestPermissions().catch(function(){});
+    // Thanh trang thai mau toi cho hop giao dien
+    if (P.StatusBar){
+      if (P.StatusBar.setStyle) P.StatusBar.setStyle({ style: 'DARK' }).catch(function(){});
+      if (P.StatusBar.setBackgroundColor) P.StatusBar.setBackgroundColor({ color: '#0f172a' }).catch(function(){});
+    }
+    // Tat man hinh chao sau khi ban do da len
+    if (P.SplashScreen && P.SplashScreen.hide) setTimeout(function(){ P.SplashScreen.hide().catch(function(){}); }, 2500);
+    // Giu man hinh sang trong luc dan duong, tha ra khi dung
+    if (P.KeepAwake){
+      var _awake = false;
+      setInterval(function(){
+        try{
+          var nav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
+          if (nav && !_awake){ _awake = true; P.KeepAwake.keepAwake().catch(function(){}); }
+          else if (!nav && _awake){ _awake = false; P.KeepAwake.allowSleep().catch(function(){}); }
+        }catch(e){}
+      }, 4000);
+    }
+    // Nut quay lai Android: dong bang dang mo truoc, dang dan duong thi khong thoat nham
+    if (P.App && P.App.addListener){
+      P.App.addListener('backButton', function(){
+        try{
+          var closed = false;
+          var q = function(s){ return document.querySelector(s); };
+          if (q('#aiSheet.open') && typeof closeAiSheet === 'function'){ closeAiSheet(); closed = true; }
+          else if (q('#settingsModal.open') && typeof closeSettings === 'function'){ closeSettings(); closed = true; }
+          else if (q('#profileModal.open') && typeof closeMenu === 'function'){ closeMenu(); closed = true; }
+          else if (q('#nearbySearchPanel.open') && typeof closeNearbySearchPanel === 'function'){ closeNearbySearchPanel(); closed = true; }
+          else if (q('#dirSheet.open') && typeof closeDirections === 'function'){ closeDirections(); closed = true; }
+          else if (q('#layerMenu.show')){ q('#layerMenu').classList.remove('show'); closed = true; }
+          else if (q('#suggestionsBox.show') && typeof closeSearch === 'function'){ closeSearch(); closed = true; }
+          if (closed) return;
+          var nav = (typeof isNavigating !== 'undefined' && isNavigating);
+          if (!nav && P.App.exitApp) P.App.exitApp();
+        }catch(e){}
+      });
+    }
   }catch(e){}
 })();
