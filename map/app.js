@@ -5495,7 +5495,7 @@ function snapPosToRoute(lat, lng){
     if(typeof isNavigating === 'undefined' || !isNavigating) return null;
     if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
     // [v240 Google-style] Bam duong khi da gan tuyen (<=30m), dang bam roi thi giu bam toi 50m (tre) - ngoai vung nay mui ten o vi tri GPS that, khong nhay len dau tuyen.
-    const gate = (typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? 50 : 30;
+    const gate = (typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? 70 : 30; // [v241] giu bam toi 70m: nhieu GPS luc dung yen co the lech 30-50m, gate hep lam mui ten bat/tat bam gay nhay
     const pt = dkSnapPointOnRoute(lat, lng, gate);
     if(!pt) return null;
     return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
@@ -6798,9 +6798,14 @@ function startWatching() {
     try{
       const snap = snapPosToRoute(newPos.lat, newPos.lng);
       if(snap){
+        window._dkSnapMiss = 0;
         lastSnappedPos = { lat: snap.lat, lng: snap.lng, heading: newPos.heading, distToRoute: snap.dist, ts: now };
         displayPos = { lat: snap.lat, lng: snap.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
+      } else if(lastSnappedPos && (window._dkSnapMiss = (window._dkSnapMiss||0)+1) < 3){
+        // [v241] 1-2 fix lech khoi tuyen do nhieu GPS thi giu diem bam cu, khong nha mui ten ve vi tri tho gay nhay qua lai.
+        displayPos = { lat: lastSnappedPos.lat, lng: lastSnappedPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
       } else {
+        window._dkSnapMiss = 0;
         lastSnappedPos = null;
       }
     }catch(e){}
@@ -6844,7 +6849,7 @@ function startWatching() {
       const _spdF = (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0;
       if (_dkFreezePos) {
         const _movedF = calcDist(_dkFreezePos.lat, _dkFreezePos.lng, displayPos.lat, displayPos.lng);
-        if (_movedF < 3 || (_movedF < 10 && _spdF < 0.5)) {
+        if (_movedF < 15 || (_movedF < 25 && _spdF < 1.0)) { // [v241] nguong giu rong hon bien do nhieu GPS luc dung yen (~10-20m) de mui ten khong truot qua lai
           displayPos = { lat: _dkFreezePos.lat, lng: _dkFreezePos.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: _dkFreezePos.heading, ts: displayPos.ts };
         } else {
           _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
@@ -10109,7 +10114,7 @@ try{
           if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
         if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
-        if(bestPoint && minDist <= ((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? 50 : 30)){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; } // [v240] cung nguong bam voi snapPosToRoute
+        if(bestPoint && minDist <= ((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? 70 : 30)){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; } // [v241] cung nguong bam voi snapPosToRoute
       }
       userMarker.setLngLat([snappedLng, snappedLat]);
       try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){} // [v216]
@@ -10582,7 +10587,9 @@ try{
       }
     }
   }
-  try{ updateWhiteTurnArrow = updateWhiteTurnArrowBent; }catch(e){}
+  // [v241] Bo mui ten trang chi huong re theo yeu cau user - ham cap nhat thanh ham don dep, khong ve mui ten nua.
+  try{ updateWhiteTurnArrow = function(){ try{ if(whiteArrowMarker){ whiteArrowMarker.remove(); whiteArrowMarker=null; } }catch(e){} try{ if(whiteArrowAheadMarker){ whiteArrowAheadMarker.remove(); whiteArrowAheadMarker=null; } }catch(e){} try{ const wa=document.getElementById('whiteTurnArrow'); if(wa && wa.parentElement) wa.parentElement.remove(); }catch(e){} try{ const wa2=document.getElementById('whiteAheadArrow'); if(wa2 && wa2.parentElement) wa2.parentElement.remove(); }catch(e){} }; }catch(e){}
+  try{ updateWhiteTurnArrow(); }catch(e){}
   setTimeout(()=>{ try{ if(isNavigating) updateWhiteTurnArrowBent(); }catch(e){} }, 600);
 })();
 
@@ -15191,7 +15198,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v240';
+  const AI_APP_VERSION = 'v241';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
