@@ -207,6 +207,46 @@ async function handleChatHistory(request, env) {
   return chatJson({ error: 'use GET, POST or DELETE' }, 405);
 }
 
+// [v168] Chuoi lon len truoc (truoc khi cat 50): du lieu Overture khong phan biet
+// sieu thi that voi tap hoa nho (cung category grocery_store).
+const NEARBY_CHAINS = ['lotte','co.opmart','coopmart','big c','mega market','mm mega','aeon','winmart','bach hoa xanh','emart','satra','go!','circle k','gs25','7-eleven','7 eleven','familymart','ministop',"b's mart",'shop&go','highlands','the coffee house','starbucks','phuc long','trung nguyen','pharmacity','long chau','an khang','petrolimex','pvoil'];
+function nearbyIsChain(name){
+  if(!name) return false;
+  let nn = String(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');
+  if(nn.indexOf('big city') !== -1) return false;
+  return NEARBY_CHAINS.some(c => nn.indexOf(c) !== -1);
+}
+
+// NEARBY ME (D1 places) — GET /api/nearby-me?lat=&lon=&radius_km=5&kinds=gas,coffee
+// kinds: loai cach nhau dau phay; de trong = tat ca loai trong D1 nay.
+// Tra ve {ok:true, results:[{id,name,lat,lon,kind,dist_km}]} sap theo khoang cach, toi da 50.
+async function handleNearbyMe(p, env){
+  const ok=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{...CORS,'Content-Type':'application/json'}});
+  const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
+  let radiusKm=parseFloat(p.get('radius_km')||p.get('radius')||'5');
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180) return ok({error:'invalid lat/lon'},400);
+  if(!Number.isFinite(radiusKm)||radiusKm<=0||radiusKm>50) radiusKm=5;
+  const d1=env.PLACES_D1||env.DRIVEKIT_D1;
+  if(!d1) return ok({error:'d1 not configured'},500);
+  const dLat=radiusKm/111.0;
+  const dLon=radiusKm/(111.0*Math.cos(lat*Math.PI/180));
+  const minLat=lat-dLat, maxLat=lat+dLat, minLon=lon-dLon, maxLon=lon+dLon;
+  const kinds=(p.get('kinds')||'').split(',').map(s=>s.trim()).filter(Boolean);
+  let rows;
+  if(kinds.length){
+    const ph=kinds.map(()=>'?').join(',');
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND kind IN (${ph})`).bind(minLat, maxLat, minLon, maxLon, ...kinds).all()).results||[];
+  }else{
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`).bind(minLat, maxLat, minLon, maxLon).all()).results||[];
+  }
+  const R=6371, toRad=d=>d*Math.PI/180;
+  const out=rows.map(r=>{
+    const a=Math.sin(toRad(r.lat-lat)/2)**2+Math.cos(toRad(lat))*Math.cos(toRad(r.lat))*Math.sin(toRad(r.lon-lon)/2)**2;
+    return {id:r.id, name:r.name, lat:r.lat, lon:r.lon, kind:r.kind, dist_km:Math.round(2*R*Math.asin(Math.sqrt(a))*100)/100};
+  }).filter(r=>r.dist_km<=radiusKm).sort((a,b)=>((nearbyIsChain(b.name)?1:0)-(nearbyIsChain(a.name)?1:0))||(a.dist_km-b.dist_km)).slice(0,50);
+  return ok({ok:true, results:out});
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -214,6 +254,9 @@ export default {
     }
     if (new URL(request.url).pathname === '/chat-history') {
       return handleChatHistory(request, env);
+    }
+    if (new URL(request.url).pathname === '/api/nearby-me' && request.method === 'GET') {
+      return handleNearbyMe(new URL(request.url).searchParams, env);
     }
     if (request.method === 'GET') {
       return new Response(JSON.stringify({ ok: true, service: 'drivekit-ai-router', providers: PROVIDERS.map(p => p.name + ':' + p.keys.length + ' keys') }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -234,7 +277,23 @@ export default {
     const maxTokens = body.max_tokens || 1000;
     const temperature = body.temperature !== undefined ? body.temperature : 0.7;
     const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string') : [];
-    const providers = PROVIDERS.filter(p => !exclude.includes(p.name));
+    // [v261] Thu tu nha cung cap theo loai viec (feature tu app gui):
+    // - plan/advanced/route (viec nang, can chat luong): Gemini truoc.
+    // - qa/places (hoi nhanh): Groq truoc cho nhanh, Gemini ke.
+    // - khong co feature: giu Cach 2 (milionseek dau) nhu cu.
+    const FEATURE_ORDER = {
+      plan: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
+      advanced: ['gemini', '100milionseek', 'groq', 'github', 'cloudflare'],
+      route: ['gemini', 'groq', '100milionseek', 'github', 'cloudflare'],
+      qa: ['groq', 'gemini', '100milionseek', 'github', 'cloudflare'],
+      places: ['groq', 'gemini', '100milionseek', 'github', 'cloudflare']
+    };
+    const feature = typeof body.feature === 'string' ? body.feature : '';
+    const orderNames = FEATURE_ORDER[feature] || null;
+    const ordered = orderNames
+      ? orderNames.map(n => PROVIDERS.find(p => p.name === n)).filter(Boolean).concat(PROVIDERS.filter(p => !orderNames.includes(p.name)))
+      : PROVIDERS;
+    const providers = ordered.filter(p => !exclude.includes(p.name));
     if (!providers.length) {
       return new Response(JSON.stringify({ error: 'all providers excluded', attempts: [] }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
     }

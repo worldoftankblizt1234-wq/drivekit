@@ -111,7 +111,7 @@
     'goi y', 'nen di', 'nen an', 'nen o', 'nen chon', 're nhat', 'tot nhat',
     'gia bao nhieu', 'bao nhieu tien', 'bao nhieu km', 'phat bao nhieu',
     'luat', 'quy dinh', 'lich trinh', 'ke hoach', 'du lich', 'ngay mai',
-    'cuoi tuan', 'thoi tiet', 'may gio', 'tram thu phi', 'phi cau duong',
+    'cuoi tuan', 'may gio',
     'the nao', 'ra sao', 'cua xe nay', 'xe chay duoc', 'o dau dep', 'o dau ngon'
   ];
 
@@ -187,6 +187,30 @@
       return { action: 'unmute' };
     }
 
+    /* Con bao xa / bao lau nua toi */
+    if (has(t, ['con bao xa', 'con may km', 'bao xa nua', 'bao lau nua toi', 'bao lau nua den', 'may phut nua toi', 'may phut nua den', 'con xa khong', 'sap toi chua', 'sap den chua', 'gan toi chua', 'con bao nhieu km', 'con bao nhieu phut'])) {
+      return { action: 'remaining' };
+    }
+
+    /* Tram thu phi phia truoc */
+    if (has(t, ['tram thu phi phia truoc', 'tram thu phi sap toi', 'sap toi tram thu phi', 'tram thu phi gan nhat', 'co tram thu phi khong', 'phi cau duong bao nhieu', 'phi bao nhieu', 'het bao nhieu phi', 'tong phi'])) {
+      return { action: 'toll_ahead' };
+    }
+
+    /* Thoi tiet hien tai */
+    if (has(t, ['thoi tiet', 'co mua khong', 'troi mua', 'mua khong', 'nang khong', 'bao nhieu do', 'nhiet do'])) {
+      return { action: 'weather_now' };
+    }
+
+    /* Doi loai xe: chi khi co y doi/chuyen/chon ro rang (tranh cau hoi ve xe) */
+    var vehIntent = has(t, ['doi sang', 'doi thanh', 'chuyen sang', 'chuyen thanh', 'di bang', 'chon', 'doi xe', 'doi loai xe', 'che do']) || t.length <= 12;
+    if (vehIntent && has(t, ['xe may'])) return { action: 'set_vehicle', mode: 'motorcycle' };
+    if (vehIntent && has(t, ['xe tai'])) return { action: 'set_vehicle', mode: 'truck' };
+    if (vehIntent && has(t, ['xe buyt', 'xe bus', 'xe khach'])) return { action: 'set_vehicle', mode: 'bus' };
+    if (vehIntent && has(t, ['o to', 'xe hoi'])) return { action: 'set_vehicle', mode: 'driving' };
+    if (vehIntent && has(t, ['xe dap'])) return { action: 'set_vehicle', mode: 'bicycle' };
+    if (t === 'di bo' || has(t, ['che do di bo', 'doi sang di bo', 'chuyen sang di bo'])) return { action: 'set_vehicle', mode: 'walking' };
+
     /* Toc do hien tai / gioi han */
     if (has(t, ['toc do hien tai', 'toc do cua toi', 'toc do cua minh', 'dang chay bao nhieu', 'chay bao nhieu', 'toc do bao nhieu', 'toc do luc nay', 'toc do bay gio', 'gioi han toc do', 'toc do toi da', 'chay nhanh khong', 'toc do the nao'])) {
       return { action: 'speed_info', limitAsked: has(t, ['gioi han', 'toi da']) };
@@ -209,7 +233,8 @@
     '• "Bật giao thông" / "Tắt giao thông"\n' +
     '• "Bản đồ vệ tinh" / "Bản đồ thường"\n' +
     '• "Bật 360" / "Tắt 360"\n' +
-    '• "Tốc độ hiện tại"\n' +
+    '• "Tốc độ hiện tại" / "Còn bao xa" / "Trạm thu phí phía trước" / "Thời tiết"\n' +
+    '• "Đổi sang xe máy" (hoặc ô tô, xe tải, xe buýt, đi bộ)\n' +
     '• "Dừng dẫn đường"\n' +
     '• "Tắt tiếng" / "Bật tiếng" — giọng đọc của trợ lý\n' +
     'Còn hỏi đáp, lập kế hoạch chuyến đi, tìm địa điểm theo tên thì cứ hỏi như thường, tôi trả lời bằng AI.';
@@ -218,6 +243,6 @@
     classify: classify,
     norm: dkNorm,
     HELP_TEXT: HELP_TEXT,
-    version: 'v256'
+    version: 'v261'
   };
 })();

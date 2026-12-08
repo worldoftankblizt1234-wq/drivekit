@@ -15554,7 +15554,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v256';
+  const AI_APP_VERSION = 'v261';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -15568,7 +15568,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) và thời tiết hiện tại ở vị trí user và điểm đến (nếu có) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Khi lập kế hoạch thì nhắc user về mưa/nắng theo thời tiết đó. Không gửi kèm email hay ID tài khoản của người dùng.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn trong dấu `...` ở một dòng riêng để hiện khung copy, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
     + 'Khi được cung cấp dữ liệu tuyến đường, hãy phân tích cụ thể: tuyến này có hợp lý không, cần chuẩn bị gì, lưu ý gì (trạm thu phí, thời tiết, đoạn đường khó).\n'
-    + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.';
+    + 'KHÔNG tự bịa giá trạm thu phí, giờ mở cửa hay số điện thoại — nếu không có dữ liệu thì nói rõ là chưa có.\n'
+    + 'Cách trả lời: câu đầu tiên trả lời thẳng vào ý chính kèm con số quan trọng nhất (khoảng cách, thời gian, giá) nếu có; tối đa 6 gạch đầu dòng; không lặp lại câu hỏi; không mở đầu bằng lời chào dài dòng.\n'
+    + 'Khi có dữ liệu tuyến đường/thời tiết/giao thông được cung cấp, phải dùng đúng các số đó và nói rõ nguồn là dữ liệu của ứng dụng; nếu dữ liệu mâu thuẫn với kiến thức của bạn thì ưu tiên dữ liệu được cung cấp.\n'
+    + 'Cuối mỗi câu trả lời về chuyến đi, địa điểm hoặc tuyến đường, thêm 1 dòng gợi ý thực tế ngắn (nghỉ ngơi, đổ xăng/sạc, tránh mưa, giờ xuất phát) nếu phù hợp.\n'
+    + 'Sau câu trả lời về chuyến đi/địa điểm/tuyến đường, kết thúc bằng một dòng <!--SUGGEST:câu hỏi tiếp 1|câu hỏi tiếp 2|câu hỏi tiếp 3--> gồm 2-3 câu hỏi ngắn người dùng có thể hỏi tiếp (mỗi câu dưới 40 ký tự, viết như người dùng sẽ gõ). Không thêm dòng này cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi trả lời lỗi.';
 
   let aiHistory = []; // [{role, content}] — chi giu toi da AI_HISTORY_MAX tin
   /* [Chat history D1 2026-12-01] Lich su chat AI dong bo qua cac may: luu vao
@@ -15953,6 +15957,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const body = { messages, max_tokens: maxTokens, temperature };
       if (exclude && exclude.length) body.exclude = exclude;
+      if (opts.feature) body.feature = opts.feature; // [v261] Worker chon thu tu nha cung cap theo loai viec
       const r = await fetch(AI_WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -17226,6 +17231,57 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
      tuyen that (GPS -> diem den) + tram dung nghi + tram thu phi + gia phi
      doc tuyen, dua het vao prompt AI. Tra ve chuoi tom tat hoac ''.
      Lay khong kip thi AI tra loi nhu cu, khong chan cau hoi. */
+  /* [v261] Ngu canh truc tiep khi dang dan duong de AI tra loi dung tinh huong:
+     con bao xa/bao lau, toc do hien tai, cho re tiep theo, giao thong phia truoc. */
+  function aiLiveTripContext(){
+    try{
+      if (!(typeof isNavigating !== 'undefined' && isNavigating)) return '';
+      if (!currentRouteCoords || currentRouteCoords.length < 2) return '';
+      const idx = Math.max(0, Math.min((typeof lastSnapIndex === 'number' ? lastSnapIndex : 0), currentRouteCoords.length - 2));
+      let remainM = 0;
+      for (let i = idx; i < currentRouteCoords.length - 1; i++) remainM += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
+      const totalM = (currentRouteData && currentRouteData.distance) || remainM;
+      const totalSec = (currentRouteData && currentRouteData.duration) || 0;
+      const remainMin = totalM > 0 && totalSec > 0 ? Math.max(1, Math.round(totalSec * (remainM / totalM) / 60)) : null;
+      const destName = (endPoint && endPoint.name) || 'điểm đến';
+      let txt = 'TÌNH HUỐNG HIỆN TẠI (đang dẫn đường tới ' + destName + '): còn ' + (remainM / 1000).toFixed(1) + ' km' + (remainMin ? ' (~' + remainMin + ' phút)' : '') + '.';
+      try{ if (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) txt += ' Tốc độ hiện tại ~' + Math.round(smoothedSpeed * 3.6) + ' km/h.'; }catch(e){}
+      try{ txt += ' Xe: ' + ((typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving') + '.'; }catch(e){}
+      try{
+        if (typeof voiceRouteSteps !== 'undefined' && voiceRouteSteps && voiceRouteSteps.length){
+          for (let i = (typeof voiceStepIndex === 'number' ? voiceStepIndex : 0); i < voiceRouteSteps.length; i++){
+            const st = voiceRouteSteps[i];
+            if (st && st.maneuver && st.maneuver.location){
+              const loc = st.maneuver.location;
+              const dTurn = (typeof lastUserPos !== 'undefined' && lastUserPos) ? calcDist(lastUserPos.lat, lastUserPos.lng, loc[1], loc[0]) : null;
+              const instr = (typeof translateFallback === 'function') ? translateFallback(st.maneuver.instruction || '') : (st.maneuver.instruction || '');
+              txt += ' Chỗ rẽ tiếp theo' + (dTurn != null ? ' cách ~' + (dTurn >= 1000 ? (dTurn/1000).toFixed(1) + ' km' : Math.round(dTurn) + ' m') : '') + ': ' + instr + '.';
+              break;
+            }
+          }
+        }
+      }catch(e){}
+      try{
+        if (map && map.getSource && map.getSource('tomtom-traffic-source') && map.querySourceFeatures){
+          const feats = map.querySourceFeatures('tomtom-traffic-source', { sourceLayer: 'Traffic flow' }) || [];
+          let worst = null;
+          const aheadPt = currentRouteCoords[Math.min(idx + 8, currentRouteCoords.length - 1)];
+          feats.forEach(f => {
+            const lvl = f.properties && f.properties.traffic_level;
+            if (typeof lvl !== 'number') return;
+            const g = f.geometry;
+            if (!g || g.type !== 'LineString' || !g.coordinates.length) return;
+            const mid = g.coordinates[Math.floor(g.coordinates.length / 2)];
+            const d = calcDist(aheadPt[0], aheadPt[1], mid[1], mid[0]);
+            if (d < 6000 && (worst === null || lvl < worst)) worst = lvl;
+          });
+          if (worst !== null) txt += ' Giao thông phía trước: đoạn chậm nhất khoảng ' + worst + ' km/h' + (worst <= 15 ? ' (đang kẹt/chậm)' : worst <= 30 ? ' (hơi chậm)' : ' (thông thoáng)') + '.';
+        }
+      }catch(e){}
+      txt += ' Dùng các số này khi trả lời về chuyến đi hiện tại, đừng tự ước lượng khác.';
+      return txt;
+    }catch(e){ return ''; }
+  }
   async function aiFetchRouteDataForAI(){
     try{
       const city = (typeof aiTripData !== 'undefined' && aiTripData && aiTripData.city) || '';
@@ -17473,6 +17529,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (routeTxt) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + routeTxt;
       }
     }catch(e){}
+    // [v261] Ngu canh chuyen di truc tiep: con bao xa, toc do, cho re tiep theo, giao thong phia truoc.
+    try{
+      const liveCtx = aiLiveTripContext();
+      if (liveCtx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + liveCtx;
+    }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
@@ -17488,7 +17549,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       // cap dau tien (milionseek) de Worker chuyen sang Gemini/Groq.
       for (let attempt = 0; attempt < 2; attempt++){
         try{
-          res = await aiCallWorker(messages, exclude);
+          res = await aiCallWorker(messages, exclude, { feature: action || 'qa' });
           break;
         }catch(e){
           const isTimeout = e && e.message === 'AI_TIMEOUT';
@@ -17519,7 +17580,29 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let hasAutoCal = /<!--\s*AUTO_CALENDAR\s*-->/.test(replyText);
       if (hasPlan) replyText = replyText.replace(/<!--\s*SAVE_TRIP\s*-->/g, '').trim();
       if (hasAutoCal) replyText = replyText.replace(/<!--\s*AUTO_CALENDAR\s*-->/g, '').trim();
+      // [v261] Goi y tiep theo dang nut bam: AI ket thuc bang <!--SUGGEST:a|b|c-->
+      let aiSuggests = [];
+      try{
+        const sm = replyText.match(/<!--\s*SUGGEST:([^>]*?)-->/);
+        if (sm){ aiSuggests = sm[1].split('|').map(x => x.trim()).filter(Boolean).slice(0, 3); replyText = replyText.replace(/<!--\s*SUGGEST:[^>]*?-->/g, '').trim(); }
+      }catch(e){}
       const aiMsgDiv = aiAddMsg('ai', replyText, res.provider || '');
+      try{
+        if (aiSuggests.length && aiMsgDiv){
+          const row = document.createElement('div');
+          row.className = 'ai-suggest-row';
+          row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;';
+          aiSuggests.forEach(q => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = q;
+            b.style.cssText = 'border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;';
+            b.onclick = () => { try{ row.remove(); }catch(e){} aiAsk(q, 'qa', ''); };
+            row.appendChild(b);
+          });
+          aiMsgDiv.appendChild(row);
+        }
+      }catch(e){}
       aiMaybeSpeakReply(replyText);
       aiHistory.push({ role: 'assistant', content: replyText });
       try{ aiLogChat('assistant', replyText, res.provider || ''); }catch(e){}
@@ -17723,6 +17806,78 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (act === 'unmute'){
       aiVoiceReplyOn = true;
       aiLocalExchange(userText, 'Đã bật giọng đọc của trợ lý.');
+      return;
+    }
+    if (act === 'remaining'){
+      try{
+        if (!(typeof isNavigating !== 'undefined' && isNavigating) || !currentRouteCoords || currentRouteCoords.length < 2){
+          aiLocalExchange(userText, 'Bạn chưa bắt đầu dẫn đường nên chưa có quãng còn lại. Chọn điểm đến rồi bấm bắt đầu nhé.');
+          return;
+        }
+        const idx = Math.max(0, Math.min((typeof lastSnapIndex === 'number' ? lastSnapIndex : 0), currentRouteCoords.length - 2));
+        let remainM = 0;
+        for (let i = idx; i < currentRouteCoords.length - 1; i++) remainM += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
+        const totalM = (currentRouteData && currentRouteData.distance) || remainM;
+        const totalSec = (currentRouteData && currentRouteData.duration) || 0;
+        const remainMin = totalM > 0 && totalSec > 0 ? Math.max(1, Math.round(totalSec * (remainM / totalM) / 60)) : null;
+        const destName = (endPoint && endPoint.name) || 'điểm đến';
+        aiLocalExchange(userText, 'Còn ' + (remainM / 1000).toFixed(1) + ' km nữa là tới ' + destName + (remainMin ? ', khoảng ' + remainMin + ' phút nữa' : '') + '.');
+      }catch(e){ aiLocalExchange(userText, 'Chưa tính được quãng còn lại, bạn thử lại sau vài giây nhé.'); }
+      return;
+    }
+    if (act === 'toll_ahead'){
+      (async () => {
+        try{
+          if (!currentRouteCoords || currentRouteCoords.length < 2){ aiLocalExchange(userText, 'Chưa có tuyến đường nào để kiểm tra trạm thu phí. Chọn điểm đến trước nhé.'); return; }
+          const idx = Math.max(0, Math.min((typeof lastSnapIndex === 'number' ? lastSnapIndex : 0), currentRouteCoords.length - 2));
+          const rest = currentRouteCoords.slice(idx);
+          const tolls = (typeof tollStationsNearCoords === 'function') ? tollStationsNearCoords(rest, 300) : [];
+          if (!tolls.length){ aiLocalExchange(userText, 'Phía trước không có trạm thu phí nào trong dữ liệu dọc tuyến này.'); return; }
+          const first = tolls[0];
+          let dFirst = null;
+          try{
+            let acc = 0;
+            for (let i = 0; i < rest.length - 1; i++){
+              const dSeg = calcDist(rest[i][0], rest[i][1], rest[i+1][0], rest[i+1][1]);
+              const dT = calcDist(rest[i][0], rest[i][1], first.lat, first.lng);
+              if (dT <= dSeg + 300){ dFirst = acc + dT; break; }
+              acc += dSeg;
+            }
+          }catch(e){}
+          let reply = 'Phía trước có ' + tolls.length + ' trạm thu phí. Trạm gần nhất: ' + (first.name || 'Trạm thu phí') + (dFirst != null ? ', cách khoảng ' + (dFirst / 1000).toFixed(1) + ' km' : '') + '.';
+          try{
+            const g = (typeof tollGroupForCurrentVehicle === 'function') ? tollGroupForCurrentVehicle() : { group: 1 };
+            if (g.group === 0) reply += ' Xe của bạn không mất phí cao tốc.';
+            else if (g.group && typeof tollMatchPrices === 'function'){
+              const m = await Promise.race([tollMatchPrices(rest, (endPoint && endPoint.name) || '', g.group), new Promise(res => setTimeout(() => res(null), 8000))]);
+              if (m){
+                const lines = [];
+                m.pairs.forEach(x => lines.push(x.item.route + ' · ' + x.item.pair + ': ' + tollFormatVND(x.price)));
+                m.fullRoutes.forEach(x => lines.push(x.item.route + ' · toàn tuyến: ' + tollFormatVND(x.price)));
+                if (lines.length) reply += ' Giá phí (' + g.label + '): ' + lines.join('; ') + '.';
+                else reply += ' Chưa có giá phí cho tuyến này trong bảng giá.';
+              }
+            }
+          }catch(e){}
+          aiLocalExchange(userText, reply);
+        }catch(e){ aiLocalExchange(userText, 'Chưa kiểm tra được trạm thu phí, bạn thử lại sau nhé.'); }
+      })();
+      return;
+    }
+    if (act === 'weather_now'){
+      (async () => {
+        try{
+          const txt = (typeof aiWeatherText === 'function') ? await aiWeatherText() : '';
+          aiLocalExchange(userText, txt ? txt.replace(/\s+/g, ' ').trim() : 'Chưa lấy được thời tiết lúc này, bạn thử lại sau nhé.');
+        }catch(e){ aiLocalExchange(userText, 'Chưa lấy được thời tiết lúc này, bạn thử lại sau nhé.'); }
+      })();
+      return;
+    }
+    if (act === 'set_vehicle'){
+      const modeMap = { motorcycle: 'xe máy', driving: 'ô tô', truck: 'xe tải', bus: 'xe buýt', walking: 'đi bộ', bicycle: 'xe đạp' };
+      try{ currentVehicleMode = cmd.mode; }catch(e){}
+      try{ const sel = document.getElementById('vehicleModeSelect'); if (sel) sel.value = cmd.mode; }catch(e){}
+      aiLocalExchange(userText, 'Đã đổi sang ' + (modeMap[cmd.mode] || cmd.mode) + '. Tuyến đường sẽ tính lại theo loại xe này khi bạn chỉ đường.');
       return;
     }
     if (act === 'speed_info'){
