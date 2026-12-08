@@ -10057,17 +10057,37 @@ try{
   }catch(e){}
 
   // [FIX 2026-11-25] Xoay mui ten xanh de dau mui luon huong theo duong xanh TREN MAN HINH (goc = bearing duong - bearing map)
+  // [v246] Huong tuyen tai vi tri mui ten: di doc tuyen tu diem bam toi diem cach >=15m phia truoc, lay bearing.
+  function dkRouteHeadingAt(pos){
+    try{
+      if(!pos || !currentRouteCoords || currentRouteCoords.length < 2) return null;
+      let _idx = (typeof lastSnapIndex === 'number' && lastSnapIndex >= 0) ? lastSnapIndex : 0;
+      let _acc = 0, _prev = { lat: pos.lat, lng: pos.lng }, _tgt = null;
+      for(let _i = _idx + 1; _i < currentRouteCoords.length; _i++){
+        const _pt = { lat: currentRouteCoords[_i][0], lng: currentRouteCoords[_i][1] };
+        _acc += calcDist(_prev.lat, _prev.lng, _pt.lat, _pt.lng);
+        _tgt = _pt; _prev = _pt;
+        if(_acc >= 15) break;
+      }
+      if(!_tgt) return null;
+      const _la1 = pos.lat * Math.PI/180, _la2 = _tgt.lat * Math.PI/180, _dLo = (_tgt.lng - pos.lng) * Math.PI/180;
+      const _y = Math.sin(_dLo) * Math.cos(_la2);
+      const _x = Math.cos(_la1) * Math.sin(_la2) - Math.sin(_la1) * Math.cos(_la2) * Math.cos(_dLo);
+      return (Math.atan2(_y, _x) * 180/Math.PI + 360) % 360;
+    }catch(e){ return null; }
+  }
   function rotateGoogleUserArrow(pos, heading){
     try{
       if(!userMarker || !map) return;
+      let br = null;
+      try{ br = dkRouteHeadingAt(pos); }catch(e){}
+      if(br === null || br === undefined){ try{ if(typeof getRouteBearingAhead === 'function' && pos) br = getRouteBearingAhead(pos); }catch(e){} }
+      const h = (br !== null && br !== undefined && isFinite(br)) ? br : (heading || (pos && pos.heading) || 0);
+      // [v246] Marker xoay theo ban do (rotationAlignment map): dat goc dia ly truc tiep, MapLibre tu bu khi camera xoay.
+      try{ if(typeof userMarker.setRotation === 'function') userMarker.setRotation(h); }catch(e){}
       const _el = userMarker.getElement();
       const inner = _el && _el.querySelector('.user-marker-inner');
-      if(!inner) return;
-      let br = null;
-      try{ if(typeof getRouteBearingAhead === 'function' && pos) br = getRouteBearingAhead(pos); }catch(e){}
-      const h = (br !== null && br !== undefined) ? br : (heading || (pos && pos.heading) || 0);
-      let rot = dkArrowRot(h); // [PATCH9] mot cong thuc duy nhat
-      inner.style.transform = 'rotate(' + rot + 'deg)';
+      if(inner) inner.style.transform = 'rotate(0deg)';
     }catch(e){}
   }
   // ---- 6. User kieu Google: MUI TEN XANH (spec 2026-11-25), khong phai cham ----
@@ -10079,11 +10099,14 @@ try{
       // Google mode: cham xanh duong (snap len duong xanh khi trong 40m)
       let _spG=null; try{ _spG=dkSnapPointOnRoute(pos.lat, pos.lng, dkSnapGate()); }catch(e){}
       const lngLat = _spG?[_spG.lng, _spG.lat]:[pos.lng, pos.lat];
-      if(!userMarker){
+      if(!userMarker || !userMarker._dkMapAligned){
+        // [v246] Tao lai marker xoay theo ban do de mui ten luon chi dung huong dia ly ke ca khi camera xoay.
+        try{ if(userMarker) userMarker.remove(); }catch(e){}
         const el = document.createElement('div');
         el.style.cssText = 'width:32px;height:32px;display:flex;align-items:center;justify-content:center;';
         el.innerHTML = '<svg class="user-marker-inner" style="transform: rotate(0deg); width: 24px; height: 24px;" viewBox="0 0 24 24"><path d="M12 2L22 20L12 16L2 20L12 2Z" fill="#10b981" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>';
-        userMarker = new maplibregl.Marker({ element: el, anchor:'center' }).setLngLat(lngLat).addTo(map);
+        userMarker = new maplibregl.Marker({ element: el, anchor:'center', rotationAlignment:'map' }).setLngLat(lngLat).addTo(map);
+        userMarker._dkMapAligned = true;
       } else {
         userMarker.setLngLat(lngLat);
         // Doi inner thanh cham xanh neu dang la mui ten cu
@@ -15245,7 +15268,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v245';
+  const AI_APP_VERSION = 'v246';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
