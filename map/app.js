@@ -2908,14 +2908,155 @@ function updateCompassNeedle() {
 window.resetNorth = function() { if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 600 }); };
 /* [SYNC 2026-11-28] Traffic that lay tu app.js roi (TomTom qua Worker). */
 // ========== TOMTOM REALTIME TRAFFIC LAYER ==========
-// Lop giao thong truc tiep tu TomTom Traffic Flow qua Worker (/api/traffic/{z}/{x}/{y}.png).
+// Lop giao thong truc tiep tu TomTom Traffic Flow qua Worker (/api/traffic-vec/{z}/{x}/{y}.pbf).
 // Key TomTom giu o Worker, client chi goi Worker. Tile tu refresh moi 5 phut khi dang bat.
+// [v255] Hinh hoc TomTom lech tim duong tren nen TrackAsia toi ~10m (do tren duong Hoang Van Bon
+// 2026-12-08: dinh lech 1.3-9.6m) nen vet mau nam o mep duong. Cach sua: snap tung vet giao thong
+// vao tim duong cua lop duong nen (cung nguon duong ma ban do dang ve) roi ve bang GeoJSON.
 const TRAFFIC_SOURCE_ID = 'tomtom-traffic-source';
+const TRAFFIC_GEOJSON_ID = 'tomtom-traffic-geojson';
 const TRAFFIC_LAYER_ID = 'tomtom-traffic-layer';
+const DK_TR_CELL = 0.0003; // ~33m
+const DK_TR_SNAP_R = 30; // m
 let _trafficOn = false;
 let _trafficTimer = null;
+let _trafficRebuildTimer = null;
+function dkTrafficDistM(a, b){
+  const kx = 111320 * Math.cos(a[1] * Math.PI / 180);
+  return Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 111320);
+}
+function dkTrafficClosestOnSeg(p, a, b){
+  const kx = 111320 * Math.cos(p[1] * Math.PI / 180);
+  const px = p[0] * kx, py = p[1] * 111320, ax = a[0] * kx, ay = a[1] * 111320, bx = b[0] * kx, by = b[1] * 111320;
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const qx = ax + t * dx, qy = ay + t * dy;
+  return { d: Math.hypot(px - qx, py - qy), q: [qx / kx, qy / 111320] };
+}
+function dkTrafficDensify(line, stepM){
+  const out = [];
+  for (let i = 0; i < line.length; i++){
+    const p = line[i];
+    if (i > 0){
+      const prev = line[i - 1];
+      const d = dkTrafficDistM(prev, p);
+      const n = Math.floor(d / stepM);
+      for (let k = 1; k <= n; k++){
+        const t = k / (n + 1);
+        out.push([prev[0] + (p[0] - prev[0]) * t, prev[1] + (p[1] - prev[1]) * t]);
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+function dkTrafficBuildRoadGrid(){
+  let roadSrc = null;
+  try{ roadSrc = (typeof dk360FindRoadSource === 'function') ? dk360FindRoadSource() : null; }catch(e){}
+  if (!roadSrc) return null;
+  let feats = [];
+  try{ feats = map.querySourceFeatures(roadSrc.source, { sourceLayer: roadSrc.sourceLayer }) || []; }catch(e){ return null; }
+  if (!feats.length) return null;
+  const grid = {};
+  let segId = 0;
+  const seen = new Set();
+  for (const f of feats){
+    if (!f.geometry) continue;
+    const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : null);
+    if (!lines) continue;
+    for (const raw of lines){
+      if (!raw || raw.length < 2) continue;
+      const key = raw[0][0].toFixed(5) + ',' + raw[0][1].toFixed(5) + '|' + raw[raw.length - 1][0].toFixed(5) + ',' + raw[raw.length - 1][1].toFixed(5) + '|' + raw.length;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const line = dkTrafficDensify(raw, 15);
+      for (let s = 0; s < line.length - 1; s++){
+        const a = line[s], b = line[s + 1];
+        const seg = { id: segId++, a: a, b: b };
+        const cx = Math.round(((a[0] + b[0]) / 2) / DK_TR_CELL), cy = Math.round(((a[1] + b[1]) / 2) / DK_TR_CELL);
+        const k = cx + ':' + cy;
+        if (!grid[k]) grid[k] = [];
+        grid[k].push(seg);
+      }
+    }
+  }
+  return segId ? grid : null;
+}
+function dkTrafficSnapLine(line, grid){
+  const pts = dkTrafficDensify(line, 8);
+  const outLines = [];
+  let cur = [];
+  let snapped = 0;
+  let prevSeg = null;
+  let prevQ = null;
+  function flush(){
+    if (cur.length >= 2) outLines.push(cur);
+    cur = [];
+  }
+  for (const p of pts){
+    const cx = Math.round(p[0] / DK_TR_CELL), cy = Math.round(p[1] / DK_TR_CELL);
+    let best = null, bestD = Infinity, bestSeg = null;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++){
+      const arr = grid[(cx + dx) + ':' + (cy + dy)];
+      if (!arr) continue;
+      for (const seg of arr){
+        const r = dkTrafficClosestOnSeg(p, seg.a, seg.b);
+        if (r.d < bestD){ bestD = r.d; best = r.q; bestSeg = seg; }
+      }
+    }
+    // Lien tuc: giu doan truoc neu gan nhu cung khoang cach (tranh nhay sang duong song song o nga ba)
+    if (prevSeg && bestD <= DK_TR_SNAP_R){
+      const rp = dkTrafficClosestOnSeg(p, prevSeg.a, prevSeg.b);
+      if (rp.d <= bestD + 4){ best = rp.q; bestD = rp.d; bestSeg = prevSeg; }
+    }
+    if (best && bestD <= DK_TR_SNAP_R){
+      snapped++;
+      if (prevQ && dkTrafficDistM(prevQ, best) > 60) flush();
+      if (!cur.length || dkTrafficDistM(cur[cur.length - 1], best) >= 1.5) cur.push(best);
+      prevSeg = bestSeg; prevQ = best;
+    } else {
+      flush();
+      prevSeg = null; prevQ = null;
+    }
+  }
+  flush();
+  if (!outLines.length || snapped < pts.length * 0.5) return [line];
+  return outLines;
+}
+function dkTrafficRebuild(){
+  if (!_trafficOn || !map || !map.getSource(TRAFFIC_SOURCE_ID) || !map.getSource(TRAFFIC_GEOJSON_ID)) return;
+  let feats = [];
+  try{ feats = map.querySourceFeatures(TRAFFIC_SOURCE_ID, { sourceLayer: 'Traffic flow' }) || []; }catch(e){ return; }
+  if (!feats.length) return;
+  const grid = dkTrafficBuildRoadGrid();
+  const seen = new Set();
+  const out = [];
+  for (const f of feats){
+    if (!f.geometry) continue;
+    const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : null);
+    if (!lines) continue;
+    const level = (f.properties && typeof f.properties.traffic_level === 'number') ? f.properties.traffic_level : 60;
+    for (const line of lines){
+      if (!line || line.length < 2) continue;
+      const key = level + '|' + line[0][0].toFixed(5) + ',' + line[0][1].toFixed(5) + '|' + line[line.length - 1][0].toFixed(5) + ',' + line[line.length - 1][1].toFixed(5) + '|' + line.length;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const snappedLines = grid ? dkTrafficSnapLine(line, grid) : [line];
+      for (const sl of snappedLines){
+        if (sl.length >= 2) out.push({ type: 'Feature', properties: { traffic_level: level }, geometry: { type: 'LineString', coordinates: sl } });
+      }
+    }
+  }
+  if (!out.length) return;
+  try{ map.getSource(TRAFFIC_GEOJSON_ID).setData({ type: 'FeatureCollection', features: out }); }catch(e){}
+}
+function dkTrafficScheduleRebuild(){
+  if (_trafficRebuildTimer) clearTimeout(_trafficRebuildTimer);
+  _trafficRebuildTimer = setTimeout(dkTrafficRebuild, 250);
+}
 function addTrafficLayer(){
-  if(!map || map.getLayer(TRAFFIC_LAYER_ID)) return;
+  if(!map) return;
   if(!map.getSource(TRAFFIC_SOURCE_ID)){
     // [v252] Giao thong VECTOR TomTom: tu ve vet giua duong, mau theo toc do (traffic_level = km/h).
     map.addSource(TRAFFIC_SOURCE_ID, {
@@ -2924,6 +3065,10 @@ function addTrafficLayer(){
       maxzoom: 18
     });
   }
+  if(!map.getSource(TRAFFIC_GEOJSON_ID)){
+    map.addSource(TRAFFIC_GEOJSON_ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  if(map.getLayer(TRAFFIC_LAYER_ID)){ dkTrafficScheduleRebuild(); return; }
   // Chen duoi lop nhan (symbol) dau tien de chu tren ban do khong bi che
   let beforeId = null;
   try{
@@ -2931,21 +3076,26 @@ function addTrafficLayer(){
     for(const l of layers){ if(l.type === 'symbol'){ beforeId = l.id; break; } }
   }catch(e){}
   try{
-    const layerDef = { id: TRAFFIC_LAYER_ID, type: 'line', source: TRAFFIC_SOURCE_ID, 'source-layer': 'Traffic flow',
+    const layerDef = { id: TRAFFIC_LAYER_ID, type: 'line', source: TRAFFIC_GEOJSON_ID,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['interpolate', ['linear'], ['coalesce', ['get', 'traffic_level'], 60],
           5, '#d32f2f', 15, '#f57c00', 25, '#fbc02d', 40, '#9ccc65', 60, '#43a047'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3, 15, 4.5, 17, 6.5, 19, 9],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5, 15, 5, 17, 8, 19, 11],
         'line-opacity': 0.9
       } };
     if(beforeId) map.addLayer(layerDef, beforeId);
     else map.addLayer(layerDef);
   }catch(e){ console.warn('[Traffic] khong them duoc layer:', e); }
+  try{ map.on('idle', dkTrafficScheduleRebuild); map.on('moveend', dkTrafficScheduleRebuild); }catch(e){}
+  dkTrafficScheduleRebuild();
 }
 function removeTrafficLayer(){
   if(!map) return;
+  try{ map.off('idle', dkTrafficScheduleRebuild); map.off('moveend', dkTrafficScheduleRebuild); }catch(e){}
+  if (_trafficRebuildTimer){ clearTimeout(_trafficRebuildTimer); _trafficRebuildTimer = null; }
   try{ if(map.getLayer(TRAFFIC_LAYER_ID)) map.removeLayer(TRAFFIC_LAYER_ID); }catch(e){}
+  try{ if(map.getSource(TRAFFIC_GEOJSON_ID)) map.removeSource(TRAFFIC_GEOJSON_ID); }catch(e){}
   try{ if(map.getSource(TRAFFIC_SOURCE_ID)) map.removeSource(TRAFFIC_SOURCE_ID); }catch(e){}
 }
 function startTrafficRefresh(){
@@ -2953,6 +3103,7 @@ function startTrafficRefresh(){
   _trafficTimer = setInterval(() => {
     if(!_trafficOn || !map || !map.getSource(TRAFFIC_SOURCE_ID)) return;
     try{ map.getSource(TRAFFIC_SOURCE_ID).setTiles([WORKER_URL + '/api/traffic-vec/{z}/{x}/{y}.pbf?v=' + Date.now()]); }catch(e){}
+    setTimeout(dkTrafficRebuild, 2000);
   }, 5 * 60 * 1000);
 }
 function stopTrafficRefresh(){ if(_trafficTimer){ clearInterval(_trafficTimer); _trafficTimer = null; } }
@@ -12198,6 +12349,22 @@ try{
       html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport{
         background:linear-gradient(135deg,var(--danger),#f97316) !important; color:#fff !important;
       }
+      /* [v255] Tuong phan icon la ban/vi tri/lop: nen sang icon den, nen toi icon trang */
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
+      html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
+      html body:not(.navigating):not(.google-nav) #btnCompass,
+      html body:not(.navigating):not(.google-nav) #mainLocateBtn,
+      html body:not(.navigating):not(.google-nav) #btnLayerMenu{ color:#0f172a !important; }
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #btnCompass,
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #mainLocateBtn,
+      html body:not(.light-mode):not(.navigating):not(.google-nav) #btnLayerMenu{ color:#f1f5f9 !important; }
+      html body #btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; }
+      html body:not(.light-mode) #btnCompass #compassNeedle path:nth-of-type(2){ fill:#cbd5e1 !important; }
+      html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64748b !important; stroke-width:1 !important; }
       html body #fabClusterLeft .fab-divider, html body #fabClusterRight .fab-divider{
         height:1px !important; background:var(--border) !important; margin:2px 10px !important;
       }

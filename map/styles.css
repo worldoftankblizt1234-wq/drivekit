@@ -1523,3 +1523,22 @@ html body .floating-search input{
 .dk-ic.dk-ic-24{ width:24px; height:24px; vertical-align:middle; }
 @keyframes dkSpin{ to{ transform:rotate(360deg); } }
 .dk-spin{ animation:dkSpin 1s linear infinite; }
+
+/* [v255] Tuong phan icon 3 nut: la ban / vi tri / lop ban do.
+   Nen sang (light-mode) -> icon den #0f172a; nen toi -> icon trang #f1f5f9.
+   Kim Nam cua la ban: xam dam tren nen sang, xam sang tren nen toi (truoc day #e5e7eb trang tren nen trang). */
+html body:not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
+html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
+html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
+html body:not(.navigating):not(.google-nav) #btnCompass,
+html body:not(.navigating):not(.google-nav) #mainLocateBtn,
+html body:not(.navigating):not(.google-nav) #btnLayerMenu{ color:#0f172a !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #btnCompass,
+html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn,
+html body:not(.light-mode):not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu,
+html body:not(.light-mode):not(.navigating):not(.google-nav) #btnCompass,
+html body:not(.light-mode):not(.navigating):not(.google-nav) #mainLocateBtn,
+html body:not(.light-mode):not(.navigating):not(.google-nav) #btnLayerMenu{ color:#f1f5f9 !important; }
+html body #btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; }
+html body:not(.light-mode) #btnCompass #compassNeedle path:nth-of-type(2){ fill:#cbd5e1 !important; }
+html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64748b !important; stroke-width:1 !important; }
