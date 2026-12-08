@@ -19,6 +19,12 @@
   .wrap { max-width:960px; margin:0 auto; padding:0 16px 40px; }
   .free-note { display:inline-block; background:rgba(16,185,129,.15); color:var(--success); font-weight:700; font-size:14px; border-radius:999px; padding:4px 14px; margin:16px 0 4px; }
   .lead { color:var(--text-muted); margin:0 0 16px; font-size:15px; }
+  .billing-tabs { display:inline-flex; gap:4px; background:var(--bg-2); border:1px solid var(--border); border-radius:999px; padding:4px; margin:8px 0; }
+  .billing-tab { border:0; background:transparent; color:var(--text-muted); font:inherit; font-weight:700; padding:8px 20px; border-radius:999px; cursor:pointer; }
+  .billing-tab.is-active { background:var(--primary); color:#fff; }
+  .billing-note { color:var(--text-muted); font-size:14px; margin:4px 0 16px; }
+  .save { color:var(--success); font-size:14px; font-weight:700; margin:-6px 0 12px; display:none; }
+
   .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
   .plan { border:1px solid var(--border); border-radius:16px; padding:20px 18px; display:flex; flex-direction:column; background:var(--card); }
   .plan.top { border:2px solid var(--text); }
@@ -45,7 +51,13 @@
 </header>
 <main class="wrap">
   <span class="free-note">Bản đồ và dẫn đường cơ bản mãi miễn phí</span>
-  <p class="lead">Dùng miễn phí đủ tính năng cơ bản. Nâng cấp khi cần thời tiết nhiều hơn, lưu hành trình dài hơn, dẫn đường xe tải và chia sẻ vị trí với nhiều người.</p>
+  <p class="lead">Dùng miễn phí đủ tính năng cơ bản. PREMIUM mạnh về AI, xe tải và lưu trữ; CONNECT mạnh về kết nối Live Room và ưu tiên xử lý.</p>
+  <div class="billing-tabs" role="tablist" aria-label="Chọn chu kỳ gói">
+        <button type="button" class="billing-tab is-active" data-billing="month" role="tab" aria-selected="true">Gói tháng</button>
+        <button type="button" class="billing-tab" data-billing="year" role="tab" aria-selected="false">Gói năm</button>
+      </div>
+      <p class="billing-note" data-billing-note>Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.</p>
+
   <div class="plans">
     <div class="plan">
       <h3>FREE</h3>
@@ -53,6 +65,8 @@
       <p class="cycle">Miễn phí</p>
       <ul>
         <li>Lưu hành trình 1&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 10&nbsp;MB</li>
+        <li>Trợ lý AI: 300&nbsp;TC/tháng</li>
         <li>Thời tiết 30&nbsp;lượt/tháng</li>
         <li>Đủ 4 loại dự báo</li>
         <li>Truck routing 20&nbsp;lượt/tháng</li>
@@ -62,50 +76,97 @@
     </div>
     <div class="plan">
       <h3>PLUS</h3>
-      <p class="price">39.000đ <span>/ 30 ngày</span></p>
+      <p class="price" data-price data-month="39.000đ" data-year="390.000đ">39.000đ <span>/ 30 ngày</span></p>
       <p class="cycle">Cho tài xế chạy thường xuyên</p>
+      <p class="save" data-save data-year-text="Tiết kiệm 78.000đ so với mua lẻ 12 kỳ"></p>
       <ul>
         <li>Lưu hành trình 5&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 15&nbsp;MB</li>
+        <li>Trợ lý AI: 500&nbsp;TC/tháng</li>
         <li>Thời tiết 100&nbsp;lượt/tháng</li>
         <li>Mưa + cảnh báo: Cơ bản</li>
         <li>Truck routing 100&nbsp;lượt/tháng</li>
         <li>Live Room: 10&nbsp;người/phòng</li>
       </ul>
-      <button class="btn" type="button" data-pay-soon>Chọn PLUS</button>
+      <button class="btn" type="button" data-pay-soon data-pay-plan="plus">Chọn PLUS</button>
     </div>
     <div class="plan">
       <h3>PREMIUM</h3>
-      <p class="price">69.000đ <span>/ 30 ngày</span></p>
-      <p class="cycle">Đầy đủ nhất cho tài xế cá nhân</p>
+      <p class="price" data-price data-month="69.000đ" data-year="690.000đ">69.000đ <span>/ 30 ngày</span></p>
+      <p class="cycle">Mạnh AI, xe tải và lưu trữ</p>
+      <p class="save" data-save data-year-text="Tiết kiệm 138.000đ so với mua lẻ 12 kỳ"></p>
       <ul>
         <li>Lưu hành trình 20&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 25&nbsp;MB</li>
+        <li>Trợ lý AI: 1.500&nbsp;TC/tháng</li>
         <li>Thời tiết 250&nbsp;lượt/tháng</li>
         <li>Mưa + cảnh báo: Nâng cao</li>
-        <li>Lịch sử thời tiết · Ưu tiên xử lý</li>
+        <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 2</li>
         <li>Truck routing 300&nbsp;lượt/tháng</li>
         <li>Live Room: 15&nbsp;người/phòng</li>
       </ul>
-      <button class="btn" type="button" data-pay-soon>Chọn PREMIUM</button>
+      <button class="btn" type="button" data-pay-soon data-pay-plan="premium">Chọn PREMIUM</button>
     </div>
     <div class="plan top">
       <h3>CONNECT</h3>
-      <p class="price">129.000đ <span>/ 30 ngày</span></p>
-      <p class="cycle">Kết nối với nhiều người nhất</p>
-      <div class="live-highlight">Live Room mạnh nhất: <b>20 người/phòng · 5 phòng cùng lúc · 240 phút/phiên · 90 gọi/ngày</b> — phiên dài gấp đôi PREMIUM</div>
+      <p class="price" data-price data-month="80.000đ" data-year="800.000đ">80.000đ <span>/ 30 ngày</span></p>
+      <p class="cycle">Kết nối và ưu tiên xử lý cao nhất</p>
+      <p class="save" data-save data-year-text="Tiết kiệm 160.000đ so với mua lẻ 12 kỳ"></p>
+      <div class="live-highlight">Live Room tối đa đã gồm trong CONNECT: <b>20 người/phòng · 5 phòng cùng lúc · 240 phút/phiên · 90 gọi/ngày</b> — phiên dài gấp đôi PREMIUM</div>
       <ul>
         <li>Lưu hành trình 20&nbsp;MB</li>
-        <li>Thời tiết 250&nbsp;lượt/tháng</li>
+        <li>Lưu trữ đoạn chat 20&nbsp;MB</li>
+        <li>Trợ lý AI: 1.300&nbsp;TC/tháng</li>
+        <li>Thời tiết 200&nbsp;lượt/tháng</li>
         <li>Mưa + cảnh báo: Nâng cao</li>
-        <li>Lịch sử thời tiết · Ưu tiên xử lý</li>
-        <li>Truck routing 300&nbsp;lượt/tháng</li>
+        <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 1</li>
+        <li>Truck routing 250&nbsp;lượt/tháng</li>
         <li>Live Room: 20&nbsp;người/phòng, 5 phòng</li>
       </ul>
-      <button class="btn" type="button" data-pay-soon>Chọn CONNECT</button>
+      <button class="btn" type="button" data-pay-soon data-pay-plan="connect">Chọn CONNECT</button>
     </div>
   </div>
   <div class="notice" id="payNote">Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Hiện tại bạn vẫn dùng được gói FREE đầy đủ tính năng cơ bản.</div>
   <p class="more"><a href="../pricing/">So sánh chi tiết đầy đủ →</a></p>
 </main>
+<script>
+(function () {
+  var notes = {
+    month: 'Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.',
+    year: 'Gói năm gồm 12 kỳ 30 ngày liên tiếp, giá bằng 10 kỳ tháng. Hạn mức vẫn làm mới mỗi 30 ngày, không cộng dồn.'
+  };
+  function setBilling(mode) {
+    mode = mode === 'year' ? 'year' : 'month';
+    document.querySelectorAll('[data-billing]').forEach(function (btn) {
+      var active = btn.getAttribute('data-billing') === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-billing-note]').forEach(function (el) { el.textContent = notes[mode]; });
+    document.querySelectorAll('[data-price]').forEach(function (el) {
+      el.innerHTML = el.getAttribute('data-' + mode) + ' <span>' + (mode === 'year' ? '/ năm' : '/ 30 ngày') + '</span>';
+    });
+    document.querySelectorAll('[data-cycle]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-save]').forEach(function (el) {
+      el.style.display = mode === 'year' ? 'block' : 'none';
+      if (mode === 'year') el.textContent = el.getAttribute('data-year-text') || '';
+    });
+    document.querySelectorAll('[data-price-cell]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-cycle-cell]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-ai-price]').forEach(function (el) { el.textContent = mode === 'year' ? '490.000đ/năm' : '49.000đ/30 ngày'; });
+    document.querySelectorAll('[data-plan-link]').forEach(function (el) {
+      el.setAttribute('href', 'pricing/?plan=' + el.getAttribute('data-plan-link') + '&billing=' + mode);
+    });
+    document.querySelectorAll('[data-pay-plan]').forEach(function (el) { el.setAttribute('data-billing-mode', mode); });
+  }
+  document.querySelectorAll('[data-billing]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setBilling(btn.getAttribute('data-billing')); });
+  });
+  var initial = 'month';
+  try { if (new URLSearchParams(window.location.search).get('billing') === 'year') initial = 'year'; } catch (e) {}
+  setBilling(initial);
+})();
+</script>
 <script>
 (function () {
   try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode'); } catch (e) {}

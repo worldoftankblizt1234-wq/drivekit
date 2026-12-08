@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bảng giá Đường Việt — FREE, PLUS, PREMIUM, CONNECT</title>
-<meta name="description" content="Bảng giá Đường Việt: gói FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 129.000đ mỗi 30 ngày. Thời tiết, lưu hành trình, truck routing và Live Room chia sẻ vị trí cho tài xế Việt.">
+<meta name="description" content="Bảng giá Đường Việt: gói FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 80.000đ mỗi 30 ngày; gói năm PLUS 390.000đ, PREMIUM 690.000đ, CONNECT 800.000đ. Thời tiết, lưu hành trình, truck routing và Live Room chia sẻ vị trí cho tài xế Việt.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bảng giá Đường Việt — FREE, PLUS, PREMIUM, CONNECT">
-<meta property="og:description" content="FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 129.000đ mỗi 30 ngày. Thời tiết, lưu hành trình, truck routing và Live Room cho tài xế Việt.">
+<meta property="og:description" content="FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 80.000đ mỗi 30 ngày; gói năm rẻ hơn với 12 kỳ 30 ngày. Thời tiết, lưu hành trình, truck routing và Live Room cho tài xế Việt.">
 <meta property="og:url" content="https://drive-kit.pages.dev/pricing/">
 <meta property="og:image" content="https://drive-kit.pages.dev/assets/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://drive-kit.pages.dev/assets/og-image.jpg">
 <meta name="twitter:title" content="Bảng giá Đường Việt — FREE, PLUS, PREMIUM, CONNECT">
-<meta name="twitter:description" content="FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 129.000đ mỗi 30 ngày.">
+<meta name="twitter:description" content="FREE miễn phí, PLUS 39.000đ, PREMIUM 69.000đ, CONNECT 80.000đ mỗi 30 ngày; gói năm PLUS 390.000đ, PREMIUM 690.000đ, CONNECT 800.000đ.">
 <link rel="icon" href="../assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#0f172a">
@@ -31,7 +31,12 @@
     { "@type": "Offer", "name": "FREE", "price": "0", "priceCurrency": "VND" },
     { "@type": "Offer", "name": "PLUS", "price": "39000", "priceCurrency": "VND" },
     { "@type": "Offer", "name": "PREMIUM", "price": "69000", "priceCurrency": "VND" },
-    { "@type": "Offer", "name": "CONNECT", "price": "129000", "priceCurrency": "VND" }
+    { "@type": "Offer", "name": "CONNECT", "price": "80000", "priceCurrency": "VND" },
+    { "@type": "Offer", "name": "PLUS Năm", "price": "390000", "priceCurrency": "VND" },
+    { "@type": "Offer", "name": "PREMIUM Năm", "price": "690000", "priceCurrency": "VND" },
+    { "@type": "Offer", "name": "CONNECT Năm", "price": "800000", "priceCurrency": "VND" },
+    { "@type": "Offer", "name": "Đường Việt AI", "price": "49000", "priceCurrency": "VND" },
+    { "@type": "Offer", "name": "Đường Việt AI Năm", "price": "490000", "priceCurrency": "VND" }
   ]
 }
 </script>
@@ -75,6 +80,12 @@
   .live-highlight b { color: #0f172a; }
   .tablewrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 14px; }
   .free-note { display: inline-block; background: #dcfce7; color: #166534; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 4px 14px; margin: 4px 0 8px; }
+  .billing-tabs { display: inline-flex; gap: 4px; background: #e2e8f0; border-radius: 999px; padding: 4px; margin: 16px auto 8px; }
+  .billing-tab { border: 0; background: transparent; color: #334155; font: inherit; font-weight: 700; padding: 8px 20px; border-radius: 999px; cursor: pointer; }
+  .billing-tab.is-active { background: #0f172a; color: #fff; }
+  .billing-note { color: #64748b; font-size: 14px; margin: 4px auto 20px; max-width: 720px; }
+  .save { color: #15803d; font-size: 14px; font-weight: 700; margin: -6px 0 12px; display: none; }
+
   .scrollhint { display: none; font-size: 14px; color: #6b7280; margin: 0 0 8px; }
   table.compare { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
   table.compare th, table.compare td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #e5e7eb; }
@@ -125,6 +136,11 @@
     <h1>Bảng giá Đường Việt</h1>
     <p class="lead">Dùng miễn phí đủ tính năng cơ bản. Nâng cấp khi cần thời tiết nhiều hơn, lưu hành trình dài hơn, dẫn đường xe tải và chia sẻ vị trí với nhiều người.</p>
     <span class="free-note">Bản đồ và dẫn đường cơ bản mãi miễn phí</span>
+      <div class="billing-tabs" role="tablist" aria-label="Chọn chu kỳ gói">
+        <button type="button" class="billing-tab is-active" data-billing="month" role="tab" aria-selected="true">Gói tháng</button>
+        <button type="button" class="billing-tab" data-billing="year" role="tab" aria-selected="false">Gói năm</button>
+      </div>
+      <p class="billing-note" data-billing-note>Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.</p>
   </div>
 
   <section class="block">
@@ -147,8 +163,9 @@
 
       <div class="plan" id="plan-plus">
         <h3>PLUS</h3>
-        <p class="price">39.000đ <span>/ 30 ngày</span></p>
+        <p class="price" data-price data-month="39.000đ" data-year="390.000đ">39.000đ <span>/ 30 ngày</span></p>
         <p class="cycle">Cho tài xế chạy thường xuyên</p>
+        <p class="save" data-save data-year-text="Tiết kiệm 78.000đ so với mua lẻ 12 kỳ"></p>
         <ul>
           <li>Lưu hành trình 5&nbsp;MB</li>
           <li>Lưu trữ đoạn chat 15&nbsp;MB</li>
@@ -158,42 +175,44 @@
           <li>Truck routing 100&nbsp;lượt/tháng</li>
           <li>Live Room: 10&nbsp;người/phòng</li>
         </ul>
-        <button class="btn block" type="button" data-pay-soon>Chọn PLUS</button>
+        <button class="btn block" type="button" data-pay-soon data-pay-plan="plus">Chọn PLUS</button>
       </div>
 
       <div class="plan" id="plan-premium">
         <h3>PREMIUM</h3>
-        <p class="price">69.000đ <span>/ 30 ngày</span></p>
-        <p class="cycle">Đầy đủ nhất cho tài xế cá nhân</p>
+        <p class="price" data-price data-month="69.000đ" data-year="690.000đ">69.000đ <span>/ 30 ngày</span></p>
+        <p class="cycle">Mạnh AI, xe tải và lưu trữ cho tài xế cá nhân</p>
+        <p class="save" data-save data-year-text="Tiết kiệm 138.000đ so với mua lẻ 12 kỳ"></p>
         <ul>
           <li>Lưu hành trình 20&nbsp;MB</li>
           <li>Lưu trữ đoạn chat 25&nbsp;MB</li>
           <li>Trợ lý AI: 1.500&nbsp;TC/tháng</li>
           <li>Thời tiết 250&nbsp;lượt/tháng</li>
           <li>Mưa + cảnh báo: Nâng cao</li>
-          <li>Lịch sử thời tiết · Ưu tiên xử lý</li>
+          <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 2</li>
           <li>Truck routing 300&nbsp;lượt/tháng</li>
           <li>Live Room: 15&nbsp;người/phòng</li>
         </ul>
-        <button class="btn block" type="button" data-pay-soon>Chọn PREMIUM</button>
+        <button class="btn block" type="button" data-pay-soon data-pay-plan="premium">Chọn PREMIUM</button>
       </div>
 
       <div class="plan top" id="plan-connect">
         <h3>CONNECT</h3>
-        <p class="price">129.000đ <span>/ 30 ngày</span></p>
-        <p class="cycle">Kết nối với nhiều người nhất</p>
-        <div class="live-highlight">Live Room mạnh nhất: <b>20 người/phòng · 5 phòng cùng lúc · 240 phút/phiên · 90 gọi/ngày</b> — phiên dài gấp đôi PREMIUM</div>
+        <p class="price" data-price data-month="80.000đ" data-year="800.000đ">80.000đ <span>/ 30 ngày</span></p>
+        <p class="cycle">Kết nối và ưu tiên xử lý cao nhất</p>
+        <p class="save" data-save data-year-text="Tiết kiệm 160.000đ so với mua lẻ 12 kỳ"></p>
+        <div class="live-highlight">Live Room tối đa đã gồm trong CONNECT: <b>20 người/phòng · 5 phòng cùng lúc · 240 phút/phiên · 90 gọi/ngày</b> — phiên dài gấp đôi PREMIUM</div>
         <ul>
           <li>Lưu hành trình 20&nbsp;MB</li>
           <li>Lưu trữ đoạn chat 20&nbsp;MB</li>
-          <li>Trợ lý AI: 1.250&nbsp;TC/tháng</li>
-          <li>Thời tiết 250&nbsp;lượt/tháng</li>
+          <li>Trợ lý AI: 1.300&nbsp;TC/tháng</li>
+          <li>Thời tiết 200&nbsp;lượt/tháng</li>
           <li>Mưa + cảnh báo: Nâng cao</li>
-          <li>Lịch sử thời tiết · Ưu tiên xử lý</li>
-          <li>Truck routing 300&nbsp;lượt/tháng</li>
+          <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 1</li>
+          <li>Truck routing 250&nbsp;lượt/tháng</li>
           <li>Live Room: 20&nbsp;người/phòng, 5 phòng</li>
         </ul>
-        <button class="btn block" type="button" data-pay-soon>Chọn CONNECT</button>
+        <button class="btn block" type="button" data-pay-soon data-pay-plan="connect">Chọn CONNECT</button>
       </div>
     </div>
     <div class="notice" id="payNote">Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Hiện tại bạn vẫn dùng được gói FREE đầy đủ tính năng cơ bản.</div>
@@ -201,7 +220,7 @@
 
   <section class="block">
     <h2>So sánh chi tiết</h2>
-    <p class="sub">Càng lên gói cao càng được nhiều hơn ở mọi hàng, không có gói nào bị thiệt quyền lợi.</p>
+    <p class="sub">PREMIUM mạnh về AI, xe tải và lưu trữ; CONNECT mạnh về kết nối Live Room và ưu tiên xử lý. Chọn theo nhu cầu thật của bạn.</p>
     <p class="scrollhint">Kéo sang phải để xem đủ 4 gói →</p>
     <div class="tablewrap">
       <table class="compare">
@@ -209,10 +228,10 @@
           <tr><th>Quyền lợi</th><th>FREE</th><th>PLUS</th><th>PREMIUM</th><th>CONNECT</th></tr>
         </thead>
         <tbody>
-          <tr><th>Giá</th><td>0đ</td><td>39.000đ</td><td>69.000đ</td><td>129.000đ</td></tr>
-          <tr><th>Chu kỳ</th><td>Miễn phí</td><td>30 ngày</td><td>30 ngày</td><td>30 ngày</td></tr>
+          <tr><th>Giá</th><td>0đ</td><td data-price-cell data-month="39.000đ" data-year="390.000đ">39.000đ</td><td data-price-cell data-month="69.000đ" data-year="690.000đ">69.000đ</td><td data-price-cell data-month="80.000đ" data-year="800.000đ">80.000đ</td></tr>
+          <tr><th>Chu kỳ</th><td>Miễn phí</td><td data-cycle-cell data-month="30 ngày" data-year="12 kỳ 30 ngày">30 ngày</td><td data-cycle-cell data-month="30 ngày" data-year="12 kỳ 30 ngày">30 ngày</td><td data-cycle-cell data-month="30 ngày" data-year="12 kỳ 30 ngày">30 ngày</td></tr>
           <tr class="grouprow"><th colspan="5">Thời tiết</th></tr>
-          <tr><th>Hạn mức thời tiết</th><td>30 lượt/tháng</td><td>100 lượt/tháng</td><td>250 lượt/tháng</td><td>250 lượt/tháng</td></tr>
+          <tr><th>Hạn mức thời tiết</th><td>30 lượt/tháng</td><td>100 lượt/tháng</td><td>250 lượt/tháng</td><td>200 lượt/tháng</td></tr>
           <tr><th>Dự báo hiện tại</th><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><th>Dự báo theo giờ</th><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><th>Dự báo nhiều ngày</th><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
@@ -220,12 +239,12 @@
           <tr><th>Mưa dọc hành trình</th><td>—</td><td>Cơ bản</td><td>Nâng cao</td><td>Nâng cao</td></tr>
           <tr><th>Cảnh báo thời tiết</th><td>—</td><td>Cơ bản</td><td>Nâng cao</td><td>Nâng cao</td></tr>
           <tr><th>Lịch sử thời tiết</th><td>—</td><td>—</td><td>Giới hạn</td><td>Giới hạn</td></tr>
-          <tr><th>Ưu tiên xử lý</th><td>—</td><td>—</td><td>Có</td><td>Có</td></tr>
+          <tr><th>Ưu tiên xử lý</th><td>Thường</td><td>Thường</td><td>Hạng 2</td><td>Hạng 1</td></tr>
           <tr class="grouprow"><th colspan="5">Hành trình &amp; dẫn đường</th></tr>
           <tr><th>Journey Storage</th><td>1 MB</td><td>5 MB</td><td>20 MB</td><td>20 MB</td></tr>
           <tr><th>Lưu trữ đoạn chat</th><td>10 MB</td><td>15 MB</td><td>25 MB</td><td>20 MB</td></tr>
-          <tr><th>Trợ lý AI (TC/tháng)</th><td>300</td><td>500</td><td>1.500</td><td>1.250</td></tr>
-          <tr><th>Truck routing</th><td>20 lượt/tháng</td><td>100 lượt/tháng</td><td>300 lượt/tháng</td><td>300 lượt/tháng</td></tr>
+          <tr><th>Trợ lý AI (TC/tháng)</th><td>300</td><td>500</td><td>1.500</td><td>1.300</td></tr>
+          <tr><th>Truck routing</th><td>20 lượt/tháng</td><td>100 lượt/tháng</td><td>300 lượt/tháng</td><td>250 lượt/tháng</td></tr>
           <tr class="grouprow"><th colspan="5">Live Room — chia sẻ vị trí</th></tr>
           <tr><th>Thành viên/phòng</th><td>5</td><td>10</td><td>15</td><td>20</td></tr>
           <tr><th>Phòng đồng thời</th><td>1</td><td>2</td><td>3</td><td>5</td></tr>
@@ -242,9 +261,9 @@
 
     <div class="tc-block" style="margin-top:28px;border:1px solid #e2e8f0;border-radius:16px;padding:20px;background:#f8fafc">
       <h3 style="margin:0 0 6px">Trợ lý AI và TC</h3>
-      <p style="margin:0 0 12px;color:#475569">TC là điểm dùng Trợ lý AI. Mỗi gói tặng sẵn TC mỗi 30 ngày: FREE 300, PLUS 500, PREMIUM 1.500, CONNECT 1.250. Lệnh nhanh trên máy (phóng to bản đồ, về nhà, tìm cây xăn, còn bao xa...) miễn phí 0 TC, kể cả khi hết TC.</p>
-      <p style="margin:0 0 12px;color:#475569"><b>Gói Đường Việt AI — 49.000đ/30 ngày:</b> thêm 2.000 TC mỗi kỳ, mua riêng hoặc cộng dồn với gói chính, lưu trữ đoạn chat nâng lên 50&nbsp;MB.</p>
-      <p style="margin:0 0 12px;color:#475569"><b>Nạp thêm TC (PAYG):</b> 10.000đ = 500 TC · 30.000đ = 1.800 TC · 50.000đ = 3.500 TC (1.000đ ≈ 50 TC). TC nạp thêm không reset theo tháng, dùng tới khi hết là hết, và được trừ sau TC của gói tháng. Mua càng nhiều càng rẻ: đơn trên 2.000 TC giảm 1,2%, trên 5.000 TC giảm 2,2%, trên 8.000 TC giảm 3%. Đơn trên 20.000 TC giảm 5% và tặng thêm 1 tháng trải nghiệm một trong ba gói PLUS, PREMIUM hoặc CONNECT — TC của tháng trải nghiệm dùng trong tháng đó, hết tháng trải nghiệm thì số TC tặng còn dư cũng hết theo.</p>
+      <p style="margin:0 0 12px;color:#475569">TC là điểm dùng Trợ lý AI. Mỗi gói tặng sẵn TC mỗi 30 ngày: FREE 300, PLUS 500, PREMIUM 1.500, CONNECT 1.300. Lệnh nhanh trên máy (phóng to bản đồ, về nhà, tìm cây xăn, còn bao xa...) miễn phí 0 TC, kể cả khi hết TC.</p>
+      <p style="margin:0 0 12px;color:#475569"><b>Gói Đường Việt AI — <span data-ai-price>49.000đ/30 ngày</span>:</b> thêm 2.000 TC mỗi kỳ, mua riêng hoặc cộng dồn với gói chính, lưu trữ đoạn chat nâng lên 50&nbsp;MB. Gói năm AI gồm 12 kỳ 30 ngày, TC vẫn làm mới mỗi kỳ.</p>
+      <p style="margin:0 0 12px;color:#475569"><b>Nạp thêm TC (PAYG):</b> 10.000đ = 500 TC · 30.000đ = 1.800 TC · 50.000đ = 3.500 TC (1.000đ ≈ 50 TC). TC nạp thêm không reset theo tháng, dùng tới khi hết là hết, và được trừ sau TC của gói tháng. Mua càng nhiều càng rẻ: đơn trên 2.000 TC giảm 1,2%, trên 5.000 TC giảm 2,2%, trên 8.000 TC giảm 3%. Đơn trên 20.000 TC giảm 5% và tặng thêm 1 tháng trải nghiệm một trong ba gói PLUS, PREMIUM hoặc CONNECT — TC của tháng trải nghiệm dùng trong tháng đó, hết tháng trải nghiệm thì số TC tặng còn dư cũng hết theo. Riêng ưu đãi theo gói: CONNECT tặng thêm 5 TC, PREMIUM tặng thêm 2 TC cho mỗi mốc đủ 2.500 TC nạp vào; TC tặng cộng vào số dư PAYG.</p>
       <p style="margin:0 0 6px;color:#475569">TC được trừ theo lượng AI xử lý cho từng lượt: lượt ngắn trừ ít, lượt lập kế hoạch chi tiết trừ nhiều hơn. Lượt lỗi không trừ TC, và số TC trừ cùng số còn lại hiện rõ ngay dưới mỗi câu trả lời để bạn luôn kiểm soát được.</p>
       <button type="button" id="tcMoreBtn" style="margin-top:14px;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-weight:600;cursor:pointer">Xem thêm</button>
       <div id="tcMorePanel" style="display:none;margin-top:16px">
@@ -305,6 +324,7 @@
           var html='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><span style="font-size:15px">'+fmt(bc.got)+' TC</span><span style="font-size:26px;font-weight:700">'+fmt(final)+'đ</span></div>';
           if(d.pct>0)html+='<div style="font-size:13px;opacity:.9;margin-top:4px">Giá gốc '+fmt(bc.cost)+'đ — đã giảm '+String(d.pct).replace('.',',')+'% cho đơn trên '+fmt(bc.got>20000?20000:(bc.got>8000?8000:(bc.got>5000?5000:2000)))+' TC</div>';
           if(d.gift)html+='<div style="font-size:13px;margin-top:4px">Tặng thêm 1 tháng trải nghiệm PLUS, PREMIUM hoặc CONNECT</div>';
+          var bonusBlocks=Math.floor(bc.got/2500); if(bonusBlocks>0)html+='<div style="font-size:13px;margin-top:4px">Ưu đãi theo gói: CONNECT tặng thêm '+fmt(bonusBlocks*5)+' TC · PREMIUM tặng thêm '+fmt(bonusBlocks*2)+' TC cho đơn này</div>';
           html+='<div style="font-size:12px;opacity:.85;margin-top:6px">TC nạp thêm không hết hạn, dùng tới khi hết là hết.</div>';
           r.innerHTML=html;
         }
@@ -368,11 +388,20 @@
         <h3>Thời tiết</h3>
         <ul>
           <li>FREE 30 lượt/tháng, PLUS 100 lượt/tháng.</li>
-          <li>PREMIUM và CONNECT 250 lượt/tháng.</li>
+          <li>PREMIUM 250 lượt/tháng, CONNECT 200 lượt/tháng.</li>
           <li>Hạn mức làm mới hàng tháng, không cộng dồn.</li>
         </ul>
       </div>
     </div>
+    <div class="rulecard" style="margin-top:16px">
+        <h3>Ưu tiên xử lý</h3>
+        <ul>
+          <li>CONNECT: ưu tiên hạng 1 khi hệ thống đông.</li>
+          <li>PREMIUM: ưu tiên hạng 2.</li>
+          <li>PLUS và FREE: xử lý thường.</li>
+          <li>Ưu tiên là thứ tự xếp hàng và chọn nhà cung cấp nhanh trước, không phải cam kết lúc nào cũng nhanh tuyệt đối.</li>
+        </ul>
+      </div>
   </section>
 </main>
 
@@ -388,6 +417,44 @@
     </span>
   </div>
 </footer>
+<script>
+(function () {
+  var notes = {
+    month: 'Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.',
+    year: 'Gói năm gồm 12 kỳ 30 ngày liên tiếp, giá bằng 10 kỳ tháng. Hạn mức vẫn làm mới mỗi 30 ngày, không cộng dồn.'
+  };
+  function setBilling(mode) {
+    mode = mode === 'year' ? 'year' : 'month';
+    document.querySelectorAll('[data-billing]').forEach(function (btn) {
+      var active = btn.getAttribute('data-billing') === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-billing-note]').forEach(function (el) { el.textContent = notes[mode]; });
+    document.querySelectorAll('[data-price]').forEach(function (el) {
+      el.innerHTML = el.getAttribute('data-' + mode) + ' <span>' + (mode === 'year' ? '/ năm' : '/ 30 ngày') + '</span>';
+    });
+    document.querySelectorAll('[data-cycle]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-save]').forEach(function (el) {
+      el.style.display = mode === 'year' ? 'block' : 'none';
+      if (mode === 'year') el.textContent = el.getAttribute('data-year-text') || '';
+    });
+    document.querySelectorAll('[data-price-cell]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-cycle-cell]').forEach(function (el) { el.textContent = el.getAttribute('data-' + mode); });
+    document.querySelectorAll('[data-ai-price]').forEach(function (el) { el.textContent = mode === 'year' ? '490.000đ/năm' : '49.000đ/30 ngày'; });
+    document.querySelectorAll('[data-plan-link]').forEach(function (el) {
+      el.setAttribute('href', 'pricing/?plan=' + el.getAttribute('data-plan-link') + '&billing=' + mode);
+    });
+    document.querySelectorAll('[data-pay-plan]').forEach(function (el) { el.setAttribute('data-billing-mode', mode); });
+  }
+  document.querySelectorAll('[data-billing]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setBilling(btn.getAttribute('data-billing')); });
+  });
+  var initial = 'month';
+  try { if (new URLSearchParams(window.location.search).get('billing') === 'year') initial = 'year'; } catch (e) {}
+  setBilling(initial);
+})();
+</script>
 <script>
 (function () {
   var note = document.getElementById('payNote');

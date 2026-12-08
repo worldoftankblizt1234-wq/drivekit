@@ -31,7 +31,7 @@
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, X-DK-Internal-Secret',
 };
 
 const CF_ACCOUNTS = {
@@ -81,8 +81,8 @@ async function callOpenAICompatible(url, key, model, messages, maxTokens, temper
   return { text, usage: u ? { prompt: Number(u.prompt_tokens) || 0, completion: Number(u.completion_tokens) || 0 } : null };
 }
 
-async function callProvider(provider, keyName, key, env, messages, maxTokens, temperature) {
-  const timeout = provider.timeout || 30000;
+async function callProvider(provider, keyName, key, env, messages, maxTokens, temperature, timeoutOverride) {
+  const timeout = timeoutOverride || provider.timeout || 30000;
   switch (provider.name) {
     case '100milionseek':
       return callOpenAICompatible('https://100milionseek.top/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
@@ -266,7 +266,9 @@ async function handleNearbyMe(p, env){
 /* [v265 TC 2026-12-08, cong thuc v267] TC (AI credit) tru linh hoat theo token:
    token lam tron len moc 50; 300 token = 1 TC, moi +50 token +0,5 TC;
    tru them: >1000 moi 500 doi ra +0,5; >1950 moi 100 doi ra +0,5; >5000 moi 500 doi ra +0,5.
-   Han muc: FREE 300, PLUS 500, PREMIUM 1500, CONNECT 1250; goi AI +2000.
+   Han muc: FREE 300, PLUS 500, PREMIUM 1500, CONNECT 1300; goi AI +2000.
+   [v278] Uu tien xu ly theo goi: CONNECT hang 1, PREMIUM hang 2, PLUS/FREE thuong.
+   Bonus nap PAYG: CONNECT +5 TC, PREMIUM +2 TC cho moi moc du 2500 TC nap vao.
    Token tinh = (prompt - system prompt) + completion; khong co usage thi uoc tinh ky tu/3.
    TC_ENFORCE=false: ghi nhan + bao so du, chua chan khi het (bat khi mo ban). */
 const TC_ENFORCE = false;
@@ -276,7 +278,15 @@ const TC_ADMIN_EMAILS = new Set(['worldoftankblizt1234@gmail.com']);
 function tcIsAdmin(auth) {
   return !!auth && (TC_ADMIN_UIDS.has(auth.uid) || (auth.email && TC_ADMIN_EMAILS.has(String(auth.email).toLowerCase())));
 }
-const TC_ALLOWANCE = { free: 300, plus: 500, premium: 1500, connect: 1250 };
+const TC_ALLOWANCE = { free: 300, plus: 500, premium: 1500, connect: 1300 };
+const PLAN_PRIORITY = { connect: 1, premium: 2, plus: 3, free: 3 };
+const PAYG_BONUS_PER_2500 = { connect: 5, premium: 2 };
+function planPriority(plan) { return PLAN_PRIORITY[plan] || 3; }
+function paygBonusFor(plan, tcAmount) {
+  const per = PAYG_BONUS_PER_2500[plan] || 0;
+  const amt = Math.floor(Number(tcAmount) || 0);
+  return per > 0 && amt > 0 ? Math.floor(amt / 2500) * per : 0;
+}
 const TC_AI_PLAN_BONUS = 2000;
 const TC_PERIOD_MS = 30 * 24 * 3600 * 1000;
 function tcCostFromTokens(t) {
@@ -327,7 +337,7 @@ function tcAllowance(row) {
 }
 function tcView(row) {
   const allow = tcAllowance(row);
-  return { plan: row.plan, ai_plan: row.ai_expires > Date.now(), allowance: allow, monthly_left: allow - row.tc_used, payg_left: row.payg_balance, period_end: row.period_start + TC_PERIOD_MS };
+  return { plan: row.plan, ai_plan: row.ai_expires > Date.now(), allowance: allow, monthly_left: allow - row.tc_used, payg_left: row.payg_balance, priority: planPriority(row.plan), payg_bonus_per_2500: PAYG_BONUS_PER_2500[row.plan] || 0, period_end: row.period_start + TC_PERIOD_MS };
 }
 async function tcDeduct(env, row, cost) {
   const allow = tcAllowance(row);
@@ -496,9 +506,25 @@ export default {
       try { b = await request.json(); } catch (e) {}
       const auth = await tcVerifyFirebaseToken(b.idToken);
       if (!auth) return new Response(JSON.stringify({ error: 'login required' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
-      if (tcIsAdmin(auth)) return new Response(JSON.stringify({ ok: true, tc: { unlimited: true, role: 'admin', plan: 'admin', monthly_left: null, payg_left: null } }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (tcIsAdmin(auth)) return new Response(JSON.stringify({ ok: true, tc: { unlimited: true, role: 'admin', plan: 'admin', monthly_left: null, payg_left: null, priority: 1 } }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
       const row = await tcGetAccount(env, auth.uid);
       return new Response(JSON.stringify({ ok: true, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    if (_path === '/tc-topup' && request.method === 'POST') {
+      // Cong TC PAYG tu he thong thanh toan. Chi goi noi bo bang secret rieng;
+      // chua set TC_INTERNAL_SECRET thi khoa (503), khong mo cong cong.
+      if (!env.TC_INTERNAL_SECRET) return new Response(JSON.stringify({ error: 'topup_not_configured' }), { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (request.headers.get('x-dk-internal-secret') !== env.TC_INTERNAL_SECRET) return new Response(JSON.stringify({ error: 'forbidden' }), { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      let b = {};
+      try { b = await request.json(); } catch (e) {}
+      const uid = String(b.uid || '');
+      const tcAmount = Math.floor(Number(b.tc) || 0);
+      if (!uid || uid.length > 128 || tcAmount <= 0 || tcAmount > 1000000) return new Response(JSON.stringify({ error: 'bad_topup' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const row = await tcGetAccount(env, uid);
+      const bonus = paygBonusFor(row.plan, tcAmount);
+      row.payg_balance += tcAmount + bonus;
+      await env.CHAT_D1.prepare(`UPDATE tc_accounts SET payg_balance = ?1, updated_at = ?2 WHERE uid = ?3`).bind(row.payg_balance, Date.now(), uid).run();
+      return new Response(JSON.stringify({ ok: true, credited: tcAmount, bonus, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if ((_path === '/admin/users/list' || _path === '/admin/users/delete') && request.method === 'POST') {
       let b = {};
@@ -550,24 +576,18 @@ export default {
       places: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cohere', 'cloudflare']
     };
     const feature = typeof body.feature === 'string' ? body.feature : '';
-    const orderNames = FEATURE_ORDER[feature] || null;
-    const ordered = orderNames
-      ? orderNames.map(n => PROVIDERS.find(p => p.name === n)).filter(Boolean).concat(PROVIDERS.filter(p => !orderNames.includes(p.name)))
-      : PROVIDERS;
-    const providers = ordered.filter(p => !exclude.includes(p.name));
-    if (!providers.length) {
-      return new Response(JSON.stringify({ error: 'all providers excluded', attempts: [] }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
-    }
-    const attempts = [];
     // [v265 TC] Xac thuc user + kiem tra so du truoc khi goi AI (internal = goi noi bo, khong tru TC)
     const tcInternal = body.internal === true;
     let tcRow = null;
     let tcAdmin = false;
+    let reqPlan = 'free';
+    let reqPriority = 3;
     if (!tcInternal && body.idToken) {
       const auth = await tcVerifyFirebaseToken(body.idToken);
       if (auth && tcIsAdmin(auth)) tcAdmin = true;
       if (auth && !tcAdmin) {
         try { tcRow = await tcGetAccount(env, auth.uid); } catch (e) { tcRow = null; }
+        if (tcRow) { reqPlan = tcRow.plan; reqPriority = planPriority(reqPlan); }
         if (tcRow && TC_ENFORCE) {
           const v = tcView(tcRow);
           if (v.monthly_left + v.payg_left <= 0) {
@@ -576,22 +596,39 @@ export default {
         }
       }
     }
+    if (tcAdmin) { reqPlan = 'admin'; reqPriority = 1; }
+    // [v278] Uu tien xu ly theo goi: CONNECT/Admin hang 1 (nha nhanh truoc, nha cham
+    // 100milionseek xuong cuoi, timeout ngan hon de fail nhanh), PREMIUM hang 2
+    // (thu tu theo feature, khong co feature thi Gemini truoc), PLUS/FREE thuong
+    // (giu Cach 2 vat kiet nha mien phi khi khong co feature).
+    const FAST_ORDER = ['gemini', 'groq', 'mistral', 'github', 'openrouter', 'cohere', 'cloudflare', '100milionseek'];
+    let orderNames = FEATURE_ORDER[feature] || null;
+    if (reqPriority === 1) orderNames = FAST_ORDER;
+    else if (reqPriority === 2 && !orderNames) orderNames = FAST_ORDER;
+    const ordered = orderNames
+      ? orderNames.map(n => PROVIDERS.find(p => p.name === n)).filter(Boolean).concat(PROVIDERS.filter(p => !orderNames.includes(p.name)))
+      : PROVIDERS;
+    const providers = ordered.filter(p => !exclude.includes(p.name));
+    if (!providers.length) {
+      return new Response(JSON.stringify({ error: 'all providers excluded', attempts: [] }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    const attempts = [];
     for (const provider of providers) {
       for (const keyName of provider.keys) {
         const key = env[keyName];
         if (!key) { attempts.push(provider.name + '/' + keyName + ':missing'); continue; }
         try {
-          const out = await callProvider(provider, keyName, key, env, messages, maxTokens, temperature);
+          const out = await callProvider(provider, keyName, key, env, messages, maxTokens, temperature, reqPriority === 1 ? Math.min(provider.timeout || 30000, 20000) : undefined);
           const reply = (out && typeof out === 'object') ? out.text : out;
           const usage = (out && typeof out === 'object') ? out.usage : null;
           let tc = null;
           if (!tcInternal) {
             const tokens = tcTokensFor(messages, reply, usage);
             if (tcAdmin) {
-              tc = { cost: 0, tokens, unlimited: true, role: 'admin' };
+              tc = { cost: 0, tokens, unlimited: true, role: 'admin', priority: 1 };
             } else {
               const cost = tcCostFromTokens(tokens);
-              tc = { cost, tokens };
+              tc = { cost, tokens, plan: reqPlan, priority: reqPriority };
               if (tcRow) {
                 try { Object.assign(tc, await tcDeduct(env, tcRow, cost)); } catch (e) {}
               }
