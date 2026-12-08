@@ -2758,6 +2758,7 @@ function initGpsCircleLayer() {
 }
 function createCircleGeoJSON(lng, lat, radiusInMeters) {
   const points = 64;
+  radiusInMeters = Math.min(radiusInMeters || 10, 50); // [v249] vong tron do chinh xac hien thi toi da 50m, tranh vong xanh khong lo che ban do khi GPS kem
   const km = radiusInMeters / 1000;
   const ret = [];
   const distanceX = km / (111.32 * Math.cos(lat * Math.PI / 180));
@@ -2897,11 +2898,11 @@ function drawCurrentRoute() {
 }
 function updateCompassNeedle() {
   if (!map) return;
-  const needle = document.getElementById('compassNeedle');
   const btn = document.getElementById('btnCompass');
-  if (!needle || !btn) return;
+  if (!btn) return;
   const bearing = map.getBearing() || 0;
-  needle.style.transform = `rotate(${-bearing}deg)`;
+  // [v249] Cap nhat moi kim la ban trong nut (tranh trung id lam kim hien thi bi cu), kem chuyen dong muot.
+  try{ btn.querySelectorAll('#compassNeedle, .compass-needle').forEach(n=>{ n.style.transition = 'transform 0.2s linear'; n.style.transform = 'rotate(' + (-bearing) + 'deg)'; }); }catch(e){}
   btn.classList.toggle('off-north', Math.abs(bearing) > 1);
 }
 window.resetNorth = function() { if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 600 }); };
@@ -2972,6 +2973,7 @@ function initMap() {
   window.map = map;
 
   map.on('rotate', updateCompassNeedle);
+  map.on('move', updateCompassNeedle); // [v249] kim la ban luon dung huong ke ca khi camera doi bang duong khac
   map.on('load', updateCompassNeedle);
   map.on('load', () => {
     initGpsCircleLayer();
@@ -10322,6 +10324,7 @@ try{
       try{ window._dkForceSnap = false; }catch(e){}
       try{ window._dkNavLock = null; }catch(e){}
       try{ window._dkCamBearing = null; }catch(e){}
+      try{ if(typeof updateCompassNeedle === 'function') setTimeout(updateCompassNeedle, 650); }catch(e){} // [v249] kim la ban ve Bac sau khi thoat dan duong
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -15286,7 +15289,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v248';
+  const AI_APP_VERSION = 'v249';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
