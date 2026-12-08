@@ -6593,7 +6593,11 @@ function dkInterpStepCore(st, o){
   var dt = Math.min(Math.max(o.dtMs || 0, 0), 100) / 1000;
   if(dt <= 0 || o.gapMs > 5500) return out;
   var sp = (typeof o.speed === 'number' && isFinite(o.speed)) ? o.speed : 0;
-  if(sp < 2) return out;
+  if(sp < 2){ // [v250] dung yen/di cham: hoi tu thang ve diem dich (diem hien thi da khoa tren tuyen), khong ket trang thai o vi tri cu lam mui ten nhay qua lai
+    out.lat = o.tLat; out.lng = o.tLng; if(typeof o.tSegIdx === 'number') out.segIdx = o.tSegIdx;
+    if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = o.heading;
+    return out;
+  }
   var gap = dkInterpDistM(st.lat, st.lng, o.tLat, o.tLng);
   if(gap < 0.5) return out;
   var want = Math.max(sp, gap / 0.9) * dt;
@@ -10233,6 +10237,7 @@ try{
           try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _hd, accuracy: 10 }, _hd); }catch(e){}
           try{ dkUpdateRemainingRoute(_bP.lat, _bP.lng); }catch(e){}
           try{ window._dkCamBearing = _hd; }catch(e){}
+          try{ if(typeof window.dkInterpReset === 'function') window.dkInterpReset(); }catch(e){} // [v250] noi suy bat dau tu diem ep bam, khong keo trang thai cu
           try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, _hd); }catch(e){}
         }
       }
@@ -15289,7 +15294,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v249';
+  const AI_APP_VERSION = 'v250';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
