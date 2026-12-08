@@ -15581,7 +15581,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v280';
+  const AI_APP_VERSION = 'v281';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -19730,37 +19730,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 // ===== /DK OFFLINE GRAPH ROUTER =====
 
-/* ================= [v275 UX] Onboarding + tim kiem gan day + thoi tiet doc tuyen + theme tu dong + nhac cai app ================= */
+/* ================= [v275 UX] Tim kiem gan day + thoi tiet doc tuyen + theme tu dong + nhac cai app ================= */
 (function(){
   try{
     var css = document.createElement('style');
     css.textContent = [
-      '#dkObDim{position:fixed;inset:0;background:rgba(2,6,23,.55);z-index:11990;opacity:0;transition:opacity .25s}',
-      '#dkObDim.on{opacity:1}',
-      '.dk-ob-hl{position:relative !important;z-index:11995 !important;outline:3px solid #14b8a6 !important;outline-offset:4px;border-radius:14px;animation:dkObPulse 1.2s ease-in-out infinite}',
-      '@keyframes dkObPulse{0%,100%{outline-color:#0f766e}50%{outline-color:#5eead4}}',
-      '#dkObCard{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,430px);background:var(--card,#fff);color:var(--text,#0f172a);border:1px solid var(--border,#e2e8f0);border-radius:20px;padding:18px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.35);z-index:12000;animation:dkObIn .25s ease}',
-      '@keyframes dkObIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}',
-      '#dkObCard.dk-ob-center{top:50%;transform:translate(-50%,-50%);text-align:center;animation:dkObInC .25s ease}',
-      '@keyframes dkObInC{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}',
-      '.dk-ob-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}',
-      '#dkObCard.dk-ob-center .dk-ob-top{flex-direction:column;gap:8px}',
-      '.dk-ob-ic{width:46px;height:46px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;background:linear-gradient(135deg,#0f766e,#14b8a6);box-shadow:0 6px 16px rgba(13,148,136,.4)}',
-      '#dkObCard.dk-ob-center .dk-ob-ic{width:64px;height:64px;border-radius:20px;font-size:28px}',
-      '.dk-ob-step{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0d9488}',
-      '#dkObCard h4{margin:2px 0 0;font-size:17px;line-height:1.3}',
-      '#dkObCard.dk-ob-center h4{font-size:20px}',
-      '#dkObCard p{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--text-muted,#475569)}',
-      '.dk-ob-tips{margin:0 0 12px;padding:10px 12px;background:var(--card-2,#f0fdfa);border:1px solid var(--border,#ccfbf1);border-radius:12px;text-align:left}',
-      '.dk-ob-tips div{font-size:13px;line-height:1.5;color:var(--text-muted,#475569);padding-left:18px;position:relative}',
-      '.dk-ob-tips div:before{content:"✓";position:absolute;left:0;color:#0d9488;font-weight:800}',
-      '.dk-ob-bar{height:5px;border-radius:99px;background:var(--card-2,#e2e8f0);overflow:hidden;margin:0 0 12px}',
-      '.dk-ob-bar i{display:block;height:100%;background:linear-gradient(90deg,#0f766e,#2dd4bf);border-radius:99px;transition:width .3s}',
-      '.dk-ob-btns{display:flex;gap:8px;align-items:center}',
-      '.dk-ob-btns button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;font-size:14px;cursor:pointer}',
-      '.dk-ob-next{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;flex:1;box-shadow:0 6px 16px rgba(13,148,136,.35)}',
-      '.dk-ob-back{background:var(--card-2,#f1f5f9);color:var(--text,#0f172a)}',
-      '.dk-ob-skip{background:transparent;color:var(--text-muted,#64748b);padding:11px 8px !important}',
       '.dk-recent-head{padding:10px 14px 4px;font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center}',
       '.dk-recent-clear{font-size:12px;color:#0f766e;cursor:pointer;text-transform:none;letter-spacing:0}',
       '#rpWxTimeline{display:flex;gap:6px;margin:10px 0 2px;overflow-x:auto;padding-bottom:2px}',
@@ -19773,103 +19747,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     ].join('\n');
     document.head.appendChild(css);
   }catch(e){}
-
-  /* ---------- Onboarding v2: huong dan nguoi moi chi tiet ---------- */
-  var OB_KEY = 'drivekit_onboard_v2';
-  var obSteps = [
-    { sel: null, icon: 'fa-map-location-dot', title: 'Chào mừng đến Đường Việt!',
-      text: 'Bản đồ và dẫn đường cho xe máy, ô tô, xe tải và xe buýt trên khắp Việt Nam. Phần bản đồ và dẫn đường cơ bản luôn miễn phí. Mình dành 1 phút làm quen với các tính năng chính nhé.',
-      tips: ['Bấm "Bỏ qua" bất cứ lúc nào nếu muốn tự khám phá', 'Xem lại hướng dẫn này trong Menu → Hướng dẫn sử dụng'] },
-    { sel: '#searchBar', icon: 'fa-magnifying-glass', title: 'Tìm địa điểm',
-      text: 'Gõ tên địa điểm hoặc địa chỉ vào ô tìm kiếm. Bạn cũng có thể dán link Google Maps hoặc tọa độ để app đưa thẳng tới nơi đó.',
-      tips: ['Gõ không dấu vẫn tìm được, ví dụ "da lat"', 'Chạm vào ô tìm kiếm để thấy địa điểm đã lưu và tìm gần đây', 'Chạm một pin trên bản đồ để xem ảnh, giờ mở cửa và nút chỉ đường'] },
-    { sel: '#mainDirBtn', icon: 'fa-diamond-turn-right', title: 'Chỉ đường theo xe của bạn',
-      text: 'Nút này mở phần chỉ đường. Chọn đúng loại xe (xe máy, ô tô, xe tải, xe buýt, đi bộ) để app chọn tuyến phù hợp, tự tránh đường cấm theo loại xe và tính luôn phí trạm thu phí.',
-      tips: ['Thêm điểm dừng giữa đường cho chuyến đi nhiều chặng', 'Xem thời tiết dọc tuyến và giờ đến dự kiến trước khi đi', 'Có nhiều tuyến thay thế để bạn chọn tuyến ưng ý nhất'] },
-    { sel: '#btnLayerMenu', icon: 'fa-layer-group', title: 'Lớp bản đồ',
-      text: 'Bật tắt các lớp thông tin trên bản đồ: vệ tinh, giao thông trực tiếp, ảnh 360°, trạm thu phí, biển báo, chợ và siêu thị, bệnh viện, trạm dừng nghỉ...',
-      tips: ['Đường xanh là thoáng, vàng là chậm, đỏ là kẹt xe', 'Ảnh 360° giúp xem trước mặt tiền và lối vào địa điểm'] },
-    { sel: '#btnNearbySearch', icon: 'fa-location-dot', title: 'Quanh đây',
-      text: 'Tìm nhanh những gì bạn cần gần vị trí hiện tại: cây xăn, trạm dừng nghỉ, khách sạn, quán ăn, bệnh viện... kèm khoảng cách và nút chỉ đường tới nơi.',
-      tips: ['Rất tiện khi đang đi đường và cần dừng nghỉ gấp', 'Nhiều địa điểm có ảnh thật và đánh giá để bạn chọn'] },
-    { sel: '#btnReport', icon: 'fa-triangle-exclamation', title: 'Báo cáo và thêm địa điểm',
-      text: 'Thấy kẹt xe, tai nạn, ngập nước hay đường xấu? Bấm nút này để báo cáo cho những người đi sau. Nút ghim xanh bên cạnh giúp bạn ghim nhanh và thêm địa điểm còn thiếu trên bản đồ.',
-      tips: ['Báo cáo của bạn hiện ngay trên bản đồ của mọi người', 'Địa điểm bạn thêm sẽ được kiểm duyệt rồi hiển thị cho cộng đồng'] },
-    { sel: '#mainLocateBtn', icon: 'fa-location-crosshairs', title: 'Vị trí và dẫn đường',
-      text: 'Nút này đưa bản đồ về vị trí của bạn. Khi bắt đầu dẫn đường, mũi tên bám sát tuyến đường, có giọng nói nhắc rẽ, vòng tròn tốc độ và cảnh báo phía trước.',
-      tips: ['Kéo bản đồ để xem trước đường đi, bấm nút này để quay lại vị trí', 'Đang dẫn đường, hỏi AI "còn bao xa" để nghe trả lời ngay'] },
-    { sel: '#btnAiFab', icon: 'fa-robot', title: 'Trợ lý AI',
-      text: 'Hỏi AI bất cứ điều gì về chuyến đi: lập kế hoạch du lịch, tính phí cầu đường, tìm khách sạn có giá thật, xem thời tiết dọc tuyến. Bấm nút micro để nói tiếng Việt thay vì gõ.',
-      tips: ['Lệnh nhanh như "phóng to", "về nhà", "tìm cây xăn gần đây" chạy ngay trên máy, không tốn phí', 'AI nhớ chuyến đi của bạn để gợi ý điểm dừng hợp lý'] },
-    { sel: '#mainMenuBtn', icon: 'fa-bars', title: 'Menu chính',
-      text: 'Mọi thứ còn lại nằm ở đây: Live Room chia sẻ vị trí trực tiếp với bạn bè, tải bản đồ offline dùng khi mất mạng, lộ trình và chuyến đi đã lưu, cài đặt sáng/tối và các gói cước.',
-      tips: ['Cài Đường Việt vào màn hình chính để mở nhanh như app thật', 'Tải offline trước chuyến đi xa để không lo mất sóng'] },
-    { sel: null, icon: 'fa-circle-check', title: 'Sẵn sàng lên đường!',
-      text: 'Vậy là bạn đã nắm hết các tính năng chính. Chúc bạn có những chuyến đi an toàn và thuận lợi cùng Đường Việt.',
-      tips: ['Muốn xem lại hướng dẫn: Menu → Hướng dẫn sử dụng', 'Bản đồ và dẫn đường cơ bản luôn miễn phí'] }
-  ];
-  var obIdx = 0, obCard = null, obDim = null;
-  function obClearHl(){ document.querySelectorAll('.dk-ob-hl').forEach(function(el){ el.classList.remove('dk-ob-hl'); }); }
-  function obEnsure(){
-    if (!obDim){ obDim = document.createElement('div'); obDim.id = 'dkObDim'; document.body.appendChild(obDim); }
-    if (!obCard){ obCard = document.createElement('div'); obCard.id = 'dkObCard'; document.body.appendChild(obCard); }
-  }
-  function obShow(i){
-    obClearHl();
-    if (i >= obSteps.length){ obDone(); return; }
-    if (i < 0) i = 0;
-    var step = obSteps[i];
-    var el = step.sel ? document.querySelector(step.sel) : null;
-    if (step.sel && !el){ obShow(i + 1); return; }
-    obIdx = i;
-    obEnsure();
-    obDim.classList.add('on');
-    if (el){ el.classList.add('dk-ob-hl'); try{ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){} }
-    var isCenter = !el;
-    obCard.className = isCenter ? 'dk-ob-center' : '';
-    if (isCenter){ obCard.style.top = ''; obCard.style.bottom = ''; }
-    else {
-      var r = el.getBoundingClientRect();
-      var topHalf = r.top < window.innerHeight * 0.45;
-      obCard.style.top = topHalf ? '' : 'calc(70px + var(--safe-top, 0px))';
-      obCard.style.bottom = topHalf ? 'calc(96px + var(--safe-bottom, 0px))' : '';
-    }
-    var pct = Math.round(((i + 1) / obSteps.length) * 100);
-    var tipsHtml = (step.tips && step.tips.length) ? '<div class="dk-ob-tips">' + step.tips.map(function(t){ return '<div>' + t + '</div>'; }).join('') + '</div>' : '';
-    obCard.innerHTML =
-      '<div class="dk-ob-top"><div class="dk-ob-ic"><i class="fas ' + step.icon + '"></i></div>' +
-      '<div><div class="dk-ob-step">Bước ' + (i + 1) + ' / ' + obSteps.length + '</div><h4>' + step.title + '</h4></div></div>' +
-      '<p>' + step.text + '</p>' + tipsHtml +
-      '<div class="dk-ob-bar"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="dk-ob-btns">' +
-      (i < obSteps.length - 1 ? '<button type="button" class="dk-ob-skip">Bỏ qua</button>' : '') +
-      (i > 0 ? '<button type="button" class="dk-ob-back">Quay lại</button>' : '') +
-      '<button type="button" class="dk-ob-next">' + (i === obSteps.length - 1 ? 'Bắt đầu khám phá' : 'Tiếp theo') + '</button></div>';
-    var sk = obCard.querySelector('.dk-ob-skip'); if (sk) sk.onclick = obDone;
-    var bk = obCard.querySelector('.dk-ob-back'); if (bk) bk.onclick = function(){ obShow(obIdx - 1); };
-    obCard.querySelector('.dk-ob-next').onclick = function(){ obShow(obIdx + 1); };
-  }
-  function obDone(){
-    try{ localStorage.setItem(OB_KEY, '1'); }catch(e){}
-    obClearHl();
-    if (obDim){ obDim.remove(); obDim = null; }
-    if (obCard){ obCard.remove(); obCard = null; }
-  }
-  window.dkStartOnboard = function(){
-    try{ if (typeof closeMenu === 'function') closeMenu(); }catch(e){}
-    setTimeout(function(){ obShow(0); }, 250);
-  };
-  function obMaybeStart(){
-    try{
-      if (localStorage.getItem(OB_KEY)) return;
-      var ui = document.getElementById('appUI');
-      if (!ui || ui.classList.contains('hidden')) return;
-      if (!document.querySelector('#searchBar')) return;
-      setTimeout(function(){ if (!obCard) obShow(0); }, 1200);
-    }catch(e){}
-  }
-  var obTimer = setInterval(function(){ obMaybeStart(); if (obCard) clearInterval(obTimer); }, 1500);
-  setTimeout(function(){ clearInterval(obTimer); }, 60000);
 
   /* ---------- Tim kiem gan day + dia diem da luu ---------- */
   var RECENT_KEY = 'drivekit_recent_searches';
