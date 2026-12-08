@@ -5494,7 +5494,8 @@ function snapPosToRoute(lat, lng){
   try{
     if(typeof isNavigating === 'undefined' || !isNavigating) return null;
     if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
-    const gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
+    // [v240 Google-style] Bam duong khi da gan tuyen (<=30m), dang bam roi thi giu bam toi 50m (tre) - ngoai vung nay mui ten o vi tri GPS that, khong nhay len dau tuyen.
+    const gate = (typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? 50 : 30;
     const pt = dkSnapPointOnRoute(lat, lng, gate);
     if(!pt) return null;
     return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
@@ -10108,7 +10109,7 @@ try{
           if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
         if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
-        if(bestPoint && minDist < dkSnapGate()){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; }
+        if(bestPoint && minDist <= ((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? 50 : 30)){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; } // [v240] cung nguong bam voi snapPosToRoute
       }
       userMarker.setLngLat([snappedLng, snappedLat]);
       try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){} // [v216]
@@ -10150,6 +10151,9 @@ try{
     document.body.classList.add('navigating');
     isNavigating = true;
     navFollowMode = 'first-person';
+    // [v240] Vao dan duong thi xoa tuyen xem truoc (rp-route) - khong de net xem truoc chong len tuyen dang di / sot lai sau khi ket thuc.
+    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
+    try{ if(map && map.getStyle){ const _stA=map.getStyle(); ((_stA&&_stA.layers)||[]).forEach(l=>{ const id=(l&&l.id)||''; if(id.startsWith('rp-route-')){ try{ map.removeLayer(id); }catch(_){} } }); Object.keys((_stA&&_stA.sources)||{}).forEach(sid=>{ if(sid.startsWith('rp-route-')){ try{ map.removeSource(sid); }catch(_){} } }); } }catch(e){}
     // [FIX] Google Nav KHONG xoa minimap - de no hien trong khung nho keo duoc, chi an panel cu
     try{
       const nc = document.getElementById('navControls'); if(nc) nc.style.display = 'none';
@@ -10226,9 +10230,14 @@ try{
     // [v190] Xoá luôn đường xanh khi thoát dẫn đường: trước đây chỉ xoá viền
     // trắng, lớp đường chính còn lại nên sau khi kết thúc chuyến đi vẫn hiện.
     try{
-      if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
-      if(map && map.getSource('current-route-source')) map.removeSource('current-route-source');
-      try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
+      if(map && map.getStyle){
+        const _stD = map.getStyle();
+        ((_stD && _stD.layers) || []).forEach(l=>{ const id=(l&&l.id)||''; if(id.includes('route')){ try{ if(map.getLayer(id)) map.removeLayer(id); }catch(_){} } });
+        Object.keys((_stD && _stD.sources) || {}).forEach(sid=>{ if(sid.includes('route')){ try{ if(map.getSource(sid)) map.removeSource(sid); }catch(_){} } });
+      }
+      try{ dkRemoveRemainingRoute(); }catch(e){}
+      try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
+      try{ currentRouteCoords = []; currentRouteData = null; lastSnapIndex = 0; lastSnappedPos = null; }catch(e){}
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -10732,9 +10741,16 @@ try{
     try{ if(typeof watchId !== 'undefined' && watchId){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     try{ if(typeof voiceCheckTimer !== 'undefined' && voiceCheckTimer){ clearInterval(voiceCheckTimer); voiceCheckTimer = null; } }catch(e){}
     try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
-    try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
-    try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
-    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
+    // [v240] Quet sach moi layer/source tuyen (current-route, remaining-route, rp-route, route-opt, alt-route, casing) - lop truoc source sau, tranh sot duong xanh sau khi ket thuc.
+    try{
+      if(map && map.getStyle){
+        const _stE = map.getStyle();
+        ((_stE && _stE.layers) || []).forEach(l=>{ const id=(l&&l.id)||''; if(id.includes('route')){ try{ if(map.getLayer(id)) map.removeLayer(id); }catch(_){} } });
+        Object.keys((_stE && _stE.sources) || {}).forEach(sid=>{ if(sid.includes('route')){ try{ if(map.getSource(sid)) map.removeSource(sid); }catch(_){} } });
+      }
+    }catch(e){}
+    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216] reset trang thai remaining-route
+    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
     try{ if(window._routeBadges){ window._routeBadges.forEach(m=>m.remove()); window._routeBadges = []; } }catch(e){}
     try{ if(typeof alternativeRoutesData !== 'undefined') alternativeRoutesData.forEach((_, i)=>{ if(map && map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`); if(map && map.getSource(`alt-route-source-${i}`)) map.removeSource(`alt-route-source-${i}`); }); }catch(e){}
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
@@ -10764,7 +10780,7 @@ try{
     try{ const e3 = document.getElementById('btnClearEnd'); if(e3) e3.classList.add('hidden'); }catch(e){}
     try{ const e4 = document.getElementById('searchClearBtn'); if(e4) e4.classList.add('hidden'); }catch(e){}
     try{ endPoint = null; }catch(e){}
-    try{ if(typeof lastUserPos !== 'undefined' && lastUserPos && map) map.flyTo({ center:[lastUserPos.lng, lastUserPos.lat], zoom:16 }); }catch(e){}
+    try{ if(typeof lastUserPos !== 'undefined' && lastUserPos && map) map.flyTo({ center:[lastUserPos.lng, lastUserPos.lat], zoom:16, bearing:0, pitch:0 }); }catch(e){} // [v240] flyTo phai mang bearing:0 - easeTo(bearing:0) truoc do bi flyTo huy, map ket o goc xoay dan duong
     // 3. Thong bao
     try{
       if(save) { if(typeof showCustomToast === 'function') showCustomToast('✅ Đã lưu chuyến đi: ' + (tripName || ''), 'success'); else alert('✅ Đã lưu chuyến đi.'); }
@@ -11160,9 +11176,16 @@ try{
           if(nowC - _lastCamAt < 600) return;
           _lastCamAt = nowC;
           const br = getBearing();
-          // Bam theo mui ten xanh la: tam = vi tri user hien tai, khong offset
-          var _sp=null; try{ _sp=dkSnapPointOnRoute(pos.lat, pos.lng, dkSnapGate()); }catch(e){}
-          map.easeTo({ center:[_sp?_sp.lng:pos.lng, _sp?_sp.lat:pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:[0,0], duration:350, essential:false });
+          // [v240 Google-style] Camera bam dung vi tri hien thi (pos = displayPos da xu ly o GPS handler) - mot nguon vi tri duy nhat cho mui ten + camera, mui ten o 1/3 duoi man hinh de thay duong phia truoc.
+          var _offC = (window.innerWidth <= 640) ? [0, Math.round(window.innerHeight * 0.16)] : [0, 110];
+          // [v240] Da khung dung (tam lech <8m, huong lech <6 do) thi khong easeTo lai - tranh re-render lien tuc gay do tren may yeu.
+          try{
+            const _cc = map.getCenter();
+            const _dd = calcDist(_cc.lat, _cc.lng, pos.lat, pos.lng);
+            const _bd = Math.abs(((map.getBearing()||0) - br + 540) % 360 - 180);
+            if(_dd < 8 && _bd < 6){ try{ const compS=document.querySelector('#gNavCompassBtn .compass-arrow'); if(compS) compS.style.transform='rotate('+(-br)+'deg)'; }catch(e){} return; }
+          }catch(e){}
+          map.easeTo({ center:[pos.lng, pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:_offC, duration:350, essential:false });
           try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
         }catch(e){}
       };
@@ -12620,6 +12643,7 @@ try{
 
   // Expose de test tu Console
   window._previewRoutesV8 = ()=> previewRoutes;
+  window._dkClearPreviewRoutes = ()=>{ previewRoutes = []; };
   window._previewSelectedV8 = ()=> previewSelected;
 })();
 
@@ -15167,7 +15191,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v179';
+  const AI_APP_VERSION = 'v240';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
