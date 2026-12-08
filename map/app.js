@@ -6693,9 +6693,11 @@ function dkInterpLoop(ts){
     try{ if(typeof userMarker !== 'undefined' && userMarker) userMarker.setLngLat([st2.lng, st2.lat]); }catch(e){}
     _dkIpFrameNo++;
     if(_dkIpFrameNo % 2 === 0){
-      try{ var _el = (typeof userMarker !== 'undefined' && userMarker) ? userMarker.getElement() : null;
+      // [v248] Dang dan duong: chi rotateGoogleUserArrow xoay mui ten (marker xoay theo ban do). Vong noi suy khong xoay inner nua - hai he xoay chong nhau lam mui ten chi nguoc huong.
+      if(googleNav){ try{ if(typeof rotateGoogleUserArrow === 'function') rotateGoogleUserArrow(disp, st2.heading); }catch(e){} }
+      else { try{ var _el = (typeof userMarker !== 'undefined' && userMarker) ? userMarker.getElement() : null;
         var _in = _el && _el.querySelector('.user-marker-inner');
-        if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){}
+        if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){} }
     }
     if(isNav && coords && googleNav){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
@@ -10007,15 +10009,16 @@ try{
       navFollowMode = 'first-person';
       _isUserDraggingMap = false;
       if(map) map.stop();
-      if(lastUserPos){
-        let rb = null; try{ rb = dkRouteHeadingAt((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? lastSnappedPos : lastUserPos); }catch(e){}
-        if(rb === null || rb === undefined || !isFinite(rb)) rb = getRouteBearingAhead(lastUserPos);
-        const useBearing = (rb !== null && rb !== undefined) ? rb : (lastUserPos.heading || 0);
+      const _rcBase = lastUserPos || ((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? lastSnappedPos : ((currentRouteCoords && currentRouteCoords.length) ? { lat: currentRouteCoords[0][0], lng: currentRouteCoords[0][1], heading: 0 } : null));
+      if(_rcBase){
+        let rb = null; try{ rb = dkRouteHeadingAt((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? lastSnappedPos : _rcBase); }catch(e){}
+        if(rb === null || rb === undefined || !isFinite(rb)) rb = getRouteBearingAhead(_rcBase);
+        const useBearing = (rb !== null && rb !== undefined) ? rb : (_rcBase.heading || 0);
         const isMobile = window.innerWidth <= 640;
         const off = isMobile ? [0, window.innerHeight * 0.16] : [0, 110];
-        var _sp2=null; try{ _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, (window._dkForceSnap?200:dkSnapGate())); }catch(e){}
+        var _sp2=null; try{ _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : dkSnapPointOnRoute(_rcBase.lat, _rcBase.lng, (window._dkForceSnap?200:dkSnapGate())); }catch(e){}
         try{ window._dkCamBearing = useBearing; }catch(e){}
-        map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true }); // [v243] ve giua cung khung 1/3 duoi nhu camera bam
+        map.easeTo({ center:[_sp2?_sp2.lng:_rcBase.lng, _sp2?_sp2.lat:_rcBase.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true }); // [v243] ve giua cung khung 1/3 duoi nhu camera bam
         const comp2 = document.querySelector('#gNavCompassBtn .compass-arrow');
         if(comp2) comp2.style.transform = 'rotate(' + (-useBearing) + 'deg)';
       }
@@ -15283,7 +15286,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v247';
+  const AI_APP_VERSION = 'v248';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
