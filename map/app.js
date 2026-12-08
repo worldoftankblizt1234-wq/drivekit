@@ -9972,8 +9972,8 @@ try{
         const useBearing = (rb !== null && rb !== undefined) ? rb : (lastUserPos.heading || 0);
         const isMobile = window.innerWidth <= 640;
         const off = isMobile ? [0, window.innerHeight * 0.16] : [0, 110];
-        var _sp2=null; try{ _sp2=dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, dkSnapGate()); }catch(e){}
-        map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: [0, 0], duration:500, essential:true });
+        var _sp2=null; try{ _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, (window._dkForceSnap?200:dkSnapGate())); }catch(e){}
+        map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true }); // [v243] ve giua cung khung 1/3 duoi nhu camera bam
         const comp2 = document.querySelector('#gNavCompassBtn .compass-arrow');
         if(comp2) comp2.style.transform = 'rotate(' + (-useBearing) + 'deg)';
       }
@@ -10140,21 +10140,23 @@ try{
     // [v242] Ep mui ten nam tren tuyen ngay khi bat dau dan duong: chieu GPS hien tai len diem gan nhat tren tuyen, dat mui ten + camera + duong con lai tai do. Tu luc nay mui ten di theo GPS chieu len tuyen; phan duong xanh phia sau mui ten bien mat.
     try{
       window._dkForceSnap = true;
-      if(currentRouteCoords && currentRouteCoords.length > 1 && typeof lastUserPos !== 'undefined' && lastUserPos && typeof lastUserPos.lat === 'number'){
+      if(currentRouteCoords && currentRouteCoords.length > 1){
+        // [v243] Chua co GPS thi lay diem dau tuyen lam moc ep bam, mui ten van nam tren tuyen ngay tu dau.
+        const _base = (typeof lastUserPos !== 'undefined' && lastUserPos && typeof lastUserPos.lat === 'number') ? lastUserPos : { lat: currentRouteCoords[0][0], lng: currentRouteCoords[0][1], heading: 0 };
         let _bD = Infinity, _bP = null, _bI = 0;
         for(let _i = 0; _i < currentRouteCoords.length - 1; _i++){
-          const _pt = getClosestPointOnSegment({ lat: lastUserPos.lat, lng: lastUserPos.lng }, { lat: currentRouteCoords[_i][0], lng: currentRouteCoords[_i][1] }, { lat: currentRouteCoords[_i+1][0], lng: currentRouteCoords[_i+1][1] });
-          const _d = calcDist(lastUserPos.lat, lastUserPos.lng, _pt.lat, _pt.lng);
+          const _pt = getClosestPointOnSegment({ lat: _base.lat, lng: _base.lng }, { lat: currentRouteCoords[_i][0], lng: currentRouteCoords[_i][1] }, { lat: currentRouteCoords[_i+1][0], lng: currentRouteCoords[_i+1][1] });
+          const _d = calcDist(_base.lat, _base.lng, _pt.lat, _pt.lng);
           if(_d < _bD){ _bD = _d; _bP = _pt; _bI = _i; }
         }
         if(_bP){
           lastSnapIndex = _bI;
-          lastSnappedPos = { lat: _bP.lat, lng: _bP.lng, heading: lastUserPos.heading || 0, distToRoute: _bD, ts: Date.now() };
+          lastSnappedPos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, distToRoute: _bD, ts: Date.now() };
           window._dkSnapMiss = 0;
-          try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: lastUserPos.heading || 0 }; }catch(e){}
-          try{ if(typeof userMarker !== 'undefined' && userMarker) userMarker.setLngLat([_bP.lng, _bP.lat]); }catch(e){}
+          try{ _dkFreezePos = { lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0 }; }catch(e){}
+          try{ if(typeof updateUserMarkerOnMap === 'function') updateUserMarkerOnMap({ lat: _bP.lat, lng: _bP.lng, heading: _base.heading || 0, accuracy: 10 }, _base.heading || 0); }catch(e){}
           try{ dkUpdateRemainingRoute(_bP.lat, _bP.lng); }catch(e){}
-          try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, lastUserPos.heading || 0); }catch(e){}
+          try{ _lastCamAt = 0; updateNavCamera({ lat: _bP.lat, lng: _bP.lng }, _base.heading || 0); }catch(e){}
         }
       }
     }catch(e){}
@@ -15198,7 +15200,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v242';
+  const AI_APP_VERSION = 'v243';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
