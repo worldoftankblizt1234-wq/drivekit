@@ -671,10 +671,10 @@
     {
       "id": "yenbai-la-pan-tan",
       "name": "Ruộng bậc thang La Pán Tẩn",
-      "lat": 21.80116,
-      "lon": 104.14975,
+      "lat": 21.7927997,
+      "lon": 104.1519412,
       "address": "Xã La Pán Tẩn, Huyện Mù Cang Chải, Yên Bái",
-      "desc": "Ruộng bậc thang hình mâm xôi, điểm ngắm lúa chín đẹp nhất Mù Cang Chải; đi bộ vào bản, chụp ảnh buổi sáng. (Tọa độ approx: khu vực La Pán Tẩn.)",
+      "desc": "Ruộng bậc thang hình mâm xôi, điểm ngắm lúa chín đẹp nhất Mù Cang Chải; đi bộ vào bản, chụp ảnh buổi sáng. (Pin đặt tại điểm ngắm Đồi Mâm Xôi.)",
       "province": "Yên Bái",
       "region": "bac",
       "images": [
@@ -2534,10 +2534,10 @@
     {
       "id": "bentre-lang-dua-cai-mon",
       "name": "Làng dừa Cái Mơn",
-      "lat": 10.20873375,
-      "lon": 106.21865249,
+      "lat": 10.2086437,
+      "lon": 106.2186954,
       "address": "Làng dừa Cái Mơn, Chợ Lách, Bến Tre",
-      "desc": "Làng dừa và cây giống ở Chợ Lách, vườn dừa bạt ngàn, kẹo dừa và các sản phẩm dừa; ghé mua đặc sản. (approx)",
+      "desc": "Làng dừa và cây giống ở Chợ Lách, vườn dừa bạt ngàn, kẹo dừa và các sản phẩm dừa; ghé mua đặc sản.",
       "province": "Bến Tre",
       "region": "nam",
       "images": [
@@ -2666,10 +2666,10 @@
     {
       "id": "dongthap-chua-la-sen",
       "name": "Chùa Lá Sen",
-      "lat": 10.219652614903,
-      "lon": 105.79078674316,
-      "address": "Chùa Lá Sen (Phước Kiển), Châu Thành, Đồng Tháp",
-      "desc": "Chùa Phước Kiển nổi tiếng với lá sen khổng lồ chịu được 60kg; ngắm sen và chụp ảnh, đi buổi sáng. (approx)",
+      "lat": 10.1957028,
+      "lon": 105.8163336,
+      "address": "Ấp Hòa Bình, xã Hòa Tân, huyện Châu Thành, Đồng Tháp",
+      "desc": "Chùa Phước Kiển nổi tiếng với lá sen khổng lồ chịu được 60kg; ngắm sen và chụp ảnh, đi buổi sáng.",
       "province": "Đồng Tháp",
       "region": "nam",
       "images": []
@@ -3169,10 +3169,10 @@
     {
       "id": "dalat-langbiang",
       "name": "Núi Langbiang",
-      "lat": 12.01636,
-      "lon": 108.42395,
+      "lat": 12.0193208,
+      "lon": 108.4243879,
       "address": "Đường Langbiang, Thị trấn Lạc Dương, Huyện Lạc Dương",
-      "desc": "Núi cao biểu tượng Đà Lạt, cách trung tâm ~12km; lên đỉnh ngắm toàn cảnh bằng xe Jeep; nhóm 14 người đi xe 16 chỗ tới chân núi rồi thuê Jeep. (Tọa độ approx — cần xác nhận điểm chân núi / bãi Jeep.)",
+      "desc": "Núi cao biểu tượng Đà Lạt, cách trung tâm ~12km; lên đỉnh ngắm toàn cảnh bằng xe Jeep; nhóm 14 người đi xe 16 chỗ tới chân núi rồi thuê Jeep. (Pin đặt tại cổng Khu Du Lịch Lang Biang, 305 Langbiang — quầy vé/Jeep.)",
       "province": "Lâm Đồng",
       "region": "trung",
       "images": [
@@ -3387,7 +3387,16 @@
       "desc": "Làng nghề ven sông Cầu nổi tiếng với gốm sành và bánh đa nem; đi dạo làng cổ, xem lò gốm và mua bánh đa, gốm sành làm quà.",
       "province": "Bắc Ninh",
       "region": "bac",
-      "images": []
+      "images": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/ThoHa_Gom1.JPG/960px-ThoHa_Gom1.JPG",
+          "credit": "Bùi Thế Tâm (CC BY-SA 3.0)"
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/ThoHa_Gom2.JPG/960px-ThoHa_Gom2.JPG",
+          "credit": "Bùi Thế Tâm (CC BY-SA 3.0)"
+        }
+      ]
     },
     {
       "id": "bac-ninh-lang-go-dong-ky",
@@ -3398,7 +3407,16 @@
       "desc": "Làng nghề đồ gỗ nổi tiếng với bàn ghế, sập gụ, tủ chè chạm khắc tinh xảo; đến xem xưởng mộc và các cửa hàng đồ gỗ dọc làng.",
       "province": "Bắc Ninh",
       "region": "bac",
-      "images": []
+      "images": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/7/73/%C4%90%E1%BB%93ng_K%E1%BB%B5_04.jpg",
+          "credit": "haithanh (CC BY 2.0)"
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/0/0c/%C4%90%E1%BB%93ng_K%E1%BB%B5_06.jpg",
+          "credit": "haithanh (CC BY 2.0)"
+        }
+      ]
     },
     {
       "id": "bac-ninh-lang-duc-dong-dai-bai",

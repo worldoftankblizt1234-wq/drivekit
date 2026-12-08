@@ -650,9 +650,12 @@ async function fetchSnappedRoute(lat1, lng1, lat2, lng2) {
     if (data.routes && data.routes.length > 0) {
       let coords = [];
       if (data.routes[0].geometry && data.routes[0].geometry.coordinates) {
-        const c0 = data.routes[0].geometry.coordinates[0];
-        if (c0[0] > 90 || c0[1] > 90) coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-        else coords = data.routes[0].geometry.coordinates.map(c => [c[0], c[1]]);
+        // Worker /api/route tra geometry.coordinates dang [lat,lng] (da kiem chung live 2026-12-07).
+        // Chi dao khi diem dau tien khong the la lat (|lat|>90) de tranh luu nguoc toa do.
+        const raw = data.routes[0].geometry.coordinates;
+        const c0 = raw[0] || [];
+        if (Math.abs(c0[0]) > 90 && Math.abs(c0[1]) <= 90) coords = raw.map(c => [c[1], c[0]]);
+        else coords = raw.map(c => [c[0], c[1]]);
       }
       return coords;
     }
@@ -833,6 +836,10 @@ window.saveAvoidZone = async function() {
     lastPoint = currentRouteWaypoints[currentRouteWaypoints.length - 1];
   }
   
+  // Chan luu neu toa do nam ngoai khoang hop le (bat loi dao lat/lng truoc khi ghi DB)
+  const badPoint = (p) => !p || Math.abs(p[0]) > 90 || Math.abs(p[1]) > 180;
+  if (badPoint(firstPoint) || badPoint(lastPoint)) return showStatus('statusAvoid', 'Tọa độ không hợp lệ (lat phải trong [-90,90], lng trong [-180,180]) — chưa lưu.', 'error');
+
   showStatus('statusAvoid', 'Đang lưu...', 'loading');
   try {
     const payload = { 
