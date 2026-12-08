@@ -9210,6 +9210,8 @@ try{
   try{
     animateMarkerTo = function(targetPos){
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
+      // [v238] Dung yen / cham (toc do < 2 m/s): GIU NGUYEN mui ten — khong bam lai, khong xoay.
+      if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
       let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
       const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
       if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
@@ -10116,6 +10118,7 @@ try{
         gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, acc);
         if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
       }catch(e){}
+      try{ if(typeof dkSyncGpsCircleVisibility === 'function') dkSyncGpsCircleVisibility(); }catch(e){} // [v238] an vong tron khi dan duong, ca nhanh Google
     };
   }catch(e){ /* patch warn removed */; }
 
@@ -10702,7 +10705,7 @@ try{
       const name = (tripName && String(tripName).trim()) || ('Chuyến đi đến ' + (typeof endPoint !== 'undefined' && endPoint && endPoint.name ? endPoint.name : 'Đích'));
       try{
         if(typeof currentUser !== 'undefined' && currentUser && typeof fsdb !== 'undefined' && typeof collection !== 'undefined' && typeof addDoc !== 'undefined'){
-          await addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
+          await Promise.race([addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
             name: name,
             startName: (typeof startPoint !== 'undefined' && startPoint) ? startPoint.name : '',
             startLng: (typeof startPoint !== 'undefined' && startPoint) ? startPoint.lng : null,
@@ -10714,7 +10717,7 @@ try{
             distance: currentRouteData.distance || 0,
             duration: currentRouteData.duration || 0,
             timestamp: Date.now()
-          });
+          }), new Promise(function(_res, _rej){ setTimeout(function(){ _rej(new Error('save timeout')); }, 5000); })]); // [v238] luu qua 5s thi bo, don dep van chay
         } else {
           // Chua dang nhap: luu tam localStorage
           try{
