@@ -50,6 +50,8 @@ const PROVIDERS = [
   { name: 'mistral', keys: ['Mistral_api1', 'Mistral_api2', 'Mistral_api3', 'Mistral_api4', 'Mistral_api5', 'Mistral_api6'], model: 'mistral-large-latest', timeout: 30000 },
   // [v263] OpenRouter model :free (20 req/phut, 50/ngay; mua 10$ credit len 1000/ngay).
   { name: 'openrouter', keys: ['OpenRouter_api1', 'OpenRouter_api2', 'OpenRouter_api3'], model: 'openrouter/free', timeout: 30000 },
+  // [v264] Cohere trial key mien phi: 20 req/phut, 1000 luot/thang (docs 2026-12-07).
+  { name: 'cohere', keys: ['Cohere_api1', 'Cohere_api2', 'Cohere_api3'], model: 'command-a-03-2025', timeout: 30000 },
 ];
 
 function toGeminiBody(messages, maxTokens, temperature) {
@@ -91,6 +93,8 @@ async function callProvider(provider, keyName, key, env, messages, maxTokens, te
       return callOpenAICompatible('https://api.mistral.ai/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
     case 'openrouter':
       return callOpenAICompatible('https://openrouter.ai/api/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
+    case 'cohere':
+      return callOpenAICompatible('https://api.cohere.com/compatibility/v1/chat/completions', key, provider.model, messages, maxTokens, temperature, timeout);
     case 'gemini': {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + provider.model + ':generateContent?key=' + key, {
         method: 'POST',
@@ -292,11 +296,11 @@ export default {
     //   con 100 luot/ngay/to chuc, TPM 8k rat nho so voi prompt cua minh).
     // - khong co feature: giu Cach 2 (milionseek dau) nhu cu.
     const FEATURE_ORDER = {
-      plan: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cloudflare'],
-      advanced: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cloudflare'],
-      route: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare'],
-      qa: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare'],
-      places: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cloudflare']
+      plan: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cohere', 'cloudflare'],
+      advanced: ['gemini', 'mistral', '100milionseek', 'groq', 'github', 'openrouter', 'cohere', 'cloudflare'],
+      route: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cohere', 'cloudflare'],
+      qa: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cohere', 'cloudflare'],
+      places: ['gemini', 'mistral', 'groq', '100milionseek', 'github', 'openrouter', 'cohere', 'cloudflare']
     };
     const feature = typeof body.feature === 'string' ? body.feature : '';
     const orderNames = FEATURE_ORDER[feature] || null;
