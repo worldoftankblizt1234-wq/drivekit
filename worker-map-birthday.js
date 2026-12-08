@@ -718,7 +718,7 @@ async function handleTrafficTile(z, x, y, env){
   if(!key) return emptyTile('no-tomtom-key');
   if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return emptyTile('bad-xyz');
   if(z < 0 || z > 22) return emptyTile('z-range');
-  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`;
+  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}&thickness=6`; // [2026-12-08] vet giao thong day hon de phu giua duong, bot cam giac lech mep duong o zoom cao
   try{
     const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
     if(!res.ok) return emptyTile('tomtom-' + res.status);
