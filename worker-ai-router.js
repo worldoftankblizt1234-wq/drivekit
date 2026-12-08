@@ -49,7 +49,7 @@ const PROVIDERS = [
   // 500k token/phut, 1 ty token/thang/model. Key them dan: Mistral_api1..6.
   { name: 'mistral', keys: ['Mistral_api1', 'Mistral_api2', 'Mistral_api3', 'Mistral_api4', 'Mistral_api5', 'Mistral_api6'], model: 'mistral-large-latest', timeout: 30000 },
   // [v263] OpenRouter model :free (20 req/phut, 50/ngay; mua 10$ credit len 1000/ngay).
-  { name: 'openrouter', keys: ['OpenRouter_api1', 'OpenRouter_api2', 'OpenRouter_api3'], model: 'openrouter/free', timeout: 30000 },
+  { name: 'openrouter', keys: ['OpenRouter_api1', 'OpenRouter_api2', 'OpenRouter_api3', 'OpenRouter_api4', 'OpenRouter_api5'], model: 'openrouter/free', timeout: 30000 },
   // [v264] Cohere trial key mien phi: 20 req/phut, 1000 luot/thang (docs 2026-12-07).
   { name: 'cohere', keys: ['Cohere_api1', 'Cohere_api2', 'Cohere_api3', 'Cohere_api4', 'Cohere_api5'], model: 'command-a-03-2025', timeout: 30000 },
 ];
