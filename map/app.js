@@ -1150,10 +1150,9 @@ let isRerouting = false;
 let isSearchDebugMode = localStorage.getItem('drivekit_search_debug') === '1';
 
 let voiceSettings = JSON.parse(localStorage.getItem('drivekit_voice_settings') || 'null') || {
-  volume: 100, nav: 'always', warning: 'always', poi: 'vibrate', avoid: 'always'
+  volume: 100, nav: 'always', warning: 'always', poi: 'vibrate'
 };
 let warnedReports = new Set();
-let warnedAvoidZones = new Set();
 let warnedPois = new Set();
 
 let voiceEnabled = true;
@@ -1177,6 +1176,8 @@ let allTollStations = [];
 let allMandatoryPlaces = [];
 let allMarkets = [];
 let allDriverServices = [];
+let allHospitals = []; // [v230] hospital.js
+let allVaccines = []; // [v236] vaccine.js
 let allCommunityPois = [];
 let allReports = {};
 let allAvoidZones = [];
@@ -1198,7 +1199,6 @@ let communityPoiMarkers = [];
 let restStopMarkers = [];
 let reportMarkers = [];
 let savedPlacesMarkers = [];
-let avoidZoneMarkers = [];
 let searchResultMarkers = [];
 let staticWarningMarkers = [];
 let staticWarningsGridCache = {};
@@ -1225,11 +1225,33 @@ let touchMarker = null;
 // [FIX 2026-11-24] Khai bao state dieu huong: module la strict mode, doc/gan bien chua khai bao nem ReferenceError -> tap chet ngay dong dau handler.
 let isNavigating = false;
 let navFollowMode = 'free';
+// [v221] Mot ham reset duy nhat cho moi nut "Ve giua": bat lai follow + xoa het co free/keo.
+window.dkResetNavFollow = function(){
+  try{ navFollowMode = 'first-person'; }catch(e){}
+  try{ window._userFreed = false; }catch(e){}
+  try{ _isUserDraggingMap = false; }catch(e){}
+  try{ if(typeof hideRecenterBtn === 'function') hideRecenterBtn(); }catch(e){}
+  try{ const _rb = document.getElementById('gNavRecenterBtn'); if(_rb) _rb.classList.remove('show'); }catch(e){}
+};
 let _isUserDraggingMap = false;
 var updateNavCamera = null; // [PATCH7] khai bao: module strict, gan bien chua khai bao se throw -> camera follow chet
 var _lastCamAt = 0; // [PATCH7] throttle camera, cung ly do
+var _dkDragAt = 0; // [v223] moc thoi gian lan cuoi co keo/cham map - de don co keo ket
 var _dkLastAcc = null; // [PATCH9] accuracy GPS moi nhat, dung tinh cua snap
 var _gpsLastAcceptedAt = 0, _gpsLastAcceptedPos = null; // [GPS-PRECISION v157] FIX: 2 bien nay truoc day dung ma khong khai bao - module strict se throw ReferenceError trong watchPosition (giong loi PATCH7 da sua cho updateNavCamera), lam chet callback GPS
+var _dkFreezePos = null; // [v191] Diem hien thi dang giu khi dung yen (chi anh huong hien thi, khong anh huong vi tri tho)
+var _dkFreeSnap = null; // [v193] Diem dinh duong gan nhat tu tile tren may (chay tu do, khong tuyen)
+var _dkFreeSnapReqAt = 0;
+var _dkFreeSnapReqPos = null;
+var _dkFreeSnapSeg = null; // [v194] Doan duong cua lan bam truoc {aLat,aLng,bLat,bLng}
+var _dkFreeSnapOff = 0; // [v194] So lan lien tiep diem tho lech >12m khoi diem bam
+var _dkFreeSegCache = []; // [v194] Doan duong da thay gan day (toi da 300, het han 120s)
+var _dkFreeSnapClass = ''; // [v195] class cua doan vua bam
+var _dkFreeSnapLevel = ''; // [v195] brunnel/structure cua doan vua bam
+var _dkFreeSnapSwitch = null; // [v195] {key, callNo} ung vien doi duong dang cho xac nhan
+var _dkTileSnapCallNo = 0; // [v195]
+var _dkPrefetchAt = 0; // [v195]
+var _dkPrefetchTiles = {}; // [v195] z/x/y -> ts da tai truoc
 function dkSnapGate(){ try{ var a=_dkLastAcc; if(!a||!isFinite(a)||a<=0) return 40; return Math.max(40, Math.min(150, a)); }catch(e){ return 40; } } // [PATCH9]
 function dkArrowRot(h){ try{ var mb=(typeof map!=='undefined'&&map&&map.getBearing)?(map.getBearing()||0):0; var r=((h||0)-mb)%360; if(r>180) r-=360; if(r<-180) r+=360; return r; }catch(e){ return h||0; } } // [PATCH9] goc man hinh = bearing duong - bearing map, giong rotateGoogleUserArrow
 let whiteArrowMarker = null;
@@ -1305,9 +1327,10 @@ const POI_TAG_CONFIG = {
   car_wash: { icon: 'fa-soap', label: 'Rửa xe', color: '#a855f7' },
   electronics: { icon: 'fa-mobile-screen-button', label: 'Điện thoại & Điện tử', color: '#0891b2' },
   eatery: { icon: 'fa-bowl-food', label: 'Quán ăn', color: '#ea580c' },
+  medical: { icon: 'fa-hospital', label: 'Y tế', color: '#16a34a' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, restStop: 13, tollStation: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, vaccine: 12, vaccineLabel: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -1340,7 +1363,7 @@ window.setVoiceMode = function(category, mode) {
   updateVoiceSettingsUI();
 };
 function updateVoiceSettingsUI() {
-  ['nav', 'warning', 'poi', 'avoid'].forEach(cat => {
+  ['nav', 'warning', 'poi'].forEach(cat => {
     const container = document.getElementById('seg-' + cat);
     if (!container) return;
     const btns = container.querySelectorAll('.seg-btn');
@@ -1552,13 +1575,13 @@ function clearRouteOptionLayers() {
       const layers = (st && st.layers) ? [...st.layers] : [];
       layers.forEach(l=>{
         const id = l && l.id || '';
-        if(id.startsWith('route-opt-') || id.startsWith('alt-route-') || id.startsWith('route-option-') || id.startsWith('rp-route-')){
+        if(id.startsWith('route-opt-') || id.startsWith('alt-route-') || id.startsWith('route-option-')){
           try{ if(map.getLayer(id)) map.removeLayer(id); }catch(_){}
         }
       });
       const srcs = (st && st.sources) ? Object.keys(st.sources) : [];
       srcs.forEach(sid=>{
-        if(sid.startsWith('route-opt-') || sid.startsWith('alt-route-') || sid.startsWith('route-option-') || sid.startsWith('rp-route-')){
+        if(sid.startsWith('route-opt-') || sid.startsWith('alt-route-') || sid.startsWith('route-option-')){
           try{ if(map.getSource(sid)) map.removeSource(sid); }catch(_){}
         }
       });
@@ -1573,25 +1596,78 @@ function clearRouteOptionLayers() {
   routeOptionBadges = [];
 }
 
+// [v215] Lam moi diem A tu GPS dang song khi A la "Vi tri cua toi" (startPoint
+// la bien dinh: chi lay GPS khi con null, GPS chay ngam khong ghi de lai).
+// Chi ap dung khi A mang ten GPS; dia diem nguoi dung chon ten ro rang thi giu
+// nguyen. Dung chung cho ca online (apiRoute) va offline (dkGraphTryOffline).
+async function dkRefreshStartFromLiveGps(){
+  try{
+    if(!startPoint || startPoint.name !== 'Vị trí của tôi') return false;
+    var p = (typeof lastUserPos !== 'undefined') ? lastUserPos : null;
+    if(p && isFinite(p.lat) && isFinite(p.lng) && (!p.ts || (Date.now() - p.ts) < 600000)){
+      if(p.lat !== startPoint.lat || p.lng !== startPoint.lng){
+        startPoint = { lat: p.lat, lng: p.lng, name: 'Vị trí của tôi' };
+        try{ var di = document.getElementById('dirInputStart'); if(di) di.value = 'Vị trí của tôi (GPS)'; }catch(e){}
+      }
+      return true;
+    }
+    if(typeof navigator !== 'undefined' && navigator.geolocation){
+      var pos = await new Promise(function(res){
+        try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { timeout: 8000, maximumAge: 0 }); }
+        catch(e){ res(null); }
+      });
+      if(pos && pos.coords && isFinite(pos.coords.latitude) && isFinite(pos.coords.longitude)){
+        lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
+        startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
+        try{ var di2 = document.getElementById('dirInputStart'); if(di2) di2.value = 'Vị trí của tôi (GPS)'; }catch(e){}
+        return true;
+      }
+    }
+    return false;
+  }catch(e){ return false; }
+}
+
 window.fetchAndShowRouteOptions = async function() {
   if (!startPoint || !endPoint || !startPoint.lat || !endPoint.lat) {
     showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
     return;
   }
+  await dkRefreshStartFromLiveGps();
   const mode = currentVehicleMode || 'driving';
   const bodyEl = document.getElementById('routeOptionsBody');
   bodyEl.innerHTML = `<div style="text-align:center; padding:40px;"><svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; color:var(--primary);"><path d="M12 3 a9 9 0 1 0 9 9"/></svg><p style="margin-top:10px; color:var(--text-muted);">Đang tìm tuyến (${VEHICLE_LABELS[mode] || mode})...</p></div>`;
   document.getElementById('routeOptionsModal').classList.add('open');
+  // [v202] Chi duong OFFLINE: mat mang -> thu goi do thi da tai truoc; Worker loi -> thu sau khi apiRoute nem loi.
+  let dkGraphOfflineRoutes = null;
+  let dkGraphOfflineErr = null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    try {
+      const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+      if (off0.routes) dkGraphOfflineRoutes = off0.routes; else dkGraphOfflineErr = off0.error;
+    } catch (e) { dkGraphOfflineErr = 'failed'; }
+  }
   try {
-    let routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs());
+    let routes = dkGraphOfflineRoutes;
+    if (!routes) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
+      }
+      try {
+        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs());
+      } catch (apiErr) {
+        const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+        if (off.routes) { routes = off.routes; dkGraphOfflineRoutes = routes; }
+        else { dkGraphOfflineErr = off.error; throw apiErr; }
+      }
+    }
+    if (dkGraphOfflineRoutes) { try { if (typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info'); } catch (e) {} }
     routes = routes.filter(r => {
       const c = r.geometry && r.geometry.coordinates;
       return r.distance > 0 && Array.isArray(c) && c.length >= 2;
     });
-    const total = routes.length;
     routes = routes.filter(r => !checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked);
     if (routes.length === 0) {
-      const why = total > 0 ? 'Tất cả tuyến đều đi qua vùng cấm với loại xe này.' : 'Không tìm được tuyến đường hợp lệ.';
+      const why = 'Không tìm được tuyến đường hợp lệ.';
       bodyEl.innerHTML = `<div style="text-align:center; padding:40px; color:var(--danger);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; margin-bottom:10px;"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg><p>${why}</p></div>`;
       return;
     }
@@ -1602,6 +1678,7 @@ window.fetchAndShowRouteOptions = async function() {
     clearRouteOptionLayers();
     if (map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
     if (map.getSource('current-route-source')) map.removeSource('current-route-source');
+    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     const bounds = new maplibregl.LngLatBounds();
     // Vẽ tuyến phụ trước, tuyến tốt nhất sau cùng để nằm trên
     const order = routes.map((_, i) => i).reverse();
@@ -1648,6 +1725,9 @@ window.fetchAndShowRouteOptions = async function() {
       <button onclick="window.fetchAndShowRouteOptions()" style="background:#0F766E; color:#fff; border:0; border-radius:999px; padding:12px 22px; font-size:15px; font-weight:800; cursor:pointer; min-height:48px;">↻ Thử lại</button>
       <button onclick="window.closeRouteOptions()" style="background:#f3f4f6; color:#334155; border:0; border-radius:999px; padding:12px 18px; font-size:15px; font-weight:700; cursor:pointer; min-height:48px; margin-left:8px;">Đóng</button>
     </div>`;
+    if (dkGraphOfflineErr === 'no-packs' || dkGraphOfflineErr === 'no-coverage') {
+      bodyEl.insertAdjacentHTML('beforeend', '<div style="text-align:center; padding:0 16px 24px;"><p style="font-size:13px; color:var(--text-muted); line-height:1.5; margin:0 0 12px;">Chưa có gói đồ thị đường cho khu vực này. Tải gói để chỉ đường cả khi mất mạng.</p><button onclick="window.dkOpenGraphPacks()" style="background:#0F766E; color:#fff; border:0; border-radius:999px; padding:12px 22px; font-size:15px; font-weight:800; cursor:pointer; min-height:48px;">Tải gói đồ thị</button></div>');
+    }
   }
 };
 
@@ -1799,7 +1879,7 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
 // Day la SAP XEP uu tien, khong phai loc bo — shop nho van hien, o duoi chuoi.
 const NEARBY_CHAIN_NAMES = [
   'lotte', 'co.opmart', 'coopmart', 'big c', 'mega market', 'mm mega', 'aeon',
-  'winmart', 'bach hoa xanh', 'emart', 'satra', 'go!',
+  'winmart', 'win mart', 'maxidi', 'bach hoa xanh', 'emart', 'satra', 'go!',
   'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
   'highlands', 'the coffee house', 'starbucks', 'phuc long', 'trung nguyen',
   'pharmacity', 'long chau', 'an khang',
@@ -1822,6 +1902,46 @@ function nearbyIsSupermarket(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_MARKET_HINTS.some(h => nn.indexOf(h) !== -1);
 }
+// [v214] Sieu thi mini (WinMart / Bach Hoa Xanh / Maxidi) KHONG phai cua hang
+// tien loi (quy tac cua Le 2026-12-06): loai khoi muc Cua hang tien loi o ca
+// 4 nguon, nhung van giu trong muc Sieu thi. Mau ten lay tu du lieu that:
+// 'WinMart', 'Winmart+', 'Win Mart', 'Bach Hoa Xanh' (co dau), 'BHX ...',
+// 'Maxidi', 'MAXIDI - ...' (market.js: 324 WinMart + 319 BHX + 11 Maxidi,
+// tat ca kind 'supermarket'; convenience.js: 0 muc nao).
+function nearbyIsMiniSupermarket(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  // Dang viet lien/tach/gach noi deu ve mot dang: 'Win Mart' -> 'winmart',
+  // 'Bach Hoa Xanh' -> 'bachhoaxanh', 'Winmart+' -> 'winmart+'.
+  const compact = nn.replace(/[\s\-]+/g, '');
+  if(compact.indexOf('winmart') !== -1 || compact.indexOf('bachhoaxanh') !== -1 || compact.indexOf('maxidi') !== -1) return true;
+  // 'BHX' chi tinh khi la token rieng (vd 'BHX Nguyen Trai', 'BHX - Chi nhanh 1',
+  // 'BHX123'), khong phai chu cai nam trong mot tu khac (vd 'Nhabhx Mart').
+  const tokens = nn.split(/[^a-z0-9]+/);
+  return tokens.some(t => /^bhx\d*$/.test(t));
+}
+// [v217] Ten 'dai ly' (dai ly ban hang) KHONG phai cua hang tien loi (quy tac
+// cua Le 2026-12-06, sau anh chup 'Dai Ly Nuoc Tinh Khiet' trong muc Cua hang
+// tien loi): loai khoi muc Cua hang tien loi o ca 4 nguon, cac muc khac giu
+// nguyen. Chi khop theo TOKEN tren ten da chuan hoa: 2 token lien tiep 'dai'
+// + 'ly' ('Dai Ly', 'DAI LY GAS', 'Dai-Ly'), hoac token don 'daily' ('DaiLy')
+// khi ten khong co dau hieu cua hang ('mart'/'shop'/'store'/'mini') —
+// 'Daily Mart' duoc giu, 'Daiichi' khong dinh (1 token 'daiichi' != 'dai').
+function nearbyIsDealer(name){
+  if(!name) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  const toks = nn.split(/[^a-z0-9]+/).filter(Boolean);
+  for(let i = 0; i + 1 < toks.length; i++){
+    if(toks[i] === 'dai' && toks[i + 1] === 'ly') return true;
+  }
+  if(toks.indexOf('daily') !== -1){
+    const shopMarks = ['mart', 'shop', 'store', 'mini'];
+    if(!toks.some(t => shopMarks.indexOf(t) !== -1)) return true;
+  }
+  return false;
+}
 // [v170] Chi giu khach san THAT trong muc Khach san: chuoi khach san hoac ten co chi bao
 // (khach san/hotel/motel/resort/nha nghi/homestay...). Loai cong ty du lich, bac si, spa...
 const NEARBY_HOTEL_HINTS = ['khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay', 'hostel', 'villa', 'aparthotel', 'nha tro', 'muong thanh', 'vinpearl', 'sheraton', 'marriott', 'hilton', 'novotel', 'ibis', 'sofitel', 'pullman', 'hyatt', 'wyndham', 'best western', 'intercontinental'];
@@ -1831,9 +1951,104 @@ function nearbyIsHotel(name){
   try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
   return NEARBY_HOTEL_HINTS.some(h => nn.indexOf(h) !== -1);
 }
-// Gop ket qua API + POI cong dong + NEARBY ME (D1): bo trung (cung ten chuan hoa + trong 50m),
+// [v214] Bo loc ten theo muc cho Nearby Me (Lê 2026-12-06: loc cho TAT CA cac
+// muc, khong chi cua hang tien loi). Sau khi gop 4 nguon, ket qua chi con
+// name/lat/lon/distance_km/source nen TEN la tin hieu duy nhat con lai.
+// - keep: muc co ten dac trung ro (cay xang, tram sac, ATM, bai xe, benh vien,
+//   nha thuoc, nha ve sinh, don cong an) — chi giu ten khop dau hieu dung loai.
+// - drop: muc ten tu do kho phan biet (nha hang, cafe, do an nhanh) — chi bo
+//   ten thuoc loai sai ro rang (kham, sieu thi, cay xang, nha thuoc, ngan hang,
+//   benh vien, bai xe, cong an, karaoke, massage, cua hang tien loi).
+// has = chuoi con tren ten da chuan hoa; tok = token nguyen tu (tranh 'ev'/
+// 'wc'/'sac' dinh trong tu khac nhu 'seven', 'sacombank').
+function nearbyHintMatch(name, spec){
+  if(!name || !spec) return false;
+  let nn;
+  try{ nn = (typeof normalizeVi === 'function') ? normalizeVi(name) : name.toLowerCase(); }catch(e){ nn = String(name).toLowerCase(); }
+  if(Array.isArray(spec.has) && spec.has.some(h => nn.indexOf(h) !== -1)) return true;
+  if(Array.isArray(spec.tok) && spec.tok.length){
+    const toks = nn.split(/[^a-z0-9]+/);
+    if(spec.tok.some(t => toks.indexOf(t) !== -1)) return true;
+  }
+  return false;
+}
+const NEARBY_KEEP_SPECS = {
+  gas_station: { has: ['xang', 'petrol', 'pvoil', 'saigon petro', 'comec', 'petec', 'totalenergies', 'caltex', 'eneos', 'idemitsu'], tok: ['gas'] },
+  ev_charging_station: { has: ['charging', 'tram sac', 'vinfast', 'chargepoint', 'eboost', 'sac dien'], tok: ['ev', 'sac'] },
+  atm: { has: ['atm', 'ngan hang', 'bank', 'rut tien', 'vietcombank', 'agribank', 'techcombank', 'sacombank', 'vietinbank', 'tpbank', 'vpbank', 'hdbank', 'seabank', 'eximbank', 'abbank', 'pvcombank', 'kienlongbank', 'vietbank', 'saigonbank', 'baovietbank', 'oceanbank', 'gpbank', 'lienvietpostbank', 'cbbank', 'dong a', 'bac a', 'nam a', 'phuong dong'], tok: ['acb', 'vib', 'scb', 'msb', 'ocb', 'ncb', 'bidv', 'shb', 'mb'] },
+  parking: { has: ['bai xe', 'bai do', 'do xe', 'dau xe', 'giu xe', 'nha xe', 'parking', 'bai giu xe', 'diem do xe'] },
+  hospital: { has: ['benh vien', 'hospital', 'tram y te', 'phong kham', 'clinic', 'medical', 'trung tam y te', 'benh xa', 'cap cuu'] },
+  pharmacy_and_drug_store: { has: ['nha thuoc', 'hieu thuoc', 'quay thuoc', 'pharmacy', 'drugstore', 'pharmacity', 'long chau', 'an khang', 'thuoc tay'] },
+  public_restroom: { has: ['nha ve sinh', 've sinh cong cong', 'toilet', 'restroom', 'wc cong cong'], tok: ['wc'] },
+  police_station: { has: ['cong an', 'police', 'canh sat'] },
+};
+// Ten thuoc loai sai ro rang — dung chung cho 3 muc ten tu do.
+const NEARBY_WRONG_KIND_HINTS = [
+  'khach san', 'hotel', 'motel', 'resort', 'nha nghi', 'homestay',
+  'winmart', 'bach hoa xanh', 'maxidi', 'sieu thi', 'supermarket',
+  'circle k', 'gs25', '7-eleven', '7 eleven', 'familymart', 'ministop', "b's mart", 'shop&go',
+  'cay xang', 'tram xang', 'petrolimex', 'pvoil',
+  'nha thuoc', 'pharmacy', 'pharmacity',
+  'ngan hang', 'vietcombank', 'agribank', 'atm',
+  'benh vien', 'hospital', 'phong kham',
+  'bai xe', 'bai do xe', 'parking',
+  'cong an', 'police',
+  'karaoke', 'massage',
+];
+const NEARBY_DROP_HINTS = {
+  restaurant: NEARBY_WRONG_KIND_HINTS,
+  cafe: NEARBY_WRONG_KIND_HINTS,
+  fast_food_restaurant: NEARBY_WRONG_KIND_HINTS,
+  hospital: ['thu y', 'nha khoa', 'tham my', 'rang ham mat'],
+  pharmacy_and_drug_store: ['thu y'],
+};
+// [v210] Nguon thu 4 cho Nearby Me: du lieu tinh cho/sieu thi/cua hang tien loi
+// (market.js + convenience.js, da gop trong allMarkets). Chi 2 muc co loai
+// Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
+// Cho (kind 'market') khong co muc Nearby — khong map sang superstore.
+// [v230] Muc Benh vien: hospital + clinic + health_station tu hospital.js.
+const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'], medical: ['vaccine'] }; // [v230] them muc Benh vien; [v236] them muc Y te (diem tiem chung)
+function nearbyStaticPoints(lat, lon, radiusKm, category){
+  const kinds = NEARBY_STATIC_KIND[category];
+  if(!kinds) return [];
+  try{
+    if(typeof allMarkets !== 'undefined' && !allMarkets.length && typeof loadMarkets === 'function') loadMarkets();
+  }catch(e){}
+  try{
+    if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') loadHospitals();
+  }catch(e){}
+  const out = [];
+  if(Array.isArray(allMarkets)) for(const p of allMarkets){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static' });
+  }
+  // [v230] Benh vien: cung co che, them nhan hospKind de sheet hien loai.
+  if(Array.isArray(allHospitals)) for(const p of allHospitals){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', hospKind: p.kind });
+  }
+  // [v236] Diem tiem chung: cung co che, them nhan vaxKind de sheet hien loai Y te.
+  try {
+    if(typeof allVaccines !== 'undefined' && !allVaccines.length && typeof loadVaccines === 'function') loadVaccines();
+  }catch(e){}
+  if(Array.isArray(allVaccines)) for(const p of allVaccines){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', vaxKind: p.kind });
+  }
+  return out;
+}
+// Gop ket qua API + POI cong dong + NEARBY ME (D1) + du lieu tinh: bo trung (cung ten chuan hoa + trong 50m),
 // giu ban API (ten chuan OSM), xep CHUOI truoc roi moi den khoang cach gan nhat.
-function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
+function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon, staticResults){
   const merged = (Array.isArray(apiResults) ? apiResults : []).map(p => ({
     name: p.name, lat: p.lat, lon: p.lon,
     distance_km: (typeof p.distance_km === 'number' && p.distance_km != null) ? p.distance_km : Math.round(liveHaversine(clat, clon, p.lat, p.lon)*10)/10,
@@ -1846,6 +2061,10 @@ function nearbyMergeResults(apiResults, fsResults, d1Results, clat, clon){
   for(const dp of (Array.isArray(d1Results) ? d1Results : [])){
     const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(dp.name) && liveHaversine(m.lat, m.lon, dp.lat, dp.lon) <= 0.05);
     if(!dup) merged.push(dp);
+  }
+  for(const sp of (Array.isArray(staticResults) ? staticResults : [])){
+    const dup = merged.find(m => nearbyNormName(m.name) === nearbyNormName(sp.name) && liveHaversine(m.lat, m.lon, sp.lat, sp.lon) <= 0.05);
+    if(!dup) merged.push(sp);
   }
   merged.sort((a,b) => ((nearbyIsChain(b.name)?1:0) - (nearbyIsChain(a.name)?1:0)) || (a.distance_km - b.distance_km));
   return merged;
@@ -1872,6 +2091,7 @@ const NEARBY_CATEGORY_KINDS = {
   parking: ['parking'],
   hotel: ['hotel'],
   hospital: ['hospital'],
+  medical: [],
   pharmacy_and_drug_store: ['pharmacy'],
   public_restroom: [],
   police_station: ['police'],
@@ -1923,12 +2143,27 @@ window.fetchNearbyPlaces = async function(event) {
     // 2b) NEARBY ME: diem Overture tu 3 Worker D1 (song song, Worker nao loi thi bo qua).
     let d1Results = [];
     try { d1Results = await fetchNearbyMeD1(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('NearbyMe D1:', e); }
-    // 3) Gop 3 nguon, bo trung, xep theo khoang cach.
-    let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon);
+    // 2c) [v210] Du lieu tinh (market.js + convenience.js): nguon thu 4, chi muc
+    // convenience_store/superstore moi co diem; muc khac tra [].
+    let staticResults = [];
+    try { staticResults = nearbyStaticPoints(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('Nearby static:', e); }
+    // 3) Gop 4 nguon, bo trung, xep theo khoang cach.
+    let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon, staticResults);
     // [v169] Muc Sieu thi: loc bo shop khong phai sieu thi (noi that, ca canh, vai, phun xam...).
     if(category === 'superstore') results = results.filter(p => nearbyIsSupermarket(p.name));
+    // [v214] Muc Cua hang tien loi: loai sieu thi mini (WinMart / Bach Hoa Xanh / Maxidi)
+    // o ca 4 nguon — chung la sieu thi mini, khong phai cua hang tien loi.
+    // [v217] + loai ten 'dai ly' (dai ly ban hang, vd 'Dai Ly Nuoc Tinh Khiet').
+    if(category === 'convenience_store') results = results.filter(p => !nearbyIsMiniSupermarket(p.name) && !nearbyIsDealer(p.name));
     // [v170] Muc Khach san: loc bo cong ty du lich, bac si, spa... chi giu cho o that.
     if(category === 'hotel') results = results.filter(p => nearbyIsHotel(p.name));
+    // [v214] Bo loc ten cho cac muc con lai (ap sau khi gop, deu cho 4 nguon):
+    // keep = chi giu ten khop dau hieu dung loai; drop = chi bo ten thuoc
+    // loai sai ro rang. superstore/hotel/convenience_store giu duong loc rieng o tren.
+    const _keepSpec = NEARBY_KEEP_SPECS[category];
+    if(_keepSpec) results = results.filter(p => nearbyHintMatch(p.name, _keepSpec));
+    const _dropHints = NEARBY_DROP_HINTS[category];
+    if(_dropHints) results = results.filter(p => !nearbyHintMatch(p.name, { has: _dropHints }));
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
@@ -1957,7 +2192,7 @@ function renderNearbyResultsSheet(results, category) {
   results.forEach(place => {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
-    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -2467,12 +2702,10 @@ function recomputeAvoidZones() {
   const addedZones = newAvoidZones.filter(n => !previousAvoidZones.some(o => o.id === n.id));
   allAvoidZones = newAvoidZones;
   previousAvoidZones = JSON.parse(JSON.stringify(newAvoidZones));
-  renderAvoidZonesOnMap();
+  // [v212] Lê 2026-12-06: chặn tuyến chạy ngầm — không line/marker/popup, không toast, không giọng, không rung.
   if (addedZones.length > 0 && document.body.classList.contains('navigating')) {
     const check = checkRouteAgainstAvoidZones(currentRouteCoords);
     if (check.blocked) {
-      speak("Phát hiện tuyến đường cấm mới trên lộ trình. Đang tự động tìm đường tránh.", 'avoid');
-      showCustomToast("🚫 Lộ trình bị chặn bởi tuyến cấm mới. Đang Reroute...", "danger");
       localStorage.removeItem('alternativeRoutes');
       if (lastUserPos) autoReroute(lastUserPos.lat, lastUserPos.lng, true);
     }
@@ -2536,7 +2769,74 @@ function createCircleGeoJSON(lng, lat, radiusInMeters) {
   ret.push(ret[0]);
   return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ret] } };
 }
+// [v216] Lop hien thi PHAN CON LAI cua tuyen khi dang dan duong: chi ve tu
+// diem bam hien tai tro di, phan sau lung bien mat. currentRouteCoords KHONG
+// bao gio bi slice (source of truth cho reroute/checkOffRoute) — chi ve
+// rieng mot layer hien thi, theo dung chi dan trong comment o animateMarkerTo.
+let _dkRemRouteIdx = -1, _dkRemStartLat = 0, _dkRemStartLng = 0, _dkRemStyleSig = '';
+function dkRemoveRemainingRoute(){
+  try{
+    if(map){
+      if(map.getLayer('remaining-route-layer')) map.removeLayer('remaining-route-layer');
+      if(map.getLayer('remaining-route-casing')) map.removeLayer('remaining-route-casing');
+      if(map.getSource('remaining-route-source')) map.removeSource('remaining-route-source');
+    }
+  }catch(e){}
+  _dkRemRouteIdx = -1; _dkRemStartLat = 0; _dkRemStartLng = 0; _dkRemStyleSig = '';
+}
+function dkUpdateRemainingRoute(snappedLat, snappedLng){
+  try{
+    if(!map || typeof map.getStyle !== 'function') return;
+    const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if(!_isNav || !currentRouteCoords || currentRouteCoords.length < 2){
+      // Khong dan duong / preview: tra lai duong day du, xoa lop phan con lai
+      dkRemoveRemainingRoute();
+      try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'visible'); }catch(e){}
+      try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'visible'); }catch(e){}
+      return;
+    }
+    const _idx = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+    // [v218] Chong day thang: chi so nhay xa nhung diem bam van o gan cho cu
+    // (diem tren tuyen tai chi so moi cach xa diem bam) -> giu chi so da ve truoc do.
+    let _drawIdx = _idx;
+    if(_dkRemRouteIdx >= 0 && _idx > _dkRemRouteIdx + 15){
+      try{
+        const _atIdx = currentRouteCoords[Math.min(_idx, currentRouteCoords.length - 1)];
+        if(_atIdx && calcDist(snappedLat, snappedLng, _atIdx[0], _atIdx[1]) > 200) _drawIdx = _dkRemRouteIdx;
+      }catch(e){}
+    }
+    const _moved = calcDist(snappedLat, snappedLng, _dkRemStartLat, _dkRemStartLng);
+    // Chi ve lai khi chi so bam tien, diem bam lech >=15m, hoac lop bi quet mat (reroute)
+    if(_idx === _dkRemRouteIdx && _dkRemRouteIdx >= 0 && _moved < 15 && map.getSource('remaining-route-source') && map.getLayer('remaining-route-layer')) return;
+    // Mau/do day lay theo lop duong day du dang hien (Google: #1a73e8/10, thuong: #3b82f6/8)
+    let _color = '#3b82f6', _width = 8, _hasCasing = false, _casingW = 14;
+    try{ if(map.getLayer('current-route-layer')){ const _c = map.getPaintProperty('current-route-layer', 'line-color'); if(_c) _color = _c; const _w = map.getPaintProperty('current-route-layer', 'line-width'); if(typeof _w === 'number' && isFinite(_w)) _width = _w; } }catch(e){}
+    try{ _hasCasing = !!map.getLayer('current-route-casing'); if(_hasCasing){ const _cw = map.getPaintProperty('current-route-casing', 'line-width'); if(typeof _cw === 'number' && isFinite(_cw)) _casingW = _cw; } }catch(e){}
+    const _sig = _color + '/' + _width + '/' + (_hasCasing ? _casingW : 0);
+    // Hinh hoc: diem bam hien tai + cac diem tu doan ke tiep tro di (khong slice goc)
+    const _coords = [[snappedLng, snappedLat]];
+    const _from = Math.min(_drawIdx + 1, currentRouteCoords.length - 1);
+    for(let _i = _from; _i < currentRouteCoords.length; _i++){ _coords.push([currentRouteCoords[_i][1], currentRouteCoords[_i][0]]); }
+    const _data = { type: 'Feature', geometry: { type: 'LineString', coordinates: _coords } };
+    if(_sig !== _dkRemStyleSig || !map.getSource('remaining-route-source') || !map.getLayer('remaining-route-layer')){
+      dkRemoveRemainingRoute();
+      map.addSource('remaining-route-source', { type: 'geojson', data: _data });
+      if(_hasCasing) map.addLayer({ id: 'remaining-route-casing', type: 'line', source: 'remaining-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': _casingW, 'line-opacity': 0.9 } });
+      map.addLayer({ id: 'remaining-route-layer', type: 'line', source: 'remaining-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': _color, 'line-width': _width } });
+      _dkRemStyleSig = _sig;
+    } else {
+      map.getSource('remaining-route-source').setData(_data);
+    }
+    // An duong day du khi dang dan duong, chi hien phan con lai
+    try{ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'none'); }catch(e){}
+    try{ if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'none'); }catch(e){}
+    // [v220] Fail-safe: neu lop phan con lai khong ton tai thi tra lai duong day du, khong de ca hai cung an
+    try{ if(!map.getLayer('remaining-route-layer')){ if(map.getLayer('current-route-layer')) map.setLayoutProperty('current-route-layer', 'visibility', 'visible'); if(map.getLayer('current-route-casing')) map.setLayoutProperty('current-route-casing', 'visibility', 'visible'); } }catch(e){}
+    _dkRemRouteIdx = _drawIdx; _dkRemStartLat = snappedLat; _dkRemStartLng = snappedLng;
+  }catch(e){}
+}
 function drawCurrentRoute() {
+  try{ if(typeof dkRemoveRemainingRoute === 'function') dkRemoveRemainingRoute(); }catch(e){} // [v218] Tuyen moi: reset trang thai lop phan con lai, tranh chi so cu ghim day thang
   // [FIX 2 DUONG XANH - VIDEO 2] Xoa mui ten trang truoc
   try{ if(typeof whiteArrowMarker!=='undefined' && whiteArrowMarker){ whiteArrowMarker.remove(); whiteArrowMarker=null; } }catch(e){}
   try{ if(typeof whiteArrowAheadMarker!=='undefined' && whiteArrowAheadMarker){ whiteArrowAheadMarker.remove(); whiteArrowAheadMarker=null; } }catch(e){}
@@ -2566,7 +2866,7 @@ function drawCurrentRoute() {
   }catch(e){}
   try{
     for(let i=0;i<15;i++){
-      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'current-route-casing'].forEach(id=>{
+      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'current-route-casing','remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
         try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
         try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
       });
@@ -2581,9 +2881,19 @@ function drawCurrentRoute() {
   try{ if(map && map.getLayer('current-route-casing')) map.removeLayer('current-route-casing'); }catch(e){}
   try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
   try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
-  if (!currentRouteCoords || currentRouteCoords.length === 0) return;
-  map.addSource('current-route-source', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: currentRouteCoords.map(c => [c[1], c[0]]) } } });
-  map.addLayer({ id: 'current-route-layer', type: 'line', source: 'current-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3b82f6', 'line-width': 8 } });
+  if (!currentRouteCoords || currentRouteCoords.length === 0) return false;
+  // [v220] Ve that bai phai LOUD: thu lai 1 lan neu source/layer cu sot, kiem tra layer ton tai roi moi tra ve.
+  const _geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: currentRouteCoords.map(c => [c[1], c[0]]) } };
+  let _drew = false;
+  for (let _try = 0; _try < 2 && !_drew; _try++) {
+    try {
+      if (_try > 0) { try{ if(map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(_){} try{ if(map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(_){} }
+      map.addSource('current-route-source', { type: 'geojson', data: _geo });
+      map.addLayer({ id: 'current-route-layer', type: 'line', source: 'current-route-source', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3b82f6', 'line-width': 8 } });
+      _drew = !!(map && map.getLayer && map.getLayer('current-route-layer'));
+    } catch (e) { _drew = false; }
+  }
+  return _drew;
 }
 function updateCompassNeedle() {
   if (!map) return;
@@ -2672,11 +2982,14 @@ function initMap() {
     renderCommunityPoisOnMap();
     renderRestStopMarkers();
     loadTollStations();
+    loadCameras();
+    dkInitCctvLayer(); // [v228b]
     loadMandatoryPlaces();
     loadMarkets();
+    loadHospitals(); // [v230]
+    loadVaccines(); // [v236]
     renderSavedPlacesOnMap();
     renderReportsOnMap();
-    renderAvoidZonesOnMap();
     initMapillarySignsLayer();
     // [v175] Ap lai toggle lop da luu (sau khi cac lop async load xong).
     setTimeout(function(){ try{ if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); }catch(e){} }, 2000);
@@ -2696,6 +3009,61 @@ function initMap() {
     if (touchMarker) { try{ touchMarker.remove(); }catch(_){ } touchMarker = null; }
     showLocationPopup(e.lngLat);
   });
+  // [v188] Quy tac "cham lan 2 tat": khi bat ky sheet/tab nao dang mo, cham map
+  // chi DONG het, KHONG mo popup moi o cho cham (quay lai quy tac 2026-11-24,
+  // mo rong cho moi sheet thay vi chi dirSheet/suggestionsBox nhu truoc).
+  function dkDismissOpenOverlays() {
+    let closed = false;
+    // Popup dat ten goi offline: dang mo thi chi dong popup, khong dong them gi khac.
+    try { if (typeof dkOffNamePopOpen !== 'undefined' && dkOffNamePopOpen) { window.dkOffCloseNamePop(); return true; } } catch (_) {}
+    const closeById = (id, fn) => {
+      try {
+        const el = document.getElementById(id);
+        if (el && el.classList.contains('open')) { fn(); closed = true; }
+      } catch (_) {}
+    };
+    closeById('dirSheet', () => window.closeDirections());
+    closeById('poiSheet', () => window.closePoiSheet());
+    closeById('poiDetailSheet', () => window.closePoiDetail());
+    closeById('aiSheet', () => window.closeAiSheet());
+    closeById('vehicleParamsSheet', () => window.closeVehicleParamsSheet());
+    closeById('nearbySearchPanel', () => window.closeNearbySearchPanel());
+    // suggestionsBox dung class 'show', khong phai 'open'
+    try {
+      const sb = document.getElementById('suggestionsBox');
+      if (sb && sb.classList.contains('show')) { window.closeSearch(); closed = true; }
+    } catch (_) {}
+    // nearbyResultsSheet mo bang style/overlay, khong co class 'open'
+    try {
+      const ov = document.getElementById('nearbyResultsOverlay');
+      if (ov && ov.style.display === 'block') { window.closeNearbyResultsSheet(); closed = true; }
+    } catch (_) {}
+    // Sheet "Tai offline" (dkOffSheet gop) mo bang transform, khong co class 'open';
+    // dkOffOpen/dkGraphOpen cung chi 1 sheet, 2 closer deu idempotent.
+    try {
+      if (typeof dkOffOpen !== 'undefined' && dkOffOpen) { window.dkCloseOffline(); closed = true; }
+    } catch (_) {}
+    try {
+      if (typeof dkGraphOpen !== 'undefined' && dkGraphOpen) { window.dkCloseGraphPacks(); closed = true; }
+    } catch (_) {}
+    // Bang Lop (layerMenu) dung class 'show'
+    try {
+      const lm = document.getElementById('layerMenu');
+      if (lm && lm.classList.contains('show')) { lm.classList.remove('show'); closed = true; }
+    } catch (_) {}
+    // Cac modal bao cao/bien bao: go truc tiep class, tranh side-effect quay lui
+    // cua closeSignsMenu/closeSpeedLimitMenu (chung mo lai modal truoc).
+    ['reportModal', 'signsMenuModal', 'speedLimitModal'].forEach(id => {
+      try {
+        const el = document.getElementById(id);
+        if (el && el.classList.contains('open')) { el.classList.remove('open'); closed = true; }
+      } catch (_) {}
+    });
+    // The/tam thoi tiet: ham san co tra ve true neu vua dong
+    try { if (typeof window.wxCloseCardOnMapTap === 'function' && window.wxCloseCardOnMapTap()) closed = true; } catch (_) {}
+    try { if (typeof window.wxCloseSheetOnMapTap === 'function' && window.wxCloseSheetOnMapTap()) closed = true; } catch (_) {}
+    return closed;
+  }
   map.on('click', (e) => {
     // CHE DO CHON DUONG (2026-11-25): dang xem truoc tuyen -> chi duoc keo/zoom map,
     // khong popup. Bam tuyen van chon duoc (handler layer rp-route chay rieng, chay truoc).
@@ -2714,6 +3082,8 @@ function initMap() {
         }
       }
     }catch(_){}
+    // [v188] Sheet/tab dang mo -> cham map chi dong het, KHONG mo popup moi.
+    if (dkDismissOpenOverlays()) return;
     const _inNav = !!(document.body && document.body.classList.contains('google-nav')) || !!isNavigating;
     // Mo lai click khi dang dan duong: bam map van geocoding, chi an nut "Toi cho nay" trong popup
     // Dung follow de popup khong bi camera keo di
@@ -2727,22 +3097,11 @@ function initMap() {
       fetchNearbyPlaces();
       return;
     }
-    // V11 FIX POPUP: cham map LUON hien popup.
-    // Truoc day 2 loi:
-    //  1) dirSheet / suggestionsBox dang mo -> closeDirections() roi return, KHONG hien popup. Nen khi vua mo Chi duong xong ma cham map thi chi thay sheet dong, tuong popup hong.
-    //  2) touchMarker da co -> closePopupSmoothly() roi return, KHONG hien popup moi. Nen cham lan 2 o cho khac chi thay popup cu tat, phai cham lan 3 moi hien popup moi.
-    // Gio: dong sheet / xoa marker cu roi VAN hien popup moi o cho cham.
-    if (document.getElementById('poiDetailSheet').classList.contains('open')) { try{ closePoiDetail(); }catch(_){ } }
-    try{ if(typeof window.wxCloseCardOnMapTap==='function' && window.wxCloseCardOnMapTap()) return; }catch(e){} try{ if(typeof window.wxCloseSheetOnMapTap==='function' && window.wxCloseSheetOnMapTap()) return; }catch(e){}
-    // [FIX 2026-11-24] Bam lan 2 khi popup dang mo -> chi dong popup, khong mo popup moi o cho cham.
+    // [v188] Cham lan 2 khi popup dang mo -> chi dong popup, khong mo popup moi o cho cham.
+    // (Sheet/tab dang mo da duoc dkDismissOpenOverlays() xu ly o tren.)
     try { if (touchMarker && touchMarker.getPopup && touchMarker.getPopup() && touchMarker.getPopup().isOpen()) { if (typeof closePopupSmoothly === 'function') closePopupSmoothly(touchMarker); else { try { touchMarker.remove(); } catch (_) {} } touchMarker = null; return; } } catch (_) {}
     if (touchMarker) { try{ touchMarker.remove(); }catch(_){ } touchMarker = null; }
-    if ((document.getElementById('dirSheet').classList.contains('open') || document.getElementById('suggestionsBox').classList.contains('show'))) {
-      try{ closeDirections(); }catch(_){ }
-      if (document.getElementById('suggestionsBox').classList.contains('show')) closeSearch();
-    }
-    // Neu sheet tham so xe (V10) dang mo, dong no luon de popup khong bi che
-    try{ if (document.getElementById('vehicleParamsSheet') && document.getElementById('vehicleParamsSheet').classList.contains('open') && typeof closeVehicleParamsSheet === 'function') closeVehicleParamsSheet(); }catch(_){ }
+
     showLocationPopup(e.lngLat);
   });
   map.on('moveend', () => {
@@ -2866,7 +3225,6 @@ function scheduleMarkerRerender(){
     try{ renderRestStopMarkers(); }catch(e){}
     try{ renderSavedPlacesOnMap(); }catch(e){}
     try{ renderReportsOnMap(); }catch(e){}
-    try{ renderAvoidZonesOnMap(); }catch(e){}
   }, 200);
 }
 function renderSavedPlacesOnMap() {
@@ -2999,6 +3357,276 @@ function addTollStationLayer() {
   } catch (e) { console.warn('Toll layer:', e); }
 }
 
+/* ========== CAMERA TOC DO OSM (v219, 2026-12-06) ==========
+   Dataset 43 camera toc do ca nuoc, trich tu OpenStreetMap
+   (highway=speed_camera, file map/cameras.js, window.DRIVEKIT_CAMERAS).
+   Quan he enforcement KHONG them diem moi (device da nam trong 43 diem);
+   man_made=surveillance (CCTV thuong) KHONG dua vao — khong phai camera
+   phat nguoi. Hien pin tren ban do (lop GeoJSON + symbol, GPU ve, giong
+   tram thu phi). Bam pin mo popup gioi han toc do + ref. Chi hien tren
+   ban do, KHONG canh bao luc dan duong (v219 chi lam muc markers).
+   Icon: anh Le gui, tach 3 icon (file map/camera-icons.js, base64 de day
+   duoc file text): speed = camera toc do (ca 43 diem hien tai), violation
+   = camera phat nguoi/vi pham, ai = camera AI. 2 icon sau duoc dang ky
+   san de diem bao cao cong dong loai tuong ung hien ngay; hien tai 0
+   diem dung chung.
+   ===================================================================== */
+const CAMERA_SRC_ID = 'speed-cameras-src';
+const CAMERA_ICON_LAYER = 'speed-cameras-icon';
+let cameraLayerClickBound = false;
+let allCameras = [];
+// Ten anh map cua cac icon (khoa = khoa trong window.DRIVEKIT_CAMERA_ICONS).
+const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-violation', ai: 'camera-icon-ai', cctv: 'camera-icon-cctv' };
+// Loai diem -> khoa icon (1 cho, doi sau nay khoi sua lung tung):
+// speed_camera (OSM, ca 43 diem hien tai) dung icon toc do,
+// enforcement -> icon vi pham, ai -> icon AI.
+const CAMERA_TYPE_ICON = { speed_camera: 'speed', enforcement: 'violation', ai: 'ai' };
+function loadCameras() {
+  if (allCameras.length) { addCamerasLayer(); return; }
+  try {
+    const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CAMERAS)) ? window.DRIVEKIT_CAMERAS : [];
+    allCameras = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
+    if (allCameras.length) addCamerasLayer();
+  } catch (e) { console.warn('Speed cameras:', e); }
+}
+function camerasGeoJSON() {
+  return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
+}
+function loadCameraIcons() {
+  // [v228d] Nap icon PNG (base64 trong camera-icons.js) KHONG qua map.loadImage
+  // cho data: URI: loadImage di qua XHR arraybuffer, khong chac chay voi data:
+  // URI tren WebView -> layer them xong nhung khong co anh nen khong hien pin.
+  // Giai ma thang: fetch(dataURI) -> blob -> createImageBitmap -> addImage.
+  // Loi thi roi ve loadImage cu. Resolve khi xong (ke ca khi loi).
+  const icons = (typeof window !== 'undefined' && window.DRIVEKIT_CAMERA_ICONS) || {};
+  return Promise.all(Object.keys(CAMERA_ICON_NAMES).map(key => new Promise(resolve => {
+    const name = CAMERA_ICON_NAMES[key];
+    if (map.hasImage(name)) return resolve(true);
+    const uri = icons[key];
+    if (!uri) return resolve(false);
+    const done = (ok) => resolve(!!ok);
+    const viaLoadImage = () => {
+      try {
+        map.loadImage(uri, (err, img) => {
+          if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+          done(!err && !!img);
+        });
+      } catch (e) { done(false); }
+    };
+    try {
+      if (typeof fetch === 'function' && typeof createImageBitmap === 'function' && String(uri).indexOf('data:') === 0) {
+        fetch(uri).then(r => r.blob()).then(b => createImageBitmap(b)).then(bmp => {
+          try { map.addImage(name, bmp, { pixelRatio: 2 }); done(true); }
+          catch (e) { viaLoadImage(); }
+        }).catch(viaLoadImage);
+      } else {
+        viaLoadImage();
+      }
+    } catch (e) { viaLoadImage(); }
+  })));
+}
+function addCamerasLayer() {
+  if (!map || !allCameras.length) return;
+  try {
+    if (!map.getSource(CAMERA_SRC_ID)) {
+      map.addSource(CAMERA_SRC_ID, { type: 'geojson', data: camerasGeoJSON() });
+    } else {
+      map.getSource(CAMERA_SRC_ID).setData(camerasGeoJSON());
+    }
+    // Nap icon truoc roi moi them layer icon (de pin khong mat icon).
+    loadCameraIcons().then(() => {
+      if (!map.getLayer(CAMERA_ICON_LAYER)) {
+        try { map.addLayer({ id: CAMERA_ICON_LAYER, type: 'symbol', source: CAMERA_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.6, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!cameraLayerClickBound) {
+      cameraLayerClickBound = true;
+      map.on('click', CAMERA_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        const limit = (p.maxspeed !== null && p.maxspeed !== undefined && p.maxspeed !== '') ? ('Giới hạn: ' + Number(p.maxspeed) + ' km/h') : 'Giới hạn: không rõ';
+        const refLine = p.ref ? `<div style="font-size:0.75rem;color:#666">Mã: ${escapeHtml(String(p.ref))}</div>` : '';
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">Camera tốc độ</div><div style="font-size:0.75rem;color:#666">${limit}</div>${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .addTo(map);
+      });
+    }
+  } catch (e) { console.warn('Speed camera layer:', e); }
+}
+
+/* ========== CCTV MAPILLARY (v228b, 2026-12-07) ==========
+   Diem CCTV do AI Mapillary nhan dien tu anh duong pho
+   (object--cctv-camera), qua endpoint /api/signs cua Worker
+   birthday-maps (DK_GRAPH_WORKER, cung origin voi /api/graph/ —
+   KHONG dung Worker map-birthday cho CCTV). Route /api/signs chua
+   co tren Worker do nen client phai im lang khi rong/loi: khong
+   hien gi, khong toast, khong retry. Icon cctv da co san trong
+   map/camera-icons.js (v228-icon). Popup noi that: moi loai CCTV,
+   khong rieng camera phat nguoi. Canh bao voice chi khi dang dan
+   duong, diem cach <=300m phia truoc tren phan tuyen con lai,
+   1 lan/id/chuyen, qua speak() san co. Lop + fetch giong mau
+   speed-cameras-icon (v219): GeoJSON + symbol, minzoom 14. Fetch
+   theo viewport (debounce moveend, zoom >= 13, bbox toi da 0.4 do,
+   dedupe theo id, toi da 500 diem; luc dan duong toi da 1 lan/30s).
+   ===================================================================== */
+const CCTV_SRC_ID = 'cctv-src';
+const CCTV_ICON_LAYER = 'cctv-icon';
+const CCTV_ICON_NAME = 'camera-icon-cctv';
+const CCTV_MAX_POINTS = 500;
+const CCTV_MAX_BBOX_DEG = 0.12;
+const CCTV_MIN_ZOOM_FETCH = 13;
+const CCTV_WARN_DIST_M = 300;
+const CCTV_ROUTE_SNAP_M = 60;
+let cctvLayerClickBound = false;
+let cctvMoveendBound = false;
+let allCctv = [];
+let warnedCctv = new Set();
+let _dkCctvFetchTimer = null;
+let _dkCctvFetching = false;
+let _dkCctvLastKey = '';
+let _dkCctvLastFetchAt = 0;
+let _dkCctvSeq = 0;
+function dkCctvClampBbox(minLng, minLat, maxLng, maxLat) {
+  const w = Math.min(minLng, maxLng), e = Math.max(minLng, maxLng);
+  const s = Math.min(minLat, maxLat), n = Math.max(minLat, maxLat);
+  const cl = (lo, hi) => { const span = hi - lo; if (span <= CCTV_MAX_BBOX_DEG) return [lo, hi]; const c = (lo + hi) / 2, h = CCTV_MAX_BBOX_DEG / 2; return [c - h, c + h]; };
+  const ln = cl(w, e), lt = cl(s, n);
+  return [ln[0], lt[0], ln[1], lt[1]];
+}
+function dkCctvBuildUrl(base, minLng, minLat, maxLng, maxLat) {
+  return base + '/api/signs?minLng=' + minLng + '&minLat=' + minLat + '&maxLng=' + maxLng + '&maxLat=' + maxLat;
+}
+function dkCctvFilterSigns(signs) {
+  const out = [];
+  if (!Array.isArray(signs)) return out;
+  const seen = new Set();
+  for (const s of signs) {
+    if (!s || s.value !== 'object--cctv-camera') continue;
+    const id = String(s.id || '');
+    if (!id || seen.has(id)) continue;
+    const lat = Number(s.lat), lon = Number(s.lng);
+    if (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+    seen.add(id);
+    out.push({ id: id, lat: lat, lon: lon, last_seen_at: s.last_seen_at || null });
+    if (out.length >= CCTV_MAX_POINTS) break;
+  }
+  return out;
+}
+function dkCctvRouteDist(lat, lng, route, fromIdx) {
+  try {
+    if (!Array.isArray(route) || route.length < 2) return null;
+    const start = (typeof fromIdx === 'number' && isFinite(fromIdx)) ? Math.max(0, Math.min(Math.floor(fromIdx), route.length - 2)) : 0;
+    const rad = Math.PI / 180;
+    const lat0 = route[start][0], lng0 = route[start][1];
+    const kx = 111320 * Math.cos(lat0 * rad), ky = 110540;
+    const px = (lng - lng0) * kx, py = (lat - lat0) * ky;
+    let acc = 0, bestPerp = Infinity, bestAlong = 0, bestIdx = start;
+    for (let i = start; i < route.length - 1; i++) {
+      const ax = (route[i][1] - lng0) * kx, ay = (route[i][0] - lat0) * ky;
+      const bx = (route[i + 1][1] - lng0) * kx, by = (route[i + 1][0] - lat0) * ky;
+      const dx = bx - ax, dy = by - ay;
+      const seg2 = dx * dx + dy * dy;
+      let t = 0, tRaw = 0;
+      if (seg2 > 1e-9) { tRaw = ((px - ax) * dx + (py - ay) * dy) / seg2; t = Math.max(0, Math.min(1, tRaw)); }
+      const qx = ax + t * dx, qy = ay + t * dy;
+      const perp = Math.hypot(px - qx, py - qy);
+      const segLen = Math.sqrt(seg2);
+      if (perp < bestPerp) { bestPerp = perp; bestAlong = acc + tRaw * segLen; bestIdx = i; }
+      acc += segLen;
+    }
+    if (!isFinite(bestPerp)) return null;
+    return { segIdx: bestIdx, alongM: bestAlong, perpM: bestPerp };
+  } catch (e) { return null; }
+}
+function dkCctvGeoJSON() {
+  return { type: 'FeatureCollection', features: allCctv.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', icon: CCTV_ICON_NAME, lat: p.lat, lon: p.lon } })) };
+}
+function dkInitCctvLayer() {
+  try {
+    if (!map) return;
+    if (!map.getSource(CCTV_SRC_ID)) {
+      map.addSource(CCTV_SRC_ID, { type: 'geojson', data: dkCctvGeoJSON() });
+    }
+    loadCameraIcons().then(() => {
+      if (!map.getLayer(CCTV_ICON_LAYER)) {
+        try { map.addLayer({ id: CCTV_ICON_LAYER, type: 'symbol', source: CCTV_SRC_ID, minzoom: ZOOM_CONFIG.camera, layout: { 'icon-image': CCTV_ICON_NAME, 'icon-size': 0.2, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!cctvLayerClickBound) {
+      cctvLayerClickBound = true;
+      map.on('click', CCTV_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        new maplibregl.Popup({ offset: 18 })
+          .setLngLat(coords)
+          .setHTML(`<div style="font-weight:700">Camera</div><div style="font-size:0.75rem;color:#666">Camera — AI nhận diện từ ảnh Mapillary, mọi loại CCTV, không riêng camera phạt nguội</div><div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .addTo(map);
+      });
+    }
+    if (!cctvMoveendBound) {
+      cctvMoveendBound = true;
+      map.on('moveend', () => {
+        try { if (_dkCctvFetchTimer) clearTimeout(_dkCctvFetchTimer); } catch (e) {}
+        _dkCctvFetchTimer = setTimeout(() => { dkCctvRefresh(); }, 600);
+      });
+    }
+    dkCctvRefresh();
+  } catch (e) {}
+}
+async function dkCctvRefresh() {
+  try {
+    if (!map) return;
+    const z = map.getZoom();
+    if (typeof z !== 'number' || z < CCTV_MIN_ZOOM_FETCH) return;
+    const b = map.getBounds();
+    if (!b) return;
+    const cl = dkCctvClampBbox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth());
+    const key = cl.map(v => v.toFixed(3)).join(',');
+    if (key === _dkCctvLastKey) return;
+    if (_dkCctvFetching) return;
+    const _isNavFt = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if (_isNavFt && _dkCctvLastKey && Date.now() - _dkCctvLastFetchAt < 30000) return;
+    _dkCctvFetching = true;
+    _dkCctvLastFetchAt = Date.now();
+    const seq = ++_dkCctvSeq;
+    try {
+      const r = await fetch(dkCctvBuildUrl(DK_GRAPH_WORKER, cl[0], cl[1], cl[2], cl[3]), { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (seq !== _dkCctvSeq) return;
+      allCctv = dkCctvFilterSigns(d && d.signs);
+      _dkCctvLastKey = key;
+      if (map.getSource(CCTV_SRC_ID)) map.getSource(CCTV_SRC_ID).setData(dkCctvGeoJSON());
+    } catch (e) { /* im lang: endpoint rong/loi thi khong hien gi, khong retry */ } finally { _dkCctvFetching = false; }
+  } catch (e) {}
+}
+function dkCheckCctvProximity(lat, lng) {
+  try {
+    const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    if (!_isNav) return;
+    if (!allCctv.length || !currentRouteCoords || currentRouteCoords.length < 2) return;
+    if (typeof voiceSettings !== 'undefined' && voiceSettings.warning === 'never') return;
+    const fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
+    for (const p of allCctv) {
+      if (warnedCctv.has(p.id)) continue;
+      if (calcDist(lat, lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
+      const rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
+      if (!rd) continue;
+      if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
+        warnedCctv.add(p.id);
+        speak('Chú ý, phía trước có camera', 'warning');
+        break;
+      }
+    }
+  } catch (e) {}
+}
 /* ========== DIA DIEM DU LICH BAT BUOC (v118, 2026-12-02) ==========
    Dataset 174 cho du lich ca nuoc (52 tinh, 3 mien) — map/mandatory_places.json.
    Hien pin tren ban do (lop GeoJSON + symbol, GPU ve, giong tram thu phi —
@@ -3086,9 +3714,32 @@ const MARKET_KIND_CONFIG = {
 let marketLayerClickBound = false;
 function loadMarkets() {
   if (allMarkets.length) { addMarketsLayer(); return; }
-  const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
+  const mk = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
+  // [v209] convenience.js tach rieng: gop cua hang tien loi vao allMarkets (cung dinh dang, cung xu ly o duoi). Khong co file thi giong nhu cu.
+  const cv = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CONVENIENCE)) ? window.DRIVEKIT_CONVENIENCE : [];
+  const raw = mk.concat(cv);
   allMarkets = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name);
   if (allMarkets.length) addMarketsLayer();
+}
+/* ========== BENH VIEN / PHONG KHAM / TRAM Y TE (hospital.js, du lieu tinh) ==========
+   [v230] Du lieu tinh trong map/hospital.js (classic script, load TRUOC app.js nen
+   window.DRIVEKIT_HOSPITALS co san dong bo): 6954 diem {id, name, lat, lon,
+   address, kind, province, region}; kind = hospital | clinic | health_station.
+   Khong ve pin rieng tren ban do (tranh ~7k pin); chi vao TIM KIEM (ten + nhan
+   loai) va Nearby muc Benh vien (qua nearbyStaticPoints). Neu file chua load
+   duoc thi bo qua em, khong loi. */
+const HOSP_KIND_CONFIG = {
+  hospital: { label: 'Bệnh viện', color: '#ef4444', icon: 'fa-hospital' },
+  clinic: { label: 'Phòng khám', color: '#f59e0b', icon: 'fa-clinic-medical' },
+  health_station: { label: 'Trạm y tế', color: '#10b981', icon: 'fa-house-medical' }
+};
+function loadHospitals() {
+  if (allHospitals.length) return;
+  const hs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_HOSPITALS)) ? window.DRIVEKIT_HOSPITALS : [];
+  allHospitals = hs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
+    const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
+    return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: HOSP_KIND_CONFIG[p.kind] ? p.kind : 'hospital', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
+  });
 }
 function marketsGeoJSON() {
   return { type: 'FeatureCollection', features: allMarkets.map(p => {
@@ -3174,6 +3825,107 @@ window.openMarketDetail = function(props, coords) {
         <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
       </div>
     </div>
+    <div class="poi-detail-coords">
+      <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
+/* ========== DIEM TIEM CHUNG (vaccine.js, du lieu tinh) ==========
+   [v236] Du lieu tinh trong map/vaccine.js (classic script, load TRUOC app.js
+   nen window.DRIVEKIT_VACCINES co san dong bo): 937 diem {id, name, lat, lon,
+   chain, kind, province, region, address, source}; kind = center | preventive.
+   Ve PIN tren ban do (nhu cho/sieu thi), vao TIM KIEM (ten + tu khoa tiem
+   chung) va Nearby muc Y te (qua nearbyStaticPoints). Neu file chua load
+   duoc thi bo qua em, khong loi. */
+const VACCINE_SRC_ID = 'vaccines-src';
+const VACCINE_ICON_LAYER = 'vaccines-icon';
+const VACCINE_LABEL_LAYER = 'vaccines-label';
+const VACCINE_KIND_CONFIG = {
+  vaccine: { label: 'Điểm tiêm chủng', color: '#16a34a', icon: 'fa-hospital' }
+};
+const VACCINE_CHAIN_LABEL = { vnvc: 'VNVC', longchau: 'Long Châu', dnvc: 'DNVC', safpo: 'Safpo', potec: 'Potec' };
+let vaccineLayerClickBound = false;
+function loadVaccines() {
+  if (allVaccines.length) { addVaccinesLayer(); return; }
+  const vs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_VACCINES)) ? window.DRIVEKIT_VACCINES : [];
+  allVaccines = vs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
+    const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
+    return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: 'vaccine', chain: p.chain || 'other', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
+  });
+  if (allVaccines.length) addVaccinesLayer();
+}
+function vaccinesGeoJSON() {
+  return { type: 'FeatureCollection', features: allVaccines.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind: 'vaccine', chain: p.chain, address: p.address || '', province: p.province || '', icon: 'vaccine-icon' } })) };
+}
+// [v236] Icon SVG: dau chu thap y te trang tren nen tron xanh la — giong cach
+// ve icon cho/sieu thi (SVG data URI qua map.loadImage), net tren moi mat hinh.
+function vaccineSvgDataUri() {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#16a34a" stroke="#ffffff" stroke-width="4"/><path d="M27 14 h10 v13 h13 v10 h-13 v13 h-10 v-13 h-13 v-10 h13 z" fill="#fff"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function loadVaccineSvgIcon() {
+  return new Promise(resolve => {
+    if (map.hasImage('vaccine-icon')) return resolve(true);
+    try {
+      map.loadImage(vaccineSvgDataUri(), (err, img) => {
+        if (!err && img) { try { map.addImage('vaccine-icon', img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  });
+}
+function addVaccinesLayer() {
+  if (!map || !allVaccines.length) return;
+  try {
+    if (!map.getSource(VACCINE_SRC_ID)) {
+      map.addSource(VACCINE_SRC_ID, { type: 'geojson', data: vaccinesGeoJSON() });
+    } else {
+      map.getSource(VACCINE_SRC_ID).setData(vaccinesGeoJSON());
+    }
+    loadVaccineSvgIcon().then(() => {
+      if (!map.getLayer(VACCINE_ICON_LAYER)) {
+        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    });
+    if (!vaccineLayerClickBound) {
+      vaccineLayerClickBound = true;
+      map.on('click', VACCINE_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openVaccineDetail(p, coords);
+      });
+    }
+    if (!map.getLayer(VACCINE_LABEL_LAYER)) {
+      map.addLayer({ id: VACCINE_LABEL_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccineLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#334155', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Vaccine layer:', e); }
+}
+/* [v236] Bam pin tiem chung -> bottom sheet (tai dung poiDetailSheet + nut
+   "Di toi dia diem nay" nhu pin cho/sieu thi). */
+window.openVaccineDetail = function(props, coords) {
+  const conf = VACCINE_KIND_CONFIG.vaccine;
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const chainLabel = VACCINE_CHAIN_LABEL[props.chain] || '';
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} Y tế${chainLabel ? ' • ' + escapeHtml(chainLabel) : ''}</span>
+      </div>
+    </div>
+    ${props.address ? `<div class="poi-detail-coords"><div class="poi-detail-coords-text">${escapeHtml(props.address)}</div></div>` : ''}
     <div class="poi-detail-coords">
       <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
@@ -3856,67 +4608,6 @@ function renderReportsOnMap() {
     reportMarkers.push(marker);
   }
 }
-function renderAvoidZonesOnMap() {
-  avoidZoneMarkers.forEach(m => m.remove());
-  avoidZoneMarkers = [];
-  if (map.getLayer('avoid-zones-line')) map.removeLayer('avoid-zones-line');
-  if (map.getSource('avoid-zones')) map.removeSource('avoid-zones');
-  if (typeof dvLayers !== 'undefined' && dvLayers.avoid === false) return; // [v175] Lop vung tranh da tat
-  if (allAvoidZones.length === 0) return;
-  const features = [];
-  allAvoidZones.forEach(zone => {
-    if (!zone.lat1 || !zone.lng1) return;
-    const isActive = isZoneCurrentlyActive(zone);
-    let coordsForMarker = [];
-    let hasWaypoints = false;
-    if (zone.waypoints) {
-      try {
-        const wps = typeof zone.waypoints === 'string' ? JSON.parse(zone.waypoints) : zone.waypoints;
-        if (Array.isArray(wps) && wps.length > 0) {
-          const isMulti = Array.isArray(wps[0][0]);
-          if (isMulti) {
-            wps.forEach(seg => {
-              if (seg && seg.length > 1) {
-                features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: seg.map(p => [p[1], p[0]]) } });
-              }
-            });
-            coordsForMarker = wps[0];
-          } else {
-            features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: wps.map(p => [p[1], p[0]]) } });
-            coordsForMarker = wps;
-          }
-          hasWaypoints = true;
-        }
-      } catch (e) {}
-    }
-    if (!hasWaypoints) features.push({ type: 'Feature', properties: { name: zone.name, isActive: isActive }, geometry: { type: 'LineString', coordinates: [[zone.lng1, zone.lat1], [zone.lng2, zone.lat2]] } });
-    let midLat = (zone.lat1 + zone.lat2) / 2;
-    let midLng = (zone.lng1 + zone.lng2) / 2;
-    if (coordsForMarker && coordsForMarker.length > 0) {
-      const midIdx = Math.floor(coordsForMarker.length / 2);
-      midLat = coordsForMarker[midIdx][0];
-      midLng = coordsForMarker[midIdx][1];
-    }
-    const el = document.createElement('div');
-    el.className = 'avoid-zone-pin';
-    el.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg>`;
-    if (!isActive) el.style.opacity = '0.5';
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); openAvoidZoneDetail(zone); });
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([midLng, midLat]).addTo(map);
-    avoidZoneMarkers.push(marker);
-  });
-  if (features.length === 0) return;
-  map.addSource('avoid-zones', { type: 'geojson', data: { type: 'FeatureCollection', features } });
-  map.addLayer({
-    id: 'avoid-zones-line', type: 'line', source: 'avoid-zones',
-    paint: {
-      'line-color': ['case', ['get', 'isActive'], '#ef4444', '#64748b'],
-      'line-width': 8,
-      'line-opacity': ['case', ['get', 'isActive'], 0.85, 0.4],
-      'line-dasharray': [2, 2]
-    }
-  });
-}
 
 /* ========== REPORT & SIGNS ========== */
 window.openReportMenu = function() { document.getElementById('reportModal').classList.add('open'); };
@@ -4182,7 +4873,7 @@ async function doSearch(query) {
       const label = name || ('Tọa độ ' + _coords.lat.toFixed(5) + ', ' + _coords.lng.toFixed(5));
       const div = document.createElement('div');
       div.className = 'sug-item';
-      div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;font-size:1.1rem;"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(label)}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg> Tọa độ ${_coords.lat.toFixed(5)}, ${_coords.lng.toFixed(5)}</div></div>`;
+      div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;font-size:1.1rem;"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(label)}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;">Tọa độ ${_coords.lat.toFixed(5)}, ${_coords.lng.toFixed(5)}</div></div>`;
       div.onclick = () => selectLocation(_coords.lat, _coords.lng, label);
       box.appendChild(div);
     }catch(e){
@@ -4233,7 +4924,7 @@ async function doSearch(query) {
   mandatoryMatches.forEach(place => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg> Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
+    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;">Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
     div.onclick = () => selectMandatoryPlace(place);
     return div;
   }}));
@@ -4259,7 +4950,7 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectMarket(place);
     return div;
   }}));
@@ -4291,15 +4982,76 @@ async function doSearch(query) {
     div.className = 'sug-item';
     const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
       ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
-    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}${distTxt}</div></div>`;
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${distTxt}</div></div>`;
     div.onclick = () => selectDriverService(place);
+    return div;
+  }}));
+  /* [v230] Benh vien / phong kham / tram y te (hospital.js): tim theo ten (uu tien)
+     + nhan loai (khong dau, khong khoang trang) — vd 'benh vien', 'phong kham',
+     'tram y te'. Ten dung _nn/_nnNoSpace chuan hoa truoc o loadHospitals (6954 diem).
+     Nhan loai xep gan nhat truoc khi co vi tri user; khong co vi tri thi giu thu tu file. */
+  try{ if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') loadHospitals(); }catch(e){}
+  const hospNameHits = [];
+  const hospKindHits = [];
+  const _hospPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
+  for (const p of allHospitals) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { hospNameHits.push(p); continue; }
+    const kl = normalizeVi((HOSP_KIND_CONFIG[p.kind] || HOSP_KIND_CONFIG.hospital).label);
+    const klNoSpace = kl.replace(/\s+/g, '');
+    if (qNorm.length >= 3 && (kl.includes(qNorm) || qNorm.includes(kl) || klNoSpace.includes(qNoSpace) || qNoSpace.includes(klNoSpace))) hospKindHits.push(p);
+  }
+  if (_hospPos) hospKindHits.sort((a, b) => calcDist(_hospPos.lat, _hospPos.lng, a.lat, a.lng) - calcDist(_hospPos.lat, _hospPos.lng, b.lat, b.lng));
+  const hospMatches = hospNameHits.concat(hospKindHits);
+  hospMatches.forEach(place => mergedItems.push({ render: () => {
+    const conf = HOSP_KIND_CONFIG[place.kind] || HOSP_KIND_CONFIG.hospital;
+    const div = document.createElement('div');
+    div.className = 'sug-item';
+    const distTxt = _hospPos ? ' • ' + (calcDist(_hospPos.lat, _hospPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+    const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
+    div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${provTxt}${distTxt}</div></div>`;
+    div.onclick = () => selectLocation(place.lat, place.lng, place.name);
+    return div;
+  }}));
+  /* [v236] Diem tiem chung (vaccine.js): tim theo ten (uu tien) + tu khoa
+     loai/chuoi ('tiem chung', 'vaccine', 'vnvc', 'long chau'...). Nhan tu khoa
+     xep gan nhat truoc khi co vi tri user; khong co vi tri thi giu thu tu file. */
+  try{ if(typeof allVaccines !== 'undefined' && !allVaccines.length && typeof loadVaccines === 'function') loadVaccines(); }catch(e){}
+  const vaxNameHits = [];
+  const vaxKeyHits = [];
+  const _vaxPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
+  const VAX_KEY_CHAIN = { vnvc: 'vnvc', 'long chau': 'longchau', longchau: 'longchau', dnvc: 'dnvc', safpo: 'safpo', potec: 'potec' };
+  for (const p of allVaccines) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { vaxNameHits.push(p); continue; }
+    if (qNorm.length >= 3) {
+      const generic = ['tiem chung', 'tiemchung', 'vaccine', 'vaccin', 'tiem vaccine', 'tiem phong'].some(k => qNorm.includes(k));
+      const chainKey = Object.keys(VAX_KEY_CHAIN).find(k => qNorm.includes(k));
+      const chainHit = chainKey && (p.chain === VAX_KEY_CHAIN[chainKey] || nn.includes(chainKey.replace(/\s+/g, '')) || nn.includes(chainKey));
+      if (generic || chainHit) vaxKeyHits.push(p);
+    }
+  }
+  if (_vaxPos) vaxKeyHits.sort((a, b) => calcDist(_vaxPos.lat, _vaxPos.lng, a.lat, a.lng) - calcDist(_vaxPos.lat, _vaxPos.lng, b.lat, b.lng));
+  const vaxMatches = vaxNameHits.concat(vaxKeyHits);
+  vaxMatches.forEach(place => mergedItems.push({ render: () => {
+    const div = document.createElement('div');
+    div.className = 'sug-item';
+    const distTxt = _vaxPos ? ' • ' + (calcDist(_vaxPos.lat, _vaxPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+    const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
+    const chainTxt = VACCINE_CHAIN_LABEL[place.chain] ? ' • ' + escapeHtml(VACCINE_CHAIN_LABEL[place.chain]) : '';
+    div.innerHTML = `${dkFaIcon('fa-hospital', 'color:#16a34a;font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#16a34a;font-weight:700;margin-top:2px;">Y tế${chainTxt}${provTxt}${distTxt}</div></div>`;
+    div.onclick = () => selectLocation(place.lat, place.lng, place.name);
     return div;
   }}));
   const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
   restStopMatches.forEach(poi => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;font-size:1.1rem;"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:#3b82f6;font-weight:700;margin-top:2px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg> Trạm dừng nghỉ</div></div>`;
+    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;font-size:1.1rem;"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:#3b82f6;font-weight:700;margin-top:2px;">Trạm dừng nghỉ</div></div>`;
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
@@ -4307,7 +5059,7 @@ async function doSearch(query) {
   tollMatches.forEach(st => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<i class="fas fa-money-bill" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;"><i class="fas fa-money-bill"></i> Trạm thu phí</div></div>`;
+    div.innerHTML = `<i class="fas fa-money-bill" style="color:#f59e0b;font-size:1.1rem;"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(st.name)}</div><div style="font-size:0.7rem;color:#f59e0b;font-weight:700;margin-top:2px;">Trạm thu phí</div></div>`;
     div.onclick = () => selectLocation(st.lat, st.lng, st.name);
     return div;
   }}));
@@ -4316,7 +5068,7 @@ async function doSearch(query) {
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${dkFaIcon(conf.icon)} ${conf.label}</div></div>`;
+    div.innerHTML = `<i class="fas fa-user-check" style="color:var(--success);"></i><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(poi.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}</div></div>`;
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
@@ -4343,7 +5095,7 @@ async function doSearch(query) {
       const typeColor = isPoi ? '#10b981' : '#94a3b8';
       const sourceColors = { tomtom: '#ef4444', photon: '#3b82f6', maptiler: '#f59e0b', duckdb: '#8b5cf6' };
       const sourceBadge = (isSearchDebugMode && r._source) ? `<span style="display:inline-block; font-size:0.55rem; font-weight:900; padding:1px 4px; border-radius:4px; background:${sourceColors[r._source] || '#64748b'}; color:white; margin-left:6px; vertical-align:middle;">${r._source.toUpperCase()}</span>` : '';
-      div.innerHTML = `${dkFaIcon(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${dkFaIcon(typeIcon)} ${escapeHtml(typeLabel)}</div></div>`;
+      div.innerHTML = `${dkFaIcon(typeIcon, 'color:' + typeColor + '; font-size:1rem;')}<div style="flex:1; min-width:0;"><div style="font-weight:700; white-space:normal; word-break:break-word;">${escapeHtml(r.name)} ${sourceBadge}</div><div style="font-size:0.65rem; color:${typeColor}; font-weight:700; margin-top:2px;">${escapeHtml(typeLabel)}</div></div>`;
       div.onclick = () => selectLocation(r.lat, r.lng, r.name);
       return div;
     };
@@ -4485,6 +5237,8 @@ function dkAutoGpsOnLoad(){
   }catch(e){}
 }
 window.centerToLocation = function() {
+  // [v192] Bam nut vi tri -> follow chay lai (ca dan duong lan chay tu do)
+  try{ _isUserDraggingMap = false; }catch(e){}
   if (lastUserPos) map.flyTo({ center: [lastUserPos.lng, lastUserPos.lat], zoom: 18 });
   else refreshGPS();
 };
@@ -4510,6 +5264,19 @@ function getClosestPointOnSegment(p, a, b) {
   return { lat: a.lat + atob.y * t, lng: a.lng + atob.x * t };
 }
 
+// [v218] Chan lastSnapIndex nhay vot: diem bam moi phai lien tuc voi diem bam
+// truoc (GPS nhay 1 phat khong duoc keo chi so sang doan xa). Tra ve chi so
+// duoc phep: chi so cu neu diem moi cach diem cu >200m trong 1 lan cap nhat.
+function dkBoundSnapIndex(candIdx, candLat, candLng, prevLat, prevLng){
+  try{
+    const cur = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+    if(candIdx <= cur) return candIdx;
+    if(typeof prevLat !== 'number' || typeof prevLng !== 'number' || !isFinite(prevLat) || !isFinite(prevLng)) return candIdx;
+    if(typeof candLat !== 'number' || typeof candLng !== 'number' || !isFinite(candLat) || !isFinite(candLng)) return cur;
+    if(calcDist(prevLat, prevLng, candLat, candLng) <= 200) return candIdx;
+    return cur;
+  }catch(e){ return (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0; }
+}
 function dkSnapPointOnRoute(lat, lng, gateM){
   try{
     if(!currentRouteCoords||currentRouteCoords.length<2) return null;
@@ -4534,6 +5301,19 @@ function calcDist(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
+// [v232] An vong tron GPS khi dang dan duong (Le: an khi move): chi hien khi khong dan duong.
+var _dkGpsCircleHidden = null;
+function dkSyncGpsCircleVisibility(){
+  try{
+    var _inNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+    var _hide = !!_inNav;
+    if(_dkGpsCircleHidden === _hide) return;
+    _dkGpsCircleHidden = _hide;
+    var _v = _hide ? 'none' : 'visible';
+    if(map && map.getLayer('gps-circle-layer')) map.setLayoutProperty('gps-circle-layer', 'visibility', _v);
+    if(map && map.getLayer('gps-circle-outline')) map.setLayoutProperty('gps-circle-outline', 'visibility', _v);
+  }catch(e){}
+}
 function updateUserMarkerOnMap(pos, heading) {
   const lngLat = [pos.lng, pos.lat];
   if (!userMarker) {
@@ -4547,12 +5327,19 @@ function updateUserMarkerOnMap(pos, heading) {
     if (inner) inner.style.transform = `rotate(${dkArrowRot(heading)}deg)`;
   }
   gpsCircleGeoJSON = createCircleGeoJSON(pos.lng, pos.lat, pos.accuracy || 10);
-  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
+  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON); dkSyncGpsCircleVisibility();
 }
 
 function animateMarkerTo(targetPos) {
   if (!userMarker) { updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
+  // [v237] Dung yen / cham (toc do < 2 m/s): GIU NGUYEN mui ten — khong bam lai, khong xoay.
+  // Nhanh google-nav goi ham nay moi 200ms; phan bam lai rieng (cua 40-150m, cua so 50 doan)
+  // lam mui ten nhay sang doan khac + quay theo huong doan do ngay ca khi dung yen (video 22:07,
+  // vong tron GPS dung yen, 0 km/h). Vong noi suy da dung khi toc do < 2; chi cho nay pha vo.
+  // Chi giu khi co so toc do; khong co so (dead reckoning) thi giu nguyen hanh vi cu.
+  if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
   let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
+  const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
   if (currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1) {
     let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
     const startScan = Math.max(0, lastSnapIndex - 5);
@@ -4564,8 +5351,9 @@ function animateMarkerTo(targetPos) {
         { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
       );
       const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-      if (d < minDist) { minDist = d; bestPoint = pt; bestSegmentIndex = i; if (i > lastSnapIndex) lastSnapIndex = i; }
+      if (d < minDist) { minDist = d; bestPoint = pt; bestSegmentIndex = i; }
     }
+    if (bestPoint && bestSegmentIndex > lastSnapIndex) { lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
     if (bestPoint && minDist < dkSnapGate()) {
       const p1 = currentRouteCoords[bestSegmentIndex];
       const p2 = currentRouteCoords[bestSegmentIndex + 1];
@@ -4602,7 +5390,7 @@ function animateMarkerTo(targetPos) {
     _markerAnimId = requestAnimationFrame(_step);
   }
   gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
-  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
+  if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON); dkSyncGpsCircleVisibility();
 }
 
 // Loc Kalman 2D (vi tri + van toc) cho GPS: tin fix tot hon fix xau (theo accuracy),
@@ -4706,18 +5494,10 @@ function snapPosToRoute(lat, lng){
   try{
     if(typeof isNavigating === 'undefined' || !isNavigating) return null;
     if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
-    let gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
-    // [FIX v181] Tre snap: dang bam duoc roi thi gate rong hon de khong bat/tat snap o bien -> mui ten khong nhay.
-    try{ if(typeof lastSnappedPos !== 'undefined' && lastSnappedPos) gate = Math.min(180, Math.max(gate, gate * 1.6)); }catch(e){}
+    const gate = (typeof dkSnapGate === 'function') ? dkSnapGate() : 40;
     const pt = dkSnapPointOnRoute(lat, lng, gate);
-    if(pt) return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
-    // [FIX v180] Luc moi bat dau (chua tien tren tuyen): user co the dung ngoai duong (san/nha) cach diem dau tuyen xa hon gate -> bam mui ten + camera vao diem dau tuyen trong 150m, tranh mui ten lech khoi duong xanh + camera khung sai ngay sau khi may noi "di ve huong ...".
-    if(typeof lastSnapIndex !== 'undefined' && lastSnapIndex === 0){
-      const s = currentRouteCoords[0];
-      const d0 = calcDist(lat, lng, s[0], s[1]);
-      if(d0 < 150) return { lat: s[0], lng: s[1], dist: d0 };
-    }
-    return null;
+    if(!pt) return null;
+    return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
   }catch(e){ return null; }
 }
 
@@ -4823,7 +5603,7 @@ function _drTick(){
     try{ animateMarkerTo(drPos); }catch(e){}
     try{
       const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
-      if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function' && !_isUserDraggingMap){
+      if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){ // [v226] nhu tren, duong dead-reckoning
         updateNavCamera(drPos, drPos.heading || 0);
       }
     }catch(e){}
@@ -4848,6 +5628,1115 @@ function updateGpsAccuracyHUD(acc){
 }
 // ================= END GPS-PRECISION v157 =================
 
+// [v193] Bam len duong ngay tren may: dung geometry duong trong vector tile
+// dang hien tren ban do. Ca 2 style (MapTiler 'Streets' + TrackAsia) deu co
+// source-layer 'road' (da kiem chung truc tiep tu style JSON qua Worker).
+// Khong goi server, khong can Codespace/Valhalla.
+function dkIsRoadFeature(f){
+  try{
+    const sl = String((f && f.sourceLayer) || '').toLowerCase();
+    if(sl === 'railway' || sl === 'road_label' || sl === 'pathway') return false;
+    if(sl === 'road' || sl === 'roads' || sl === 'transportation' || sl === 'transport') return true;
+    const p = (f && f.properties) || {};
+    if(p.highway || p.road || p.route) return true;
+    const cls = String(p.class || p.type || p.kind || '').toLowerCase();
+    if(!cls) return false;
+    if(cls === 'rail' || cls === 'ferry' || cls === 'aerialway' || cls === 'railway') return false;
+    return ['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','minor','service','track','residential','unclassified','living_street','road','street','path','pedestrian','cycleway','footway'].indexOf(cls) >= 0;
+  }catch(e){ return false; }
+}
+
+function dkSegBearing(aLat, aLng, bLat, bLng){
+  try{
+    const dLng = (bLng - aLng) * Math.cos(aLat * Math.PI / 180);
+    const dLat = bLat - aLat;
+    if(dLng === 0 && dLat === 0) return 0;
+    let brg = Math.atan2(dLng, dLat) * 180 / Math.PI;
+    if(brg < 0) brg += 360;
+    return brg;
+  }catch(e){ return 0; }
+}
+
+// Chenh huong duong vs huong chay, khong phan biet chieu (duong 2 chieu).
+function dkAngleDiff(brg, heading){
+  try{
+    let d = Math.abs(((brg - heading) % 180 + 180) % 180);
+    if(d > 90) d = 180 - d;
+    return d;
+  }catch(e){ return 0; }
+}
+
+// Khoang cach gan dung giua 2 doan (min 4 khoang cach dau-mut -> doan kia).
+function dkSegDist(a1, a2, b1, b2){
+  try{
+    const refs = [a1, a2, b1, b2];
+    const cps = [
+      getClosestPointOnSegment(a1, b1, b2),
+      getClosestPointOnSegment(a2, b1, b2),
+      getClosestPointOnSegment(b1, a1, a2),
+      getClosestPointOnSegment(b2, a1, a2)
+    ];
+    let m = Infinity;
+    for(let i = 0; i < 4; i++){
+      if(!cps[i]) continue;
+      const d = calcDist(refs[i].lat, refs[i].lng, cps[i].lat, cps[i].lng);
+      if(d < m) m = d;
+    }
+    return m;
+  }catch(e){ return Infinity; }
+}
+
+function dkCacheSeg(aLat, aLng, bLat, bLng, cls){
+  try{
+    const k = Math.round(aLat * 1e5) + ',' + Math.round(aLng * 1e5) + ',' + Math.round(bLat * 1e5) + ',' + Math.round(bLng * 1e5);
+    for(let i = 0; i < _dkFreeSegCache.length; i++){ if(_dkFreeSegCache[i].k === k) return; }
+    _dkFreeSegCache.push({ k: k, aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng, cls: cls || '', ts: Date.now() });
+    if(_dkFreeSegCache.length > 300) _dkFreeSegCache.splice(0, _dkFreeSegCache.length - 300);
+  }catch(e){}
+}
+
+// [v195] class + tang cau/ham cua 1 feature duong (MapTiler: class/brunnel,
+// TrackAsia: class/structure — da kiem chung tu style JSON cua ca 2).
+function dkFeatClass(f){
+  try{
+    const p = (f && f.properties) || {};
+    return String(p.class || p.kind || p.subclass || '').toLowerCase();
+  }catch(e){ return ''; }
+}
+function dkFeatLevel(f){
+  try{
+    const p = (f && f.properties) || {};
+    const v = String(p.brunnel || p.structure || '').toLowerCase();
+    if(v === 'bridge' || v === 'tunnel' || v === 'ford') return v;
+    return '';
+  }catch(e){ return ''; }
+}
+// [v215] Lop hinh hoc danh cho nguoi di bo: dkTileSnap chi xet den khi
+// khong con doan duong xe nao trong cong (tranh bam len via he/loui di bo).
+var DK_FOOTWAY_CLASSES = ['path', 'pedestrian', 'cycleway', 'footway'];
+function dkIsFootwayClass(cls){
+  try{ return DK_FOOTWAY_CLASSES.indexOf(String(cls || '').toLowerCase()) >= 0; }catch(e){ return false; }
+}
+function dkSegKey(seg){
+  try{ return Math.round(seg.aLat * 1e5) + ',' + Math.round(seg.aLng * 1e5) + ',' + Math.round(seg.bLat * 1e5) + ',' + Math.round(seg.bLng * 1e5); }catch(e){ return ''; }
+}
+// Hinh chieu len DUONG THANG qua a-b (khong kep trong doan): t<0 truoc a, t>1 sau b.
+function dkProjectOnLine(p, a, b){
+  try{
+    const kx = Math.cos(p.lat * Math.PI / 180);
+    const ax = a.lng * kx, ay = a.lat, bx = b.lng * kx, by = b.lat, px = p.lng * kx, py = p.lat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if(len2 === 0) return { lat: a.lat, lng: a.lng, t: 0 };
+    const t = ((px - ax) * dx + (py - ay) * dy) / len2;
+    return { lat: ay + t * dy, lng: (ax + t * dx) / kx, t: t };
+  }catch(e){ return null; }
+}
+
+// [v194] Bam tren may 3 tang: (1) khung nhin, (2) moi tile da tai, (3) bo nho
+// doan duong da thay. Loc huong chay (lech >60 do bi phat diem) + lien tuc
+// (doan xa doan truoc >25m bi phat diem, tru khi diem tho lech khoi diem bam
+// >12m 3 lan lien tiep — xe that su doi duong).
+function dkTileSnap(lat, lng, heading){
+  try{
+    if(!map || typeof map.queryRenderedFeatures !== 'function') return null;
+    _dkTileSnapCallNo++;
+    const callNo = _dkTileSnapCallNo;
+    const hasHeading = (typeof heading === 'number' && isFinite(heading));
+    const useContinuity = (_dkFreeSnapOff < 3);
+    const lastSeg = _dkFreeSnapSeg;
+    let best = null, bestScore = Infinity, bestD = Infinity, bestSeg = null;
+    let bestContPen = false, bestCls = '', bestLevel = '';
+    const consider = function(aLat, aLng, bLat, bLng, cacheIt, cls, level){
+      const cp = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: aLat, lng: aLng }, { lat: bLat, lng: bLng });
+      if(!cp) return;
+      const d = calcDist(lat, lng, cp.lat, cp.lng);
+      if(d > 80) return;
+      if(!_dkAllowFootway && dkIsFootwayClass(cls)) return;
+      if(cacheIt && d <= 100) dkCacheSeg(aLat, aLng, bLat, bLng, cls);
+      let score = d;
+      if(hasHeading){
+        const ang = dkAngleDiff(dkSegBearing(aLat, aLng, bLat, bLng), heading);
+        if(ang > 60) score += 40;
+      }
+      let contPen = false;
+      if(useContinuity && lastSeg){
+        const nearLast = _dkFreeSnap && calcDist(_dkFreeSnap.lat, _dkFreeSnap.lng, cp.lat, cp.lng) <= 12;
+        if(!nearLast){
+          const sd = dkSegDist({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng }, { lat: lastSeg.aLat, lng: lastSeg.aLng }, { lat: lastSeg.bLat, lng: lastSeg.bLng });
+          if(sd > 25){ score += 40; contPen = true; }
+        }
+      }
+      if(cls && _dkFreeSnapClass && cls !== _dkFreeSnapClass) score += 25;
+      if(level && _dkFreeSnapLevel && level !== _dkFreeSnapLevel) score += 25;
+      if(score < bestScore){ bestScore = score; best = cp; bestD = d; bestSeg = { aLat: aLat, aLng: aLng, bLat: bLat, bLng: bLng }; bestContPen = contPen; bestCls = cls || ''; bestLevel = level || ''; }
+    };
+    // [v195] Chap nhan ket qua 1 tang, kem giu doi duong: ung vien doi duong
+    // thang (bi phat lien tuc) phai thang 2 lan query lien tiep moi duoc nhan.
+    const finish = function(gate){
+      if(!best || bestD > gate) return null;
+      const key = dkSegKey(bestSeg);
+      const lastKey = lastSeg ? dkSegKey(lastSeg) : null;
+      if(lastKey && key !== lastKey && bestContPen && useContinuity){
+        if(_dkFreeSnapSwitch && _dkFreeSnapSwitch.key === key && _dkFreeSnapSwitch.callNo < callNo){
+          _dkFreeSnapSwitch = null;
+          return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
+        }
+        _dkFreeSnapSwitch = { key: key, callNo: callNo };
+        return 'hold';
+      }
+      _dkFreeSnapSwitch = null;
+      return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
+    };
+    const scanFeature = function(f, cacheIt){
+      if(!dkIsRoadFeature(f)) return;
+      const cls = dkFeatClass(f), level = dkFeatLevel(f);
+      const g = f.geometry;
+      if(!g) return;
+      const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
+      if(!lines) return;
+      for(let li = 0; li < lines.length; li++){
+        const line = lines[li];
+        for(let si = 0; si < line.length - 1; si++){
+          const a = line[si], b = line[si + 1];
+          if(!a || !b) continue;
+          consider(a[1], a[0], b[1], b[0], cacheIt, cls, level);
+        }
+      }
+    };
+    const zoom = (typeof map.getZoom === 'function') ? map.getZoom() : 99;
+    const gate = (zoom >= 14) ? 50 : 80;
+    // [v215] Hai luot: luot 1 chi xet duong xe (bo qua via he/loi di bo);
+    // luot 2 moi xet ca via he lam du phong (khu chi co loi di bo). Moi luot
+    // chay lai dung 3 tang (khung nhin / tile da tai / bo nho) va reset
+    // diem tot nhat, giu nguyen co che giu doi duong cua finish().
+    let _dkAllowFootway = false;
+    const scanPass = function(){
+      best = null; bestScore = Infinity; bestD = Infinity; bestSeg = null;
+      bestContPen = false; bestCls = ''; bestLevel = '';
+    // Tang 1: khung nhin (chinh xac nhat), zoom >= 14
+    if(zoom >= 14 && typeof map.project === 'function'){
+      const pt = map.project([lng, lat]);
+      const R = 60;
+      const feats = map.queryRenderedFeatures([[pt.x - R, pt.y - R], [pt.x + R, pt.y + R]]);
+      if(feats) for(let i = 0; i < feats.length; i++) scanFeature(feats[i], true);
+      const _r1 = finish(50);
+      if(_r1 && _r1 !== 'hold') return _r1;
+    }
+    // Tang 2: moi tile da tai (ke ca ngoai man hinh), zoom >= 12
+    if(zoom >= 12){
+      try{
+        const style = map.getStyle();
+        const srcs = style ? style.sources : null;
+        if(srcs){
+          const ids = Object.keys(srcs);
+          for(let s = 0; s < ids.length; s++){
+            if(srcs[ids[s]].type !== 'vector') continue;
+            let sfeats = null;
+            try{ sfeats = map.querySourceFeatures(ids[s], { sourceLayer: 'road' }); }catch(e2){ sfeats = null; }
+            if(!sfeats) continue;
+            for(let i = 0; i < sfeats.length; i++){
+              const g = sfeats[i].geometry;
+              if(!g) continue;
+              const lines = g.type === 'LineString' ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : null);
+              if(!lines) continue;
+              let near = false;
+              for(let li = 0; li < lines.length && !near; li++){
+                const line = lines[li];
+                for(let si = 0; si < line.length && !near; si++){
+                  const c = line[si];
+                  if(Math.abs(c[1] - lat) < 0.003 && Math.abs(c[0] - lng) < 0.003) near = true;
+                }
+              }
+              if(!near) continue;
+              scanFeature(sfeats[i], false);
+            }
+          }
+        }
+      }catch(e){}
+      const _r2 = finish(gate);
+      if(_r2 && _r2 !== 'hold') return _r2;
+    }
+    // Tang 3: bo nho doan duong da thay (120s)
+    try{
+      const nowC = Date.now();
+      _dkFreeSegCache = _dkFreeSegCache.filter(function(s){ return (nowC - s.ts) < 120000; });
+      for(let i = 0; i < _dkFreeSegCache.length; i++){
+        const s = _dkFreeSegCache[i];
+        const mLat = (s.aLat + s.bLat) / 2, mLng = (s.aLng + s.bLng) / 2;
+        if(Math.min(Math.abs(s.aLat - lat), Math.abs(s.bLat - lat), Math.abs(mLat - lat)) > 0.002) continue;
+        if(Math.min(Math.abs(s.aLng - lng), Math.abs(s.bLng - lng), Math.abs(mLng - lng)) > 0.002) continue;
+        consider(s.aLat, s.aLng, s.bLat, s.bLng, false, s.cls || '', '');
+      }
+      const _r3 = finish(50);
+      if(_r3 && _r3 !== 'hold') return _r3;
+    }catch(e){}
+    if(!best) _dkFreeSnapSwitch = null;
+      return null;
+    };
+    let _passRes = scanPass();
+    if(!_passRes){ _dkAllowFootway = true; _passRes = scanPass(); }
+    if(_passRes) return _passRes;
+    // Tang 4 [v195]: keo dai doan cu khi mat gach (gia dinh xe van tren duong cu)
+    if(lastSeg && _dkFreeSnap && (Date.now() - _dkFreeSnap.ts) < 10000){
+      const _a = { lat: lastSeg.aLat, lng: lastSeg.aLng }, _b = { lat: lastSeg.bLat, lng: lastSeg.bLng };
+      const _pr = dkProjectOnLine({ lat: lat, lng: lng }, _a, _b);
+      if(_pr){
+        const _endD = Math.min(calcDist(_pr.lat, _pr.lng, _a.lat, _a.lng), calcDist(_pr.lat, _pr.lng, _b.lat, _b.lng));
+        const _beyond = (_pr.t < 0 || _pr.t > 1) ? _endD : 0;
+        const _d = calcDist(lat, lng, _pr.lat, _pr.lng);
+        const _aligned = !hasHeading || dkAngleDiff(dkSegBearing(_a.lat, _a.lng, _b.lat, _b.lng), heading) <= 60;
+        if(_d <= 30 && _beyond <= 100 && _aligned){
+          return { lat: _pr.lat, lng: _pr.lng, dist: _d, seg: lastSeg, cls: _dkFreeSnapClass, level: _dkFreeSnapLevel };
+        }
+      }
+    }
+    return null;
+  }catch(e){ return null; }
+}
+
+// [v195] Tai truoc gach phia truoc dau xe khi chay nhanh (toi da 12 vien/5s),
+// de xe toi noi la co san du lieu bam. Dung dung template tile cua style dang
+// chay (doc tu source tren map, kem maxzoom), chi fetch de lam am cache.
+function dkPrefetchAhead(lat, lng, heading, speed){
+  try{
+    if(!map || typeof map.getStyle !== 'function' || typeof map.getZoom !== 'function') return;
+    if(!(speed >= 8) || !(typeof heading === 'number' && isFinite(heading))) return;
+    const now = Date.now();
+    if(now - _dkPrefetchAt < 5000) return;
+    _dkPrefetchAt = now;
+    const style = map.getStyle();
+    const srcs = style ? style.sources : null;
+    if(!srcs) return;
+    let tmpl = null, maxz = 14;
+    const ids = Object.keys(srcs);
+    for(let i = 0; i < ids.length; i++){
+      const s = srcs[ids[i]];
+      if(s.type !== 'vector' || !s.tiles || !s.tiles.length) continue;
+      if(dkOffIsOverlayTemplate(s.tiles[0])) continue;
+      tmpl = s.tiles[0];
+      if(typeof s.maxzoom === 'number') maxz = s.maxzoom;
+      break;
+    }
+    if(!tmpl){
+      // Style dung TileJSON (getStyle khong tra san tiles): lay tu cache, chua co
+      // thi kich hoat tai roi doi lan goi sau (toi da 5s).
+      const cached = dkOffCachedTemplate(style);
+      if(cached){ tmpl = cached.tmpl; maxz = cached.maxz; }
+      else { try{ dkOffResolveTemplates(style, false); }catch(e){} return; }
+    }
+    if(!tmpl || tmpl.indexOf('{z}') < 0) return;
+    let z = Math.round(map.getZoom());
+    if(!(z >= 12)) z = 14;
+    if(z > maxz) z = maxz;
+    if(z < 12) z = 12;
+    const brg = heading * Math.PI / 180;
+    const ahead = Math.min(1500, Math.max(300, speed * 10));
+    const cosLat = Math.cos(lat * Math.PI / 180);
+    const cLat = lat + (ahead * Math.cos(brg)) / 111320;
+    const cLng = lng + (ahead * Math.sin(brg)) / (111320 * cosLat);
+    const half = 250;
+    const cosCLat = Math.cos(cLat * Math.PI / 180);
+    const corners = [
+      [cLat + half / 111320, cLng - half / (111320 * cosCLat)],
+      [cLat + half / 111320, cLng + half / (111320 * cosCLat)],
+      [cLat - half / 111320, cLng - half / (111320 * cosCLat)],
+      [cLat - half / 111320, cLng + half / (111320 * cosCLat)],
+      [lat, lng]
+    ];
+    const toTile = function(la, ln){
+      const n = Math.pow(2, z);
+      const x = Math.floor((ln + 180) / 360 * n);
+      const s = Math.sin(la * Math.PI / 180);
+      const y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+      return [x, y];
+    };
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for(let i = 0; i < corners.length; i++){
+      const t = toTile(corners[i][0], corners[i][1]);
+      if(t[0] < minX) minX = t[0];
+      if(t[0] > maxX) maxX = t[0];
+      if(t[1] < minY) minY = t[1];
+      if(t[1] > maxY) maxY = t[1];
+    }
+    let sent = 0;
+    for(let x = minX; x <= maxX && sent < 12; x++){
+      for(let y = minY; y <= maxY && sent < 12; y++){
+        const key = z + '/' + x + '/' + y;
+        if(_dkPrefetchTiles[key] && (now - _dkPrefetchTiles[key]) < 60000) continue;
+        _dkPrefetchTiles[key] = now;
+        const url = tmpl.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+        try{ fetch(url).catch(function(){}); }catch(e){}
+        sent++;
+      }
+    }
+    try{
+      const keys = Object.keys(_dkPrefetchTiles);
+      if(keys.length > 200){ for(let i = 0; i < keys.length; i++){ if(now - _dkPrefetchTiles[keys[i]] >= 60000) delete _dkPrefetchTiles[keys[i]]; } }
+    }catch(e){}
+  }catch(e){}
+}
+
+/* ========== BAN DO NGOAI TUYEN KIEU GOOGLE (v196) ========== */
+// Nguoi dung khoanh vung tren ban do -> tai gach + font + icon + code app vao
+// Cache Storage (khong het han) -> service worker phuc vu khi mat mang.
+// Offline chi xem ban do + dinh vi + bam duong; chi duong/tim kiem/AI van can mang.
+const DK_OFF_CACHE = 'drivekit-offline-v1';
+const DK_OFF_META = 'drivekit_offline_packs';
+const DK_OFF_MAX_TILES = 6000;
+const DK_OFF_ZMIN = 10;
+const DK_OFF_AVG_TILE_BYTES = 35000;
+var dkOffDownloading = false;
+var dkOffAbort = null;
+var dkOffOpen = false;
+var dkOffListeners = false;
+var dkOffLastEst = null;
+
+function dkOffMeta() { try { return JSON.parse(localStorage.getItem(DK_OFF_META) || '[]'); } catch (e) { return []; } }
+function dkOffSaveMeta(list) { try { localStorage.setItem(DK_OFF_META, JSON.stringify(list)); } catch (e) {} }
+function dkOffEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function dkOffFmtBytes(n) {
+  if (!isFinite(n) || n <= 0) return '0 KB';
+  if (n < 1048576) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
+}
+function dkOffLngLatToTile(lng, lat, z) {
+  const n = Math.pow(2, z);
+  const x = Math.floor((lng + 180) / 360 * n);
+  const s = Math.sin(lat * Math.PI / 180);
+  const y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+  return [x, y];
+}
+function dkOffTileCount(bbox, zMin, zMax) {
+  let total = 0;
+  for (let z = zMin; z <= zMax; z++) {
+    const a = dkOffLngLatToTile(bbox[0], bbox[3], z);
+    const b = dkOffLngLatToTile(bbox[2], bbox[1], z);
+    total += (b[0] - a[0] + 1) * (b[1] - a[1] + 1);
+  }
+  return total;
+}
+function dkOffTileList(bbox, zMin, zMax) {
+  const list = [];
+  for (let z = zMin; z <= zMax; z++) {
+    const a = dkOffLngLatToTile(bbox[0], bbox[3], z);
+    const b = dkOffLngLatToTile(bbox[2], bbox[1], z);
+    for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) list.push([z, x, y]);
+  }
+  return list;
+}
+// Zoom toi da duoc phep theo maxzoom cua style (TileJSON). Kiem chung live
+// 2026-12-05: TrackAsia maxzoom 16 (gach z16 ve 200), MapTiler maxzoom 15,
+// ca hai deu tra 400 o z17 -> KHONG cho chon 17; gioi han theo style.
+function dkOffZoomOptions(styleMaxz) {
+  const cap = (typeof styleMaxz === 'number' && isFinite(styleMaxz)) ? Math.floor(styleMaxz) : 15;
+  const out = [];
+  [13, 14, 15, 16, 17].forEach(function (z) { if (z <= cap) out.push(z); });
+  return out.length ? out : [cap];
+}
+function dkOffDefaultName() { return 'Gói ' + new Date().toLocaleDateString('vi-VN'); }
+function dkOffEstSummary(bbox, zMax, nTemplates) {
+  const count = dkOffTileCount(bbox, DK_OFF_ZMIN, zMax);
+  const jobs = count * nTemplates;
+  return { count: count, jobs: jobs, over: jobs > DK_OFF_MAX_TILES, bytes: jobs * DK_OFF_AVG_TILE_BYTES };
+}
+function dkOffRectBbox() {
+  const r = document.getElementById('dkOffRect');
+  const cr = r.getBoundingClientRect();
+  const sw = map.unproject([cr.left, cr.bottom]);
+  const ne = map.unproject([cr.right, cr.top]);
+  return [sw.lng, sw.lat, ne.lng, ne.lat];
+}
+var dkOffTileJsonCache = {}; // url TileJSON -> {tj, at} (tj null neu lan truoc tai loi)
+var DK_OFF_TILEJSON_TTL = 10 * 60 * 1000;
+function dkOffIsOverlayTemplate(tmpl) { return /mapillary|\/api\/traffic\//i.test(String(tmpl || '')); }
+// GIAI QUYET GOC: map.getStyle() KHONG tra san tiles cua source dung TileJSON
+// (chi co url) — nen phai tai chinh TileJSON de lay template. Cac source them
+// luc chay (Mapillary/traffic) co san tiles thi van lay truc tiep.
+async function dkOffResolveTemplates(style, fresh) {
+  const out = [];
+  const seen = {};
+  const srcs = (style && style.sources) || {};
+  const ids = Object.keys(srcs);
+  for (let i = 0; i < ids.length; i++) {
+    const s = srcs[ids[i]];
+    if (!s) continue;
+    let tmpl = null, maxz = 14;
+    if (s.tiles && s.tiles.length) {
+      tmpl = s.tiles[0];
+      if (typeof s.maxzoom === 'number') maxz = s.maxzoom;
+    } else if (s.url) {
+      try {
+        let entry = dkOffTileJsonCache[s.url];
+        if (!entry || fresh || (Date.now() - entry.at > DK_OFF_TILEJSON_TTL)) {
+          let tj = null;
+          try {
+            const res = await fetch(s.url);
+            if (res && res.ok) { const j = await res.json(); if (j && j.tiles && j.tiles.length) tj = j; }
+          } catch (e) {}
+          entry = { tj: tj, at: Date.now() };
+          dkOffTileJsonCache[s.url] = entry;
+        }
+        if (entry.tj) {
+          tmpl = entry.tj.tiles[0];
+          if (typeof entry.tj.maxzoom === 'number') maxz = entry.tj.maxzoom;
+        }
+      } catch (e) {}
+    }
+    if (!tmpl || tmpl.indexOf('{z}') < 0) continue;
+    if (dkOffIsOverlayTemplate(tmpl)) continue;
+    if (!seen[tmpl]) { seen[tmpl] = 1; out.push({ tmpl: tmpl, maxz: maxz }); }
+  }
+  return out;
+}
+function dkOffCachedTemplate(style) {
+  try {
+    const srcs = (style && style.sources) || {};
+    const ids = Object.keys(srcs);
+    for (let i = 0; i < ids.length; i++) {
+      const s = srcs[ids[i]];
+      if (!s || s.type !== 'vector') continue;
+      if (s.tiles && s.tiles.length) {
+        if (dkOffIsOverlayTemplate(s.tiles[0])) continue;
+        return { tmpl: s.tiles[0], maxz: (typeof s.maxzoom === 'number' ? s.maxzoom : 14) };
+      }
+      if (s.url) {
+        const entry = dkOffTileJsonCache[s.url];
+        if (entry && entry.tj && entry.tj.tiles && entry.tj.tiles.length && !dkOffIsOverlayTemplate(entry.tj.tiles[0])) {
+          return { tmpl: entry.tj.tiles[0], maxz: (typeof entry.tj.maxzoom === 'number' ? entry.tj.maxzoom : 14) };
+        }
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+function dkOffStyleInfo() {
+  let st = null;
+  try { st = map.getStyle(); } catch (e) {}
+  const name = (st && st.name) || 'Bản đồ';
+  let provider = 'maptiler';
+  if (/trackasia/i.test(name)) provider = 'trackasia';
+  else if (/satellite/i.test(name)) provider = 'satellite';
+  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
+}
+function dkOffAssetUrls(info) {
+  const urls = [];
+  const seen = {};
+  const add = function (u) { if (u && !seen[u]) { seen[u] = 1; urls.push(String(u)); } };
+  add(info.styleUrl);
+  const st = info.style || {};
+  Object.keys(st.sources || {}).forEach(function (id) { const s = st.sources[id]; if (s && s.url) add(s.url); });
+  const stacks = {};
+  (st.layers || []).forEach(function (l) {
+    const f = l.layout && l.layout['text-font'];
+    if (Array.isArray(f)) f.forEach(function (x) { stacks[x] = 1; });
+  });
+  if (info.glyphs) {
+    Object.keys(stacks).forEach(function (stack) {
+      ['0-255', '256-511', '7680-7935'].forEach(function (range) {
+        add(String(info.glyphs).replace('{fontstack}', encodeURIComponent(stack)).replace('{range}', range));
+      });
+    });
+  }
+  const sprites = Array.isArray(st.sprite) ? st.sprite : (st.sprite ? [st.sprite] : []);
+  sprites.forEach(function (sp) {
+    const u = typeof sp === 'string' ? sp : sp.url;
+    if (!u) return;
+    add(u + '.json'); add(u + '.png'); add(u + '@2x.json'); add(u + '@2x.png');
+  });
+  add('./'); add('./index.html');
+  try {
+    document.querySelectorAll('script[src]').forEach(function (el) {
+      const src = el.src || '';
+      if (/app\.js|dictionary\.js|market\.js|rest_area\.js|poi-categories\.js/.test(src)) add(src);
+    });
+    document.querySelectorAll('link[rel="stylesheet"]').forEach(function (el) { if (el.href) add(el.href); });
+    const man = document.querySelector('link[rel="manifest"]');
+    if (man && man.href) add(man.href);
+  } catch (e) {}
+  return urls;
+}
+var dkOffEstSeq = 0;
+async function dkOffRefreshEst() {
+  if (!map || !dkOffOpen) return;
+  const seq = ++dkOffEstSeq;
+  try {
+    const bbox = dkOffRectBbox();
+    const zMax = dkOffSelZoom || 14;
+    const info = dkOffStyleInfo();
+    const templates = await dkOffResolveTemplates(info.style, true);
+    if (seq !== dkOffEstSeq || !dkOffOpen) return;
+    dkOffRenderZoomOpts(templates);
+    const s = dkOffEstSummary(bbox, zMax, templates.length);
+    const count = s.count, jobs = s.jobs, over = s.over;
+    const nameEl = document.getElementById('dkOffStyleName');
+    if (nameEl) nameEl.textContent = info.name;
+    const el = document.getElementById('dkOffEst');
+    if (el) el.innerHTML = 'Vùng chọn: <b>' + count.toLocaleString('vi-VN') + ' viên gạch</b> • <b>' + jobs.toLocaleString('vi-VN') + ' lượt tải</b> • khoảng <b>' + dkOffFmtBytes(s.bytes) + '</b>' + (over ? '<br><span style="color:var(--danger); font-weight:600;">Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.</span>' : '') + (templates.length ? '' : '<br><span style="color:var(--danger); font-weight:600;">Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.</span>');
+    const btn = document.getElementById('dkOffDownloadBtn');
+    if (btn) btn.disabled = over || dkOffDownloading || !templates.length;
+    dkOffLastEst = { bbox: bbox, zMax: zMax, count: count, jobs: jobs, over: over };
+  } catch (e) {}
+}
+var dkOffSelZoom = 14;
+var dkOffLastZoomCap = 15;
+var dkOffLastZoomKey = '';
+var dkOffExpanded = false;
+var dkOffListShown = false;
+function dkOffRenderZoomOpts(templates) {
+  const wrap = document.getElementById('dkOffZoomOpts');
+  if (!wrap) return;
+  let cap = dkOffLastZoomCap;
+  if (templates && templates.length) {
+    cap = templates[0].maxz;
+    for (let i = 1; i < templates.length; i++) if (templates[i].maxz < cap) cap = templates[i].maxz;
+    dkOffLastZoomCap = cap;
+  }
+  const opts = dkOffZoomOptions(cap);
+  const key = opts.join(',');
+  if (dkOffLastZoomKey !== key) {
+    dkOffLastZoomKey = key;
+    if (opts.indexOf(dkOffSelZoom) < 0) dkOffSelZoom = opts.indexOf(14) >= 0 ? 14 : opts[opts.length - 1];
+    const labels = { 13: '13 · nhẹ', 14: '14 · cân bằng', 15: '15 · chi tiết', 16: '16 · rất chi tiết', 17: '17 · tối đa' };
+    wrap.innerHTML = opts.map(function (z) {
+      return '<button data-dkzoom="' + z + '" onclick="dkOffPickZoom(' + z + ')" style="padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-size:0.85rem;">' + labels[z] + '</button>';
+    }).join('');
+  }
+  const btns = wrap.querySelectorAll('[data-dkzoom]');
+  for (let i = 0; i < btns.length; i++) {
+    const on = parseInt(btns[i].getAttribute('data-dkzoom'), 10) === dkOffSelZoom;
+    btns[i].style.borderColor = on ? 'var(--primary)' : 'var(--border)';
+    btns[i].style.background = on ? 'var(--primary)' : 'var(--bg-2)';
+    btns[i].style.color = on ? '#fff' : 'var(--text)';
+    btns[i].style.fontWeight = on ? '700' : '500';
+  }
+  const note = document.getElementById('dkOffZoomNote');
+  if (note && templates && templates.length) {
+    if (cap < 17) {
+      note.style.display = 'block';
+      note.textContent = 'Kiểu bản đồ đang xem chỉ có gạch tới zoom ' + cap + ' (vượt quá sẽ phóng to từ gạch zoom ' + cap + ').';
+    } else note.style.display = 'none';
+  }
+}
+window.dkOffPickZoom = function (z) {
+  dkOffSelZoom = z;
+  dkOffRenderZoomOpts(null);
+  dkOffRefreshEst();
+};
+function dkOffSyncExpand() {
+  const exp = document.getElementById('dkOffExpand');
+  if (!exp) return;
+  if (dkOffExpanded) {
+    const maxPx = Math.floor(window.innerHeight * 0.46);
+    exp.style.maxHeight = Math.min(exp.scrollHeight, maxPx) + 'px';
+  } else exp.style.maxHeight = '0px';
+}
+window.dkOffToggleExpand = function () {
+  dkOffExpanded = !dkOffExpanded;
+  const btn = document.getElementById('dkOffExpandBtn');
+  if (btn) {
+    btn.setAttribute('aria-expanded', dkOffExpanded ? 'true' : 'false');
+    const ic = btn.querySelector('svg');
+    if (ic) ic.style.transform = dkOffExpanded ? 'rotate(180deg)' : '';
+  }
+  dkOffSyncExpand();
+};
+function dkOffRenderListToggle() {
+  const t = document.getElementById('dkOffListToggleText');
+  if (!t) return;
+  t.textContent = 'Gói đã tải (' + dkOffMeta().length + ')';
+}
+window.dkOffToggleList = function () {
+  dkOffListShown = !dkOffListShown;
+  const w = document.getElementById('dkOffListWrap');
+  if (w) w.style.display = dkOffListShown ? 'block' : 'none';
+  const btn = document.getElementById('dkOffListToggle');
+  if (btn) { const ic = btn.querySelector('svg'); if (ic) ic.style.transform = dkOffListShown ? 'rotate(180deg)' : ''; }
+  dkOffSyncExpand();
+};
+window.dkOffRefreshEst = dkOffRefreshEst;
+function dkOffRenderList() {
+  const el = document.getElementById('dkOffList');
+  if (!el) return;
+  const list = dkOffMeta();
+  if (!list.length) { el.innerHTML = '<div style="text-align:center; color:var(--text-muted); font-size:0.85rem; padding:8px;">Chưa có gói nào. Khoanh vùng trên bản đồ rồi tải xuống.</div>'; dkOffRenderListToggle(); dkOffSyncExpand(); return; }
+  el.innerHTML = list.map(function (p, i) {
+    const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString('vi-VN') : '';
+    return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+      + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkOffEsc(p.name) + '</div>'
+      + '<div style="font-size:0.8rem; color:var(--text-muted);">' + dkOffEsc(p.styleName || '') + ' • zoom ' + p.zMin + '–' + p.zMax + ' • ' + (p.tiles || 0).toLocaleString('vi-VN') + ' gạch • ' + dkOffFmtBytes(p.bytes || 0) + ' • ' + date + '</div></div>'
+      + '<button onclick="dkOffUpdatePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-2); color:var(--text);">Cập nhật</button>'
+      + '<button onclick="dkOffDeletePack(' + i + ')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);">Xoá</button>'
+      + '</div>';
+  }).join('');
+  dkOffRenderListToggle();
+  dkOffSyncExpand();
+}
+function dkOffRenderStorage() {
+  const el = document.getElementById('dkOffStorage');
+  if (!el) return;
+  if (!(navigator.storage && navigator.storage.estimate)) { el.textContent = ''; return; }
+  navigator.storage.estimate().then(function (q) {
+    el.textContent = 'Bộ nhớ DriveKit đang dùng: ' + dkOffFmtBytes(q.usage || 0) + (q.quota ? ' / ' + dkOffFmtBytes(q.quota) : '');
+  }).catch(function () {});
+}
+// [v222] Tab sheet tai offline: an muc nao moi hien muc do; khung chon vung chi hien o tab ban do.
+var dkOffTab = 'map';
+window.dkOffSwitchTab = function (tab) {
+  dkOffTab = (tab === 'graph') ? 'graph' : 'map';
+  const mapSec = document.getElementById('dkOffMapSec');
+  const graphSec = document.getElementById('dkOffGraphSec');
+  if (mapSec) mapSec.style.display = (dkOffTab === 'map') ? '' : 'none';
+  if (graphSec) graphSec.style.display = (dkOffTab === 'graph') ? '' : 'none';
+  const tabMap = document.getElementById('dkOffTabMap');
+  const tabGraph = document.getElementById('dkOffTabGraph');
+  if (tabMap) { tabMap.setAttribute('aria-pressed', dkOffTab === 'map' ? 'true' : 'false'); tabMap.style.background = (dkOffTab === 'map') ? 'var(--primary)' : 'var(--bg-2)'; tabMap.style.color = (dkOffTab === 'map') ? '#fff' : 'var(--text)'; }
+  if (tabGraph) { tabGraph.setAttribute('aria-pressed', dkOffTab === 'graph' ? 'true' : 'false'); tabGraph.style.background = (dkOffTab === 'graph') ? 'var(--primary)' : 'var(--bg-2)'; tabGraph.style.color = (dkOffTab === 'graph') ? '#fff' : 'var(--text)'; }
+  const rect = document.getElementById('dkOffRect');
+  if (rect && typeof dkOffOpen !== 'undefined' && dkOffOpen) rect.style.display = (dkOffTab === 'map') ? 'block' : 'none';
+};
+window.dkOpenOffline = function (tab) {
+  try { closeMenu(); } catch (e) {}
+  dkOffOpen = true;
+  dkGraphOpen = true;
+  dkOffExpanded = false;
+  dkOffListShown = false;
+  dkOffCloseNamePop();
+  const exp0 = document.getElementById('dkOffExpand');
+  if (exp0) exp0.style.maxHeight = '0px';
+  const lw0 = document.getElementById('dkOffListWrap');
+  if (lw0) lw0.style.display = 'none';
+  const eb0 = document.getElementById('dkOffExpandBtn');
+  if (eb0) { eb0.setAttribute('aria-expanded', 'false'); const ic0 = eb0.querySelector('svg'); if (ic0) ic0.style.transform = ''; }
+  const sheet = document.getElementById('dkOffSheet');
+  if (sheet) sheet.style.transform = 'translateY(0)';
+  const rect = document.getElementById('dkOffRect');
+  if (rect) rect.style.display = 'block';
+  if (!dkOffListeners && map) {
+    dkOffListeners = true;
+    map.on('moveend', dkOffRefreshEst);
+    map.on('zoomend', dkOffRefreshEst);
+  }
+  dkOffRenderZoomOpts(null);
+  dkOffRefreshEst();
+  dkOffRenderList();
+  dkOffRenderStorage();
+  try { if (typeof dkGraphRenderList === 'function') dkGraphRenderList(); } catch (e) {}
+  try { if (typeof window.dkOffSwitchTab === 'function') window.dkOffSwitchTab(tab || 'map'); } catch (e) {}
+};
+window.dkCloseOffline = function () {
+  dkOffOpen = false;
+  dkGraphOpen = false;
+  dkOffCloseNamePop();
+  dkOffExpanded = false;
+  dkOffListShown = false;
+  const sheet = document.getElementById('dkOffSheet');
+  if (sheet) sheet.style.transform = 'translateY(100%)';
+  const rect = document.getElementById('dkOffRect');
+  if (rect) rect.style.display = 'none';
+};
+async function dkOffDownloadPack(opts) {
+  if (dkOffDownloading) return;
+  const info = dkOffStyleInfo();
+  if (info.provider === 'satellite') {
+    try { showCustomToast('Chưa tải được bản đồ vệ tinh, hãy chuyển sang bản đồ đường.', 'warning'); } catch (e) {}
+    return;
+  }
+  const templates = await dkOffResolveTemplates(info.style, true);
+  if (!templates.length) {
+    try { showCustomToast('Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.', 'warning'); } catch (e) {}
+    return;
+  }
+  const bbox = opts.bbox, zMax = opts.zMax;
+  const name = opts.name;
+  const id = opts.id || ('pack-' + Date.now());
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
+  dkOffDownloading = true;
+  dkOffAbort = new AbortController();
+  const prog = document.getElementById('dkOffProg');
+  const bar = document.getElementById('dkOffBar');
+  const txt = document.getElementById('dkOffProgText');
+  const btn = document.getElementById('dkOffDownloadBtn');
+  if (prog) prog.style.display = 'block';
+  if (btn) btn.disabled = true;
+  const failEl0 = document.getElementById('dkOffFailInfo');
+  if (failEl0) { failEl0.style.display = 'none'; failEl0.innerHTML = ''; }
+  let cache = null;
+  try { cache = await caches.open(DK_OFF_CACHE); } catch (e) {}
+  if (!cache) {
+    try { showCustomToast('Trình duyệt không cho lưu ngoại tuyến.', 'warning'); } catch (e) {}
+    dkOffDownloading = false; dkOffAbort = null;
+    if (prog) prog.style.display = 'none';
+    if (btn) btn.disabled = false;
+    return;
+  }
+  const assets = dkOffAssetUrls(info);
+  const assetSet = {};
+  assets.forEach(function (u) { assetSet[u] = 1; });
+  const tiles = dkOffTileList(bbox, DK_OFF_ZMIN, zMax);
+  const jobs = [];
+  const seen = {};
+  assets.forEach(function (u) { if (!seen[u]) { seen[u] = 1; jobs.push(u); } });
+  templates.forEach(function (entry) {
+    const tmpl = entry.tmpl;
+    tiles.forEach(function (t) {
+      const u = tmpl.replace('{z}', String(t[0])).replace('{x}', String(t[1])).replace('{y}', String(t[2]));
+      if (!seen[u]) { seen[u] = 1; jobs.push(u); }
+    });
+  });
+  let done = 0, bytes = 0, failed = 0, idx = 0;
+  const total = jobs.length;
+  const failMap = {};
+  const firstFails = [];
+  const shortUrl = function (u) { try { const p = new URL(u, location.href); return p.hostname + p.pathname.slice(0, 60); } catch (e) { return String(u).slice(0, 60); } };
+  const noteFail = function (key, u) {
+    failMap[key] = (failMap[key] || 0) + 1;
+    if (firstFails.length < 3) firstFails.push(key + ' — ' + shortUrl(u));
+    const fi = document.getElementById('dkOffFailInfo');
+    if (fi) {
+      fi.style.display = 'block';
+      fi.innerHTML = 'Lỗi tải: ' + Object.keys(failMap).map(function (k) { return '<b>' + dkOffEsc(k) + '</b> ×' + failMap[k]; }).join(' • ')
+        + (firstFails.length ? '<br><span style="color:var(--text-muted);">Ví dụ: ' + dkOffEsc(firstFails[0]) + '</span>' : '');
+    }
+  };
+  const update = function () {
+    if (bar) bar.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+    if (txt) txt.textContent = done.toLocaleString('vi-VN') + ' / ' + total.toLocaleString('vi-VN') + ' • ' + dkOffFmtBytes(bytes) + (failed ? ' • lỗi ' + failed : '');
+  };
+  update();
+  const worker = async function () {
+    while (idx < jobs.length) {
+      if (dkOffAbort.signal.aborted) return;
+      const url = jobs[idx++];
+      let tries = 0;
+      while (true) {
+        tries++;
+        try {
+          const hit = await cache.match(url);
+          if (hit) break;
+          const res = await fetch(url, { signal: dkOffAbort.signal });
+          if (!res.ok) {
+            // 404 o font/icon: tai nguyen khong ton tai tren server (online MapLibre
+            // cung nhan 404) -> bo qua lang, khong tinh la loi.
+            if (res.status === 404 && assetSet[url]) break;
+            failed++; noteFail('HTTP ' + res.status, url);
+            break;
+          }
+          if (res.type === 'opaque') {
+            await cache.put(url, res);
+            bytes += DK_OFF_AVG_TILE_BYTES;
+          } else {
+            const buf = await res.clone().arrayBuffer();
+            bytes += buf.byteLength;
+            const headers = new Headers(res.headers);
+            headers.set('sw-cached-at', Date.now().toString());
+            // 204/205/304 KHONG duoc mang body: new Response(buffer, {status:204})
+            // nem TypeError. Dung body null thi hop le.
+            const body = (res.status === 204 || res.status === 205 || res.status === 304) ? null : buf;
+            await cache.put(url, new Response(body, { status: res.status, statusText: res.statusText, headers: headers }));
+          }
+          break;
+        } catch (e) {
+          if (dkOffAbort.signal.aborted) return;
+          // Loi mang thoang qua (may yeu / chuyen mang / tab bi nen): thu lai 1 lan.
+          if (tries < 2) {
+            await new Promise(function (r) { setTimeout(r, 400); });
+            if (dkOffAbort.signal.aborted) return;
+            continue;
+          }
+          failed++;
+          noteFail('Lỗi ' + (e && e.name ? e.name : 'mạng'), url);
+          break;
+        }
+      }
+      done++; update();
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  const aborted = dkOffAbort.signal.aborted;
+  dkOffDownloading = false; dkOffAbort = null;
+  if (prog) prog.style.display = 'none';
+  if (btn) btn.disabled = false;
+  if (aborted) {
+    try { showCustomToast('Đã dừng tải. Tải lại sẽ bỏ qua phần đã có.', 'info'); } catch (e) {}
+    dkOffRenderList();
+    return;
+  }
+  const list = dkOffMeta();
+  const rec = { id: id, name: name, styleName: info.name, provider: info.provider, bbox: bbox, zMin: DK_OFF_ZMIN, zMax: zMax, tiles: tiles.length, bytes: bytes, createdAt: Date.now(), templates: templates.map(function (e) { return e.tmpl; }), assets: assets };
+  const at = list.findIndex(function (p) { return p.id === id; });
+  if (at >= 0) list[at] = rec; else list.push(rec);
+  dkOffSaveMeta(list);
+  dkOffRenderList();
+  dkOffRenderStorage();
+  try { showCustomToast('Đã tải xong gói "' + name + '" (' + dkOffFmtBytes(bytes) + ').', 'success'); } catch (e) {}
+}
+var dkOffNamePopOpen = false;
+function dkOffCloseNamePop() {
+  const pop = document.getElementById('dkOffNamePop');
+  if (pop) pop.style.display = 'none';
+  dkOffNamePopOpen = false;
+}
+window.dkOffCloseNamePop = dkOffCloseNamePop;
+function dkOffOpenNamePop() {
+  const pop = document.getElementById('dkOffNamePop');
+  const input = document.getElementById('dkOffNameInput');
+  if (!pop) { dkOffStartDownload(dkOffDefaultName()); return; }
+  if (input) input.value = dkOffDefaultName();
+  pop.style.display = 'flex';
+  dkOffNamePopOpen = true;
+  setTimeout(function () { try { if (input) input.focus(); } catch (e) {} }, 60);
+}
+function dkOffStartDownload(name) {
+  const est = dkOffLastEst;
+  if (!est || est.over) {
+    try { showCustomToast('Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.', 'warning'); } catch (e) {}
+    return;
+  }
+  dkOffDownloadPack({ bbox: est.bbox, zMax: est.zMax, name: name });
+}
+window.dkOffNameSkip = function () { dkOffCloseNamePop(); dkOffStartDownload(dkOffDefaultName()); };
+window.dkOffNameConfirm = function () {
+  const input = document.getElementById('dkOffNameInput');
+  const v = input ? (input.value || '').trim() : '';
+  dkOffCloseNamePop();
+  dkOffStartDownload(v || dkOffDefaultName());
+};
+window.dkOffDownload = function () {
+  const est = dkOffLastEst;
+  if (!est || est.over) {
+    try { showCustomToast('Vùng quá lớn, hãy thu nhỏ khung hoặc giảm zoom tối đa.', 'warning'); } catch (e) {}
+    return;
+  }
+  if (dkOffDownloading) return;
+  dkOffOpenNamePop();
+};
+window.dkOffCancel = function () { try { if (dkOffAbort) dkOffAbort.abort(); } catch (e) {} };
+window.dkOffUpdatePack = function (i) {
+  const p = dkOffMeta()[i];
+  if (!p) return;
+  dkOffDownloadPack({ bbox: p.bbox, zMax: p.zMax, name: p.name, id: p.id });
+};
+window.dkOffDeletePack = async function (i) {
+  const list = dkOffMeta();
+  const p = list[i];
+  if (!p) return;
+  if (!window.confirm('Xoá gói "' + p.name + '" khỏi máy?')) return;
+  try {
+    const cache = await caches.open(DK_OFF_CACHE);
+    const urls = [];
+    const seen = {};
+    const add = function (u) { if (u && !seen[u]) { seen[u] = 1; urls.push(String(u)); } };
+    (p.assets || []).forEach(add);
+    const tiles = dkOffTileList(p.bbox, p.zMin || DK_OFF_ZMIN, p.zMax);
+    (p.templates || []).forEach(function (tmpl) {
+      tiles.forEach(function (t) { add(tmpl.replace('{z}', String(t[0])).replace('{x}', String(t[1])).replace('{y}', String(t[2]))); });
+    });
+    await Promise.all(urls.map(function (u) { return cache.delete(u).catch(function () {}); }));
+  } catch (e) {}
+  list.splice(i, 1);
+  dkOffSaveMeta(list);
+  dkOffRenderList();
+  dkOffRenderStorage();
+  try { showCustomToast('Đã xoá gói "' + p.name + '".', 'success'); } catch (e) {}
+};
+
+// [v229] NOI SUY GPS (interpolation): mui ten + camera truot mem giua cac fix GPS.
+// Thiet bi tra fix ~5s/lan; ban chay luc dan duong dat marker thang (khong animation)
+// nen mui ten nhay tung phat roi dung yen. Vong lap rAF nay tien vi tri HIEN THI:
+// - dang dan duong: doc tuyen con lai, tu lastSnapIndex, khong lui, khong vuot cuoi tuyen;
+// - chay tu do: doc heading + toc do hien tai.
+// Fix moi -> bat kip mem (chase, tau ~0.9s), khong teleport (tru fix nhay >150m thi snap,
+// giong xu ly nhay GPS san co). Dung yen -> giu nguyen (freeze v191 thang).
+// Camera an theo vi tri noi suy qua dung duong updateNavCamera cu (wrapper tu quyet:
+// keo that thi ngat, co cu >2s thi don, throttle 600ms) — KHONG them gate camera moi,
+// KHONG sua 2 gate v226, KHONG cham dead-reckoning (_drActive thi nhuong han).
+// [v229-CORE-BEGIN] — pure helpers, khong dung global trinh duyet (harness chay Node).
+function dkInterpDistM(lat1, lng1, lat2, lng2){
+  var R = 6371000, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+  var dPhi = p2 - p1, dLam = (lng2 - lng1) * Math.PI / 180;
+  var h = Math.sin(dPhi / 2) * Math.sin(dPhi / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dLam / 2) * Math.sin(dLam / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function dkInterpBearing(lat1, lng1, lat2, lng2){
+  var dLng = (lng2 - lng1) * Math.PI / 180, la1 = lat1 * Math.PI / 180, la2 = lat2 * Math.PI / 180;
+  var y = Math.sin(dLng) * Math.cos(la2);
+  var x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLng);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+function dkInterpEaseAngle(from, to, maxStepDeg){
+  var d = ((to - from + 540) % 360) - 180;
+  if(d > maxStepDeg) d = maxStepDeg; else if(d < -maxStepDeg) d = -maxStepDeg;
+  return (from + d + 360) % 360;
+}
+function dkInterpCumLengths(coords){
+  var cum = [0];
+  for(var i = 1; i < coords.length; i++) cum.push(cum[i - 1] + dkInterpDistM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+  return cum;
+}
+function dkInterpSegPoint(p, a, b){
+  var atobX = b.lng - a.lng, atobY = b.lat - a.lat;
+  var atopX = p.lng - a.lng, atopY = p.lat - a.lat;
+  var len = atobX * atobX + atobY * atobY;
+  if(len === 0) return { lat: a.lat, lng: a.lng, t: 0 };
+  var t = Math.min(1, Math.max(0, (atopX * atobX + atopY * atobY) / len));
+  return { lat: a.lat + atobY * t, lng: a.lng + atobX * t, t: t };
+}
+function dkInterpProjectCore(lat, lng, coords, centerIdx){
+  var start = Math.max(0, (centerIdx || 0) - 5), end = Math.min(coords.length - 2, (centerIdx || 0) + 50);
+  var best = null, bestD = Infinity;
+  for(var i = start; i <= end; i++){
+    var pt = dkInterpSegPoint({ lat: lat, lng: lng }, { lat: coords[i][0], lng: coords[i][1] }, { lat: coords[i + 1][0], lng: coords[i + 1][1] });
+    var d = dkInterpDistM(lat, lng, pt.lat, pt.lng);
+    if(d < bestD){ bestD = d; best = { lat: pt.lat, lng: pt.lng, segIdx: i, dist: d }; }
+  }
+  return best;
+}
+function dkInterpArcPos(cum, coords, segIdx, lat, lng){
+  var i = Math.max(0, Math.min(segIdx, coords.length - 2));
+  return cum[i] + dkInterpDistM(coords[i][0], coords[i][1], lat, lng);
+}
+function dkInterpPointAtArc(cum, coords, s){
+  var last = coords.length - 1;
+  if(s <= 0) return { lat: coords[0][0], lng: coords[0][1], segIdx: 0 };
+  if(s >= cum[last]) return { lat: coords[last][0], lng: coords[last][1], segIdx: last - 1 };
+  var i = 0;
+  while(i < last - 1 && cum[i + 1] < s) i++;
+  var segLen = cum[i + 1] - cum[i], f = segLen > 0 ? (s - cum[i]) / segLen : 0;
+  return { lat: coords[i][0] + (coords[i + 1][0] - coords[i][0]) * f, lng: coords[i][1] + (coords[i + 1][1] - coords[i][1]) * f, segIdx: i };
+}
+// st: {lat,lng,heading,segIdx}; o: {coords,cum,speed,heading,tLat,tLng,tSegIdx,gapMs,dtMs}
+// -> state moi. Khong doi state khi: het han (>5.5s khong fix), dung yen (<2m/s).
+function dkInterpStepCore(st, o){
+  var out = { lat: st.lat, lng: st.lng, heading: st.heading, segIdx: st.segIdx };
+  var dt = Math.min(Math.max(o.dtMs || 0, 0), 100) / 1000;
+  if(dt <= 0 || o.gapMs > 5500) return out;
+  var sp = (typeof o.speed === 'number' && isFinite(o.speed)) ? o.speed : 0;
+  if(sp < 2) return out;
+  var gap = dkInterpDistM(st.lat, st.lng, o.tLat, o.tLng);
+  if(gap < 0.5) return out;
+  var want = Math.max(sp, gap / 0.9) * dt;
+  if(o.coords && o.coords.length > 1 && o.cum && typeof o.tSegIdx === 'number'){
+    var sDisp = dkInterpArcPos(o.cum, o.coords, st.segIdx, st.lat, st.lng);
+    var sTgt = dkInterpArcPos(o.cum, o.coords, o.tSegIdx, o.tLat, o.tLng);
+    if(sTgt <= sDisp + 0.5) return out; // muc tieu o sau lung: dung, khong lui
+    var sNew = Math.min(sDisp + want, sTgt);
+    var pt = dkInterpPointAtArc(o.cum, o.coords, sNew);
+    var moved = dkInterpDistM(st.lat, st.lng, pt.lat, pt.lng);
+    out.lat = pt.lat; out.lng = pt.lng; out.segIdx = pt.segIdx;
+    if(moved > 0.5) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, pt.lat, pt.lng), 240 * dt);
+    else if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = dkInterpEaseAngle(st.heading, o.heading, 240 * dt);
+    return out;
+  }
+  var mv = Math.min(want, gap), f = mv / gap;
+  var nLat = st.lat + (o.tLat - st.lat) * f, nLng = st.lng + (o.tLng - st.lng) * f;
+  var moved2 = dkInterpDistM(st.lat, st.lng, nLat, nLng);
+  out.lat = nLat; out.lng = nLng;
+  if(moved2 > 0.5) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, nLat, nLng), 240 * dt);
+  else if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = dkInterpEaseAngle(st.heading, o.heading, 240 * dt);
+  return out;
+}
+// [v229-CORE-END]
+
+// --- Lop noi DOM (chay trong app) ---
+let _dkIpState = null, _dkIpTarget = null, _dkIpRaf = 0, _dkIpLastFrame = 0, _dkIpLastSnapMs = 0, _dkIpLastCircleMs = 0, _dkIpRouteRef = null, _dkIpCum = null, _dkIpFrameNo = 0;
+function dkInterpReset(){
+  try{ if(_dkIpRaf) cancelAnimationFrame(_dkIpRaf); }catch(e){}
+  _dkIpRaf = 0; _dkIpState = null; _dkIpTarget = null; _dkIpRouteRef = null; _dkIpCum = null;
+}
+function dkInterpOnFix(displayPos){
+  try{
+    var now = Date.now();
+    var fix = { lat: displayPos.lat, lng: displayPos.lng,
+      heading: (typeof displayPos.heading === 'number' && isFinite(displayPos.heading)) ? displayPos.heading : null,
+      speed: (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0,
+      accuracy: displayPos.accuracy || 10, ts: now };
+    var coords = (typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1) ? currentRouteCoords : null;
+    if(coords !== _dkIpRouteRef){
+      _dkIpRouteRef = coords;
+      _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
+      if(_dkIpState && coords){
+        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
+        if(rp) _dkIpState.segIdx = rp.segIdx;
+      }
+    }
+    var tSeg = null, tPt = null;
+    if(coords){
+      var c1 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+      var pr = dkInterpProjectCore(fix.lat, fix.lng, coords, c1);
+      if(pr){ tSeg = pr.segIdx; tPt = { lat: pr.lat, lng: pr.lng }; }
+    }
+    if(!_dkIpState){
+      _dkIpState = { lat: tPt ? tPt.lat : fix.lat, lng: tPt ? tPt.lng : fix.lng, heading: (fix.heading === null ? 0 : fix.heading), segIdx: (tSeg === null ? 0 : tSeg) };
+    }
+    var gap0 = dkInterpDistM(_dkIpState.lat, _dkIpState.lng, fix.lat, fix.lng);
+    if(gap0 > 150){ // nhay xa that (het ham, GPS lac roi bat lai): snap, khong noi suy
+      _dkIpState.lat = fix.lat; _dkIpState.lng = fix.lng;
+      if(tSeg !== null) _dkIpState.segIdx = tSeg;
+    }
+    _dkIpTarget = { lat: fix.lat, lng: fix.lng, heading: fix.heading, speed: fix.speed, accuracy: fix.accuracy, ts: now,
+      segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng };
+    if(!_dkIpRaf){ _dkIpLastFrame = performance.now(); _dkIpRaf = requestAnimationFrame(dkInterpLoop); }
+  }catch(e){}
+}
+function dkInterpLoop(ts){
+  _dkIpRaf = 0;
+  try{
+    if(!_dkIpState || !_dkIpTarget) return;
+    var nowMs = Date.now();
+    var dtMs = ts - _dkIpLastFrame; _dkIpLastFrame = ts;
+    if(!(dtMs >= 0) || dtMs > 250) dtMs = 16;
+    var drOn = false;
+    try{ drOn = (typeof _drActive !== 'undefined' && !!_drActive); }catch(e){}
+    if(drOn){ _dkIpRaf = requestAnimationFrame(dkInterpLoop); return; } // nhuong dead-reckoning
+    var gapMs = nowMs - _dkIpTarget.ts;
+    var coords = (typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1) ? currentRouteCoords : null;
+    if(coords !== _dkIpRouteRef){
+      _dkIpRouteRef = coords;
+      _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
+      if(_dkIpState && coords){
+        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
+        if(rp) _dkIpState.segIdx = rp.segIdx;
+      }
+    }
+    var speed = _dkIpTarget.speed;
+    try{ if(!(speed > 0) && typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed) && smoothedSpeed > 0) speed = smoothedSpeed; }catch(e){}
+    var isNav = false, googleNav = false;
+    try{ isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating'))); }catch(e){}
+    try{ googleNav = !!(document.body && document.body.classList.contains('google-nav')); }catch(e){}
+    var st2 = dkInterpStepCore(_dkIpState, { coords: coords, cum: _dkIpCum, speed: speed,
+      heading: _dkIpTarget.heading, tLat: coords ? _dkIpTarget.ptLat : _dkIpTarget.lat, tLng: coords ? _dkIpTarget.ptLng : _dkIpTarget.lng,
+      tSegIdx: coords ? _dkIpTarget.segIdx : null, gapMs: gapMs, dtMs: dtMs });
+    _dkIpState = st2;
+    var disp = { lat: st2.lat, lng: st2.lng, heading: st2.heading, speed: speed, accuracy: _dkIpTarget.accuracy, ts: nowMs };
+    try{ if(typeof userMarker !== 'undefined' && userMarker) userMarker.setLngLat([st2.lng, st2.lat]); }catch(e){}
+    _dkIpFrameNo++;
+    if(_dkIpFrameNo % 2 === 0){
+      try{ var _el = (typeof userMarker !== 'undefined' && userMarker) ? userMarker.getElement() : null;
+        var _in = _el && _el.querySelector('.user-marker-inner');
+        if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){}
+    }
+    if(isNav && coords && googleNav){
+      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
+    } else if(isNav && coords){
+      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
+    } else {
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} }
+    }
+    // Camera: dung dieu kien + duong goi y nhu block GPS handler (v226 giu nguyen).
+    try{
+      var _isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
+      if(_isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function') updateNavCamera(disp, st2.heading || 0);
+    }catch(e){}
+    if(gapMs <= 5500) _dkIpRaf = requestAnimationFrame(dkInterpLoop);
+  }catch(e){ try{ _dkIpRaf = requestAnimationFrame(dkInterpLoop); }catch(e2){} }
+}
+try{ window.dkInterpReset = dkInterpReset; }catch(e){}
+// [v229] het khoi noi suy GPS.
+
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
   try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
@@ -4867,7 +6756,7 @@ function startWatching() {
         return;
       }
     }
-    // THROTTLE: GPS ve lien tuc qua thi chi nhan 1 cai / 800ms cho camera, tranh giat
+    // [v224] isFastUpdate KHONG duoc chan camera nua: GPS ve nhanh thi camera phai chay theo, throttle 600ms trong updateNavCamera lo chong giat
     const isFastUpdate = (now - _gpsLastAcceptedAt) < 800;
     let speed = pos.coords.speed;
     if ((speed === null || isNaN(speed)) && lastPosForSpeed && lastTimeForSpeed) {
@@ -4914,18 +6803,72 @@ function startWatching() {
         lastSnappedPos = null;
       }
     }catch(e){}
+    // [v194] CHAY TU DO (khong dan duong, khong xem truoc, khong 360): bam len
+    // duong gan nhat NGAY TREN MAY tu vector tile (3 tang + loc huong + lien
+    // tuc). Chi khi dang chay (>=2m/s). Khong bam duoc thi giu vi tri tho.
+    let _freeDriveActive = false;
+    try{
+      const _isNavNow2 = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
+      const _inPreview2 = !!(document.body && document.body.classList.contains('rp-preview-open'));
+      const _in360 = (typeof dk360Mode !== 'undefined' && dk360Mode);
+      const _spd2 = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
+      if(!_isNavNow2 && !_inPreview2 && !_in360 && _spd2 >= 2){
+        _freeDriveActive = true;
+        // Query lai toi da 1 lan/giay va chi khi dich >=10m tu diem da query
+        const _due = !_dkFreeSnapReqPos || ((now - _dkFreeSnapReqAt) >= 1000 && calcDist(_dkFreeSnapReqPos.lat, _dkFreeSnapReqPos.lng, newPos.lat, newPos.lng) >= 10);
+        if(_due){
+          _dkFreeSnapReqAt = now;
+          _dkFreeSnapReqPos = { lat: newPos.lat, lng: newPos.lng };
+          const _sn = dkTileSnap(newPos.lat, newPos.lng, displayPos.heading);
+          if(_sn){
+            _dkFreeSnap = { lat: _sn.lat, lng: _sn.lng, ts: now };
+            if(_sn.seg) _dkFreeSnapSeg = _sn.seg;
+            if(_sn.cls) _dkFreeSnapClass = _sn.cls;
+            if(_sn.level) _dkFreeSnapLevel = _sn.level;
+            const _off = calcDist(newPos.lat, newPos.lng, _sn.lat, _sn.lng);
+            _dkFreeSnapOff = (_off > 12) ? _dkFreeSnapOff + 1 : 0;
+          }
+          dkPrefetchAhead(newPos.lat, newPos.lng, displayPos.heading, _spd2);
+        }
+        if(_dkFreeSnap && (now - _dkFreeSnap.ts) < 4000 && calcDist(newPos.lat, newPos.lng, _dkFreeSnap.lat, _dkFreeSnap.lng) <= 60){
+          displayPos = { lat: _dkFreeSnap.lat, lng: _dkFreeSnap.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: displayPos.heading, ts: displayPos.ts };
+        }
+      }
+    }catch(e){}
+    // [v191] DUNG YEN GIU MUI TEN: chi dong bang HIEN THI (displayPos -> marker/
+    // camera/HUD). Lech nho (<3m) luon giu; lech <10m + toc do <0.5m/s thi giu.
+    // Diem neo KHONG cap nhat khi dang giu nen nhieu khong lam mui ten truot dan.
+    // Vi tri tho (lastUserPos) van cap nhat ben duoi cho lac duong/den noi.
+    try{
+      const _spdF = (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0;
+      if (_dkFreezePos) {
+        const _movedF = calcDist(_dkFreezePos.lat, _dkFreezePos.lng, displayPos.lat, displayPos.lng);
+        if (_movedF < 3 || (_movedF < 10 && _spdF < 0.5)) {
+          displayPos = { lat: _dkFreezePos.lat, lng: _dkFreezePos.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: _dkFreezePos.heading, ts: displayPos.ts };
+        } else {
+          _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+        }
+      } else {
+        _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+      }
+    }catch(e){}
     lastUserPos = newPos;
     try{ updateGpsAccuracyHUD(newPos.accuracy); }catch(e){}
     try{ _dkLastAcc=newPos.accuracy||null; }catch(e){}
-    animateMarkerTo(displayPos);
+    try{ dkInterpOnFix(displayPos); }catch(e){ try{ animateMarkerTo(displayPos); }catch(e2){} } // [v229] noi suy GPS thay cho dat thang
     // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
     // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
-    if(!_isUserDraggingMap && !isFastUpdate){
+    { // [v226] BO GATE CO KEO: co ket true thi handler khong goi updateNavCamera -> watchdog trong wrapper khong bao gio chay -> co ket vinh vien, camera chet (video 19:50: dung yen ~8s). Wrapper tu quyet dinh: keo that thi ngat, co cu thi don.
       try{
         const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
         if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
           updateNavCamera(displayPos, displayPos.heading || 0);
         }
+        // [v225] RULE 1 (Le 18:04): chua an Bat dau dan duong thi camera KHONG duoc
+        // bam theo, du mui ten co di chuyen. Nhanh chay-tu-do easeTo o day (v192)
+        // da tu bam theo moi tick GPS khi toc do >=2m/s, cang ro sau v224 -> XOA
+        // han. Mui ten van cap nhat qua animateMarkerTo; nut vi tri van dinh tam
+        // 1 lan khi bam. Chi nhanh if tren (dang dan duong) moi goi updateNavCamera.
       }catch(e){}
     }
     checkReportProximity(displayPos.lat, displayPos.lng);
@@ -4945,7 +6888,7 @@ function startWatching() {
       }
     }catch(e){}
     checkPoiProximity(displayPos.lat, displayPos.lng);
-    checkAvoidZoneProximity(displayPos.lat, displayPos.lng);
+    dkCheckCctvProximity(displayPos.lat, displayPos.lng); // [v228b]
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
   }, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
@@ -4983,49 +6926,13 @@ function checkPoiProximity(lat, lng) {
     }
   });
 }
-function checkAvoidZoneProximity(lat, lng) {
-  if (!allAvoidZones || allAvoidZones.length === 0) return;
-  for (const zone of allAvoidZones) {
-    if (!zone.lat1 || !zone.lng1) continue;
-    if (!isZoneCurrentlyActive(zone)) continue;
-    if (!isVehicleBannedByZone(zone)) continue;
-    let segments = [];
-    if (zone.waypoints) {
-      try {
-        const wps = typeof zone.waypoints === 'string' ? JSON.parse(zone.waypoints) : zone.waypoints;
-        if (Array.isArray(wps) && wps.length > 0) {
-          const isMulti = Array.isArray(wps[0][0]);
-          if (isMulti) {
-            wps.forEach(seg => { for (let i = 0; i < seg.length - 1; i++) segments.push({ a: { lat: seg[i][0], lng: seg[i][1] }, b: { lat: seg[i+1][0], lng: seg[i+1][1] } }); });
-          } else {
-            for (let i = 0; i < wps.length - 1; i++) segments.push({ a: { lat: wps[i][0], lng: wps[i][1] }, b: { lat: wps[i+1][0], lng: wps[i+1][1] } });
-          }
-        }
-      } catch(e) {}
-    }
-    if (segments.length === 0) segments.push({ a: { lat: zone.lat1, lng: zone.lng1 }, b: { lat: zone.lat2, lng: zone.lng2 } });
-    for (const seg of segments) {
-      const closestPt = getClosestPointOnSegment({ lat, lng }, seg.a, seg.b);
-      const dist = calcDist(lat, lng, closestPt.lat, closestPt.lng);
-      if (dist < 50) {
-        if (!warnedAvoidZones.has(zone.id)) {
-          warnedAvoidZones.add(zone.id);
-          speak(`Chú ý, phía trước là khu vực cấm: ${zone.name}`, 'avoid');
-          showCustomToast(`🚫 Đi vào vùng cấm: ${zone.name}`, 'danger');
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-        break;
-      }
-    }
-  }
-}
 function speak(text, category = 'nav') {
   const mode = voiceSettings[category];
   if (mode === 'never') return;
   if (mode === 'vibrate') { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); return; }
   if (!window.speechSynthesis) return;
-  // Không cancel nếu đang nói warning/avoid (tránh cắt lời cảnh báo)
-  if (category !== 'warning' && category !== 'avoid') {
+  // Không cancel nếu đang nói warning (tránh cắt lời cảnh báo)
+  if (category !== 'warning') {
     speechSynthesis.cancel();
   }
   const u = new SpeechSynthesisUtterance(text);
@@ -5078,7 +6985,7 @@ window.toggleLayerMenu = function() {
    Chi giu phan toggle lop du lieu; chip nhanh, cum nut phai, bottom nav cua
    v175 da bo o v176 (quay ve giao dien cu). Khong dong den logic tinh nang. */
 var DV_LS_LAYERS = 'drivekit_layer_toggles';
-var dvLayers = { toll: true, signs: true, markets: true, library: true, avoid: true, community: true, rest: true };
+var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true };
 try {
   var _dvLs = localStorage.getItem(DV_LS_LAYERS);
   // [v177] Lop cho/sieu thi LUON hien: bo qua gia tri markets:false cu trong localStorage.
@@ -5086,7 +6993,7 @@ try {
 } catch (e) {}
 function dvSaveLayers() { try { localStorage.setItem(DV_LS_LAYERS, JSON.stringify(dvLayers)); } catch (e) {} }
 function dvSyncLayerTogglesUI() {
-  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', avoid: 'lyAvoid', community: 'lyCommunity', rest: 'lyRest' };
+  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest' };
   Object.keys(map2).forEach(function (k) { var el = document.getElementById(map2[k]); if (el) el.checked = !!dvLayers[k]; });
   var sw = document.getElementById('signShowSwitch'); if (sw && typeof dvLayers.signs === 'boolean') sw.checked = dvLayers.signs;
 }
@@ -5105,7 +7012,6 @@ function dvApplyLayerToggles() {
     dvSetMapLayerVisible(MANDATORY_ICON_LAYER, dvLayers.library);
     dvSetMapLayerVisible(MANDATORY_LABEL_LAYER, dvLayers.library);
     if (typeof setSignShowMapillary === 'function' && dvLayers.signs !== (signDisplaySettings && signDisplaySettings.show)) setSignShowMapillary(!!dvLayers.signs);
-    if (typeof renderAvoidZonesOnMap === 'function') renderAvoidZonesOnMap();
     if (typeof renderCommunityPoisOnMap === 'function') renderCommunityPoisOnMap();
     if (typeof renderRestStopMarkers === 'function') renderRestStopMarkers();
     dvSyncLayerTogglesUI();
@@ -5164,12 +7070,12 @@ function changeLayer(type, btn) {
       initGpsCircleLayer();
       if (currentRouteCoords.length > 0) drawCurrentRoute();
       initMapillarySignsLayer();
-      renderAvoidZonesOnMap();
       renderCommunityPoisOnMap();
       renderRestStopMarkers();
       renderSavedPlacesOnMap();
       renderReportsOnMap();
       if (typeof addTollStationLayer === 'function') addTollStationLayer();
+      if (typeof addCamerasLayer === 'function') addCamerasLayer();
       if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
       if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); // [v175] Ap lai toggle lop sau khi doi nen ban do
     }, 100);
@@ -5268,58 +7174,7 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
 };
 
 /* [v153] Vung cam: bam nut do mo bottom sheet ghi ro xe nao bi cam + thoi gian cam. */
-function avoidZoneBanLines(zone) {
-  const lines = [];
-  const bv = Array.isArray(zone.bannedVehicles) ? zone.bannedVehicles : [];
-  const fmtDate = (s) => {
-    if (!s) return '';
-    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s);
-  };
-  if (bv.includes('bus')) {
-    const seats = Array.isArray(zone.busSeats) ? zone.busSeats : [];
-    if (seats.includes('31')) lines.push({ icon: 'fa-bus', text: 'Xe buýt trên 30 chỗ (31+ chỗ)' });
-    if (seats.includes('9')) lines.push({ icon: 'fa-bus', text: 'Xe buýt từ 9 chỗ trở lên' });
-    if (!seats.length) lines.push({ icon: 'fa-bus', text: 'Tất cả xe buýt' });
-  }
-  if (bv.includes('truck')) {
-    const ax = Array.isArray(zone.truckAxles) ? zone.truckAxles : [];
-    if (ax.length) {
-      const min = Math.min(...ax.map(x => parseInt(x, 10)).filter(n => !isNaN(n)));
-      lines.push({ icon: 'fa-truck', text: `Xe tải từ ${min} trục trở lên` });
-    } else lines.push({ icon: 'fa-truck', text: 'Tất cả xe tải' });
-  }
-  if (bv.includes('car')) {
-    const cs = Array.isArray(zone.carSeats) ? zone.carSeats : [];
-    if (cs.includes('9')) lines.push({ icon: 'fa-car', text: 'Ô tô từ 9 chỗ trở lên' });
-    else if (!cs.length) lines.push({ icon: 'fa-car', text: 'Tất cả ô tô' });
-    else lines.push({ icon: 'fa-car', text: `Ô tô (${cs.join(', ')} chỗ)` });
-  }
-  return { lines, fmtDate };
-}
-window.openAvoidZoneDetail = function(zone) {
-  if (!zone) return;
-  const isActive = isZoneCurrentlyActive(zone);
-  const { lines, fmtDate } = avoidZoneBanLines(zone);
-  const period = zone.startDate || zone.endDate
-    ? `Từ ${fmtDate(zone.startDate) || '…'} đến ${zone.endDate ? fmtDate(zone.endDate) : 'chưa có ngày hết (đang có hiệu lực)'}`
-    : 'Chưa rõ thời gian';
-  const timeRange = (zone.timeStart && zone.timeEnd) ? `Hàng ngày ${zone.timeStart} – ${zone.timeEnd}` : '';
-  const content = document.getElementById('poiDetailContent');
-  content.innerHTML = `
-    <div class="poi-detail-header">
-      <div class="poi-detail-icon" style="background: linear-gradient(135deg, #ef4444, #ef4444dd);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg></div>
-      <div class="poi-detail-header-text">
-        <div class="poi-detail-name">🚫 ${escapeHtml(zone.name || 'Tuyến đường cấm')}</div>
-        <span class="poi-detail-tag-badge" style="background:${isActive ? '#ef4444' : '#64748b'};">${isActive ? 'Đang cấm' : 'Chưa tới giờ cấm'}</span>
-      </div>
-    </div>
-    <div class="mand-avoid-title">Xe bị cấm:</div>
-    ${lines.length ? lines.map(l => `<div class="mand-avoid-row">${dkFaIcon(l.icon)}<span>${escapeHtml(l.text)}</span></div>`).join('') : '<div class="mand-avoid-row"><span>Chưa rõ loại xe</span></div>'}
-    <div class="poi-detail-coords" style="margin-top:12px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><div class="poi-detail-coords-text">${escapeHtml(period)}${timeRange ? `<br>${escapeHtml(timeRange)}` : ''}</div></div>`;
-  document.getElementById('poiDetailSheet').classList.add('open');
-  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
-};
+
 
 window.openPoiDetail = function(source, id) {
   const poi = [...allCommunityPois, ...allRestStops].find(p => p._id === id && p.source === source);
@@ -5395,9 +7250,11 @@ function setupSwipeDown(sheetId, handleId, closeFn) {
   });
 }
 setTimeout(() => {
+  setupSwipeDown('dirSheet', 'dirSheetHandle', () => { try{ closeDirections(); }catch(e){} });
   setupSwipeDown('poiDetailSheet', 'poiDetailSwipeHandle', () => closePoiDetail());
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
+  setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
 }, 500);
 
 let zoomHintShown = false;
@@ -6742,7 +8599,7 @@ function checkOffRoute(userLat, userLng) {
     if (d < minDist) { minDist = d; _bestIdx = i; }
   }
   // [CLEANUP LOGIC] Cập nhật snap để lần sau scan gần đúng chỗ, không scan từ đầu -> đỡ false reroute
-  if (minDist < 20) lastSnapIndex = _bestIdx;
+  if (minDist < 20) lastSnapIndex = (_bestIdx > lastSnapIndex) ? Math.min(_bestIdx, lastSnapIndex + 15) : _bestIdx; // [v218] Vi tri THO nhieu: chi cho tien toi da 15 doan/lan, khong nhay coc sang doan xa
   // User quay lai dung tuyen (<20m) -> tat popup neu dang mo + xoa cooldown "Khong"
   if (minDist < 20) {
     if (isOffRoutePopupOpen) hideOffRoutePopup();
@@ -6750,9 +8607,13 @@ function checkOffRoute(userLat, userLng) {
     offRouteCount = 0;
     return;
   }
-  // [MOI] Lech >35m, 2 lan lien tiep -> HOI user qua popup, KHONG tu doi tuyen nua
+  // [v221] Nguong hoi lech tuyen lay theo cua snap hien thi (dkSnapGate: toi thieu 40m, theo accuracy, chan tren 60m
+  // vi accuracy>60 da return o tren): khi tam giac van bam duoc len duong xanh thi dung hoi/tinh lai, chi tinh la
+  // lac khi lech vuot ca cua snap. Nguong 35m cu + luat 2 lan lien tiep giu nguyen.
+  const _askDist = Math.max(OFF_ROUTE_ASK_DIST_M, Math.min(60, (typeof dkSnapGate === 'function') ? dkSnapGate() : 40));
+  // [MOI] Lech >nguong, 2 lan lien tiep -> HOI user qua popup, KHONG tu doi tuyen nua
   // (truoc day: autoReroute ngay -> user khong biet vi sao tuyen tu doi)
-  if (minDist > OFF_ROUTE_ASK_DIST_M) {
+  if (minDist > _askDist) {
     // Dang mo popup roi -> chi cap nhat vi tri + khoang cach lech moi nhat, khong mo them popup
     if (isOffRoutePopupOpen) {
       offRoutePendingPos = { lat: userLat, lng: userLng };
@@ -6784,16 +8645,40 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
   // [CLEANUP] Anti-stuck: neu apiRoute treo >15s thi reset co
   const _rerouteGuard = setTimeout(()=>{ isRerouting = false; }, 15000);
   const currentMode = currentVehicleMode;
+  // [v218] Snapshot de khoi phuc neu doi tuyen that bai (keo tuyen cu + chi so cu o lai)
+  const _prevSnapIndex = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
+  const _prevRouteData = currentRouteData, _prevRouteCoords = currentRouteCoords;
+  const _prevVoiceSteps = voiceRouteSteps, _prevVoiceIdx = voiceStepIndex, _prevArrival = arrivalHandled, _prevOffCount = offRouteCount;
   try {
     const specs = getCurrentVehicleSpecs();
-    let altRoutes = await apiRoute({ lat: userLat, lng: userLng }, endPoint, currentMode, bypassCache, specs);
-    const beforeCount = altRoutes.length;
+    let altRoutes = null, dkOffUsed = false;
+    // [v218] Offline: thu goi do thi da tai TRUOC (giong fetchPreview) - mat mang thi apiRoute chac chan loi
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof dkGraphTryOffline === 'function') {
+      try {
+        const off0 = await dkGraphTryOffline({ lat: userLat, lng: userLng }, endPoint, currentMode);
+        if (off0.routes) { altRoutes = off0.routes; dkOffUsed = true; }
+      } catch (e) { /* roi xuong apiRoute */ }
+    }
+    if (!altRoutes) {
+      try {
+        altRoutes = await apiRoute({ lat: userLat, lng: userLng }, endPoint, currentMode, bypassCache, specs);
+      } catch (apiErr) {
+        let dkOffDone = false;
+        if (typeof dkGraphTryOffline === 'function') {
+          try {
+            const off = await dkGraphTryOffline({ lat: userLat, lng: userLng }, endPoint, currentMode);
+            if (off.routes) { altRoutes = off.routes; dkOffUsed = true; dkOffDone = true; }
+          } catch (e) {}
+        }
+        if (!dkOffDone) throw apiErr;
+      }
+    }
     altRoutes = altRoutes.filter(r => !checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked);
     const r = altRoutes[0];
     if (!r) {
-      if (beforeCount > 0) showCustomToast('⚠️ Tất cả tuyến đi qua vùng cấm, giữ tuyến cũ', 'warning');
       throw new Error('Không có tuyến thay thế');
     }
+    if (dkOffUsed) { try{ if(typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info'); }catch(e){} }
     if (!r.legs || !Array.isArray(r.legs) || r.legs.length === 0) r.legs = [{ steps: [] }];
     if (!r.legs[0].steps) r.legs[0].steps = [];
     currentRouteData = r;
@@ -6813,21 +8698,7 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
     // [AUTO-REROUTE] Bao user + xoay goc ngay theo tuyen moi, khong doi GPS chay moi xoay
     try{ if(typeof showCustomToast==='function') showCustomToast('🔄 Đã tự đổi tuyến mới vì bạn đi sai đường', 'info'); }catch(e){}
     try{ if(typeof speak==='function') speak('Đã đổi tuyến mới.', 'nav'); }catch(e){}
-    try{ if(typeof _lastCamAt!=='undefined') _lastCamAt=0; }catch(e){}
-    try{
-      if(lastUserPos && currentRouteCoords && currentRouteCoords.length>1){
-        let _bi2=0,_bd2=Infinity;
-        currentRouteCoords.forEach((c,i)=>{ const d=Math.hypot(c[0]-lastUserPos.lat, c[1]-lastUserPos.lng); if(d<_bd2){_bd2=d;_bi2=i;} });
-        const _a=currentRouteCoords[_bi2], _b=currentRouteCoords[Math.min(currentRouteCoords.length-1,_bi2+3)];
-        if(_a&&_b&&typeof bearingBetween==='function'){
-          const _br=bearingBetween(_a[0],_a[1],_b[0],_b[1]);
-          if(map && isFinite(_br)){
-            try{ navFollowMode='first-person'; window._userFreed=false; }catch(e){}
-            map.easeTo({ center:[lastUserPos.lng, lastUserPos.lat], bearing:_br, pitch:0, zoom:Math.max(map.getZoom(),17.5), duration:600 });
-          }
-        }
-      }
-    }catch(e){}
+    // [v234] Camera qua updateNavCamera() o duoi (co kiem tra co keo/mode) — khong reset throttle, khong gan lai follow, khong easeTo truc tiep khi doi tuyen.
     try{ if(typeof updateWhiteTurnArrow==='function') setTimeout(()=>{ try{ updateWhiteTurnArrow(); }catch(e){} }, 100); }catch(e){}
     try{ if(typeof updateNextManeuverHUD==='function' && lastUserPos) updateNextManeuverHUD(lastUserPos.lat, lastUserPos.lng); }catch(e){}
     // Khi dang dan duong: KHONG fitBounds (no se zoom ra xa + danh nhau voi camera follow -> do map)
@@ -6843,7 +8714,19 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
     }
     document.getElementById('hudRemainDist').textContent = (r.distance / 1000).toFixed(1) + ' km';
     document.getElementById('hudRemainTime').textContent = Math.round(r.duration / 60) + ' phút';
-  } catch (e) { console.error('Lỗi Reroute:', e); }
+  } catch (e) {
+    console.error('Lỗi Reroute:', e);
+    // [v218] Doi tuyen that bai: khoi phuc tuyen + chi so cu, ve lai nhu truoc khi thu (khong de day thang)
+    try{
+      lastSnapIndex = _prevSnapIndex; offRouteCount = _prevOffCount;
+      voiceRouteSteps = _prevVoiceSteps; voiceStepIndex = _prevVoiceIdx; arrivalHandled = _prevArrival;
+      if(_prevRouteData && _prevRouteCoords && _prevRouteCoords.length > 1){
+        currentRouteData = _prevRouteData; currentRouteCoords = _prevRouteCoords;
+        try{ dkRemoveRemainingRoute(); }catch(e2){}
+        drawCurrentRoute();
+      }
+    }catch(e2){}
+  }
   finally { clearTimeout(_rerouteGuard); isRerouting = false; }
 }
 
@@ -6912,19 +8795,8 @@ window.switchToRoute = function(index) {
   }
   document.getElementById('hudRemainDist').textContent = (selectedRoute.distance / 1000).toFixed(1) + ' km';
   document.getElementById('hudRemainTime').textContent = Math.round(selectedRoute.duration / 60) + ' phút';
-  // [FIX DOI TUYEN] Ep xoay camera + mui ten NGAY, khong doi GPS chay moi cap nhat
+  // [FIX DOI TUYEN] Cap nhat mui ten + HUD NGAY (camera qua updateNavCamera o tren, co kiem tra co keo/mode) [v234]
   try{
-    if(typeof _lastCamAt!=='undefined') _lastCamAt=0; // pha throttle camera de no xoay lien
-    // Tinh bearing theo tuyen moi: tu vi tri user -> diem tuyen phia truoc gan nhat (khong dung heading GPS cu)
-    if(lastUserPos && currentRouteCoords && currentRouteCoords.length>1){
-      let _bi=0,_bd=Infinity;
-      currentRouteCoords.forEach((c,i)=>{ const d=Math.hypot(c[0]-lastUserPos.lat, c[1]-lastUserPos.lng); if(d<_bd){_bd=d;_bi=i;} });
-      const _a=currentRouteCoords[_bi], _b=currentRouteCoords[Math.min(currentRouteCoords.length-1,_bi+3)];
-      if(_a&&_b&&typeof bearingBetween==='function'){
-        const _br=bearingBetween(_a[0],_a[1],_b[0],_b[1]);
-        if(map && isFinite(_br)) map.easeTo({ center:[lastUserPos.lng, lastUserPos.lat], bearing:_br, pitch:0, zoom:Math.max(map.getZoom(),17.5), duration:600 });
-      }
-    }
     if(typeof updateWhiteTurnArrow==='function') setTimeout(()=>{ try{ updateWhiteTurnArrow(); }catch(e){} }, 80);
     if(typeof updateNextManeuverHUD==='function' && lastUserPos) updateNextManeuverHUD(lastUserPos.lat, lastUserPos.lng);
   }catch(e){}
@@ -6934,10 +8806,32 @@ window.switchToRoute = function(index) {
 
 window.openEndTripModal = function() {
   if (!currentRouteData) {
+    // [v235] Nhanh loi truoc day chi an HUD + bo class 'navigating' roi bat lai GPS,
+    // de lai isNavigating/navFollowMode/coords/lop duong xanh + vong noi suy chay tiep
+    // -> ve man hinh chinh nhung duong xanh van con, map van khong keo duoc.
+    // Don dep DAY DU nhu endTrip truoc khi bat lai GPS.
     alert('Dữ liệu chuyến đi bị lỗi. Hệ thống sẽ đóng chế độ dẫn đường.');
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){}
+    try{ if(typeof navFollowMode !== 'undefined') navFollowMode = 'free'; }catch(e){}
+    try{ if(typeof isNavigating !== 'undefined') isNavigating = false; }catch(e){}
+    try{ if(typeof _lastCamAt !== 'undefined') _lastCamAt = 0; }catch(e){}
+    try{
+      for(let i=0;i<15;i++){
+        ['current-route-layer','current-route-source','current-route-casing','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
+          try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
+          try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
+        });
+      }
+    }catch(e){}
+    try{ if(typeof dkRemoveRemainingRoute === 'function') dkRemoveRemainingRoute(); }catch(e){}
+    try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; }catch(e){}
+    try{ if(typeof window.stopNavigationMode === 'function') window.stopNavigationMode(); }catch(e){}
     document.getElementById('hud').classList.add('hidden');
     document.body.classList.remove('navigating');
-    if (watchId) navigator.geolocation.clearWatch(watchId);
+    document.body.classList.remove('google-nav');
+    if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+    try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
     return;
   }
   const totalDist = (currentRouteData.distance / 1000).toFixed(1);
@@ -6953,6 +8847,7 @@ window.openEndTripModal = function() {
 window.closeEndTripModal = function() { document.getElementById('endTripModal').classList.remove('open'); };
 window.endTrip = async function(save) {
   closeEndTripModal();
+  try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu, khong de vong cu chay tren tuyen cu sau khi ket thuc
   if (save && currentRouteData && currentUser) {
     try {
       await addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
@@ -6971,7 +8866,7 @@ window.endTrip = async function(save) {
   try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
   try{
     for(let i=0;i<15;i++){
-      ['current-route-layer','current-route-source','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i].forEach(id=>{
+      ['current-route-layer','current-route-source','current-route-casing','alt-route-layer-'+i,'alt-route-source-'+i,'route-opt-layer-'+i,'route-opt-source-'+i,'route-option-layer-'+i,'route-option-source-'+i,'remaining-route-layer','remaining-route-source','remaining-route-casing'].forEach(id=>{
         try{ if(map && map.getLayer(id)) map.removeLayer(id); }catch(_){}
         try{ if(map && map.getSource(id)) map.removeSource(id); }catch(_){}
       });
@@ -6984,6 +8879,7 @@ window.endTrip = async function(save) {
   try{ if(typeof _lastCamAt!=='undefined') _lastCamAt=0; }catch(e){}
   try{ if (map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
   try{ if (map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
+  try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
   if (window._routeBadges) { window._routeBadges.forEach(m => m.remove()); window._routeBadges = []; }
   alternativeRoutesData.forEach((_, i) => {
     if (map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`);
@@ -6991,7 +8887,7 @@ window.endTrip = async function(save) {
   });
   currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null;
   voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; try{ if(typeof hideOffRoutePopup==='function') hideOffRoutePopup(); offRouteDeclinedUntil = 0; offRoutePendingPos = null; }catch(e){} // [MOI] Ket thuc chuyen -> tat popup lech huong
-  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedAvoidZones.clear(); warnedPois.clear();
+  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear(); warnedCctv.clear();
   localStorage.removeItem('alternativeRoutes');
   document.body.classList.remove('navigating');
   document.body.classList.remove('google-nav');
@@ -7013,6 +8909,8 @@ window.endTrip = async function(save) {
   endPoint = null;
   if (lastUserPos) map.flyTo({ center: [lastUserPos.lng, lastUserPos.lat], zoom: 16 });
   alert(save ? '✅ Đã lưu chuyến đi. Cảm ơn bạn đã dùng Đường Việt!' : '🏁 Đã kết thúc chuyến đi.');
+  // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+  try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
 };
 async function saveHistoryToFirestore(start, end, distance) {
   if (!currentUser) return;
@@ -7256,12 +9154,9 @@ try{
   try{
     updateRemainingHUD = function(){
       if(!lastUserPos || !endPoint || !currentRouteCoords || currentRouteCoords.length === 0) return;
-      // [FIX v181] Quang duong con lai tinh tu lastSnapIndex (tuyen khong con bi cat nua).
-      const _si = Math.max(0, Math.min((typeof lastSnapIndex!=='undefined' ? lastSnapIndex : 0), currentRouteCoords.length-1));
-      const _next = Math.min(_si+1, currentRouteCoords.length-1);
       let remainDist = 0;
-      remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[_next][0], currentRouteCoords[_next][1]);
-      for(let i=_next;i<currentRouteCoords.length-1;i++){
+      remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]);
+      for(let i=0;i<currentRouteCoords.length-1;i++){
         remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
       }
       let speed = (typeof smoothedSpeed !== 'undefined' ? smoothedSpeed * 3.6 : 0);
@@ -7315,7 +9210,10 @@ try{
   try{
     animateMarkerTo = function(targetPos){
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
+      // [v238] Dung yen / cham (toc do < 2 m/s): GIU NGUYEN mui ten — khong bam lai, khong xoay.
+      if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
       let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
+      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
       if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
         let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
         const startScan = Math.max(0, lastSnapIndex - 5);
@@ -7329,10 +9227,8 @@ try{
           const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
           if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
+        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
         if(bestPoint && minDist < dkSnapGate()){
-          // [FIX v181] Chi tien lastSnapIndex khi snap duoc chap nhan VA dang di chuyen - GPS rung luc dung yen khong duoc lam snap nhay + tat start-gate som.
-          var _spdM = (typeof targetPos.speed === 'number' && isFinite(targetPos.speed)) ? targetPos.speed : 0;
-          if(bestSegmentIndex > lastSnapIndex && _spdM > 0.5) lastSnapIndex = bestSegmentIndex;
           const p1 = currentRouteCoords[bestSegmentIndex];
           const p2 = currentRouteCoords[bestSegmentIndex + 1];
           const dLat = p2[0] - p1[0];
@@ -7344,28 +9240,23 @@ try{
           targetHeading = bearing;
         }
       }
-      // [FIX v181] Bo han viec cat currentRouteCoords + ve lai duong moi tick GPS (gay do map, mui ten nhay, duong xanh sot sau ket thuc). Giu nguyen tuyen goc; lastSnapIndex theo doi tien do.
+      // [v216] Khong slice currentRouteCoords nua (mat tuyen goc -> reroute/checkOffRoute sai);
+      // chi cap nhat lop hien thi phan con lai, giu nguyen source of truth.
+      try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){}
       const startLat = userMarker.getLngLat().lat;
       const startLng = userMarker.getLngLat().lng;
-      try{ if(window._dkMarkerAnimId) cancelAnimationFrame(window._dkMarkerAnimId); }catch(e){}
-      if(calcDist(startLat, startLng, snappedLat, snappedLng) < 10){
-        userMarker.setLngLat([snappedLng, snappedLat]);
-        const inner0 = userMarker.getElement().querySelector('.user-marker-inner');
-        if(inner0) inner0.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
-      } else {
-        const startTime = performance.now(), duration = 350;
-        const step = (time) => {
-          const progress = Math.min((time - startTime) / duration, 1);
-          const ease = 1 - Math.pow(1 - progress, 3);
-          const currentLat = startLat + (snappedLat - startLat) * ease;
-          const currentLng = startLng + (snappedLng - startLng) * ease;
-          userMarker.setLngLat([currentLng, currentLat]);
-          const inner = userMarker.getElement().querySelector('.user-marker-inner');
-          if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
-          if(progress < 1) window._dkMarkerAnimId = requestAnimationFrame(step);
-        };
-        window._dkMarkerAnimId = requestAnimationFrame(step);
+      const startTime = performance.now(), duration = 1000;
+      function step(time){
+        const progress = Math.min((time - startTime) / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const currentLat = startLat + (snappedLat - startLat) * ease;
+        const currentLng = startLng + (snappedLng - startLng) * ease;
+        userMarker.setLngLat([currentLng, currentLat]);
+        const inner = userMarker.getElement().querySelector('.user-marker-inner');
+        if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
+        if(progress < 1) requestAnimationFrame(step);
       }
+      requestAnimationFrame(step);
       gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
       if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
     };
@@ -7802,7 +9693,7 @@ try{
       rc.innerHTML = '<button class="gNavRoundBtn" id="gNavCompassBtn" title="La bàn"><span class="compass-arrow"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 2 L15.5 12 L12 22 L8.5 12 Z" fill="#ea4335"/><path d="M12 22 L15.5 12 L8.5 12 Z" fill="#9aa0a6"/></svg></span></button><button class="gNavRoundBtn" id="gNavVoiceBtn" title="Âm thanh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3c4043" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 L6 9 H3 v6 h3 l5 4 Z" fill="#3c4043" stroke="none"/><path d="M15.5 8.5 a5 5 0 0 1 0 7"/><path d="M18.5 5.5 a9 9 0 0 1 0 13"/></svg></button><button class="gNavRoundBtn" id="gNavPoiWarnBtn" title="POI cảnh báo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="#fef3c7"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1" fill="#ea580c" stroke="none"/></svg></button><button class="gNavRoundBtn" id="gNavPoiPublicBtn" title="POI công cộng"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 a6 6 0 0 1 6 6 c0 5 -6 10 -6 10 S6 13 6 8 a6 6 0 0 1 6-6 Z" fill="#d1fae5"/><circle cx="12" cy="8" r="2.2"/></svg></button>';
       document.body.appendChild(rc);
       document.getElementById('gNavCompassBtn').onclick = ()=>{
-        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
+        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){} navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
       };
       
       document.getElementById('gNavVoiceBtn').onclick = (e)=>{
@@ -7825,7 +9716,7 @@ try{
       rb.id = 'gNavRecenterBtn';
       rb.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="#0F766E" stroke="none"/><path d="M12 1 v3 M12 20 v3 M1 12 h3 M20 12 h3"/></svg><span>Về giữa</span>';
       rb.onclick = ()=>{
-        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
+        try{ if(typeof window.recenterToRouteView === 'function') window.recenterToRouteView(); else { try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){} navFollowMode = 'first-person'; if(lastUserPos) updateNavCamera(lastUserPos, lastUserPos.heading || 0); hideRecenterBtn(); } }catch(e){}
       };
       document.body.appendChild(rb);
     }
@@ -7836,7 +9727,7 @@ try{
   }
   function showGoogleNavUI(){ ensureGoogleNavUI(); try{ patchExistingGoogleNav(); }catch(e){} try{ bindBottomSheetDrag(); }catch(e){} ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.add('show'); }); try{ const bot=document.getElementById('gNavBottomSheet'); if(bot) bot.classList.remove('collapsed'); const exp=document.getElementById('gNavBottomExpandBtn'); if(exp) exp.classList.remove('show'); const rc=document.getElementById('gNavRightControls'); if(rc) rc.style.bottom=''; }catch(e){} }
   function hideGoogleNavUI(){ ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls','gNavRecenterBtn','gNavBottomExpandBtn'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.remove('show'); }); try{ const bot=document.getElementById('gNavBottomSheet'); if(bot) bot.classList.remove('collapsed'); const rc=document.getElementById('gNavRightControls'); if(rc) rc.style.bottom=''; }catch(e){} }
-  function showRecenterBtn(){ const el=document.getElementById('gNavRecenterBtn'); if(el) el.classList.add('show'); }
+  function showRecenterBtn(){ let el=document.getElementById('gNavRecenterBtn'); if(!el){ try{ if(typeof ensureGoogleNavUI==='function') ensureGoogleNavUI(); }catch(e){} el=document.getElementById('gNavRecenterBtn'); } if(el) el.classList.add('show'); } // [v223] nut Ve giua mat nut thi tu tao lai, khong im lang bo qua
   function hideRecenterBtn(){ const el=document.getElementById('gNavRecenterBtn'); if(el) el.classList.remove('show'); }
   // --- Bottom sheet MOBILE: keo vuot de thu / mo ---
   function bindBottomSheetDrag(){
@@ -8088,6 +9979,7 @@ try{
   // Ham Ve giua: tra ve GPS + nhin DOC duong xanh (khong nhin ngang mui ten)
   window.recenterToRouteView = function(){
     try{
+      try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){}
       navFollowMode = 'first-person';
       _isUserDraggingMap = false;
       if(map) map.stop();
@@ -8097,7 +9989,7 @@ try{
         const isMobile = window.innerWidth <= 640;
         const off = isMobile ? [0, window.innerHeight * 0.16] : [0, 110];
         var _sp2=null; try{ _sp2=dkSnapPointOnRoute(lastUserPos.lat, lastUserPos.lng, dkSnapGate()); }catch(e){}
-        map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true });
+        map.easeTo({ center:[_sp2?_sp2.lng:lastUserPos.lng, _sp2?_sp2.lat:lastUserPos.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: [0, 0], duration:500, essential:true });
         const comp2 = document.querySelector('#gNavCompassBtn .compass-arrow');
         if(comp2) comp2.style.transform = 'rotate(' + (-useBearing) + 'deg)';
       }
@@ -8132,9 +10024,10 @@ try{
   // [FIX] Xoay tu do: keo / xoay / nghien map -> chuyen sang free, khong giat camera lai. Chi khi bam Ve giua moi quay ve doc duong.
   try{
     if(map){
-      const toFree = (e)=>{ if(!e || !e.originalEvent) return; if(isNavigating){ navFollowMode = 'free'; if(typeof showRecenterBtn === 'function') showRecenterBtn(); } };
-      map.on('rotatestart', toFree);
-      map.on('pitchstart', toFree);
+      const toFree = ()=>{ if(isNavigating){ navFollowMode = 'free'; if(typeof showRecenterBtn === 'function') showRecenterBtn(); } };
+      const toFreeUser = (e)=>{ if(e && !e.originalEvent) return; toFree(); }; // [v233] rotatestart/pitchstart cua chinh easeTo camera (khong originalEvent) khong duoc pha follow
+      map.on('rotatestart', toFreeUser);
+      map.on('pitchstart', toFreeUser);
       map.on('dragstart', toFree);
     }
   }catch(e){}
@@ -8204,24 +10097,28 @@ try{
       // Google: snap dung tren duong xanh + xoay mui ten theo duong
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
       let snappedLat = targetPos.lat, snappedLng = targetPos.lng;
+      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
       if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
-        let minDist = Infinity, bestPoint = null;
+        let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
         const startScan = Math.max(0, lastSnapIndex - 5);
         const endScan = Math.min(currentRouteCoords.length - 1, lastSnapIndex + 50);
         for(let i=startScan;i<endScan;i++){
           const pt = getClosestPointOnSegment({ lat: targetPos.lat, lng: targetPos.lng }, { lat: currentRouteCoords[i][0], lng: currentRouteCoords[i][1] }, { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] });
           const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; if(i > lastSnapIndex) lastSnapIndex = i; }
+          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
         }
+        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
         if(bestPoint && minDist < dkSnapGate()){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; }
       }
       userMarker.setLngLat([snappedLng, snappedLat]);
+      try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){} // [v216]
       try{ rotateGoogleUserArrow(targetPos, targetPos.heading); }catch(e){}
       try{
         const acc = Math.min(targetPos.accuracy || 10, 30);
         gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, acc);
         if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
       }catch(e){}
+      try{ if(typeof dkSyncGpsCircleVisibility === 'function') dkSyncGpsCircleVisibility(); }catch(e){} // [v238] an vong tron khi dan duong, ca nhanh Google
     };
   }catch(e){ /* patch warn removed */; }
 
@@ -8253,9 +10150,6 @@ try{
     document.body.classList.add('navigating');
     isNavigating = true;
     navFollowMode = 'first-person';
-    // [FIX v180] Vao dan duong thi xoa tuyen xem truoc (rp-route) - khong de net xem truoc chong len tuyen dang di / sot lai sau khi ket thuc.
-    try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
-    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
     // [FIX] Google Nav KHONG xoa minimap - de no hien trong khung nho keo duoc, chi an panel cu
     try{
       const nc = document.getElementById('navControls'); if(nc) nc.style.display = 'none';
@@ -8278,19 +10172,21 @@ try{
         map._googleDragBound = true;
         // [FIX] Bat cu thao tac tu do nao (keo, xoay 2 ngon, nghien, zoom) deu -> free, khong giat camera lai
         try{
-          const _toFree = (e)=>{ if(!e || !e.originalEvent) return; if(isNavigating){ navFollowMode = 'free'; const _rb2 = document.getElementById('gNavRecenterBtn'); if(_rb2) _rb2.classList.add('show'); } };
-          map.on('rotatestart', _toFree);
-          map.on('pitchstart', _toFree);
+          const _toFree = ()=>{ if(isNavigating){ navFollowMode = 'free'; const _rb2 = document.getElementById('gNavRecenterBtn'); if(_rb2) _rb2.classList.add('show'); } };
+          const _toFreeUser = (e)=>{ if(e && !e.originalEvent) return; _toFree(); }; // [v233] nhu tren
+          map.on('rotatestart', _toFreeUser);
+          map.on('pitchstart', _toFreeUser);
           /* [FIX Claude v8] Bo zoomstart - zoom khong can pha lock */
         }catch(e){}
         // Keo map -> danh dau dang keo, chuyen sang free de camera khong giat lai
   // (ca khi dang dan duong Google lan dan duong thuong)
-  map.on('dragstart', ()=>{ _isUserDraggingMap = true; /* [FIX Claude] Bo map.stop() - chi dat co free, khong dung animation */ if(typeof isNavigating !== 'undefined' && isNavigating){ navFollowMode = 'free'; } if(document.body.classList.contains('google-nav')){ navFollowMode = 'free'; showRecenterBtn(); } });
-  map.on('movestart', (e)=>{ if(e && e.originalEvent){ _isUserDraggingMap = true; } });
-  map.on('touchstart', ()=>{ _isUserDraggingMap = true; });
+  map.on('dragstart', ()=>{ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} /* [FIX Claude] Bo map.stop() - chi dat co free, khong dung animation */ if(typeof isNavigating !== 'undefined' && isNavigating){ navFollowMode = 'free'; } if(document.body.classList.contains('google-nav')){ navFollowMode = 'free'; showRecenterBtn(); } });
+  map.on('movestart', (e)=>{ if(e && e.originalEvent){ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} } });
+  map.on('touchstart', ()=>{ _isUserDraggingMap = true; try{ _dkDragAt = Date.now(); }catch(e){} });
   map.on('dragend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
-  map.on('moveend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
+  // [v234] Bo clearer moveend: moveend do chinh easeTo camera ban ra, xoa co keo oan — chi don co o dragend/touchend/touchcancel.
   map.on('touchend', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 600); });
+  map.on('touchcancel', ()=>{ setTimeout(()=>{ _isUserDraggingMap = false; }, 200); }); // [v223] cham bi huy giua chung thi khong co touchend - don co ngay keo camera khoi chet im
         map.on('zoomstart', ()=>{ if(document.body.classList.contains('google-nav')){ /* giu follow khi zoom */ } });
       }
     }catch(e){}
@@ -8301,6 +10197,7 @@ try{
     isNavigating = false;
     // [FIX] Thoat han che do follow - de map khong bi giat lai ve goc dan duong
     try{ navFollowMode = 'free'; _isUserDraggingMap = false; }catch(e){}
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu khi thoat dan duong
     hideGoogleNavUI();
     // [FIX] Tra map ve 2D hoan toan: pitch 0, bearing 0 (Bac len tren), zoom ve muc binh thuong, giu center hien tai
     try{
@@ -8325,6 +10222,13 @@ try{
     try{
       if(map.getLayer('gps-circle-layer')) map.setPaintProperty('gps-circle-layer', 'fill-color', '#10b981');
       if(map.getLayer('current-route-casing')) map.removeLayer('current-route-casing');
+    }catch(e){}
+    // [v190] Xoá luôn đường xanh khi thoát dẫn đường: trước đây chỉ xoá viền
+    // trắng, lớp đường chính còn lại nên sau khi kết thúc chuyến đi vẫn hiện.
+    try{
+      if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer');
+      if(map && map.getSource('current-route-source')) map.removeSource('current-route-source');
+      try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     }catch(e){}
     if(whiteArrowMarker){ try{ whiteArrowMarker.remove(); }catch(e){} whiteArrowMarker = null; }
     if(whiteArrowAheadMarker){ try{ whiteArrowAheadMarker.remove(); }catch(e){} whiteArrowAheadMarker = null; }
@@ -8801,7 +10705,7 @@ try{
       const name = (tripName && String(tripName).trim()) || ('Chuyến đi đến ' + (typeof endPoint !== 'undefined' && endPoint && endPoint.name ? endPoint.name : 'Đích'));
       try{
         if(typeof currentUser !== 'undefined' && currentUser && typeof fsdb !== 'undefined' && typeof collection !== 'undefined' && typeof addDoc !== 'undefined'){
-          await addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
+          await Promise.race([addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
             name: name,
             startName: (typeof startPoint !== 'undefined' && startPoint) ? startPoint.name : '',
             startLng: (typeof startPoint !== 'undefined' && startPoint) ? startPoint.lng : null,
@@ -8813,7 +10717,7 @@ try{
             distance: currentRouteData.distance || 0,
             duration: currentRouteData.duration || 0,
             timestamp: Date.now()
-          });
+          }), new Promise(function(_res, _rej){ setTimeout(function(){ _rej(new Error('save timeout')); }, 5000); })]); // [v238] luu qua 5s thi bo, don dep van chay
         } else {
           // Chua dang nhap: luu tam localStorage
           try{
@@ -8828,27 +10732,21 @@ try{
     try{ if(typeof watchId !== 'undefined' && watchId){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     try{ if(typeof voiceCheckTimer !== 'undefined' && voiceCheckTimer){ clearInterval(voiceCheckTimer); voiceCheckTimer = null; } }catch(e){}
     try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
-    // [FIX v181] Quet sach moi layer/source tuyen (current-route, rp-route, route-opt, alt-route...) - lop truoc source sau, tranh sot duong xanh sau khi ket thuc.
-    try{
-      if(map && map.getStyle){
-        const _stE = map.getStyle();
-        ((_stE && _stE.layers) || []).forEach(l=>{ const id=(l&&l.id)||''; if(id.includes('route')){ try{ if(map.getLayer(id)) map.removeLayer(id); }catch(_){} } });
-        Object.keys((_stE && _stE.sources) || {}).forEach(sid=>{ if(sid.includes('route')){ try{ if(map.getSource(sid)) map.removeSource(sid); }catch(_){} } });
-      }
-    }catch(e){}
-    try{ if(typeof window._dkClearPreviewRoutes==='function') window._dkClearPreviewRoutes(); }catch(e){}
-    try{ if(typeof clearRouteOptionLayers==='function') clearRouteOptionLayers(); }catch(e){}
+    try{ if(map && map.getLayer('current-route-layer')) map.removeLayer('current-route-layer'); }catch(e){}
+    try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
+    try{ dkRemoveRemainingRoute(); }catch(e){} // [v216]
     try{ if(window._routeBadges){ window._routeBadges.forEach(m=>m.remove()); window._routeBadges = []; } }catch(e){}
     try{ if(typeof alternativeRoutesData !== 'undefined') alternativeRoutesData.forEach((_, i)=>{ if(map && map.getLayer(`alt-route-layer-${i}`)) map.removeLayer(`alt-route-layer-${i}`); if(map && map.getSource(`alt-route-source-${i}`)) map.removeSource(`alt-route-source-${i}`); }); }catch(e){}
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
     try{ if(typeof warnedReports !== 'undefined') warnedReports.clear(); }catch(e){}
-    try{ if(typeof warnedAvoidZones !== 'undefined') warnedAvoidZones.clear(); }catch(e){}
     try{ if(typeof warnedPois !== 'undefined') warnedPois.clear(); }catch(e){}
+    try{ if(typeof warnedCctv !== 'undefined') warnedCctv.clear(); }catch(e){}
     try{ localStorage.removeItem('alternativeRoutes'); }catch(e){}
     try{ document.body.classList.remove('navigating'); document.body.classList.remove('google-nav'); }catch(e){}
     // Ket thuc chuyen -> thoat han che do chi duong: tat Google HUD, tra map ve 2D, xoa mui ten trang / minimap
     try{ if(typeof isNavigating !== 'undefined') isNavigating = false; }catch(e){}
     try{ if(typeof navFollowMode !== 'undefined') navFollowMode = 'free'; }catch(e){}
+    try{ if(typeof dkInterpReset === 'function') dkInterpReset(); }catch(e){} // [v235] dung vong noi suy cu khi ket thuc chuyen (duong luu chuyen)
     // [FIX 2026-11-25] deactivateGoogleNav/hideGoogleNavUI nam trong IIFE 4497-5446, goi truc tiep tu IIFE nay (5756-5932) bi typeof guard bo qua nen UI dan duong khong bao gio an. Dung cau window.stopNavigationMode + an truc tiep het UI dan duong.
     try{ if(typeof window.stopNavigationMode === 'function') window.stopNavigationMode(); }catch(e){}
     try{ ['gNavTopBanner','gNavNextBanner','gNavBottomSheet','gNavRightControls','gNavRecenterBtn','gNavLeftStack','gNavBottomExpandBtn'].forEach(function(id){ var el = document.getElementById(id); if(el){ el.classList.remove('show'); el.style.display = 'none'; } }); }catch(e){}
@@ -8866,12 +10764,14 @@ try{
     try{ const e3 = document.getElementById('btnClearEnd'); if(e3) e3.classList.add('hidden'); }catch(e){}
     try{ const e4 = document.getElementById('searchClearBtn'); if(e4) e4.classList.add('hidden'); }catch(e){}
     try{ endPoint = null; }catch(e){}
-    try{ if(typeof lastUserPos !== 'undefined' && lastUserPos && map) map.flyTo({ center:[lastUserPos.lng, lastUserPos.lat], zoom:16, bearing:0, pitch:0 }); }catch(e){} // [FIX v180] flyTo phai mang bearing:0 - truoc day easeTo(bearing:0) roi flyTo ngay sau lam flyTo huy easeTo, map ket o goc xoay dan duong sau khi ket thuc.
+    try{ if(typeof lastUserPos !== 'undefined' && lastUserPos && map) map.flyTo({ center:[lastUserPos.lng, lastUserPos.lat], zoom:16 }); }catch(e){}
     // 3. Thong bao
     try{
       if(save) { if(typeof showCustomToast === 'function') showCustomToast('✅ Đã lưu chuyến đi: ' + (tripName || ''), 'success'); else alert('✅ Đã lưu chuyến đi.'); }
       else { if(typeof showCustomToast === 'function') showCustomToast('🏁 Đã kết thúc chuyến đi.', 'info'); else alert('🏁 Đã kết thúc chuyến đi.'); }
     }catch(e){}
+    // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
+    try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
   };
 })();
 
@@ -8931,12 +10831,12 @@ try{
     st.id = 'searchXStyle';
     st.textContent = `
       .search-wrap-x{ position:relative !important; }
-      .search-x-btn{ position:absolute !important; right:10px !important; top:50% !important; transform:translateY(-50%) !important; width:28px !important; height:28px !important; min-width:28px !important; border-radius:999px !important; border:none !important; background:#e8eaed !important; color:#3c4043 !important; cursor:pointer !important; display:none; align-items:center; justify-content:center; z-index:10 !important; padding:0 !important; }
+      .search-x-btn{ position:absolute !important; right:10px !important; top:50% !important; transform:translateY(-50%) !important; width:28px !important; height:28px !important; min-width:28px !important; border-radius:999px !important; border:none !important; background:var(--bg-2) !important; color:var(--text) !important; cursor:pointer !important; display:none; align-items:center; justify-content:center; z-index:10 !important; padding:0 !important; }
       .search-x-btn.show{ display:flex !important; }
       .search-x-btn:active{ transform:translateY(-50%) scale(0.92) !important; background:#dadce0 !important; }
       .search-x-btn svg{ display:block; }
       /* Neu o tim kiem cu da co nut clear nam ngoai, cho no dep lai thanh X tron */
-      #searchClearBtn{ width:28px !important; height:28px !important; border-radius:999px !important; background:#e8eaed !important; color:#3c4043 !important; border:none !important; display:none; align-items:center; justify-content:center; }
+      #searchClearBtn{ width:28px !important; height:28px !important; border-radius:999px !important; background:var(--bg-2) !important; color:var(--text) !important; border:none !important; display:none; align-items:center; justify-content:center; }
       #searchClearBtn:not(.hidden){ display:flex !important; }
     `;
     document.head.appendChild(st);
@@ -8956,6 +10856,9 @@ try{
     if(!inp) return false;
     const parent = inp.parentElement;
     if(!parent) return false;
+    // [v187] Khong tao nut X nhan doi neu o nhap da co nut xoa (nut X goc
+    // #searchClearBtn o thanh tim kiem, .btn-clear-input o o chi duong).
+    if(parent.querySelector('#searchClearBtn, .btn-clear-input, .search-clear-btn, .search-x-btn')) return false;
     if(!parent.classList.contains('search-wrap-x')) parent.classList.add('search-wrap-x');
     let xBtn = document.getElementById(xId);
     if(!xBtn){
@@ -9015,7 +10918,7 @@ try{
   // Neu HTML cu da co #searchClearBtn: doi no thanh X tron ben trong (neu no dang nam ngoai o tim kiem thi giu nguyen, chi doi icon)
   try{
     const old = document.getElementById('searchClearBtn');
-    if(old && !old.querySelector('svg')){
+    if(old && old.tagName !== 'I' && !old.querySelector('svg')){
       old.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3c4043" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
       old.title = 'Xóa tìm kiếm';
     }
@@ -9074,7 +10977,7 @@ try{
       #topBarSplit .floating-search #searchClearBtn, #topBarSplit .floating-search .clear-btn,
       .floating-search #searchClearBtn{
         position:static !important; width:28px !important; height:28px !important; min-width:28px !important;
-        border-radius:999px !important; background:#F1F3F4 !important; color:#5F6368 !important;
+        border-radius:999px !important; background:var(--bg-2) !important; color:var(--text) !important;
         font-size:14px !important; display:flex !important; align-items:center !important; justify-content:center !important;
         flex-shrink:0 !important; margin:0 !important; border:none !important; cursor:pointer !important;
       }
@@ -9194,6 +11097,7 @@ try{
   // ---- 1. Recenter / Located: ve tam + top-down + follow ----
   window.recenterToRouteView = function(){
     try{
+      try{ if(typeof window.dkResetNavFollow === 'function') window.dkResetNavFollow(); }catch(e){}
       window._userFreed = false;
       navFollowMode = 'first-person';
       try{ _isUserDraggingMap = false; }catch(e){}
@@ -9236,10 +11140,18 @@ try{
       const _orig = updateNavCamera;
       updateNavCamera = function(pos, heading){
         try{
+          if(!isNavigating && !document.body.classList.contains('google-nav') && !document.body.classList.contains('navigating')) return;
+          // [v223] Nut Ve giua la duong ve duy nhat khi follow gãy - luc nao dang dan duong ma free thi phai hien, ke ca khi no tung bi mat.
+          if(typeof navFollowMode!=='undefined' && navFollowMode!=='first-person'){ try{ if(typeof showRecenterBtn==='function') showRecenterBtn(); }catch(e){} }
+          // [v223] Co keo ket: dung yen qua 2s ma khong con cu chi nao dang chay thi don co. Dang keo/xoay that thi khong dong vao.
+          if(typeof _isUserDraggingMap!=='undefined' && _isUserDraggingMap && typeof _dkDragAt!=='undefined' && Date.now()-_dkDragAt>2000){
+            let _gestActive = true;
+            try{ _gestActive = !!((map.dragPan && map.dragPan.isActive && map.dragPan.isActive()) || (map.touchZoomRotate && map.touchZoomRotate.isActive && map.touchZoomRotate.isActive())); }catch(e){ _gestActive = true; }
+            if(!_gestActive){ try{ _isUserDraggingMap = false; }catch(e){} }
+          }
           if(typeof navFollowMode!=='undefined' && navFollowMode!=='first-person') return;
           if(window._userFreed && typeof navFollowMode!=='undefined' && navFollowMode==='free') return;
           if(typeof _isUserDraggingMap!=='undefined' && _isUserDraggingMap) return;
-          if(!isNavigating && !document.body.classList.contains('google-nav') && !document.body.classList.contains('navigating')) return;
         }catch(e){}
         try{
           if(!map) return;
@@ -9248,19 +11160,9 @@ try{
           if(nowC - _lastCamAt < 600) return;
           _lastCamAt = nowC;
           const br = getBearing();
-          // Bam theo mui ten xanh la: tam = vi tri user hien tai. [FIX v180] Gate rong luc moi bat dau (chua tien tren tuyen) + offset xuong duoi de duong phia truoc chiem man hinh (kieu Google), thay vi user nam giua man hinh.
-          var _gateC = (typeof dkSnapGate==='function') ? dkSnapGate() : 40;
-          if(typeof lastSnapIndex!=='undefined' && lastSnapIndex===0) _gateC = Math.max(_gateC, 150);
-          var _sp=null; try{ _sp=dkSnapPointOnRoute(pos.lat, pos.lng, _gateC); }catch(e){}
-          var _offC = (window.innerWidth <= 640) ? [0, Math.round(window.innerHeight * 0.16)] : [0, 110];
-          // [FIX v181] Da khung dung (tam lech <8m, huong lech <6 do) thi khong easeTo lai - tranh re-render lien tuc gay do tren may yeu + danh nhau voi thao tac keo.
-          try{
-            const _cc = map.getCenter();
-            const _dd = calcDist(_cc.lat, _cc.lng, _sp?_sp.lat:pos.lat, _sp?_sp.lng:pos.lng);
-            const _bd = Math.abs(((map.getBearing()||0) - br + 540) % 360 - 180);
-            if(_dd < 8 && _bd < 6){ try{ const compS=document.querySelector('#gNavCompassBtn .compass-arrow'); if(compS) compS.style.transform='rotate('+(-br)+'deg)'; }catch(e){} return; }
-          }catch(e){}
-          map.easeTo({ center:[_sp?_sp.lng:pos.lng, _sp?_sp.lat:pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:_offC, duration:350, essential:false });
+          // Bam theo mui ten xanh la: tam = vi tri user hien tai, khong offset
+          var _sp=null; try{ _sp=dkSnapPointOnRoute(pos.lat, pos.lng, dkSnapGate()); }catch(e){}
+          map.easeTo({ center:[_sp?_sp.lng:pos.lng, _sp?_sp.lat:pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:[0,0], duration:350, essential:false });
           try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
         }catch(e){}
       };
@@ -9268,14 +11170,13 @@ try{
   }catch(e){}
 
   // ---- 3. Free that: bat ky di chuyen map nao cung pha lock ----
-  function toFree(e){
+  function toFree(){
     try{
-      if(!e || !e.originalEvent) return; // [FIX v180] Chi pha follow khi user that su keo/xoay; easeTo chuong trinh (xoay theo huong duong) cung ban rotatestart nhung khong co originalEvent -> khong duoc pha follow.
       const _isNav = (typeof isNavigating!=='undefined' && isNavigating) || document.body.classList.contains('google-nav') || document.body.classList.contains('navigating');
       if(!_isNav) return;
       navFollowMode = 'free';
       window._userFreed = true;
-      try{ _isUserDraggingMap = true; }catch(e){}
+      try{ _isUserDraggingMap = true; _dkDragAt = Date.now(); }catch(e){}
       /* [FIX Claude v8] Bo map.stop() - stop lam chet cu keo, chi dat co free */
       try{ if(typeof showRecenterBtn==='function') showRecenterBtn(); }catch(e){}
       try{ const rb=document.getElementById('gNavRecenterBtn'); if(rb) rb.classList.add('show'); }catch(e){}
@@ -9287,11 +11188,12 @@ try{
       if(map._fixTopDownV7Bound) return true;
       map._fixTopDownV7Bound = true;
       // [FIX Claude v8] Chi nghe dragstart/rotatestart/pitchstart - bo touchstart/zoomstart/wheel/movestart (chung no ban vao dau cu keo va goi stop)
-      ['dragstart','rotatestart','pitchstart'].forEach(ev=>{ try{ map.on(ev, toFree); }catch(e){} });
+      ['dragstart','rotatestart','pitchstart'].forEach(ev=>{ try{ map.on(ev, (e)=>{ if(ev!=='dragstart' && e && !e.originalEvent) return; toFree(); }); }catch(e){} }); // [v233] chi thao tac that cua user moi pha follow
       // [FIX Claude v8] Bo map.on('wheel') va movestart - zoom/wheel khong can pha lock, de keo khong bi ngat
       try{ map.on('dragend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
-      try{ map.on('moveend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
+      // [v234] Bo clearer moveend: moveend do chinh easeTo camera ban ra, xoa co keo oan — chi don co o dragend/touchend/touchcancel.
       try{ map.on('touchend', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 500); }); }catch(e){}
+      try{ map.on('touchcancel', ()=>{ setTimeout(()=>{ try{ _isUserDraggingMap=false; }catch(e){} }, 200); }); }catch(e){} // [v223] nhu tren, cho ban bọc top-down
       // Dam bao map luon keo duoc
       try{
         if(map.dragPan && !map.dragPan.isEnabled()) map.dragPan.enable();
@@ -9395,7 +11297,7 @@ try{
         padding:6px 0 !important; background-clip:content-box !important; touch-action:none !important; cursor:grab !important;
       }
       html body #homeBottomSheet .hb-head{ touch-action:none !important; }
-      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background:#4B5563 !important; }
+      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background-color:#4B5563 !important; }
       /* Header premium: title + subtitle ben trai, nut thu gon ben phai */
       html body #homeBottomSheet .hb-head{ padding:0 4px 10px !important; align-items:flex-start !important; }
       html body #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
@@ -9436,6 +11338,7 @@ try{
         display:flex !important; align-items:center !important; justify-content:center !important;
       }
       html body #homeBottomSheet .hb-icon svg{ width:24px !important; height:24px !important; }
+      html body #homeBottomSheet .hb-icon i{ font-size:24px !important; }
       html body #homeBottomSheet .hb-icon--dir{ background:linear-gradient(135deg,#4285F4,#1A73E8) !important; box-shadow:0 6px 16px rgba(26,115,232,.35) !important; }
       html body #homeBottomSheet .hb-icon--nearby{ background:linear-gradient(135deg,#34A853,#188038) !important; box-shadow:0 6px 16px rgba(24,128,56,.32) !important; }
       html body #homeBottomSheet .hb-icon--place{ background:linear-gradient(135deg,#FBBC04,#F29900) !important; box-shadow:0 6px 16px rgba(242,153,0,.32) !important; }
@@ -9486,23 +11389,23 @@ try{
       </div>
       <div class="hb-grid">
         <button type="button" class="hb-action" id="hbDir">
-          <span class="hb-icon hb-icon--dir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 10 H15 V21 H9 V10 H5 Z" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--dir">${dkFaIcon('fa-diamond-turn-right')}</span>
           <span class="hb-label">Chỉ đường</span>
         </button>
         <button type="button" class="hb-action" id="hbNearby">
-          <span class="hb-icon hb-icon--nearby"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2 v3 M12 19 v3 M2 12 h3 M19 12 h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="1.5" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--nearby">${dkFaIcon('fa-location-crosshairs')}</span>
           <span class="hb-label">Quanh đây</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPlace">
-          <span class="hb-icon hb-icon--place"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 s-7 -5.5 -7 -11 a7 7 0 0 1 14 0 c0 5.5 -7 11 -7 11 Z"/><circle cx="12" cy="10" r="2.5"/><path d="M12 7.5 v5 M9.5 10 h5"/></svg></span>
+          <span class="hb-icon hb-icon--place">${dkFaIcon('fa-location-dot')}</span>
           <span class="hb-label">Thêm điểm</span>
         </button>
         <button type="button" class="hb-action" id="hbAddPoi">
-          <span class="hb-icon hb-icon--poi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 L13 20 a2 2 0 0 1 -2.8 0 L4 12.8 V4 h8 Z"/><circle cx="9" cy="9" r="1.6" fill="#fff" stroke="none"/><path d="M12 9.5 v5 M9.5 12 h5"/></svg></span>
+          <span class="hb-icon hb-icon--poi">${dkFaIcon('fa-tag')}</span>
           <span class="hb-label">Thêm POI</span>
         </button>
         <button type="button" class="hb-action" id="hbWarnPoi">
-          <span class="hb-icon hb-icon--warn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z" fill="rgba(255,255,255,.18)"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="1.2" fill="#fff" stroke="none"/></svg></span>
+          <span class="hb-icon hb-icon--warn">${dkFaIcon('fa-triangle-exclamation')}</span>
           <span class="hb-label">Cảnh báo</span>
         </button>
       </div>`;
@@ -9529,6 +11432,7 @@ try{
         grid.style.visibility = f > 0.02 ? 'visible' : 'hidden';
       };
       const startDrag = (y)=>{
+        if (sheet._dkV11Enhanced) return;
         if (!grid) return;
         sy = y; _hbDy = 0; _hbMoved = false; dragging = true;
         _hbFull = grid.scrollHeight || grid.offsetHeight || 120;
@@ -9567,7 +11471,7 @@ try{
       });
       window.addEventListener('mousemove', (e)=>{ moveDrag(e.clientY); });
       window.addEventListener('mouseup', endDrag);
-      const tapToggle = ()=>{ if (_hbSuppressClick) return; sheet.classList.toggle('hb-collapsed'); setToggle(); };
+      const tapToggle = ()=>{ if (sheet._dkV11Enhanced) return; if (_hbSuppressClick) return; sheet.classList.toggle('hb-collapsed'); setToggle(); };
       if (handle) handle.addEventListener('click', tapToggle);
       if (head) head.addEventListener('click', (e)=>{ if (e.target && e.target.closest && e.target.closest('#hbToggle')) return; tapToggle(); });
       if (toggleBtn) toggleBtn.addEventListener('click', (e)=>{ e.stopPropagation(); tapToggle(); });
@@ -10585,7 +12489,7 @@ try{
       // Dong preview, ve tuyen da chon, bat dau dan
       closePreview();
       try{ if (typeof clearRouteOptionLayers === 'function') clearRouteOptionLayers(); }catch(e){}
-      try{ if (typeof drawCurrentRoute === 'function') drawCurrentRoute(); }catch(e){}
+      try{ const _drew = (typeof drawCurrentRoute === 'function') ? drawCurrentRoute() : false; if(!_drew && typeof showCustomToast === 'function') showCustomToast('Không vẽ được đường xanh, thử bấm Bắt đầu lại.', 'danger'); }catch(e){ try{ if (typeof showCustomToast === 'function') showCustomToast('Không vẽ được đường xanh: ' + (e && e.message ? e.message : e), 'danger'); }catch(_){} }
       try{ if (typeof window.closeRouteOptions === 'function') window.closeRouteOptions(); }catch(e){}
       // An modal cu neu con mo (de phong truong hop goi tu modal cu)
       try{ const m = document.getElementById('routeOptionsModal'); if (m) m.classList.remove('open'); }catch(e){}
@@ -10608,6 +12512,7 @@ try{
         if (typeof showCustomToast === 'function') showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
         return;
       }
+      await dkRefreshStartFromLiveGps();
       const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
       // Hien sheet loading nhe
       const sheet = ensureSheet();
@@ -10616,18 +12521,51 @@ try{
       openSheet();
       previewFetching = true;
       try{
-        let routes = await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null));
+        // [v204] Chi duong OFFLINE trong preview V8: ham goc (v202) co fallback goi do thi
+        // da tai nhung fetchPreview da ghi de no, nen mirror logic do ngay tai day.
+        let routes = null;
+        let dkOffUsed = false;
+        const dkOffGuidance = 'Chưa có gói đồ thị đường cho khu vực này. Mở menu → Gói chỉ đường ngoại tuyến để tải gói, rồi thử lại khi mất mạng.';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof dkGraphTryOffline === 'function') {
+          const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+          if (off0.routes) { routes = off0.routes; dkOffUsed = true; }
+          else if (off0.error === 'no-packs' || off0.error === 'no-coverage') {
+            if (subEl) subEl.textContent = dkOffGuidance;
+            if (typeof showCustomToast === 'function') showCustomToast('Không có mạng và chưa có gói đồ thị cho khu vực này.', 'warning');
+            previewFetching = false;
+            return;
+          } else {
+            throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
+          }
+        }
+        if (!routes) {
+          try {
+            routes = await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null));
+          } catch (apiErr) {
+            let dkOffDone = false;
+            if (typeof dkGraphTryOffline === 'function') {
+              try {
+                const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+                if (off.routes) { routes = off.routes; dkOffUsed = true; dkOffDone = true; }
+                else if (off.error === 'no-packs' || off.error === 'no-coverage') {
+                  if (subEl) subEl.textContent = dkOffGuidance;
+                }
+              } catch (e) {}
+            }
+            if (!dkOffDone) throw apiErr;
+          }
+        }
+        if (dkOffUsed && typeof showCustomToast === 'function') showCustomToast('Đang dùng tuyến ngoại tuyến (đồ thị đã tải).', 'info');
         routes = (routes || []).filter(r=>{
           const c = r.geometry && r.geometry.coordinates;
           return r.distance > 0 && Array.isArray(c) && c.length >= 2;
         });
-        const total = routes.length;
         routes = routes.filter(r=>{
           try{ return !(typeof checkRouteAgainstAvoidZones === 'function' && checkRouteAgainstAvoidZones(r.geometry.coordinates).blocked); }
           catch(e){ return true; }
         });
         if (!routes.length){
-          const why = total > 0 ? 'Tất cả tuyến đều đi qua vùng cấm với loại xe này.' : 'Không tìm được tuyến đường hợp lệ.';
+          const why = 'Không tìm được tuyến đường hợp lệ.';
           if (subEl) subEl.textContent = why;
           if (typeof showCustomToast === 'function') showCustomToast(why, 'warning');
           previewFetching = false;
@@ -10682,7 +12620,6 @@ try{
 
   // Expose de test tu Console
   window._previewRoutesV8 = ()=> previewRoutes;
-  window._dkClearPreviewRoutes = ()=>{ previewRoutes = []; };
   window._previewSelectedV8 = ()=> previewSelected;
 })();
 
@@ -11286,7 +13223,7 @@ try{
       '  background:transparent !important; border:none !important; box-shadow:none !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-handle{ touch-action:none !important; cursor:grab !important; }\n' +
-      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; }\n' +
+      'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; border-radius:99px !important; }\n' +
       'html body #homeBottomSheet{ overscroll-behavior:none !important; }\n' +
       'html body #homeBottomSheet{ z-index:1150 !important; }\n' +
       'html body #homeBottomSheet .hb-head, html body #homeBottomSheet .hb-grid{ touch-action:none !important; }\n' +
@@ -11521,18 +13458,21 @@ try{
       handle.addEventListener('touchmove', onMove, { passive: true });
       handle.addEventListener('touchend', endDrag);
       handle.addEventListener('touchcancel', endDrag);
-      /* [SHEET-DRAG 2026-11-26] Keo duoc tu ca than sheet, khong chi tay cam 4px: bo qua nut/link/vung cuon .hb-more va chinh tay cam (da co listener rieng) de tap van dung. */
+      /* [SHEET-DRAG 2026-11-26, v189] Keo duoc tu ca than sheet, khong chi tay cam 4px:
+         keo ca khi bat dau tu nut (nut chiem gan het sheet o nac peek) — click cua nut
+         duoc chan sau 1 lan keo that (xem capture handler ben duoi). Chi bo qua
+         link/vung nhap/vung cuon .hb-more va chinh tay cam (da co listener rieng). */
       var dkDragFromSheet = function(e){
         try{
           var t = e.target;
-          if (t && t.closest && t.closest('button, a, input, select, textarea, .hb-more, #hbHandle')) return;
+          if (t && t.closest && t.closest('a, input, select, textarea, .hb-more, #hbHandle')) return;
         }catch(_){}
         startDrag(posY(e));
       };
       var dkDragMouse = function(e){
         try{
           var t = e.target;
-          if (t && t.closest && t.closest('button, a, input, select, textarea, .hb-more, #hbHandle')) return;
+          if (t && t.closest && t.closest('a, input, select, textarea, .hb-more, #hbHandle')) return;
         }catch(_){}
         startDrag(e.clientY);
       };
@@ -11541,6 +13481,11 @@ try{
       try{ sheet.addEventListener('touchend', endDrag); }catch(_){}
       try{ sheet.addEventListener('touchcancel', endDrag); }catch(_){}
       try{ sheet.addEventListener('mousedown', dkDragMouse); }catch(_){}
+      /* [v189] Keo xuat phat tu nut: chan click cua nut ngay sau 1 lan keo that
+         (capture, chay truoc handler cua nut) de keo khong vo tinh bam nut. */
+      try{ sheet.addEventListener('click', function(e){
+        if (Date.now() - lastDragEnd < 350 && Math.abs(lastDragMoved) > 8) { e.stopPropagation(); e.preventDefault(); }
+      }, true); }catch(_){}
       handle.addEventListener('mousedown', function(e){ startDrag(e.clientY); });
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', endDrag);
@@ -11551,6 +13496,8 @@ try{
           if (Date.now() - lastDragEnd < 350 && Math.abs(lastDragMoved) > 8) return;
           var t = (e.target && e.target.closest) ? e.target.closest('.hb-action, .hb-more-row') : null;
           if (t) setTimeout(function(){ applyHbState('peek'); }, 0);
+          var hd = (e.target && e.target.closest) ? e.target.closest('.hb-head') : null;
+          if (hd && !(e.target.closest && e.target.closest('#hbToggle'))) cycleUp();
         } catch (err) {}
       });
     } catch (e) {}
@@ -12754,7 +14701,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
        '#wxNavBar .wxnb-row{display:flex !important;align-items:center !important;gap:8px !important;padding:3px 0 !important;}\n' +
        '#wxNavBar .wxnb-label{color:#475569 !important;font-size:11px !important;font-weight:800 !important;text-transform:uppercase !important;letter-spacing:.04em !important;min-width:74px !important;}\n' +
        '#wxNavBar .wxnb-bad{color:#f87171 !important;}\n' +
-       'body.light-mode #wxNavBar .wxnb-bad{color:#dc2626 !important;}\n';
+       'body.light-mode #wxNavBar .wxnb-bad{color:#dc2626 !important;}\n' +
+      '.wx-owm{width:24px !important;height:24px !important;object-fit:contain !important;vertical-align:middle !important;flex-shrink:0 !important;}\n' +
+      '#wxChipIcon .wx-owm{width:26px !important;height:26px !important;}\n' +
+      '#wxCardIcon .wx-owm{width:36px !important;height:36px !important;}\n' +
+      '.rp-chip-wx .wx-owm{width:20px !important;height:20px !important;}\n' +
+      '#wxCard .wx-card-hours .wx-owm{width:22px !important;height:22px !important;}\n';
       document.head.appendChild(st);
     }
   }catch(e){}
@@ -12796,6 +14748,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   function wxDescOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].description)||''; }catch(e){ return ''; } }
   function wxIdOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].id)||800; }catch(e){ return 800; } }
   function wxIconOf(en){ try{ return (en.weather&&en.weather[0]&&en.weather[0].icon)||'01d'; }catch(e){ return '01d'; } }
+  function wxOwmImg(icon){ var code=(typeof icon==='string'&&/^[0-9]{2}[dn]$/.test(icon))?icon:'01d'; return '<img class="wx-owm" src="https://openweathermap.org/img/wn/'+code+'@2x.png" alt="" draggable="false" onerror="this.remove()">'; }
   function wxFmtHour(unix){ try{ var d=new Date(unix*1000); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }catch(e){ return ''; } }
   function wxRouteSamples(coords, durationSec, nowSec){
     var n=coords.length; if(n<2||!(durationSec>0)) return [];
@@ -12844,8 +14797,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             var t=wxTempOf(en); if(t!==null){ if(t<tmin)tmin=t; if(t>tmax)tmax=t; }
             var sv=wxCond(wxIdOf(en),wxIconOf(en)).sev; if(sv>worstSev){worstSev=sv;worst=en;}
           });
-          var fa=wxCond(wxIdOf(worst),wxIconOf(worst)).fa;
-          return {i:i, html:dkFaSvg(fa)+' '+tmin+'°–'+tmax+'° · '+wxDescOf(worst), bad:worstSev===2};
+          return {i:i, html:wxOwmImg(wxIconOf(worst))+' '+tmin+'°–'+tmax+'° · '+wxDescOf(worst), bad:worstSev===2};
         })();
       });
       var res=await Promise.all(jobs);
@@ -12864,8 +14816,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         var slot=fc?wxPickSlot(fc.list, last.eta):null;
         var de=document.getElementById('rpDestWx');
         if(de&&slot){
-          var fa2=wxCond(wxIdOf(slot),wxIconOf(slot)).fa;
-          de.innerHTML=dkFaSvg(fa2)+' Đến nơi '+wxFmtHour(last.eta)+' · '+wxTempOf(slot)+'° · '+wxDescOf(slot);
+          de.innerHTML=wxOwmImg(wxIconOf(slot))+' Đến nơi '+wxFmtHour(last.eta)+' · '+wxTempOf(slot)+'° · '+wxDescOf(slot);
           if(wxCond(wxIdOf(slot),wxIconOf(slot)).sev===2) de.classList.add('wx-bad'); else de.classList.remove('wx-bad');
           de.style.display='block';
         } else if(de){ de.style.display='none'; }
@@ -12914,8 +14865,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var chip=document.getElementById('wxChip'); if(!chip) return;
       var cur=wxChipState.cur; if(!cur) { chip.style.display='none'; return; }
       var w=cur.weather&&cur.weather[0];
-      var fa=wxCond(w?w.id:800, w?w.icon:'01d').fa;
-      var ic=document.getElementById('wxChipIcon'); if(ic) ic.innerHTML=dkFaSvg(fa);
+      var ic=document.getElementById('wxChipIcon'); if(ic) ic.innerHTML=wxOwmImg(w?w.icon:'01d');
       var tx=document.getElementById('wxChipText'); if(tx){ var t0=Math.round(cur.main.temp); var t1=wxChipState.destTemp; tx.textContent=(t1===null||t1===undefined)?(t0+'°'):(t0+'° → '+t1+'°'); }
       chip.style.display='flex';
     }catch(e){}
@@ -12940,8 +14890,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       var cur=wxChipState.cur; if(!cur) return;
       var w=cur.weather&&cur.weather[0];
-      var fa=wxCond(w?w.id:800, w?w.icon:'01d').fa;
-      var ic=document.getElementById('wxCardIcon'); if(ic) ic.innerHTML=dkFaSvg(fa, 'font-size:2em;');
+      var ic=document.getElementById('wxCardIcon'); if(ic) ic.innerHTML=wxOwmImg(w?w.icon:'01d');
       var tp=document.getElementById('wxCardTemp'); if(tp) tp.textContent=Math.round(cur.main.temp)+'°';
       var dc=document.getElementById('wxCardDesc'); if(dc) dc.textContent=w?w.description:'';
       var fl=document.getElementById('wxCardFeels'); if(fl) fl.textContent=Math.round(cur.main.feels_like)+'°';
@@ -12952,9 +14901,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         var fc=wxChipState.fc;
         if(fc&&fc.list&&fc.list.length){
           hrs.innerHTML=fc.list.slice(0,4).map(function(en){
-            var fa2=wxCond(wxIdOf(en),wxIconOf(en)).fa;
             var pop=Math.round((en.pop||0)*100);
-            return '<span>'+wxFmtHour(en.dt)+'<b>'+dkFaSvg(fa2)+' '+wxTempOf(en)+'°</b>Mưa '+pop+'%</span>';
+            return '<span>'+wxFmtHour(en.dt)+'<b>'+wxOwmImg(wxIconOf(en))+' '+wxTempOf(en)+'°</b>Mưa '+pop+'%</span>';
           }).join('');
         } else { hrs.innerHTML=''; }
       }
@@ -13142,8 +15090,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   var wxNavBarExpanded=false, wxNavBarLastAt=0, wxNavBarHasData=false;
   function wxNavBarIsNav(){ try{ return (typeof isNavigating!=='undefined'&&isNavigating)||(document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating'))); }catch(e){ return false; } }
   function wxNavBarPosition(){ try{ var bar=document.getElementById('wxNavBar'); if(!bar) return; var nx=document.getElementById('gNavNextBanner'); if(nx&&nx.classList.contains('show')){ var r2=nx.getBoundingClientRect(); if(r2&&r2.height>0){ bar.style.top=r2.top+'px'; return; } } var bottom=0; var b=document.getElementById('gNavTopBanner'); if(b&&b.classList.contains('show')){ var r=b.getBoundingClientRect(); if(r&&r.bottom>bottom) bottom=r.bottom; } var st=document.getElementById('wxDriveStrip'); if(st&&st.style.display!=='none'){ var r3=st.getBoundingClientRect(); if(r3&&r3.height>0&&r3.bottom>bottom) bottom=r3.bottom; } if(bottom>0){ bar.style.top=(bottom+8)+'px'; } else { bar.style.top='calc(144px + var(--safe-top, 0px))'; } }catch(e){} }
-  function wxNavBarRowHTML(label, slot, etaSec){ if(!slot) return ''; var c=wxCond(wxIdOf(slot),wxIconOf(slot)); var bad=c.sev===2; return '<span class="wxnb-label">'+label+'</span><span class="wxnb-val'+(bad?' wxnb-bad':'')+dkFaSvg(c.fa)+' '+wxTempOf(slot)+'\u00b0 \u00b7 '+wxDescOf(slot)+(etaSec?' \u00b7 '+wxFmtHour(etaSec):'')+'</span>'; }
-  function wxNavBarMainHTML(cur, destSlot){ var h=''; if(cur){ var w=cur.weather&&cur.weather[0]; var c=wxCond(w?w.id:800,w?w.icon:'01d'); h+=dkFaSvg(c.fa)+' '+Math.round(cur.main.temp)+'\u00b0'; } if(destSlot){ var c2=wxCond(wxIdOf(destSlot),wxIconOf(destSlot)); h+=' \u2192 <span'+(c2.sev===2?' class="wxnb-bad"':'')+'>'+dkFaSvg(c2.fa)+' '+wxTempOf(destSlot)+'\u00b0</span>'; } return h||'…'; }
+  function wxNavBarRowHTML(label, slot, etaSec){ if(!slot) return ''; var c=wxCond(wxIdOf(slot),wxIconOf(slot)); var bad=c.sev===2; return '<span class="wxnb-label">'+label+'</span><span class="wxnb-val'+(bad?' wxnb-bad':'')+'">'+wxOwmImg(wxIconOf(slot))+' '+wxTempOf(slot)+'\u00b0 \u00b7 '+wxDescOf(slot)+(etaSec?' \u00b7 '+wxFmtHour(etaSec):'')+'</span>'; }
+  function wxNavBarMainHTML(cur, destSlot){ var h=''; if(cur){ var w=cur.weather&&cur.weather[0]; var c=wxCond(w?w.id:800,w?w.icon:'01d'); h+=wxOwmImg(w?w.icon:'01d')+' '+Math.round(cur.main.temp)+'\u00b0'; } if(destSlot){ var c2=wxCond(wxIdOf(destSlot),wxIconOf(destSlot)); h+=' \u2192 <span'+(c2.sev===2?' class="wxnb-bad"':'')+'>'+wxOwmImg(wxIconOf(destSlot))+' '+wxTempOf(destSlot)+'\u00b0</span>'; } return h||'…'; }
   async function wxUpdateNavBar(force){ try{
     var bar=document.getElementById('wxNavBar');
     if(!wxNavBarIsNav()){ if(bar) bar.style.display='none'; wxNavBarHasData=false; return; }
@@ -13219,7 +15167,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v181';
+  const AI_APP_VERSION = 'v179';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -14828,10 +16776,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const nearReps = near(reps, 5, 5);
         if (nearReps.length) lines.push('- Báo cáo giao thông gần bạn (≤5 km): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
       }catch(e){}
-      try{
-        const zones = (typeof allAvoidZones !== 'undefined' && allAvoidZones) || [];
-        if (zones.length) lines.push('- Vùng tránh của bạn: ' + zones.length + ' vùng (' + zones.slice(0, 5).map(z => (z.name || 'vùng')).join(', ') + ').');
-      }catch(e){}
       if (action !== 'route' && action !== 'advanced'){
         try{
           if (typeof currentRouteData !== 'undefined' && currentRouteData){
@@ -15421,3 +17365,1244 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aiBindInput);
   else aiBindInput();
 })();
+
+// ===== DK OFFLINE GRAPH ROUTER (v202) =====
+// Do thi duong theo tinh (build5) tai ve tu Worker -> Tigris, chi duong
+// ngay tren may khi mat mang hoac Worker chi duong loi. Pure core
+// (decode/merge/snap/A*) khong phu thuoc DOM/fetch, kiem chung bang Node
+// voi goi that. Phan browser (loader, UI quan ly goi, fallback) chi chay
+// khi co window/document.
+const DK_GRAPH_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
+const DK_GRAPH_CACHE = 'drivekit-graph-v1';
+const DK_GRAPH_META_KEY = 'drivekit_graph_packs_v1';
+const DK_GRAPH_BBOX_VERSION = 'build5';
+// BBox tung goi (lay tu build index, [minLng,minLat,maxLng,maxLat]).
+// Chi dung de chon goi theo hanh lang khi manifest dung version build5;
+// version khac -> thu tat ca goi da tai.
+const DK_GRAPH_BBOXES = {
+  'cao-bang': [105.360775, 22.363776, 106.85178, 23.134751],
+  'ca-mau': [104.716912, 8.42197, 105.860677, 9.636518],
+  'thanh-pho-can-tho': [105.233358, 9.245478, 106.291572, 10.325901],
+  'an-giang': [103.458828, 9.29494, 105.570319, 10.999414],
+  'dong-thap': [105.189754, 10.139206, 106.781952, 11.095621],
+  'vinh-long': [105.685136, 9.532755, 106.789546, 10.335951],
+  'gia-lai': [107.356625, 13.012356, 109.36108, 14.695946],
+  'dak-lak': [107.415084, 12.177094, 109.453647, 13.694674],
+  'lam-dong': [107.198551, 10.486402, 108.966538, 13.020203],
+  'khanh-hoa': [108.550281, 8.662944, 112.594284, 12.882122],
+  'quang-ngai': [107.288231, 13.907632, 109.146173, 15.432865],
+  'thanh-pho-da-nang': [107.202126, 14.962434, 108.7368, 16.21758],
+  'thanh-pho-hue': [107.039106, 16.001511, 108.183241, 16.740209],
+  'quang-tri': [105.485592, 16.265069, 107.386556, 18.067088],
+  'ha-tinh': [105.001067, 17.911591, 106.492949, 18.755729],
+  'nghe-an': [103.862081, 18.556129, 105.964855, 20.029058],
+  'thanh-hoa': [104.228398, 19.28673, 106.075234, 20.65589],
+  'tay-ninh': [105.49955, 10.394974, 106.741788, 11.828714],
+  'ninh-binh': [105.592817, 19.867933, 106.571752, 20.701261],
+  'hung-yen': [105.896994, 20.253172, 106.633662, 21.007067],
+  'thanh-pho-hai-phong': [106.123962, 20.123872, 107.738874, 21.226225],
+  'thanh-pho-bac-ninh': [105.884462, 20.969401, 107.0083, 21.625943],
+  'phu-tho': [104.836699, 20.314377, 105.855871, 21.718947],
+  'thanh-pho-quang-ninh': [106.441702, 20.806444, 108.08114, 21.694799],
+  'thai-nguyen': [105.434469, 21.326682, 106.243966, 22.735923],
+  'son-la': [103.165171, 20.570285, 105.011938, 21.997217],
+  'lai-chau': [102.25522, 21.695207, 103.959932, 22.901938],
+  'dien-bien': [102.126802, 20.882011, 103.566215, 22.574497],
+  'lao-cai': [103.496988, 21.337879, 105.099208, 22.849185],
+  'tuyen-quang': [104.342462, 21.50571, 105.611511, 23.382581],
+  'thanh-pho-ha-noi': [105.29427, 20.573377, 106.021376, 21.384744],
+  'thanh-pho-dong-nai': [106.283171, 10.613855, 107.575059, 12.317152],
+  'thanh-pho-ho-chi-minh': [106.337688, 8.640894, 107.572431, 11.499657],
+  'lang-son': [106.095341, 21.346517, 107.384899, 22.44861]
+};
+
+// --- Pure core: int scanner (no giant split) ---
+function dkGraphScanInts(str, onInt) {
+  let v = 0, sign = 1, has = false;
+  for (let i = 0, n = str.length; i < n; i++) {
+    const c = str.charCodeAt(i);
+    if (c === 45) { sign = -1; has = true; }
+    else if (c >= 48 && c <= 57) { v = v * 10 + (c - 48); has = true; }
+    else if (has) { onInt(v * sign); v = 0; sign = 1; has = false; }
+  }
+  if (has) onInt(v * sign);
+}
+
+// --- Pure core: decode one pack EXACTLY as build_graph.py encodes it ---
+// ids: first absolute, rest deltas. xy: interleaved lat/lon 1e6, first pair
+// absolute, rest deltas. edges: fromIdx,toIdx,oneway(0=both,1=forward,
+// 2=backward),speed,class,nameIdx,nShapePts, then nShapePts delta lat/lon
+// pairs (shape excludes first point == fromNode, includes last == toNode).
+function dkGraphDecodePack(doc) {
+  const n = doc.nNodes | 0;
+  const ids = new Float64Array(n);
+  const lats = new Float64Array(n);
+  const lons = new Float64Array(n);
+  let p = 0, prev = 0;
+  dkGraphScanInts(String(doc.ids || ''), function (v) {
+    if (p === 0) prev = v; else prev += v;
+    if (p < n) ids[p++] = prev;
+  });
+  let q = 0, plat = 0, plon = 0, isLat = true;
+  dkGraphScanInts(String(doc.xy || ''), function (v) {
+    if (isLat) { if (q === 0) plat = v; else plat += v; lats[q] = plat / 1e6; }
+    else { if (q === 0) plon = v; else plon += v; lons[q] = plon / 1e6; q++; }
+    isLat = !isLat;
+  });
+  const eFrom = [], eTo = [], eOw = [], eSpd = [], eCls = [], eName = [];
+  const eShapeOff = [], eShapeN = [], eLen = [];
+  const shapeLat = [], shapeLon = [];
+  const head = [0, 0, 0, 0, 0, 0, 0];
+  let hi = 0, npts = 0, shp = 0, shapeStart = 0;
+  let pla = 0, plo = 0, segLa = 0, segLo = 0, edgeLen = 0;
+  let isLatTok = true, dLat = 0;
+  let fi = 0, ti = 0, ow = 0, spd = 0, cls = 0, ni = -1;
+  function finishEdge() {
+    eFrom.push(fi); eTo.push(ti); eOw.push(ow); eSpd.push(spd); eCls.push(cls); eName.push(ni);
+    eShapeOff.push(shapeStart); eShapeN.push(npts + 1); eLen.push(edgeLen);
+  }
+  dkGraphScanInts(String(doc.edges || ''), function (v) {
+    if (hi < 7) {
+      head[hi++] = v;
+      if (hi === 7) {
+        fi = head[0]; ti = head[1]; ow = head[2]; spd = head[3]; cls = head[4]; ni = head[5]; npts = head[6];
+        shapeStart = shapeLat.length;
+        pla = lats[fi]; plo = lons[fi];
+        segLa = pla; segLo = plo;
+        shapeLat.push(pla); shapeLon.push(plo);
+        edgeLen = 0; shp = 0; isLatTok = true;
+        if (npts <= 0) { finishEdge(); hi = 0; }
+      }
+      return;
+    }
+    if (isLatTok) { dLat = v; isLatTok = false; return; }
+    pla += dLat / 1e6; plo += v / 1e6;
+    edgeLen += 111320.0 * Math.hypot(pla - segLa, (plo - segLo) * Math.cos(segLa * Math.PI / 180));
+    segLa = pla; segLo = plo;
+    shapeLat.push(pla); shapeLon.push(plo);
+    shp++;
+    isLatTok = true;
+    if (shp >= npts) { finishEdge(); hi = 0; }
+  });
+  return {
+    code: doc.code, name: doc.name, bbox: doc.bbox,
+    ids: ids, lats: lats, lons: lons,
+    eFrom: Int32Array.from(eFrom), eTo: Int32Array.from(eTo),
+    eOw: Uint8Array.from(eOw), eSpd: Uint8Array.from(eSpd),
+    eCls: Uint8Array.from(eCls), eName: Int32Array.from(eName),
+    eShapeOff: Int32Array.from(eShapeOff), eShapeN: Int32Array.from(eShapeN),
+    eLen: Float64Array.from(eLen),
+    shapeLat: Float64Array.from(shapeLat), shapeLon: Float64Array.from(shapeLon),
+    names: Array.isArray(doc.names) ? doc.names : []
+  };
+}
+
+// --- Pure core: stitch packs by global OSM node id ---
+function dkGraphMerge(packs) {
+  const gidx = new Map();
+  const lats = [], lons = [];
+  const eFrom = [], eTo = [], eOw = [], eSpd = [], eCls = [], eName = [];
+  const eShapeOff = [], eShapeN = [], eLen = [];
+  const shapeLat = [], shapeLon = [];
+  for (const pk of packs) {
+    const remap = new Int32Array(pk.ids.length);
+    for (let k = 0; k < pk.ids.length; k++) {
+      const oid = pk.ids[k];
+      let g = gidx.get(oid);
+      if (g === undefined) { g = lats.length; gidx.set(oid, g); lats.push(pk.lats[k]); lons.push(pk.lons[k]); }
+      remap[k] = g;
+    }
+    const ne = pk.eFrom.length;
+    for (let e = 0; e < ne; e++) {
+      eFrom.push(remap[pk.eFrom[e]]); eTo.push(remap[pk.eTo[e]]);
+      eOw.push(pk.eOw[e]); eSpd.push(pk.eSpd[e]); eCls.push(pk.eCls[e]);
+      eName.push(pk.names[pk.eName[e]] || null);
+      eShapeOff.push(shapeLat.length); eShapeN.push(pk.eShapeN[e]); eLen.push(pk.eLen[e]);
+      const so = pk.eShapeOff[e], sn = pk.eShapeN[e];
+      for (let s = 0; s < sn; s++) { shapeLat.push(pk.shapeLat[so + s]); shapeLon.push(pk.shapeLon[so + s]); }
+    }
+  }
+  return {
+    lats: lats, lons: lons,
+    eFrom: eFrom, eTo: eTo, eOw: eOw, eSpd: eSpd, eCls: eCls, eName: eName,
+    eShapeOff: eShapeOff, eShapeN: eShapeN, eLen: eLen,
+    shapeLat: shapeLat, shapeLon: shapeLon,
+    _prepared: false, _adj: null, _streets: null, _snapIndex: null
+  };
+}
+
+// --- Pure core: CSR adjacency (directed per oneway mask) ---
+function dkGraphBuildAdj(g) {
+  const n = g.lats.length, m = g.eFrom.length;
+  const deg = new Int32Array(n);
+  for (let e = 0; e < m; e++) {
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) deg[g.eFrom[e]]++;
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) deg[g.eTo[e]]++;
+  }
+  const off = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) off[i + 1] = off[i] + deg[i];
+  const total = off[n];
+  const to = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total), edir = new Uint8Array(total);
+  const cur = Int32Array.from(off);
+  for (let e = 0; e < m; e++) {
+    const t = g.eLen[e] / (g.eSpd[e] * 1000 / 3600);
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) { const k = cur[g.eFrom[e]]++; to[k] = g.eTo[e]; tim[k] = t; ei[k] = e; edir[k] = 1; }
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) { const k = cur[g.eTo[e]]++; to[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; edir[k] = 2; }
+  }
+  return { off: off, to: to, tim: tim, ei: ei, edir: edir };
+}
+
+// --- Pure core: snap grid index (cell 0.02 deg, edge bbox expanded 0.02) ---
+const DK_GRAPH_SNAP_CELL = 0.02;
+function dkGraphBuildSnapIndex(g, streetIdx) {
+  const cell = DK_GRAPH_SNAP_CELL;
+  const map = new Map();
+  for (const ei of streetIdx) {
+    const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
+    let minla = Infinity, maxla = -Infinity, minlo = Infinity, maxlo = -Infinity;
+    for (let s = 0; s < sn; s++) {
+      const la = g.shapeLat[so + s], lo = g.shapeLon[so + s];
+      if (la < minla) minla = la; if (la > maxla) maxla = la;
+      if (lo < minlo) minlo = lo; if (lo > maxlo) maxlo = lo;
+    }
+    const c0 = Math.floor((minla - cell) / cell), c1 = Math.floor((maxla + cell) / cell);
+    const r0 = Math.floor((minlo - cell) / cell), r1 = Math.floor((maxlo + cell) / cell);
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
+      const k = c + ',' + r;
+      let arr = map.get(k);
+      if (!arr) { arr = []; map.set(k, arr); }
+      arr.push(ei);
+    }
+  }
+  return map;
+}
+
+function dkGraphPrepareGraph(g) {
+  if (g._prepared) return g;
+  g._adj = dkGraphBuildAdj(g);
+  const streets = [];
+  for (let e = 0; e < g.eFrom.length; e++) if (g.eCls[e] <= 7) streets.push(e);
+  g._streets = streets;
+  g._snapIndex = dkGraphBuildSnapIndex(g, streets);
+  g._prepared = true;
+  return g;
+}
+
+// --- Pure core: closest point on segment (degrees, equirect approx) ---
+function dkGraphSegProj(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const L2 = dx * dx + dy * dy;
+  if (L2 === 0) return [ax, ay, 0];
+  let t = ((px - ax) * dx + (py - ay) * dy) / L2;
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  return [ax + t * dx, ay + t * dy, t];
+}
+
+// --- Pure core: snap to nearest STREET edge (cls<=7), projection on shape ---
+function dkGraphSnapEdge(g, lat, lon) {
+  dkGraphPrepareGraph(g);
+  const coslat = Math.cos(lat * Math.PI / 180);
+  const cell = DK_GRAPH_SNAP_CELL;
+  let cand = g._snapIndex.get(Math.floor(lat / cell) + ',' + Math.floor(lon / cell));
+  if (!cand || !cand.length) cand = g._streets;
+  let best = null;
+  for (let ci = 0; ci < cand.length; ci++) {
+    const ei = cand[ci];
+    const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
+    let minla = Infinity, maxla = -Infinity, minlo = Infinity, maxlo = -Infinity;
+    for (let s = 0; s < sn; s++) {
+      const la = g.shapeLat[so + s], lo = g.shapeLon[so + s];
+      if (la < minla) minla = la; if (la > maxla) maxla = la;
+      if (lo < minlo) minlo = lo; if (lo > maxlo) maxlo = lo;
+    }
+    if (lat < minla - 0.02 || lat > maxla + 0.02 || lon < minlo - 0.02 || lon > maxlo + 0.02) continue;
+    const total = g.eLen[ei];
+    let cum = 0;
+    for (let s = 0; s < sn - 1; s++) {
+      const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+      const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+      const seglen = 111320.0 * Math.hypot(la2 - la1, (lo2 - lo1) * coslat);
+      const pr = dkGraphSegProj(lat, lon, la1, lo1, la2, lo2);
+      const d = 111320.0 * Math.hypot(lat - pr[0], (lon - pr[1]) * coslat);
+      if (best === null || d < best.dist) {
+        const frac = total > 0 ? (cum + pr[2] * seglen) / total : 0;
+        best = { edge: ei, dist: d, frac: frac, dFrom: frac * total, dTo: (1 - frac) * total, snapLat: pr[0], snapLon: pr[1] };
+      }
+      cum += seglen;
+    }
+  }
+  return best;
+}
+
+// --- Pure core: binary heap (parallel f/node arrays) ---
+function dkGraphHeapPush(hf, hu, f, u) {
+  hf.push(f); hu.push(u);
+  let i = hf.length - 1;
+  while (i > 0) {
+    const par = (i - 1) >> 1;
+    if (hf[par] <= hf[i]) break;
+    const tf = hf[par]; hf[par] = hf[i]; hf[i] = tf;
+    const tu = hu[par]; hu[par] = hu[i]; hu[i] = tu;
+    i = par;
+  }
+}
+function dkGraphHeapPop(hf, hu) {
+  const topF = hf[0], topU = hu[0];
+  const lastF = hf.pop(), lastU = hu.pop();
+  if (hf.length) {
+    hf[0] = lastF; hu[0] = lastU;
+    let i = 0;
+    for (;;) {
+      const l = i * 2 + 1, r = l + 1;
+      let s = i;
+      if (l < hf.length && hf[l] < hf[s]) s = l;
+      if (r < hf.length && hf[r] < hf[s]) s = r;
+      if (s === i) break;
+      const tf = hf[s]; hf[s] = hf[i]; hf[i] = tf;
+      const tu = hu[s]; hu[s] = hu[i]; hu[i] = tu;
+      i = s;
+    }
+  }
+  return [topF, topU];
+}
+
+// --- Pure core: A* (time weights, straight-line / 130 kmh heuristic) ---
+function dkGraphAstar(g, adj, start, goals, forbid) {
+  const n = g.lats.length;
+  const gScore = new Float64Array(n).fill(Infinity);
+  const prevNode = new Int32Array(n).fill(-1);
+  const prevEdge = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  for (let k = 0; k < goals.length; k++) if (goals[k] === start) return { goal: start, time: 0, prevNode: prevNode, prevEdge: prevEdge };
+  const glats = [], glons = [];
+  for (let k = 0; k < goals.length; k++) { glats.push(g.lats[goals[k]]); glons.push(g.lons[goals[k]]); }
+  function h(i) {
+    let best = Infinity;
+    for (let k = 0; k < glats.length; k++) {
+      const dlat = g.lats[i] - glats[k];
+      const dlon = (g.lons[i] - glons[k]) * Math.cos(glats[k] * Math.PI / 180);
+      const d = 111320.0 * Math.hypot(dlat, dlon) / (130 * 1000 / 3600);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  const hf = [], hu = [];
+  gScore[start] = 0;
+  dkGraphHeapPush(hf, hu, h(start), start);
+  while (hf.length) {
+    const popped = dkGraphHeapPop(hf, hu);
+    const u = popped[1];
+    if (closed[u]) continue;
+    closed[u] = 1;
+    for (let k = 0; k < goals.length; k++) if (u === goals[k]) return { goal: u, time: gScore[u], prevNode: prevNode, prevEdge: prevEdge };
+    const gu = gScore[u];
+    for (let k = adj.off[u]; k < adj.off[u + 1]; k++) {
+      if (forbid && forbid(adj.ei[k], adj.edir[k])) continue;
+      const v = adj.to[k];
+      const ng = gu + adj.tim[k];
+      if (ng < gScore[v]) {
+        gScore[v] = ng;
+        prevNode[v] = u; prevEdge[v] = adj.ei[k];
+        dkGraphHeapPush(hf, hu, ng + h(v), v);
+      }
+    }
+  }
+  return null;
+}
+
+function dkGraphPathEdges(prevNode, prevEdge, start, goal) {
+  const edges = [];
+  let u = goal;
+  while (u !== start) {
+    const e = prevEdge[u];
+    if (e < 0) return null;
+    edges.push(e);
+    u = prevNode[u];
+  }
+  edges.reverse();
+  return edges;
+}
+
+// --- Pure core: shape slice between two fractions (forward order) ---
+function dkGraphShapeSlice(g, ei, f0, f1) {
+  const so = g.eShapeOff[ei], sn = g.eShapeN[ei], total = g.eLen[ei];
+  if (sn <= 1 || total <= 0) return [[g.shapeLat[so], g.shapeLon[so]]];
+  const d0 = f0 * total, d1 = f1 * total;
+  const pts = [];
+  let cum = 0, started = false;
+  for (let s = 0; s < sn - 1; s++) {
+    const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+    const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+    const seg = 111320.0 * Math.hypot(la2 - la1, (lo2 - lo1) * Math.cos(la1 * Math.PI / 180));
+    const segEnd = cum + seg;
+    if (!started && segEnd >= d0) {
+      const t = seg > 0 ? (d0 - cum) / seg : 0;
+      pts.push([la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t]);
+      started = true;
+    }
+    if (segEnd >= d1) {
+      const t = seg > 0 ? (d1 - cum) / seg : 0;
+      pts.push([la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t]);
+      return pts;
+    }
+    if (started) pts.push([la2, lo2]);
+    cum = segEnd;
+  }
+  const lastLa = g.shapeLat[so + sn - 1], lastLo = g.shapeLon[so + sn - 1];
+  if (!pts.length || pts[pts.length - 1][0] !== lastLa || pts[pts.length - 1][1] !== lastLo) pts.push([lastLa, lastLo]);
+  return pts;
+}
+
+// --- Pure core: route with direction-aware edge snapping (reference rules) ---
+function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn) {
+  dkGraphPrepareGraph(g);
+  const sa = dkGraphSnapEdge(g, aLat, aLon);
+  const sb = dkGraphSnapEdge(g, bLat, bLon);
+  if (!sa || !sb) return null;
+  const ea = sa.edge, eb = sb.edge;
+  const startOpts = [];
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 2) startOpts.push([g.eFrom[ea], sa.dFrom]);
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 1) startOpts.push([g.eTo[ea], sa.dTo]);
+  const goalOpts = [];
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 1) goalOpts.push([g.eFrom[eb], sb.dFrom]);
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 2) goalOpts.push([g.eTo[eb], sb.dTo]);
+  let best = null;
+  for (const sopt of startOpts) {
+    const nodeA = sopt[0], partialA = sopt[1];
+    const ca = partialA / (g.eSpd[ea] * 1000 / 3600);
+    for (const gopt of goalOpts) {
+      const nodeB = gopt[0], partialB = gopt[1];
+      const cb = partialB / (g.eSpd[eb] * 1000 / 3600);
+      const r = dkGraphAstar(g, g._adj, nodeA, [nodeB], restrictFn);
+      if (!r) continue;
+      const total = ca + r.time + cb;
+      if (!best || total < best.total) best = { total: total, nodeA: nodeA, nodeB: nodeB, path: r };
+    }
+  }
+  if (!best) return null;
+  const pathEdges = dkGraphPathEdges(best.path.prevNode, best.path.prevEdge, best.nodeA, best.nodeB);
+  if (!pathEdges) return null;
+  let coords;
+  if (best.nodeA === g.eTo[ea]) coords = dkGraphShapeSlice(g, ea, sa.frac, 1);
+  else coords = dkGraphShapeSlice(g, ea, 0, sa.frac).reverse();
+  let cur = best.nodeA;
+  for (const e of pathEdges) {
+    let pts;
+    if (g.eFrom[e] === cur) { pts = dkGraphShapeSlice(g, e, 0, 1); cur = g.eTo[e]; }
+    else { pts = dkGraphShapeSlice(g, e, 0, 1).reverse(); cur = g.eFrom[e]; }
+    for (let i = 1; i < pts.length; i++) coords.push(pts[i]);
+  }
+  let tail;
+  if (best.nodeB === g.eFrom[eb]) tail = dkGraphShapeSlice(g, eb, 0, sb.frac);
+  else tail = dkGraphShapeSlice(g, eb, sb.frac, 1).reverse();
+  for (let i = 1; i < tail.length; i++) coords.push(tail[i]);
+  const clean = [];
+  for (const c of coords) {
+    const last = clean[clean.length - 1];
+    if (last && Math.abs(last[0] - c[0]) < 1e-9 && Math.abs(last[1] - c[1]) < 1e-9) continue;
+    clean.push(c);
+  }
+  if (clean.length) { clean[0] = [sa.snapLat, sa.snapLon]; clean[clean.length - 1] = [sb.snapLat, sb.snapLon]; }
+  let lenM = 0;
+  for (const e of pathEdges) lenM += g.eLen[e];
+  lenM += (best.nodeA === g.eTo[ea] ? sa.dTo : sa.dFrom) + (best.nodeB === g.eFrom[eb] ? sb.dFrom : sb.dTo);
+  return { timeS: best.total, lenM: lenM, coords: clean, startSnap: sa, goalSnap: sb };
+}
+
+// --- Browser: state ---
+var dkGraphOpen = false;
+var dkGraphRenderSeq = 0;
+var dkGraphManifestCache = null;
+var dkGraphLoaded = null;
+
+function dkGraphMeta() {
+  try {
+    const raw = localStorage.getItem(DK_GRAPH_META_KEY);
+    if (!raw) return {};
+    const j = JSON.parse(raw);
+    return (j && typeof j === 'object') ? j : {};
+  } catch (e) { return {}; }
+}
+function dkGraphSaveMeta(m) {
+  try { localStorage.setItem(DK_GRAPH_META_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function dkGraphPackUrl(pack) { return DK_GRAPH_WORKER + '/api/graph/' + pack.file; }
+
+// --- Browser: manifest (network first, Cache Storage fallback) ---
+async function dkGraphManifest() {
+  if (dkGraphManifestCache) return dkGraphManifestCache;
+  const url = DK_GRAPH_WORKER + '/api/graph/index.json';
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  try {
+    const res = await fetch(url);
+    if (res.ok) {
+      const j = await res.json();
+      dkGraphManifestCache = j;
+      try { if (cache) await cache.put(url, new Response(JSON.stringify(j), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {}
+      return j;
+    }
+  } catch (e) {}
+  try {
+    if (cache) {
+      const hit = await cache.match(url);
+      if (hit) { const j = await hit.json(); dkGraphManifestCache = j; return j; }
+    }
+  } catch (e) {}
+  throw new Error('no-manifest');
+}
+
+async function dkGraphSha256Hex(buf) {
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+// --- Browser: fetch one pack (cache first, sha256 verify, progress) ---
+async function dkGraphFetchPackBytes(pack, onProgress, signal) {
+  const url = dkGraphPackUrl(pack);
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  if (cache) {
+    try {
+      const hit = await cache.match(url);
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (await dkGraphSha256Hex(buf) === pack.sha256) return buf;
+        try { await cache.delete(url); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const res = await fetch(url, signal ? { signal: signal } : undefined);
+  if (!res.ok) throw new Error('pack-http-' + res.status);
+  const total = pack.bytes_gz || 0;
+  let buf;
+  if (res.body && typeof res.body.getReader === 'function' && total > 0) {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value); got += step.value.byteLength;
+      if (onProgress) { try { onProgress(got, total); } catch (e) {} }
+    }
+    const all = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { all.set(c, off); off += c.byteLength; }
+    buf = all.buffer;
+  } else {
+    buf = await res.arrayBuffer();
+  }
+  if (await dkGraphSha256Hex(buf) !== pack.sha256) throw new Error('pack-sha-mismatch');
+  try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
+  return buf;
+}
+
+async function dkGraphGunzipJson(buf) {
+  if (typeof DecompressionStream !== 'function') throw new Error('no-decompress');
+  const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const text = await new Response(stream).text();
+  return JSON.parse(text);
+}
+
+// --- Browser: truck-restriction overlays (v208) ---
+// File phu cam tai theo tinh, khoa theo chi so canh cua goi build5
+// (restrictions-index-json.gz + <slug>-restrictions.json.gz, qua route
+// /api/graph/ nhu goi do thi). Overlay chi ap dung khi che do xe tai +
+// da nhap kich thuoc/can nang; tag :conditional duoc giu nhung KHONG
+// danh gia trong v1; goods/hazmat khong danh gia vi app chua co
+// thong tin loai hang.
+const DK_GRAPH_RESTR_INDEX_GZ = 'restrictions-index-json.gz';
+const DK_GRAPH_RESTR_NODES_GZ = 'restrictions-nodes.json.gz';
+const DK_GRAPH_TRUCK_NODE_SNAP_M = 60;
+var dkGraphRestrIndexCache = null; // null=chua tai, false=tai loi
+var dkGraphOverlayCache = {}; // slug -> overlay doc | null (khong co / bi loai)
+var dkGraphNodesCache; // undefined=chua tai, null=khong co, doc=da tai
+var dkGraphTruckState = { rejected: {}, missing: {}, conditional: 0, hazmatGoods: 0, nodesSnapped: 0, nodesUnsnapped: 0, overlaysApplied: 0 };
+
+async function dkGraphRestrictionsIndex() {
+  if (dkGraphRestrIndexCache) return dkGraphRestrIndexCache;
+  if (dkGraphRestrIndexCache === false) return null;
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  const urls = [DK_GRAPH_WORKER + '/api/graph/' + DK_GRAPH_RESTR_INDEX_GZ];
+  for (let ui = 0; ui < urls.length; ui++) {
+    const url = urls[ui];
+    const gz = url.slice(-3) === '.gz';
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        const doc = gz ? await dkGraphGunzipJson(buf) : JSON.parse(new TextDecoder().decode(buf));
+        if (doc && doc.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(doc.packs)) {
+          dkGraphRestrIndexCache = doc;
+          try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': gz ? 'application/gzip' : 'application/json' } })); } catch (e) {}
+          return doc;
+        }
+      }
+    } catch (e) {}
+    try {
+      if (cache) {
+        const hit = await cache.match(url);
+        if (hit) {
+          const buf = await hit.arrayBuffer();
+          const doc = gz ? await dkGraphGunzipJson(buf) : JSON.parse(new TextDecoder().decode(buf));
+          if (doc && doc.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(doc.packs)) { dkGraphRestrIndexCache = doc; return doc; }
+        }
+      }
+    } catch (e) {}
+  }
+  dkGraphRestrIndexCache = false;
+  return null;
+}
+
+async function dkGraphFetchOverlayBytes(url, sha256) {
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  if (cache) {
+    try {
+      const hit = await cache.match(url);
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (await dkGraphSha256Hex(buf) === sha256) return buf;
+        try { await cache.delete(url); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const res = await fetch(url);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('overlay-http-' + res.status);
+  const buf = await res.arrayBuffer();
+  if (await dkGraphSha256Hex(buf) !== sha256) throw new Error('overlay-sha-mismatch');
+  try { if (cache) await cache.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
+  return buf;
+}
+
+// Tai + kiem chung overlay cua 1 tinh. Tra doc hoac null (khong co / bi
+// loai). Khong bao gio nem loi: loi -> ghi nhan + tra null, tuyen van chay.
+async function dkGraphLoadOverlay(slug, packSha256) {
+  if (Object.prototype.hasOwnProperty.call(dkGraphOverlayCache, slug)) return dkGraphOverlayCache[slug];
+  let doc = null;
+  try {
+    const idx = await dkGraphRestrictionsIndex();
+    if (idx) {
+      if ((idx.emptyProvinces || []).indexOf(slug) !== -1) { dkGraphOverlayCache[slug] = null; return null; }
+      let entry = null;
+      for (let i = 0; i < idx.packs.length; i++) if (idx.packs[i].slug === slug) { entry = idx.packs[i]; break; }
+      if (!entry) { dkGraphOverlayCache[slug] = null; return null; }
+      const buf = await dkGraphFetchOverlayBytes(DK_GRAPH_WORKER + '/api/graph/' + entry.file, entry.sha256);
+      if (buf === null) {
+        dkGraphTruckState.missing[slug] = true;
+      } else {
+        const d = await dkGraphGunzipJson(buf);
+        if (d && d.graphVersion === DK_GRAPH_BBOX_VERSION && d.packSha256 === packSha256 && Array.isArray(d.restrictions)) doc = d;
+        else dkGraphTruckState.rejected[slug] = 'mismatch';
+      }
+      dkGraphOverlayCache[slug] = doc;
+      return doc;
+    }
+  } catch (e) {
+    dkGraphTruckState.rejected[slug] = 'fetch';
+  }
+  return null;
+}
+
+async function dkGraphLoadNodes() {
+  if (dkGraphNodesCache !== undefined) return dkGraphNodesCache;
+  let doc = null;
+  try {
+    const idx = await dkGraphRestrictionsIndex();
+    if (idx && idx.nodes && idx.nodes.file) {
+      const buf = await dkGraphFetchOverlayBytes(DK_GRAPH_WORKER + '/api/graph/' + idx.nodes.file, idx.nodes.sha256);
+      if (buf !== null) {
+        const d = await dkGraphGunzipJson(buf);
+        if (d && d.graphVersion === DK_GRAPH_BBOX_VERSION && Array.isArray(d.nodes)) doc = d;
+        else dkGraphTruckState.rejected['__nodes__'] = 'mismatch';
+      } else {
+        dkGraphTruckState.missing['__nodes__'] = true;
+      }
+      dkGraphNodesCache = doc;
+      return doc;
+    }
+  } catch (e) {
+    dkGraphTruckState.rejected['__nodes__'] = 'fetch';
+  }
+  return null;
+}
+
+// Ho so xe tai hien tai (dung lai userVehicleSpecs cua app). Tra null khi
+// chua nhap kich thuoc/can nang nao -> overlay khong ap dung.
+function dkTruckProfile() {
+  try {
+    if (typeof userVehicleSpecs === 'undefined' || !userVehicleSpecs) return null;
+    function num(v) {
+      const n = (v === null || v === undefined) ? NaN : +v;
+      return (isFinite(n) && n > 0) ? n : null;
+    }
+    const w = num(userVehicleSpecs.truckWeight);
+    const h = num(userVehicleSpecs.truckHeight);
+    const l = num(userVehicleSpecs.truckLength);
+    const wi = num(userVehicleSpecs.truckWidth);
+    if (w === null && h === null && l === null && wi === null) return null;
+    const ax = num(userVehicleSpecs.axles) || 2;
+    return { weight: w, height: h, length: l, width: wi, axles: ax, axleLoad: (w !== null ? w / ax : null) };
+  } catch (e) { return null; }
+}
+
+function dkTruckNum(v) {
+  if (v === null || v === undefined) return NaN;
+  const m = String(v).match(/-?\d+(?:[.,]\d+)?/);
+  if (!m) return NaN;
+  return parseFloat(m[0].replace(',', '.'));
+}
+
+// Tag cam co cam xe nay khong? Tag :conditional KHONG danh gia (v1).
+// hgv=yes cho phep; chi hgv=no cam. goods/hazmat khong danh gia vi app
+// chua co thong tin loai hang.
+function dkTruckRecordBans(tags, profile) {
+  for (const k in tags) {
+    if (k.indexOf('conditional') !== -1) continue;
+    const base = k.split(':')[0];
+    const v = tags[k];
+    if (base === 'hgv') {
+      if (String(v).trim() === 'no') return true;
+    } else if (base === 'maxweight') {
+      const lim = dkTruckNum(v);
+      if (profile.weight !== null && isFinite(lim) && profile.weight > lim) return true;
+    } else if (base === 'maxheight') {
+      const lim = dkTruckNum(v);
+      if (profile.height !== null && isFinite(lim) && profile.height > lim) return true;
+    } else if (base === 'maxlength') {
+      const lim = dkTruckNum(v);
+      if (profile.length !== null && isFinite(lim) && profile.length > lim) return true;
+    } else if (base === 'maxwidth') {
+      const lim = dkTruckNum(v);
+      if (profile.width !== null && isFinite(lim) && profile.width > lim) return true;
+    } else if (base === 'maxaxleload') {
+      const lim = dkTruckNum(v);
+      if (profile.axleLoad !== null && isFinite(lim) && profile.axleLoad > lim) return true;
+    }
+  }
+  return false;
+}
+
+function dkTruckRestrictFn(g, profile) {
+  if (!profile || !g._restrict || !g._restrict.size) return null;
+  const map = g._restrict;
+  return function (e, d) {
+    const recs = map.get(e);
+    if (!recs) return false;
+    for (let i = 0; i < recs.length; i++) {
+      const r = recs[i];
+      if (r.dir !== 0 && r.dir !== d) continue;
+      if (dkTruckRecordBans(r.tags, profile)) return true;
+    }
+    return false;
+  };
+}
+
+// Ap overlay + node len do thi da gop: chi so canh goi -> chi so canh gop
+// (gop noi goi theo thu tu, giu nguyen huong luu tru). Chay lai duoc
+// (idempotent) khi goi tu cache.
+async function dkGraphApplyRestrictions(loaded) {
+  const g = loaded.graph;
+  const restrict = new Map();
+  let conditional = 0, hazmatGoods = 0, applied = 0, oob = 0;
+  let off = 0;
+  for (let pi = 0; pi < loaded.packs.length; pi++) {
+    const slug = loaded.packs[pi];
+    const nEdges = loaded.packEdgeCounts[pi] || 0;
+    const packSha = loaded.packShas[pi] || null;
+    const doc = await dkGraphLoadOverlay(slug, packSha);
+    if (doc) {
+      applied++;
+      for (let i = 0; i < doc.restrictions.length; i++) {
+        const r = doc.restrictions[i];
+        if (r.e < 0 || r.e >= nEdges) { oob++; continue; }
+        const e = off + (r.e | 0);
+        let arr = restrict.get(e);
+        if (!arr) { arr = []; restrict.set(e, arr); }
+        arr.push({ dir: r.dir | 0, tags: r.tags || {} });
+        for (const k in (r.tags || {})) {
+          if (k.indexOf('conditional') !== -1) conditional++;
+          else if (k === 'hazmat' || k === 'goods') hazmatGoods++;
+        }
+      }
+    }
+    off += nEdges;
+  }
+  let nodesSnapped = 0, nodesUnsnapped = 0;
+  if (!g._snappedNodes) {
+    const snapped = [];
+    let unsnapped = 0;
+    try {
+      const nodesDoc = await dkGraphLoadNodes();
+      if (nodesDoc) {
+        for (let i = 0; i < nodesDoc.nodes.length; i++) {
+          const nd = nodesDoc.nodes[i];
+          const snap = dkGraphSnapEdge(g, nd.lat, nd.lon);
+          if (snap && snap.dist <= DK_GRAPH_TRUCK_NODE_SNAP_M) snapped.push({ edge: snap.edge, tags: nd.tags || {} });
+          else unsnapped++;
+        }
+      }
+    } catch (e) {}
+    g._snappedNodes = snapped;
+    g._snappedNodesUnsnapped = unsnapped;
+  }
+  for (let i = 0; i < g._snappedNodes.length; i++) {
+    const sn = g._snappedNodes[i];
+    let arr = restrict.get(sn.edge);
+    if (!arr) { arr = []; restrict.set(sn.edge, arr); }
+    arr.push({ dir: 0, tags: sn.tags, node: true });
+    nodesSnapped++;
+    for (const k in sn.tags) {
+      if (k.indexOf('conditional') !== -1) conditional++;
+      else if (k === 'hazmat' || k === 'goods') hazmatGoods++;
+    }
+  }
+  nodesUnsnapped = g._snappedNodesUnsnapped || 0;
+  g._restrict = restrict;
+  g._restrictInfo = { applied: applied, conditional: conditional, hazmatGoods: hazmatGoods, nodesSnapped: nodesSnapped, nodesUnsnapped: nodesUnsnapped, oob: oob };
+  dkGraphTruckState.conditional = conditional;
+  dkGraphTruckState.hazmatGoods = hazmatGoods;
+  dkGraphTruckState.nodesSnapped = nodesSnapped;
+  dkGraphTruckState.nodesUnsnapped = nodesUnsnapped;
+  dkGraphTruckState.overlaysApplied = applied;
+  dkGraphUpdateTruckNote();
+  return g;
+}
+
+function dkGraphTruckNoteText() {
+  const parts = [];
+  const miss = Object.keys(dkGraphTruckState.missing).filter(function (s) { return s !== '__nodes__'; });
+  const rej = Object.keys(dkGraphTruckState.rejected).filter(function (s) { return s !== '__nodes__'; });
+  if (miss.length) parts.push('Chưa có file phủ cấm tải trên máy chủ cho ' + miss.length + ' tỉnh (chưa tải lên Tigris).');
+  if (rej.length) parts.push('File phủ cấm tải của ' + rej.length + ' tỉnh không khớp, đã bỏ qua.');
+  const info = (typeof dkGraphLoaded !== 'undefined' && dkGraphLoaded && dkGraphLoaded.graph) ? dkGraphLoaded.graph._restrictInfo : null;
+  if (info && info.conditional > 0) parts.push(info.conditional + ' lượt cấm theo giờ chưa áp dụng.');
+  if (info && info.hazmatGoods > 0) parts.push(info.hazmatGoods + ' lượt cấm hàng hoá/chất nguy hiểm chưa áp dụng (chưa nhập loại hàng).');
+  return parts.join(' ');
+}
+
+function dkGraphUpdateTruckNote() {
+  try {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('dkGraphTruckNote');
+    if (!el) return;
+    const t = dkGraphTruckNoteText();
+    el.textContent = t;
+    el.style.display = t ? '' : 'none';
+  } catch (e) {}
+}
+
+async function dkGraphEnsureGraph(slugs) {
+  const key = slugs.join(',');
+  if (dkGraphLoaded && dkGraphLoaded.key === key) {
+    await dkGraphApplyRestrictions(dkGraphLoaded);
+    return dkGraphLoaded;
+  }
+  const man = await dkGraphManifest();
+  const bySlug = {};
+  man.packs.forEach(function (p) { bySlug[p.slug] = p; });
+  const packs = [];
+  const packEdgeCounts = [];
+  const packShas = [];
+  const loadedSlugs = [];
+  for (const s of slugs) {
+    const pack = bySlug[s];
+    if (!pack) continue;
+    const buf = await dkGraphFetchPackBytes(pack);
+    const doc = await dkGraphGunzipJson(buf);
+    const decoded = dkGraphDecodePack(doc);
+    packEdgeCounts.push(decoded.eFrom.length);
+    packShas.push(pack.sha256);
+    loadedSlugs.push(s);
+    packs.push(decoded);
+  }
+  if (!packs.length) throw new Error('no-packs-loaded');
+  const g = dkGraphMerge(packs);
+  dkGraphPrepareGraph(g);
+  dkGraphLoaded = { key: key, graph: g, packs: loadedSlugs, packEdgeCounts: packEdgeCounts, packShas: packShas };
+  await dkGraphApplyRestrictions(dkGraphLoaded);
+  return dkGraphLoaded;
+}
+
+// --- Browser: corridor pack selection (bbox table, build5 only) ---
+function dkGraphCorridorSlugs(man, downloaded, a, b) {
+  if (!man || man.version !== DK_GRAPH_BBOX_VERSION) return Object.keys(downloaded);
+  const pad = 0.1;
+  const minLat = Math.min(a.lat, b.lat) - pad, maxLat = Math.max(a.lat, b.lat) + pad;
+  const minLon = Math.min(a.lng, b.lng) - pad, maxLon = Math.max(a.lng, b.lng) + pad;
+  const out = [];
+  man.packs.forEach(function (p) {
+    if (!downloaded[p.slug]) return;
+    const bb = DK_GRAPH_BBOXES[p.slug];
+    if (!bb) { out.push(p.slug); return; }
+    if (bb[2] < minLon || bb[0] > maxLon || bb[3] < minLat || bb[1] > maxLat) return;
+    out.push(p.slug);
+  });
+  return out;
+}
+
+// --- Browser: offline route attempt -> same route object shape as apiRoute ---
+async function dkGraphTryOffline(origin, dest, mode) {
+  try {
+    if (typeof caches === 'undefined' || typeof crypto === 'undefined' || !crypto.subtle) return { error: 'no-cache-api' };
+    const man = await dkGraphManifest();
+    const meta = dkGraphMeta();
+    const downloaded = {};
+    man.packs.forEach(function (p) { if (meta[p.slug] && meta[p.slug].downloaded) downloaded[p.slug] = true; });
+    const slugs = Object.keys(downloaded);
+    if (!slugs.length) return { error: 'no-packs' };
+    const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
+    if (!corridor.length) return { error: 'no-coverage' };
+    const m = mode || 'driving';
+    let loaded = await dkGraphEnsureGraph(corridor);
+    let restrictFn = null;
+    if (m === 'truck') {
+      const prof = dkTruckProfile();
+      if (prof) restrictFn = dkTruckRestrictFn(loaded.graph, prof);
+    }
+    let r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
+    if (!r && slugs.length > corridor.length) {
+      loaded = await dkGraphEnsureGraph(slugs);
+      if (m === 'truck') {
+        const prof = dkTruckProfile();
+        restrictFn = prof ? dkTruckRestrictFn(loaded.graph, prof) : null;
+      }
+      r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
+    }
+    if (!r) return { error: 'no-coverage' };
+    return { routes: [{ geometry: { coordinates: r.coords }, distance: Math.round(r.lenM), duration: Math.round(r.timeS), legs: [{ steps: [] }], provider: 'Offline', mode: mode || 'driving' }] };
+  } catch (e) {
+    return { error: 'failed', message: (e && e.message) || String(e) };
+  }
+}
+
+// --- Browser: pack manager UI (sheet follows dkOffSheet conventions) ---
+function dkGraphFmtMB(n) {
+  try { if (typeof dkOffFmtBytes === 'function') return dkOffFmtBytes(n); } catch (e) {}
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function dkGraphEsc(s) {
+  try { if (typeof dkOffEsc === 'function') return dkOffEsc(s); } catch (e) {}
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+}
+
+async function dkGraphRenderList() {
+  const listEl = document.getElementById('dkGraphList');
+  const statusEl = document.getElementById('dkGraphStatus');
+  if (!listEl) return;
+  const seq = ++dkGraphRenderSeq;
+  if (statusEl) statusEl.textContent = 'Đang tải danh mục gói…';
+  listEl.innerHTML = '';
+  let man;
+  try { man = await dkGraphManifest(); }
+  catch (e) {
+    if (seq !== dkGraphRenderSeq) return;
+    if (statusEl) statusEl.textContent = 'Không tải được danh mục. Cần mạng lần đầu để lấy danh sách gói.';
+    listEl.innerHTML = '<div style="text-align:center; padding:16px 0;"><button onclick="dkGraphRenderList()" style="padding:10px 18px; border-radius:999px; border:none; background:var(--primary); color:#fff; font-weight:700;">Thử lại</button></div>';
+    return;
+  }
+  if (seq !== dkGraphRenderSeq) return;
+  const meta = dkGraphMeta();
+  // Reconcile: bo meta cua goi khong con trong Cache Storage.
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(DK_GRAPH_CACHE);
+      let changed = false;
+      for (const p of man.packs) {
+        if (meta[p.slug] && meta[p.slug].downloaded) {
+          const hit = await cache.match(dkGraphPackUrl(p));
+          if (!hit) { delete meta[p.slug]; changed = true; }
+        }
+      }
+      if (changed) dkGraphSaveMeta(meta);
+    }
+  } catch (e) {}
+  if (seq !== dkGraphRenderSeq) return;
+  let doneCount = 0;
+  for (const p of man.packs) { if (meta[p.slug] && meta[p.slug].downloaded) doneCount++; }
+  const offlineNow = (typeof navigator !== 'undefined' && navigator.onLine === false);
+  const rows = man.packs.map(function (p) {
+    const dl = !!(meta[p.slug] && meta[p.slug].downloaded);
+    const size = dkGraphFmtMB(p.bytes_gz || 0);
+    const state = dl ? '<span style="color:var(--success);">Đã tải • ' + size + '</span>' : '<span style="color:var(--text-muted);">' + size + ' • chưa tải</span>';
+    const btn = dl
+      ? '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDelete(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Xoá</button>'
+      : '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDownload(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Tải</button>';
+    return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+      + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkGraphEsc(p.name) + '</div>'
+      + '<div style="font-size:0.8rem;">' + state + ' <span id="dkGraphProg-' + p.slug + '"></span></div></div>' + btn + '</div>';
+  }).join('');
+  listEl.innerHTML = dkGraphAllRowHtml(man, meta, offlineNow) + (rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>');
+  if (statusEl) statusEl.textContent = 'Tổng ' + man.total_packs + ' tỉnh • ' + dkGraphFmtMB(man.total_bytes_gz || 0) + ' • đã tải ' + doneCount + '/' + man.total_packs + '. Chỉ đường ngoại tuyến dùng đồ thị đã tải trên máy.';
+  dkGraphRenderStorage();
+  dkGraphUpdateTruckNote();
+}
+
+function dkGraphRenderStorage() {
+  const el = document.getElementById('dkGraphStorage');
+  if (!el) return;
+  if (!(navigator.storage && navigator.storage.estimate)) { el.textContent = ''; return; }
+  navigator.storage.estimate().then(function (q) {
+    el.textContent = 'Bộ nhớ DriveKit đang dùng: ' + dkGraphFmtMB(q.usage || 0) + (q.quota ? ' / ' + dkGraphFmtMB(q.quota) : '');
+  }).catch(function () {});
+}
+
+async function dkGraphDownloadOne(slug, signal, onProgress) {
+  const man = await dkGraphManifest();
+  const pack = man.packs.find(function (p) { return p.slug === slug; });
+  if (!pack) throw new Error('unknown-pack');
+  const progEl = document.getElementById('dkGraphProg-' + slug);
+  const buf = await dkGraphFetchPackBytes(pack, function (got, total) {
+    if (progEl) progEl.textContent = 'Đang tải… ' + Math.round(got / total * 100) + '%';
+    if (onProgress) { try { onProgress(got, total); } catch (e) {} }
+  }, signal);
+  await dkGraphGunzipJson(buf);
+  const meta = dkGraphMeta();
+  meta[slug] = { downloaded: true, file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
+  dkGraphSaveMeta(meta);
+  dkGraphLoaded = null;
+  // [v208] Tai kem file phu cam tai + node (best-effort, khong lam hong luot tai goi).
+  try { await dkGraphLoadOverlay(slug, pack.sha256); } catch (e) {}
+  try { await dkGraphLoadNodes(); } catch (e) {}
+  return pack;
+}
+
+async function dkGraphDeleteOne(slug) {
+  const man = await dkGraphManifest();
+  const pack = man.packs.find(function (p) { return p.slug === slug; });
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(DK_GRAPH_CACHE);
+      if (pack) await cache.delete(dkGraphPackUrl(pack));
+    }
+  } catch (e) {}
+  const meta = dkGraphMeta();
+  delete meta[slug];
+  dkGraphSaveMeta(meta);
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache2 = await caches.open(DK_GRAPH_CACHE);
+      try { await cache2.delete(DK_GRAPH_WORKER + '/api/graph/' + slug + '-restrictions.json.gz'); } catch (e) {}
+    }
+  } catch (e) {}
+  try { delete dkGraphOverlayCache[slug]; } catch (e) {}
+  dkGraphLoaded = null;
+}
+
+// --- Browser: "Ca nuoc" download-all (tuan tu, bo qua goi da tai, loi 1 goi khong dung ca dot) ---
+var dkGraphBusy = false;
+var dkGraphAllState = { running: false, done: 0, total: 0, current: null, currentPct: 0, failed: [], cancelled: false };
+var dkGraphAllAbort = null;
+
+// DOM-free: slug can tai, theo thu tu manifest (goi chua co trong meta).
+function dkGraphAllMissing(packs, downloaded) {
+  const out = [];
+  for (const p of (packs || [])) { if (!downloaded[p.slug]) out.push(p.slug); }
+  return out;
+}
+// DOM-free: slug loi van chua tai (tap de thu lai).
+function dkGraphAllRetryList(failed, downloaded) {
+  const out = [];
+  for (const s of (failed || [])) { if (!downloaded[s]) out.push(s); }
+  return out;
+}
+// DOM-free: chay queue tuan tu; 1 goi loi khong bao gio dung ca dot.
+// worker(slug) tai 1 goi; hooks: shouldStop(), isCancel(err), onDone(slug), onFailed(slug, err).
+async function dkGraphAllRunQueue(queue, worker, hooks) {
+  const h = hooks || {};
+  const failed = [];
+  let stopped = false;
+  for (const slug of (queue || [])) {
+    if (h.shouldStop && h.shouldStop()) { stopped = true; break; }
+    try {
+      await worker(slug);
+      if (h.onDone) { try { h.onDone(slug); } catch (e) {} }
+    } catch (e) {
+      if (h.isCancel && h.isCancel(e)) { stopped = true; break; }
+      failed.push(slug);
+      if (h.onFailed) { try { h.onFailed(slug, e); } catch (e2) {} }
+    }
+  }
+  return { failed: failed, stopped: stopped };
+}
+function dkGraphAllTotalBytes(man) {
+  if (man && man.total_bytes_gz) return man.total_bytes_gz;
+  let sum = 0;
+  if (man && man.packs) { for (const p of man.packs) sum += (p.bytes_gz || 0); }
+  return sum;
+}
+function dkGraphPackName(man, slug) {
+  if (man && man.packs) { for (const p of man.packs) { if (p.slug === slug) return p.name || slug; } }
+  return slug;
+}
+function dkGraphAllRowHtml(man, meta, offline) {
+  const packs = (man && man.packs) || [];
+  let doneCount = 0;
+  const downloaded = {};
+  for (const p of packs) { if (meta[p.slug] && meta[p.slug].downloaded) { downloaded[p.slug] = true; doneCount++; } }
+  const total = packs.length;
+  const st = dkGraphAllState;
+  const failed = dkGraphAllRetryList(st.failed, downloaded);
+  const totalSize = dkGraphFmtMB(dkGraphAllTotalBytes(man));
+  const btnDl = 'style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;"';
+  const btnDel = 'style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);"';
+  const btnDis = 'disabled style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff; opacity:0.55;"';
+  let sub, btn;
+  if (st.running) {
+    sub = 'Đang tải ' + st.done + '/' + st.total + (st.current ? ' • ' + dkGraphEsc(dkGraphPackName(man, st.current)) : '') + ' <span id="dkGraphAllProg"></span>';
+    btn = '<button id="dkGraphAllBtn" onclick="dkGraphCancelAll()" style="padding:6px 10px; border-radius:8px; border:none; background:var(--danger); color:#fff;">Dừng</button>';
+  } else if (total > 0 && doneCount >= total) {
+    sub = 'Đã tải đủ ' + total + ' gói • ' + totalSize;
+    btn = '<button onclick="dkGraphDeleteAll()" ' + btnDel + '>Xoá cả nước</button>';
+  } else if (failed.length) {
+    sub = failed.length + ' gói tải lỗi • đã tải ' + doneCount + '/' + total + ' • ' + totalSize;
+    btn = offline
+      ? '<button ' + btnDis + '>Thử lại ' + failed.length + ' gói lỗi</button>'
+      : '<button onclick="dkGraphDownloadAll(true)" ' + btnDl + '>Thử lại ' + failed.length + ' gói lỗi</button>';
+  } else if (offline) {
+    sub = 'Đã tải ' + doneCount + '/' + total + ' gói • ' + totalSize + ' • Cần mạng để tải gói.';
+    btn = '<button ' + btnDis + '>Tải cả nước</button>';
+  } else {
+    sub = 'Đã tải ' + doneCount + '/' + total + ' gói • ' + totalSize;
+    btn = '<button onclick="dkGraphDownloadAll()" ' + btnDl + '>Tải cả nước</button>';
+  }
+  return '<div style="display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);">'
+    + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Cả nước</div>'
+    + '<div style="font-size:0.8rem;">' + sub + '</div></div>' + btn + '</div>';
+}
+async function dkGraphDownloadAll(retryOnly) {
+  if (dkGraphBusy || dkGraphAllState.running) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đang có lượt tải khác, đợi xong đã.', 'info'); } catch (e) {}
+    return;
+  }
+  let man;
+  try { man = await dkGraphManifest(); }
+  catch (e) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Không tải được danh mục gói.', 'danger'); } catch (e2) {}
+    return;
+  }
+  const meta = dkGraphMeta();
+  const downloaded = {};
+  man.packs.forEach(function (p) { if (meta[p.slug] && meta[p.slug].downloaded) downloaded[p.slug] = true; });
+  const queue = retryOnly ? dkGraphAllRetryList(dkGraphAllState.failed, downloaded) : dkGraphAllMissing(man.packs, downloaded);
+  if (!queue.length) { dkGraphAllState.failed = []; dkGraphRenderList(); return; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    try { if (typeof showCustomToast === 'function') showCustomToast('Cần mạng để tải gói đồ thị.', 'warning'); } catch (e) {}
+    return;
+  }
+  dkGraphBusy = true;
+  dkGraphAllState.running = true;
+  dkGraphAllState.cancelled = false;
+  dkGraphAllState.done = 0;
+  dkGraphAllState.total = queue.length;
+  dkGraphAllState.current = null;
+  dkGraphAllState.currentPct = 0;
+  if (!retryOnly) dkGraphAllState.failed = [];
+  dkGraphAllAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const signal = dkGraphAllAbort ? dkGraphAllAbort.signal : undefined;
+  const res = await dkGraphAllRunQueue(queue, async function (slug) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const e = new Error('offline-stop'); e.name = 'dkGraphOfflineStop'; throw e;
+    }
+    dkGraphAllState.current = slug;
+    dkGraphAllState.currentPct = 0;
+    await dkGraphDownloadOne(slug, signal, function (got, total) {
+      dkGraphAllState.currentPct = total > 0 ? Math.round(got / total * 100) : 0;
+      const el = document.getElementById('dkGraphAllProg');
+      if (el) el.textContent = ': ' + dkGraphPackName(man, slug) + ' ' + dkGraphAllState.currentPct + '%';
+    });
+  }, {
+    shouldStop: function () { return dkGraphAllState.cancelled; },
+    isCancel: function (e) { return !!dkGraphAllState.cancelled || (e && (e.name === 'AbortError' || e.name === 'dkGraphOfflineStop')); },
+    onDone: function () { dkGraphAllState.done++; dkGraphAllState.current = null; dkGraphRenderList(); },
+    onFailed: function () { dkGraphAllState.done++; dkGraphAllState.current = null; dkGraphRenderList(); }
+  });
+  const wasCancelled = dkGraphAllState.cancelled;
+  const offlineStop = res.stopped && !wasCancelled;
+  dkGraphAllState.failed = res.failed;
+  dkGraphAllState.running = false;
+  dkGraphAllState.current = null;
+  dkGraphBusy = false;
+  dkGraphAllAbort = null;
+  try {
+    if (typeof showCustomToast === 'function') {
+      if (wasCancelled) showCustomToast('Đã dừng tải. Các gói đã tải xong vẫn giữ lại.', 'info');
+      else if (offlineStop) showCustomToast('Mất mạng, đã dừng tải. Các gói đã tải xong vẫn giữ lại.', 'warning');
+      else if (res.failed.length) showCustomToast('Tải xong, còn ' + res.failed.length + ' gói lỗi. Bấm "Thử lại" để tải riêng các gói đó.', 'warning');
+      else showCustomToast('Đã tải xong cả nước (' + queue.length + ' gói).', 'success');
+    }
+  } catch (e) {}
+  dkGraphRenderList();
+}
+async function dkGraphDeleteAllPacks() {
+  let man = null;
+  try { man = await dkGraphManifest(); } catch (e) {}
+  try {
+    if (typeof caches !== 'undefined') {
+      if (man && man.packs) {
+        const cache = await caches.open(DK_GRAPH_CACHE);
+        for (const p of man.packs) { try { await cache.delete(dkGraphPackUrl(p)); } catch (e) {} }
+      } else {
+        await caches.delete(DK_GRAPH_CACHE);
+      }
+    }
+  } catch (e) {}
+  dkGraphSaveMeta({});
+  dkGraphLoaded = null;
+  dkGraphAllState.failed = [];
+  try { dkGraphOverlayCache = {}; dkGraphNodesCache = undefined; dkGraphRestrIndexCache = null; } catch (e) {}
+}
+
+// --- Browser wiring (window assignments + swipe) — browser only ---
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  // [v213] Hop nhat: 1 muc "Tai offline" — sheet gop dkOffSheet chua ca 2 phan.
+  // dkOpenGraphPacks/dkCloseGraphPacks giu lai lam alias de moi duong mo cu van chay.
+  window.dkOpenGraphPacks = function () {
+    window.dkOpenOffline('graph');
+  };
+  window.dkCloseGraphPacks = function () {
+    window.dkCloseOffline();
+  };
+  window.dkGraphDownload = async function (slug) {
+    if (dkGraphBusy) return;
+    dkGraphBusy = true;
+    const btn = document.querySelector('[onclick="dkGraphDownload(\'' + slug + '\')"]');
+    if (btn) btn.disabled = true;
+    try {
+      const pack = await dkGraphDownloadOne(slug);
+      try { if (typeof showCustomToast === 'function') showCustomToast('Đã tải gói "' + pack.name + '".', 'success'); } catch (e) {}
+    } catch (e) {
+      try { if (typeof showCustomToast === 'function') showCustomToast('Tải gói thất bại: ' + (e.message || 'lỗi mạng'), 'danger'); } catch (e2) {}
+    }
+    dkGraphBusy = false;
+    dkGraphRenderList();
+  };
+  window.dkGraphDelete = async function (slug) {
+    if (dkGraphBusy) return;
+    const man = await dkGraphManifest().catch(function () { return null; });
+    const pack = man && man.packs.find(function (p) { return p.slug === slug; });
+    if (!window.confirm('Xoá gói "' + (pack ? pack.name : slug) + '" khỏi máy?')) return;
+    await dkGraphDeleteOne(slug);
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đã xoá gói.', 'success'); } catch (e) {}
+    dkGraphRenderList();
+  };
+  window.dkGraphRenderList = dkGraphRenderList;
+  window.dkGraphDownloadAll = dkGraphDownloadAll;
+  window.dkGraphCancelAll = function () {
+    dkGraphAllState.cancelled = true;
+    if (dkGraphAllAbort) { try { dkGraphAllAbort.abort(); } catch (e) {} }
+  };
+  window.dkGraphDeleteAll = async function () {
+    if (dkGraphBusy || dkGraphAllState.running) return;
+    if (!window.confirm('Xoá tất cả gói đồ thị đã tải khỏi máy?')) return;
+    dkGraphBusy = true;
+    await dkGraphDeleteAllPacks();
+    dkGraphBusy = false;
+    try { if (typeof showCustomToast === 'function') showCustomToast('Đã xoá tất cả gói.', 'success'); } catch (e) {}
+    dkGraphRenderList();
+  };
+}
+// ===== /DK OFFLINE GRAPH ROUTER =====
