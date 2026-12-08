@@ -270,6 +270,12 @@ async function handleNearbyMe(p, env){
    Token tinh = (prompt - system prompt) + completion; khong co usage thi uoc tinh ky tu/3.
    TC_ENFORCE=false: ghi nhan + bao so du, chua chan khi het (bat khi mo ban). */
 const TC_ENFORCE = false;
+/* [v272 Phan quyen] Admin: TC vo han, khong tru, khong chan. User thuong moi ap dung TC. */
+const TC_ADMIN_UIDS = new Set(['mdK5T70AE2aixOtJPYjV5H9zul02']);
+const TC_ADMIN_EMAILS = new Set(['worldoftankblizt1234@gmail.com']);
+function tcIsAdmin(auth) {
+  return !!auth && (TC_ADMIN_UIDS.has(auth.uid) || (auth.email && TC_ADMIN_EMAILS.has(String(auth.email).toLowerCase())));
+}
 const TC_ALLOWANCE = { free: 300, plus: 500, premium: 1500, connect: 1250 };
 const TC_AI_PLAN_BONUS = 2000;
 const TC_PERIOD_MS = 30 * 24 * 3600 * 1000;
@@ -355,7 +361,7 @@ async function tcVerifyFirebaseToken(idToken) {
     const sig = Uint8Array.from(b64(parts[2]), c => c.charCodeAt(0));
     const data = new TextEncoder().encode(parts[0] + '.' + parts[1]);
     const okSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
-    return okSig ? String(payload.sub) : null;
+    return okSig ? { uid: String(payload.sub), email: payload.email ? String(payload.email) : null } : null;
   } catch (e) { return null; }
 }
 
@@ -370,9 +376,10 @@ export default {
     if (new URL(request.url).pathname === '/tc-balance' && request.method === 'POST') {
       let b = {};
       try { b = await request.json(); } catch (e) {}
-      const uid = await tcVerifyFirebaseToken(b.idToken);
-      if (!uid) return new Response(JSON.stringify({ error: 'login required' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
-      const row = await tcGetAccount(env, uid);
+      const auth = await tcVerifyFirebaseToken(b.idToken);
+      if (!auth) return new Response(JSON.stringify({ error: 'login required' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      if (tcIsAdmin(auth)) return new Response(JSON.stringify({ ok: true, tc: { unlimited: true, role: 'admin', plan: 'admin', monthly_left: null, payg_left: null } }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const row = await tcGetAccount(env, auth.uid);
       return new Response(JSON.stringify({ ok: true, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     if (new URL(request.url).pathname === '/api/nearby-me' && request.method === 'GET') {
@@ -422,10 +429,12 @@ export default {
     // [v265 TC] Xac thuc user + kiem tra so du truoc khi goi AI (internal = goi noi bo, khong tru TC)
     const tcInternal = body.internal === true;
     let tcRow = null;
+    let tcAdmin = false;
     if (!tcInternal && body.idToken) {
-      const uid = await tcVerifyFirebaseToken(body.idToken);
-      if (uid) {
-        try { tcRow = await tcGetAccount(env, uid); } catch (e) { tcRow = null; }
+      const auth = await tcVerifyFirebaseToken(body.idToken);
+      if (auth && tcIsAdmin(auth)) tcAdmin = true;
+      if (auth && !tcAdmin) {
+        try { tcRow = await tcGetAccount(env, auth.uid); } catch (e) { tcRow = null; }
         if (tcRow && TC_ENFORCE) {
           const v = tcView(tcRow);
           if (v.monthly_left + v.payg_left <= 0) {
@@ -445,10 +454,14 @@ export default {
           let tc = null;
           if (!tcInternal) {
             const tokens = tcTokensFor(messages, reply, usage);
-            const cost = tcCostFromTokens(tokens);
-            tc = { cost, tokens };
-            if (tcRow) {
-              try { Object.assign(tc, await tcDeduct(env, tcRow, cost)); } catch (e) {}
+            if (tcAdmin) {
+              tc = { cost: 0, tokens, unlimited: true, role: 'admin' };
+            } else {
+              const cost = tcCostFromTokens(tokens);
+              tc = { cost, tokens };
+              if (tcRow) {
+                try { Object.assign(tc, await tcDeduct(env, tcRow, cost)); } catch (e) {}
+              }
             }
           }
           return new Response(JSON.stringify({ reply, provider: provider.name, model: provider.model, key: keyName, attempts, excluded: exclude, tc }), { headers: { ...CORS, 'Content-Type': 'application/json' } });

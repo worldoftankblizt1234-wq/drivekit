@@ -15554,7 +15554,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v267';
+  const AI_APP_VERSION = 'v272';
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
@@ -15937,7 +15937,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const idToken = await currentUser.getIdToken();
       const r = await fetch(AI_WORKER_URL + 'tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
       const j = await r.json().catch(() => null);
-      if (j && j.tc) aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0));
+      if (j && j.tc && j.tc.unlimited) { const c = document.getElementById('aiTcChip'); if (c) c.textContent = ' · TC: ∞ Admin'; }
+      else if (j && j.tc) aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0));
     }catch(e){}
   }
   function aiAddMsg(role, text, provider){
@@ -17613,7 +17614,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           const line = document.createElement('div');
           line.style.cssText = 'font-size:11.5px;color:var(--text-muted);margin-top:6px;';
           const fmtTc = (x) => (Math.round(Number(x) * 2) / 2).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-          let txt = '−' + fmtTc(res.tc.cost) + ' TC';
+          let txt = res.tc.unlimited ? 'Admin · không trừ TC' : '−' + fmtTc(res.tc.cost) + ' TC';
           if (typeof res.tc.monthly_left === 'number'){
             const left = Math.max(0, res.tc.monthly_left) + (res.tc.payg_left || 0);
             txt += ' · còn ' + fmtTc(left) + ' TC';
