@@ -17685,15 +17685,27 @@ function dkGraphBuildAdj(g) {
   const off = new Int32Array(n + 1);
   for (let i = 0; i < n; i++) off[i + 1] = off[i] + deg[i];
   const total = off[n];
-  const to = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total), edir = new Uint8Array(total);
+  const to = new Int32Array(total), from = new Int32Array(total), tim = new Float64Array(total), ei = new Int32Array(total), edir = new Uint8Array(total);
+  const bIn = new Float32Array(total), bOut = new Float32Array(total);
   const cur = Int32Array.from(off);
   for (let e = 0; e < m; e++) {
     const t = g.eLen[e] / (g.eSpd[e] * 1000 / 3600);
-    if (g.eOw[e] === 0 || g.eOw[e] === 1) { const k = cur[g.eFrom[e]]++; to[k] = g.eTo[e]; tim[k] = t; ei[k] = e; edir[k] = 1; }
-    if (g.eOw[e] === 0 || g.eOw[e] === 2) { const k = cur[g.eTo[e]]++; to[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; edir[k] = 2; }
+    const bStart = dkGraphShapeBearing(g, e, false);
+    const bEnd = dkGraphShapeBearing(g, e, true);
+    if (g.eOw[e] === 0 || g.eOw[e] === 1) {
+      const k = cur[g.eFrom[e]]++;
+      to[k] = g.eTo[e]; from[k] = g.eFrom[e]; tim[k] = t; ei[k] = e; edir[k] = 1;
+      bIn[k] = bStart; bOut[k] = bEnd;
+    }
+    if (g.eOw[e] === 0 || g.eOw[e] === 2) {
+      const k = cur[g.eTo[e]]++;
+      to[k] = g.eFrom[e]; from[k] = g.eTo[e]; tim[k] = t; ei[k] = e; edir[k] = 2;
+      bIn[k] = (bEnd + 180) % 360; bOut[k] = (bStart + 180) % 360;
+    }
   }
-  return { off: off, to: to, tim: tim, ei: ei, edir: edir };
+  return { off: off, to: to, from: from, tim: tim, ei: ei, edir: edir, bIn: bIn, bOut: bOut };
 }
+
 
 // --- Pure core: snap grid index (cell 0.02 deg, edge bbox expanded 0.02) ---
 const DK_GRAPH_SNAP_CELL = 0.02;
@@ -17742,7 +17754,7 @@ function dkGraphSegProj(px, py, ax, ay, bx, by) {
 }
 
 // --- Pure core: snap to nearest STREET edge (cls<=7), projection on shape ---
-function dkGraphSnapEdge(g, lat, lon) {
+function dkGraphSnapEdge(g, lat, lon, allowFn) {
   dkGraphPrepareGraph(g);
   const coslat = Math.cos(lat * Math.PI / 180);
   const cell = DK_GRAPH_SNAP_CELL;
@@ -17751,6 +17763,7 @@ function dkGraphSnapEdge(g, lat, lon) {
   let best = null;
   for (let ci = 0; ci < cand.length; ci++) {
     const ei = cand[ci];
+    if (allowFn && !allowFn(ei)) continue;
     const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
     let minla = Infinity, maxla = -Infinity, minlo = Infinity, maxlo = -Infinity;
     for (let s = 0; s < sn; s++) {
@@ -17809,62 +17822,125 @@ function dkGraphHeapPop(hf, hu) {
   return [topF, topU];
 }
 
-// --- Pure core: A* (time weights, straight-line / 130 kmh heuristic) ---
-function dkGraphAstar(g, adj, start, goals, forbid) {
-  const n = g.lats.length;
-  const gScore = new Float64Array(n).fill(Infinity);
-  const prevNode = new Int32Array(n).fill(-1);
-  const prevEdge = new Int32Array(n).fill(-1);
-  const closed = new Uint8Array(n);
-  for (let k = 0; k < goals.length; k++) if (goals[k] === start) return { goal: start, time: 0, prevNode: prevNode, prevEdge: prevEdge };
-  const glats = [], glons = [];
-  for (let k = 0; k < goals.length; k++) { glats.push(g.lats[goals[k]]); glons.push(g.lons[goals[k]]); }
-  function h(i) {
-    let best = Infinity;
-    for (let k = 0; k < glats.length; k++) {
-      const dlat = g.lats[i] - glats[k];
-      const dlon = (g.lons[i] - glons[k]) * Math.cos(glats[k] * Math.PI / 180);
-      const d = 111320.0 * Math.hypot(dlat, dlon) / (130 * 1000 / 3600);
-      if (d < best) best = d;
+// --- Pure core: bearing helpers (degrees, 0=N, clockwise) ---
+function dkGraphBearing(la1, lo1, la2, lo2) {
+  const dlon = (lo2 - lo1) * Math.cos(la1 * Math.PI / 180);
+  const dlat = la2 - la1;
+  let b = Math.atan2(dlon, dlat) * 180 / Math.PI;
+  if (b < 0) b += 360;
+  return b;
+}
+function dkGraphShapeBearing(g, ei, fromEnd) {
+  const so = g.eShapeOff[ei], sn = g.eShapeN[ei];
+  if (sn < 2) return 0;
+  if (!fromEnd) {
+    for (let s = 0; s < sn - 1; s++) {
+      const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+      const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+      if (la1 !== la2 || lo1 !== lo2) return dkGraphBearing(la1, lo1, la2, lo2);
     }
-    return best;
+  } else {
+    for (let s = sn - 1; s > 0; s--) {
+      const la1 = g.shapeLat[so + s - 1], lo1 = g.shapeLon[so + s - 1];
+      const la2 = g.shapeLat[so + s], lo2 = g.shapeLon[so + s];
+      if (la1 !== la2 || lo1 !== lo2) return dkGraphBearing(la1, lo1, la2, lo2);
+    }
   }
+  return 0;
+}
+// Bearing of travel on edge ei at fraction frac, dirForward=true means from->to.
+function dkGraphEdgeBearingAt(g, ei, frac, dirForward) {
+  const so = g.eShapeOff[ei], sn = g.eShapeN[ei], total = g.eLen[ei];
+  if (sn < 2 || total <= 0) return dirForward ? dkGraphShapeBearing(g, ei, false) : (dkGraphShapeBearing(g, ei, true) + 180) % 360;
+  const target = frac * total;
+  let cum = 0;
+  for (let s = 0; s < sn - 1; s++) {
+    const la1 = g.shapeLat[so + s], lo1 = g.shapeLon[so + s];
+    const la2 = g.shapeLat[so + s + 1], lo2 = g.shapeLon[so + s + 1];
+    const seg = 111320.0 * Math.hypot(la2 - la1, (lo2 - lo1) * Math.cos(la1 * Math.PI / 180));
+    if (cum + seg >= target || s === sn - 2) {
+      const b = dkGraphBearing(la1, lo1, la2, lo2);
+      return dirForward ? b : (b + 180) % 360;
+    }
+    cum += seg;
+  }
+  return dkGraphShapeBearing(g, ei, false);
+}
+function dkGraphAngleDiff(a, b) {
+  // signed: positive = turn right (bearing increases clockwise)
+  let d = (b - a) % 360;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+function dkGraphTurnPenalty(absDeg) {
+  if (absDeg <= 25) return 0;
+  if (absDeg <= 55) return 2;
+  if (absDeg <= 95) return 4;
+  if (absDeg <= 135) return 6;
+  if (absDeg <= 165) return 10;
+  return 25;
+}
+
+// --- Pure core: edge-state A* (time weights + turn penalties, 130 kmh heuristic) ---
+// penMap: optional Map ei->factor (>=1) used to push alternative routes away.
+function dkGraphAstarEdges(g, adj, start, goal, forbid, penMap, startBearing) {
+  if (start === goal) return { time: 0, slots: [] };
+  const nSlots = adj.to.length;
+  const gScore = new Float64Array(nSlots).fill(Infinity);
+  const prevSlot = new Int32Array(nSlots).fill(-1);
+  const closed = new Uint8Array(nSlots);
+  const glat = g.lats[goal], glon = g.lons[goal];
+  const cosg = Math.cos(glat * Math.PI / 180);
+  function hNode(i) {
+    const dlat = g.lats[i] - glat;
+    const dlon = (g.lons[i] - glon) * cosg;
+    return 111320.0 * Math.hypot(dlat, dlon) / (130 * 1000 / 3600);
+  }
+  function pen(ei) { return penMap ? (penMap.get(ei) || 1) : 1; }
   const hf = [], hu = [];
-  gScore[start] = 0;
-  dkGraphHeapPush(hf, hu, h(start), start);
+  for (let k = adj.off[start]; k < adj.off[start + 1]; k++) {
+    if (forbid && forbid(adj.ei[k], adj.edir[k])) continue;
+    let c = adj.tim[k] * pen(adj.ei[k]);
+    if (startBearing != null) c += dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(startBearing, adj.bIn[k])));
+    if (c < gScore[k]) { gScore[k] = c; dkGraphHeapPush(hf, hu, c + hNode(adj.to[k]), k); }
+  }
   while (hf.length) {
     const popped = dkGraphHeapPop(hf, hu);
-    const u = popped[1];
-    if (closed[u]) continue;
-    closed[u] = 1;
-    for (let k = 0; k < goals.length; k++) if (u === goals[k]) return { goal: u, time: gScore[u], prevNode: prevNode, prevEdge: prevEdge };
-    const gu = gScore[u];
-    for (let k = adj.off[u]; k < adj.off[u + 1]; k++) {
-      if (forbid && forbid(adj.ei[k], adj.edir[k])) continue;
-      const v = adj.to[k];
-      const ng = gu + adj.tim[k];
-      if (ng < gScore[v]) {
-        gScore[v] = ng;
-        prevNode[v] = u; prevEdge[v] = adj.ei[k];
-        dkGraphHeapPush(hf, hu, ng + h(v), v);
+    const k = popped[1];
+    if (closed[k]) continue;
+    closed[k] = 1;
+    const v = adj.to[k];
+    if (v === goal) {
+      const slots = [];
+      let cur = k;
+      while (cur >= 0) { slots.push(cur); cur = prevSlot[cur]; }
+      slots.reverse();
+      return { time: gScore[k], slots: slots };
+    }
+    const gk = gScore[k];
+    const outDeg = adj.off[v + 1] - adj.off[v];
+    for (let k2 = adj.off[v]; k2 < adj.off[v + 1]; k2++) {
+      if (closed[k2]) continue;
+      if (forbid && forbid(adj.ei[k2], adj.edir[k2])) continue;
+      let turn = 0;
+      if (adj.ei[k2] === adj.ei[k] && adj.edir[k2] !== adj.edir[k]) {
+        turn = outDeg <= 1 ? 5 : 30; // U-turn: allowed cheaply only at a dead end
+      } else {
+        turn = dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(adj.bOut[k], adj.bIn[k2])));
+      }
+      const ng = gk + adj.tim[k2] * pen(adj.ei[k2]) + turn;
+      if (ng < gScore[k2]) {
+        gScore[k2] = ng;
+        prevSlot[k2] = k;
+        dkGraphHeapPush(hf, hu, ng + hNode(adj.to[k2]), k2);
       }
     }
   }
   return null;
 }
 
-function dkGraphPathEdges(prevNode, prevEdge, start, goal) {
-  const edges = [];
-  let u = goal;
-  while (u !== start) {
-    const e = prevEdge[u];
-    if (e < 0) return null;
-    edges.push(e);
-    u = prevNode[u];
-  }
-  edges.reverse();
-  return edges;
-}
+
 
 // --- Pure core: shape slice between two fractions (forward order) ---
 function dkGraphShapeSlice(g, ei, f0, f1) {
@@ -17896,43 +17972,165 @@ function dkGraphShapeSlice(g, ei, f0, f1) {
   return pts;
 }
 
-// --- Pure core: route with direction-aware edge snapping (reference rules) ---
-function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn) {
+// --- Pure core: build turn-by-turn steps from traversed edge detail ---
+function dkGraphBuildSteps(g, adj, detail, startLoc, goalLoc) {
+  const steps = [];
+  if (!detail.length) return steps;
+  function locOf(node) { return [g.lons[node], g.lats[node]]; }
+  function altCountAt(node, takenSlot) {
+    let c = 0;
+    for (let k = adj.off[node]; k < adj.off[node + 1]; k++) if (k !== takenSlot) c++;
+    return c;
+  }
+  // depart
+  const firstName = detail[0].name || '';
+  steps.push({
+    maneuver: { location: startLoc, type: 'depart', modifier: '', instruction: firstName ? ('Xuất phát trên ' + firstName) : 'Xuất phát' },
+    distance: 0, duration: 0
+  });
+  let segDist = detail[0].len, segTime = detail[0].time;
+  for (let i = 0; i < detail.length - 1; i++) {
+    const cur = detail[i], nxt = detail[i + 1];
+    const node = cur.toNode;
+    const d = dkGraphAngleDiff(cur.bOut, nxt.bIn);
+    const ad = Math.abs(d);
+    const nameChanged = (cur.name || '') !== (nxt.name || '');
+    const alts = altCountAt(node, nxt.slot);
+    const enteringMw = cur.cls !== 1 && nxt.cls === 1;
+    const leavingMw = cur.cls === 1 && nxt.cls !== 1;
+    let emit = false;
+    if (ad >= 165) emit = true;
+    else if (enteringMw || leavingMw) emit = true;
+    else if (alts > 0 && (ad >= 35 || nameChanged)) emit = true;
+    else if (alts === 0 && ad >= 120) emit = true;
+    if (!emit) { segDist += nxt.len; segTime += nxt.time; continue; }
+    // close previous segment
+    steps[steps.length - 1].distance = Math.round(segDist);
+    steps[steps.length - 1].duration = Math.round(segTime);
+    segDist = nxt.len; segTime = nxt.time;
+    const side = d > 0 ? 'right' : 'left';
+    const sideVi = d > 0 ? 'phải' : 'trái';
+    let type = 'turn', modifier = side, instruction = '';
+    const nn = nxt.name || '';
+    if (ad >= 165) {
+      modifier = 'uturn';
+      instruction = nn ? ('Quay đầu vào ' + nn) : 'Quay đầu';
+    } else if (enteringMw) {
+      type = 'on ramp'; modifier = ad >= 35 ? ('slight ' + side) : '';
+      instruction = nn ? ('Vào ' + nn) : 'Vào cao tốc';
+    } else if (leavingMw) {
+      type = 'off ramp'; modifier = ad >= 35 ? ('slight ' + side) : '';
+      instruction = nn ? ('Ra khỏi cao tốc, vào ' + nn) : 'Ra khỏi cao tốc';
+    } else if (ad < 35) {
+      type = 'continue'; modifier = '';
+      instruction = nn ? ('Đi thẳng vào ' + nn) : 'Tiếp tục đi thẳng';
+    } else {
+      if (ad < 60) modifier = 'slight ' + side;
+      else if (ad >= 120) modifier = 'sharp ' + side;
+      const verb = ad < 60 ? ('Chếch sang ' + sideVi) : (ad >= 120 ? ('Ngoặt sang ' + sideVi) : ('Rẽ ' + sideVi));
+      instruction = nn ? (verb + ' vào ' + nn) : verb;
+    }
+    // merge with previous maneuver if closer than 20 m (keep the stronger turn)
+    const prev = steps[steps.length - 1];
+    if (prev.maneuver.type !== 'depart' && prev.distance < 20) {
+      prev.maneuver = { location: locOf(node), type: type, modifier: modifier, instruction: instruction };
+      prev.distance = 0; prev.duration = 0;
+      segDist = nxt.len; segTime = nxt.time;
+    } else {
+      steps.push({ maneuver: { location: locOf(node), type: type, modifier: modifier, instruction: instruction }, distance: 0, duration: 0 });
+    }
+  }
+  steps[steps.length - 1].distance = Math.round(segDist);
+  steps[steps.length - 1].duration = Math.round(segTime);
+  steps.push({
+    maneuver: { location: goalLoc, type: 'arrive', modifier: '', instruction: 'Đến nơi' },
+    distance: 0, duration: 0
+  });
+  return steps;
+}
+
+// --- Pure core: route with direction-aware edge snapping (edge-state A*) ---
+function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
   dkGraphPrepareGraph(g);
-  const sa = dkGraphSnapEdge(g, aLat, aLon);
-  const sb = dkGraphSnapEdge(g, bLat, bLon);
+  const adj = g._adj;
+  const snapAllow = restrictFn ? function (ei) { return !(restrictFn(ei, 1) && restrictFn(ei, 2)); } : null;
+  const sa = dkGraphSnapEdge(g, aLat, aLon, snapAllow);
+  const sb = dkGraphSnapEdge(g, bLat, bLon, snapAllow);
   if (!sa || !sb) return null;
   const ea = sa.edge, eb = sb.edge;
   const startOpts = [];
-  if (g.eOw[ea] === 0 || g.eOw[ea] === 2) startOpts.push([g.eFrom[ea], sa.dFrom]);
-  if (g.eOw[ea] === 0 || g.eOw[ea] === 1) startOpts.push([g.eTo[ea], sa.dTo]);
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 2) startOpts.push([g.eFrom[ea], sa.dFrom, false]);
+  if (g.eOw[ea] === 0 || g.eOw[ea] === 1) startOpts.push([g.eTo[ea], sa.dTo, true]);
   const goalOpts = [];
-  if (g.eOw[eb] === 0 || g.eOw[eb] === 1) goalOpts.push([g.eFrom[eb], sb.dFrom]);
-  if (g.eOw[eb] === 0 || g.eOw[eb] === 2) goalOpts.push([g.eTo[eb], sb.dTo]);
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 1) goalOpts.push([g.eFrom[eb], sb.dFrom, false]);
+  if (g.eOw[eb] === 0 || g.eOw[eb] === 2) goalOpts.push([g.eTo[eb], sb.dTo, true]);
+  function penFactor(ei) { return penMap ? (penMap.get(ei) || 1) : 1; }
   let best = null;
   for (const sopt of startOpts) {
-    const nodeA = sopt[0], partialA = sopt[1];
+    const nodeA = sopt[0], partialA = sopt[1], fwdA = sopt[2];
     const ca = partialA / (g.eSpd[ea] * 1000 / 3600);
+    const bA = dkGraphEdgeBearingAt(g, ea, sa.frac, fwdA);
     for (const gopt of goalOpts) {
-      const nodeB = gopt[0], partialB = gopt[1];
+      const nodeB = gopt[0], partialB = gopt[1], fwdB = gopt[2];
       const cb = partialB / (g.eSpd[eb] * 1000 / 3600);
-      const r = dkGraphAstar(g, g._adj, nodeA, [nodeB], restrictFn);
-      if (!r) continue;
-      const total = ca + r.time + cb;
-      if (!best || total < best.total) best = { total: total, nodeA: nodeA, nodeB: nodeB, path: r };
+      let rTime = 0, slots = [];
+      if (nodeA !== nodeB) {
+        const r = dkGraphAstarEdges(g, adj, nodeA, nodeB, restrictFn, penMap, bA);
+        if (!r) continue;
+        rTime = r.time; slots = r.slots;
+      } else {
+        // partial-to-partial: still charge the turn at the meeting node
+        const bOutA = fwdA ? dkGraphShapeBearing(g, ea, true) : (dkGraphShapeBearing(g, ea, false) + 180) % 360;
+        const bInB = fwdB ? (dkGraphShapeBearing(g, eb, true) + 180) % 360 : dkGraphShapeBearing(g, eb, false);
+        rTime = (ea === eb && fwdA !== fwdB) ? 30 : dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(bOutA, bInB)));
+      }
+      const cost = ca * penFactor(ea) + rTime + cb * penFactor(eb);
+      if (!best || cost < best.cost) best = { cost: cost, nodeA: nodeA, nodeB: nodeB, fwdA: fwdA, slots: slots };
     }
   }
   if (!best) return null;
-  const pathEdges = dkGraphPathEdges(best.path.prevNode, best.path.prevEdge, best.nodeA, best.nodeB);
-  if (!pathEdges) return null;
+  // detail list in travel order
+  const detail = [];
+  function nameOf(ei) { return g.eName[ei] || ''; }
+  const startPartialLen = best.fwdA ? sa.dTo : sa.dFrom;
+  if (startPartialLen > 0.5) detail.push({
+    ei: ea, dir: best.fwdA ? 1 : 2, slot: -1,
+    len: startPartialLen,
+    time: (best.fwdA ? sa.dTo : sa.dFrom) / (g.eSpd[ea] * 1000 / 3600),
+    name: nameOf(ea), cls: g.eCls[ea],
+    fromNode: best.fwdA ? g.eFrom[ea] : g.eTo[ea], toNode: best.nodeA,
+    bIn: dkGraphEdgeBearingAt(g, ea, sa.frac, best.fwdA),
+    bOut: best.fwdA ? dkGraphShapeBearing(g, ea, true) : (dkGraphShapeBearing(g, ea, false) + 180) % 360
+  });
+  for (const k of best.slots) {
+    detail.push({
+      ei: adj.ei[k], dir: adj.edir[k], slot: k,
+      len: g.eLen[adj.ei[k]], time: adj.tim[k],
+      name: nameOf(adj.ei[k]), cls: g.eCls[adj.ei[k]],
+      fromNode: adj.from[k], toNode: adj.to[k],
+      bIn: adj.bIn[k], bOut: adj.bOut[k]
+    });
+  }
+  const goalFwd = best.nodeB === g.eFrom[eb];
+  const goalPartialLen = goalFwd ? sb.dFrom : sb.dTo;
+  if (goalPartialLen > 0.5) detail.push({
+    ei: eb, dir: goalFwd ? 1 : 2, slot: -1,
+    len: goalPartialLen,
+    time: (goalFwd ? sb.dFrom : sb.dTo) / (g.eSpd[eb] * 1000 / 3600),
+    name: nameOf(eb), cls: g.eCls[eb],
+    fromNode: best.nodeB, toNode: goalFwd ? g.eTo[eb] : g.eFrom[eb],
+    bIn: goalFwd ? dkGraphShapeBearing(g, eb, false) : (dkGraphShapeBearing(g, eb, true) + 180) % 360,
+    bOut: dkGraphEdgeBearingAt(g, eb, sb.frac, goalFwd)
+  });
+  // coords
   let coords;
   if (best.nodeA === g.eTo[ea]) coords = dkGraphShapeSlice(g, ea, sa.frac, 1);
   else coords = dkGraphShapeSlice(g, ea, 0, sa.frac).reverse();
-  let cur = best.nodeA;
-  for (const e of pathEdges) {
+  for (const k of best.slots) {
+    const e = adj.ei[k];
     let pts;
-    if (g.eFrom[e] === cur) { pts = dkGraphShapeSlice(g, e, 0, 1); cur = g.eTo[e]; }
-    else { pts = dkGraphShapeSlice(g, e, 0, 1).reverse(); cur = g.eFrom[e]; }
+    if (adj.edir[k] === 1) pts = dkGraphShapeSlice(g, e, 0, 1);
+    else pts = dkGraphShapeSlice(g, e, 0, 1).reverse();
     for (let i = 1; i < pts.length; i++) coords.push(pts[i]);
   }
   let tail;
@@ -17946,11 +18144,39 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn) {
     clean.push(c);
   }
   if (clean.length) { clean[0] = [sa.snapLat, sa.snapLon]; clean[clean.length - 1] = [sb.snapLat, sb.snapLon]; }
-  let lenM = 0;
-  for (const e of pathEdges) lenM += g.eLen[e];
-  lenM += (best.nodeA === g.eTo[ea] ? sa.dTo : sa.dFrom) + (best.nodeB === g.eFrom[eb] ? sb.dFrom : sb.dTo);
-  return { timeS: best.total, lenM: lenM, coords: clean, startSnap: sa, goalSnap: sb };
+  let lenM = 0, trueTime = 0;
+  for (const d of detail) { lenM += d.len; trueTime += d.time; }
+  for (let i = 0; i < detail.length - 1; i++) {
+    const cur = detail[i], nxt = detail[i + 1];
+    if (nxt.ei === cur.ei && nxt.dir !== cur.dir) {
+      trueTime += (adj.off[cur.toNode + 1] - adj.off[cur.toNode] <= 1) ? 5 : 30;
+    } else {
+      trueTime += dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(cur.bOut, nxt.bIn)));
+    }
+  }
+  const steps = dkGraphBuildSteps(g, adj, detail, [sa.snapLon, sa.snapLat], [sb.snapLon, sb.snapLat]);
+  return {
+    timeS: trueTime, lenM: lenM, coords: clean, steps: steps,
+    pathEdges: detail.map(function (d) { return d.ei; }),
+    startSnap: sa, goalSnap: sb
+  };
 }
+
+// --- Pure core: per-mode class forbids (cls: 1=motorway, 2=trunk, 3=primary,
+// 4=secondary, 5=tertiary, 6=minor, 7=residential/service, 8=alley/track,
+// 9=path, 10=path/cycleway, 11=track) ---
+function dkGraphModeForbidFn(g, mode) {
+  const m = String(mode || 'driving').toLowerCase();
+  if (m === 'walking' || m === 'pedestrian' || m === 'bicycle' || m === 'bike') {
+    return function (ei) { return g.eCls[ei] === 1; };
+  }
+  if (m === 'motorcycle' || m === 'hd') {
+    return function (ei) { const c = g.eCls[ei]; return c === 1 || c >= 9; };
+  }
+  // driving, truck, bus
+  return function (ei) { return g.eCls[ei] >= 9; };
+}
+
 
 // --- Browser: state ---
 var dkGraphOpen = false;
@@ -18400,27 +18626,68 @@ async function dkGraphTryOffline(origin, dest, mode) {
     const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
     if (!corridor.length) return { error: 'no-coverage' };
     const m = mode || 'driving';
-    let loaded = await dkGraphEnsureGraph(corridor);
-    let restrictFn = null;
-    if (m === 'truck') {
-      const prof = dkTruckProfile();
-      if (prof) restrictFn = dkTruckRestrictFn(loaded.graph, prof);
-    }
-    let r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
-    if (!r && slugs.length > corridor.length) {
-      loaded = await dkGraphEnsureGraph(slugs);
+    function buildForbid(graph) {
+      const modeFn = dkGraphModeForbidFn(graph, m);
+      let truckFn = null;
       if (m === 'truck') {
         const prof = dkTruckProfile();
-        restrictFn = prof ? dkTruckRestrictFn(loaded.graph, prof) : null;
+        if (prof) truckFn = dkTruckRestrictFn(graph, prof);
       }
-      r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, restrictFn);
+      return function (ei, dir) {
+        if (modeFn(ei, dir)) return true;
+        return truckFn ? truckFn(ei, dir) : false;
+      };
     }
-    if (!r) return { error: 'no-coverage' };
-    return { routes: [{ geometry: { coordinates: r.coords }, distance: Math.round(r.lenM), duration: Math.round(r.timeS), legs: [{ steps: [] }], provider: 'Offline', mode: mode || 'driving' }] };
+    function toRouteObj(r) {
+      return {
+        geometry: { coordinates: r.coords },
+        distance: Math.round(r.lenM),
+        duration: Math.round(r.timeS),
+        legs: [{ steps: r.steps || [] }],
+        provider: 'Offline', mode: m,
+        _pathEdges: r.pathEdges || []
+      };
+    }
+    function overlapRatio(aEdges, bEdges, g) {
+      const setB = new Set(bEdges);
+      let shared = 0, total = 0;
+      for (const e of aEdges) { total += g.eLen[e]; if (setB.has(e)) shared += g.eLen[e]; }
+      return total > 0 ? shared / total : 1;
+    }
+    async function runOnGraph(loaded) {
+      const forbid = buildForbid(loaded.graph);
+      const first = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, null);
+      if (!first) return null;
+      const routes = [toRouteObj(first)];
+      const penMap = new Map();
+      for (let alt = 0; alt < 2; alt++) {
+        for (const e of routes[routes.length - 1]._pathEdges) {
+          penMap.set(e, (penMap.get(e) || 1) * 1.7);
+        }
+        const r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, penMap);
+        if (!r) break;
+        if (r.timeS > routes[0].duration * 1.5) break;
+        const ov = overlapRatio(r.pathEdges, routes[0]._pathEdges, loaded.graph);
+        if (ov >= 0.75) continue;
+        routes.push(toRouteObj(r));
+      }
+      routes.sort(function (a, b) { return a.duration - b.duration; });
+      routes.forEach(function (r) { delete r._pathEdges; });
+      return routes;
+    }
+    let loaded = await dkGraphEnsureGraph(corridor);
+    let routes = await runOnGraph(loaded);
+    if (!routes && slugs.length > corridor.length) {
+      loaded = await dkGraphEnsureGraph(slugs);
+      routes = await runOnGraph(loaded);
+    }
+    if (!routes) return { error: 'no-coverage' };
+    return { routes: routes };
   } catch (e) {
     return { error: 'failed', message: (e && e.message) || String(e) };
   }
 }
+
 
 // --- Browser: pack manager UI (sheet follows dkOffSheet conventions) ---
 function dkGraphFmtMB(n) {
