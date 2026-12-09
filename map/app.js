@@ -878,7 +878,19 @@ function dkOvSaveSettings(patch){
   if (typeof window._dkOvApplyCfg === 'function') window._dkOvApplyCfg();
   return s;
 }
+// An cac muc chi dung duoc trong app Android khi mo tren web/PWA
+(function(){
+  try{
+    var native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    if (!native){
+      var st = document.createElement('style');
+      st.textContent = '.dk-native-only{display:none !important;}';
+      document.head.appendChild(st);
+    }
+  }catch(e){}
+})();
 window.openOverlaySettings = function() {
+  if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) return;
   document.getElementById('settingsModal').classList.remove('open');
   document.getElementById('overlaySettingsModal').classList.add('open');
   const s = dkOvSettings();
@@ -959,6 +971,7 @@ function dkMusicRefreshNow(){
   }).catch(function(){});
 }
 window.openMusicScreen = function(){
+  if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) return;
   document.getElementById('settingsModal').classList.remove('open');
   document.getElementById('musicModal').classList.add('open');
   dkMusicTab(_dkMusicTab);
