@@ -917,6 +917,158 @@ window.setOvWarnSpeak = function(m){
     if (b) b.classList.toggle('active', x === m);
   });
 };
+// --- Man hinh Nhac: trong may / radio online / dieu khien app nhac khac ---
+var _dkMusicTab = 'local';
+var _dkLocalSongs = [];
+var _dkRadioStations = null;
+var DK_RADIO_FALLBACK = [
+  { name: 'VOV Giao thông Hà Nội', url: 'https://play.vovgiaothong.vn/live/gthn/playlist.m3u8' },
+  { name: 'VOV1', url: 'https://str.vov.gov.vn/vovlive/vov1vov5Vietnamese.sdp_aac/playlist.m3u' },
+  { name: 'RFI Tiếng Việt', url: 'https://rfienvietnamien64k.ice.infomaniak.ch/rfienvietnamien-64.mp3' }
+];
+function dkOvPlugin(){ return (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Overlay) || null; }
+window.dkPlayRadioDefault = function(){
+  const OP = dkOvPlugin(); if (!OP) return;
+  OP.playRadio({ url: DK_RADIO_FALLBACK[0].url, name: DK_RADIO_FALLBACK[0].name }).catch(function(){});
+};
+window.dkMusicControl = function(action){
+  const OP = dkOvPlugin(); if (!OP) return;
+  OP.musicControl({ action: action }).catch(function(){});
+  setTimeout(dkMusicRefreshNow, 500);
+};
+function dkMusicRefreshNow(){
+  const OP = dkOvPlugin(); if (!OP || !OP.getMusicState) return;
+  OP.getMusicState().then(function(r){
+    try{
+      const s = JSON.parse(r.json || '{}');
+      document.getElementById('musicNowTitle').textContent = s.title || 'Chưa phát nhạc';
+      const src = s.source === 'radio' ? 'Nguồn: radio online' : s.source === 'external' ? 'Nguồn: app nhạc khác' : 'Nguồn: nhạc trong máy';
+      document.getElementById('musicNowSource').textContent = src + (s.playing ? ' · đang phát' : '');
+    }catch(e){}
+  }).catch(function(){});
+}
+window.openMusicScreen = function(){
+  document.getElementById('settingsModal').classList.remove('open');
+  document.getElementById('musicModal').classList.add('open');
+  dkMusicTab(_dkMusicTab);
+  dkMusicRefreshNow();
+};
+window.closeMusicScreen = function(){
+  document.getElementById('musicModal').classList.remove('open');
+};
+window.dkMusicTab = function(tab){
+  _dkMusicTab = tab;
+  ['local', 'radio', 'external'].forEach(x => {
+    const b = document.getElementById('musicTab-' + x);
+    if (b) b.classList.toggle('active', x === tab);
+  });
+  const OP = dkOvPlugin();
+  const list = document.getElementById('musicList');
+  const hint = document.getElementById('musicHint');
+  list.innerHTML = '';
+  hint.textContent = '';
+  if (!OP){
+    hint.textContent = 'Nhạc chỉ phát trong ứng dụng Android Đường Việt.';
+    return;
+  }
+  if (tab === 'local'){
+    OP.setMusicSource({ source: 'local' }).catch(function(){});
+    OP.checkMediaPermission().then(function(r){
+      if (!r.granted){
+        hint.innerHTML = 'Cần quyền đọc file nhạc trong máy. <button class="btn-auth btn-email" onclick="dkMusicAskMedia()">Cấp quyền</button>';
+        return;
+      }
+      dkMusicLoadLocal();
+    }).catch(function(){});
+  } else if (tab === 'radio'){
+    OP.setMusicSource({ source: 'radio' }).catch(function(){});
+    dkMusicLoadRadio();
+  } else {
+    OP.setMusicSource({ source: 'external' }).catch(function(){});
+    OP.checkNotifAccess().then(function(r){
+      if (!r.granted){
+        hint.innerHTML = 'Để điều khiển Spotify, YouTube Music... cần cấp quyền "Truy cập thông báo" cho Đường Việt. Quyền này chỉ dùng để đọc tên bài đang phát và gửi lệnh phát/dừng, không đọc nội dung thông báo của bạn. <button class="btn-auth btn-email" onclick="dkMusicAskNotif()">Mở cài đặt cấp quyền</button>';
+      } else {
+        hint.textContent = 'Đang điều khiển app nhạc khác. Mở Spotify hoặc YouTube Music phát một bài, tên bài sẽ hiện ở trên.';
+      }
+      dkMusicRefreshNow();
+    }).catch(function(){});
+  }
+};
+window.dkMusicAskMedia = function(){
+  const OP = dkOvPlugin(); if (!OP) return;
+  OP.requestMediaPermission().then(function(r){ if (r.granted) dkMusicLoadLocal(); }).catch(function(){});
+};
+window.dkMusicAskNotif = function(){
+  const OP = dkOvPlugin(); if (!OP) return;
+  OP.requestNotifAccess().catch(function(){});
+};
+function dkMusicLoadLocal(){
+  const OP = dkOvPlugin(); if (!OP) return;
+  const list = document.getElementById('musicList');
+  const hint = document.getElementById('musicHint');
+  list.innerHTML = '<div style="color:var(--text-muted);">Đang đọc danh sách nhạc...</div>';
+  OP.listSongs().then(function(r){
+    _dkLocalSongs = r.songs || [];
+    list.innerHTML = '';
+    if (!_dkLocalSongs.length){
+      hint.textContent = 'Không tìm thấy file nhạc nào trong máy.';
+      return;
+    }
+    hint.textContent = _dkLocalSongs.length + ' bài trong máy. Chạm để phát.';
+    _dkLocalSongs.forEach(function(s, i){
+      const b = document.createElement('button');
+      b.className = 'settings-row';
+      b.innerHTML = '<span class="settings-row-left"><span><b></b><small></small></span></span>';
+      b.querySelector('b').textContent = s.title || 'Bài hát';
+      b.querySelector('small').textContent = s.artist || '';
+      b.onclick = function(){
+        OP.playLocal({ queue: _dkLocalSongs.map(x => ({ uri: x.uri, title: x.title })), index: i }).catch(function(){});
+        setTimeout(dkMusicRefreshNow, 600);
+      };
+      list.appendChild(b);
+    });
+  }).catch(function(){
+    hint.textContent = 'Không đọc được danh sách nhạc trong máy.';
+  });
+}
+function dkMusicLoadRadio(){
+  const list = document.getElementById('musicList');
+  const hint = document.getElementById('musicHint');
+  const render = function(stations){
+    list.innerHTML = '';
+    hint.textContent = 'Chạm đài để nghe. Radio phát tiếp khi bạn thoát app.';
+    stations.forEach(function(st){
+      const b = document.createElement('button');
+      b.className = 'settings-row';
+      b.innerHTML = '<span class="settings-row-left"><span><b></b><small></small></span></span>';
+      b.querySelector('b').textContent = st.name;
+      b.querySelector('small').textContent = st.tags || '';
+      b.onclick = function(){
+        const OP = dkOvPlugin(); if (!OP) return;
+        OP.playRadio({ url: st.url, name: st.name }).catch(function(){});
+        setTimeout(dkMusicRefreshNow, 600);
+      };
+      list.appendChild(b);
+    });
+  };
+  if (_dkRadioStations){ render(_dkRadioStations); return; }
+  list.innerHTML = '<div style="color:var(--text-muted);">Đang tải danh sách đài...</div>';
+  fetch('https://de1.api.radio-browser.info/json/stations/bycountry/vietnam?limit=30&order=clickcount&reverse=true&hidebroken=true', { headers: { 'User-Agent': 'DuongViet/1.0' } })
+    .then(r => r.json())
+    .then(function(arr){
+      const stations = (arr || []).filter(s => s.url_resolved).map(s => ({ name: s.name, url: s.url_resolved, tags: s.tags }));
+      const gt = stations.filter(s => /giao thông|giao thong/i.test(s.name));
+      const rest = stations.filter(s => !/giao thông|giao thong/i.test(s.name));
+      _dkRadioStations = gt.concat(rest).slice(0, 20);
+      if (!_dkRadioStations.length) _dkRadioStations = DK_RADIO_FALLBACK;
+      render(_dkRadioStations);
+    })
+    .catch(function(){
+      _dkRadioStations = DK_RADIO_FALLBACK;
+      render(_dkRadioStations);
+    });
+}
 window.closeSignDisplaySettings = function() {
   document.getElementById('signDisplaySettingsModal').classList.remove('open');
   localStorage.setItem('drivekit_sign_display', JSON.stringify(signDisplaySettings));
@@ -18374,6 +18526,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiLocalExchange(userText, (window.dkLocalCmd && window.dkLocalCmd.HELP_TEXT) || 'Bạn thử ra lệnh: phóng to, về nhà, tìm cây xăn gần nhất.');
       return;
     }
+    if (act === 'music_play' || act === 'music_pause' || act === 'music_next' || act === 'music_prev' || act === 'radio_play'){
+      const OP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Overlay;
+      if (!OP || !OP.musicControl){ aiLocalExchange(userText, 'Nhạc chỉ phát trong ứng dụng Android Đường Việt. Bạn mở app để nghe nhạc nhé.'); return; }
+      if (act === 'radio_play'){
+        if (typeof window.dkPlayRadioDefault === 'function') window.dkPlayRadioDefault();
+        aiLocalExchange(userText, 'Đang mở radio giao thông cho bạn.');
+        return;
+      }
+      const map2 = { music_play: 'play', music_pause: 'pause', music_next: 'next', music_prev: 'prev' };
+      OP.musicControl({ action: map2[act] }).catch(function(){});
+      const msgs = { music_play: 'Đang phát nhạc.', music_pause: 'Đã tạm dừng nhạc.', music_next: 'Đang chuyển bài tiếp theo.', music_prev: 'Đang quay lại bài trước.' };
+      aiLocalExchange(userText, msgs[act]);
+      return;
+    }
     if (act === 'zoom_in' || act === 'zoom_out'){
       const m = window.map || null;
       if (m && typeof m.zoomIn === 'function'){
@@ -20918,6 +21084,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             window._dkOvAiText = 'Đang xử lý...';
             if (typeof window.dkAiSendVoiceText === 'function') window.dkAiSendVoiceText(text);
           }catch(e){}
+        });
+        P.Overlay.addListener('musicListRequest', function(){
+          try{ if (typeof window.openMusicScreen === 'function') window.openMusicScreen(); }catch(e){}
         });
         P.Overlay.addListener('micState', function(ev){
           try{

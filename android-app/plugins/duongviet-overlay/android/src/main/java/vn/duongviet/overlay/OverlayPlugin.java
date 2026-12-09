@@ -29,7 +29,8 @@ import com.getcapacitor.annotation.PermissionCallback;
  * Su kien gui ve web: voiceResult {text}, micState {state, message}
  */
 @CapacitorPlugin(name = "Overlay", permissions = {
-    @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+    @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }),
+    @Permission(alias = "mediaAudio", strings = { Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_EXTERNAL_STORAGE })
 })
 public class OverlayPlugin extends Plugin {
 
@@ -53,6 +54,18 @@ public class OverlayPlugin extends Plugin {
         data.put("state", state);
         data.put("message", message);
         instance.notifyListeners("micState", data);
+    }
+
+    public static void emitMusicState(String json) {
+        if (instance == null) return;
+        JSObject data = new JSObject();
+        data.put("json", json);
+        instance.notifyListeners("musicState", data);
+    }
+
+    public static void emitMusicListRequest() {
+        if (instance == null) return;
+        instance.notifyListeners("musicListRequest", new JSObject());
     }
 
     @PluginMethod
@@ -176,6 +189,136 @@ public class OverlayPlugin extends Plugin {
     public void vibrate(PluginCall call) {
         Integer ms = call.getInt("ms", 200);
         OverlayService.vibrateMs(ms == null ? 200 : ms.longValue());
+        call.resolve();
+    }
+
+    // ---------- Nhac ----------
+
+    @PluginMethod
+    public void checkMediaPermission(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("mediaAudio") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestMediaPermission(PluginCall call) {
+        if (getPermissionState("mediaAudio") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        requestPermissionForAlias("mediaAudio", call, "mediaPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void mediaPermissionCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("mediaAudio") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    /** Danh sach bai nhac trong may (MediaStore), toi da 500 bai. */
+    @PluginMethod
+    public void listSongs(PluginCall call) {
+        com.getcapacitor.JSArray songs = new com.getcapacitor.JSArray();
+        try {
+            android.net.Uri uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+            String[] proj = {
+                android.provider.MediaStore.Audio.Media._ID,
+                android.provider.MediaStore.Audio.Media.TITLE,
+                android.provider.MediaStore.Audio.Media.ARTIST,
+                android.provider.MediaStore.Audio.Media.DURATION
+            };
+            String sel = android.provider.MediaStore.Audio.Media.IS_MUSIC + " != 0";
+            try (android.database.Cursor c = getContext().getContentResolver().query(uri, proj, sel, null,
+                    android.provider.MediaStore.Audio.Media.TITLE + " ASC")) {
+                if (c != null) {
+                    int idCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Media._ID);
+                    int titleCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Media.TITLE);
+                    int artistCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Media.ARTIST);
+                    int durCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Media.DURATION);
+                    while (c.moveToNext() && songs.length() < 500) {
+                        long id = c.getLong(idCol);
+                        JSObject s = new JSObject();
+                        s.put("uri", android.content.ContentUris.withAppendedId(uri, id).toString());
+                        s.put("title", c.getString(titleCol));
+                        s.put("artist", c.getString(artistCol));
+                        s.put("durationMs", c.getLong(durCol));
+                        songs.put(s);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            call.reject("Khong doc duoc danh sach nhac: " + e.getMessage());
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("songs", songs);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void playLocal(PluginCall call) {
+        try {
+            com.getcapacitor.JSArray arr = call.getArray("queue");
+            Integer index = call.getInt("index", 0);
+            java.util.List<String[]> queue = new java.util.ArrayList<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.getJSONObject(i);
+                    queue.add(new String[]{ o.optString("uri", ""), o.optString("title", "") });
+                }
+            }
+            OverlayService.playLocal(queue, index == null ? 0 : index);
+        } catch (Exception e) {
+            call.reject("Khong phat duoc nhac: " + e.getMessage());
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void playRadio(PluginCall call) {
+        OverlayService.playRadio(call.getString("url", ""), call.getString("name", "Radio"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void musicControl(PluginCall call) {
+        OverlayService.musicControl(call.getString("action", "toggle"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setMusicSource(PluginCall call) {
+        OverlayService.setMusicSource(call.getString("source", "local"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getMusicState(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("json", OverlayService.musicStateJson());
+        call.resolve(ret);
+    }
+
+    /** Quyen truy cap thong bao de dieu khien app nhac khac. */
+    @PluginMethod
+    public void checkNotifAccess(PluginCall call) {
+        String enabled = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        boolean granted = enabled != null && enabled.contains(getContext().getPackageName());
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestNotifAccess(PluginCall call) {
+        Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
         call.resolve();
     }
 }

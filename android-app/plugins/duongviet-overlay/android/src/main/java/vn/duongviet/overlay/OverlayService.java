@@ -5,7 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
@@ -14,6 +17,11 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -37,35 +45,39 @@ import android.widget.TextView;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
  * Dich vu nen + bong bong noi Duong Viet.
- * - Trang thai thu nho: bong bong tron hien toc do, doi mau theo canh bao.
- * - Cham de mo panel 3 khung: dan duong (kem anh bien bao), thoi tiet, AI (mic + tra loi).
- * - Mic: cham de noi (mac dinh) hoac luon nghe cau goi "Duong Viet oi" (cai dat tu web).
- * - AI tra loi bang loa (TTS tieng Viet) qua speak().
+ * - Bong bong tron: toc do + chu "cham mo", doi mau theo canh bao, keo duoc, giu lau mo app.
+ * - Panel 4 khung keo duoc tu moi cho trong, cham ra ngoai tu thu gon, nho vi tri.
+ *   1 Dan duong (+ anh bien bao), 2 Thoi tiet, 3 AI (mic noi + loa tra loi),
+ *   4 Nhac: file trong may / radio online / dieu khien app nhac khac.
  */
 public class OverlayService extends Service {
 
     private static final String CHANNEL_ID = "dk_nav_overlay";
     private static final int NOTIF_ID = 1001;
+    private static final String PREFS = "dk_overlay";
 
-    // Du lieu tu web gui xuong
     private static volatile String sSpeed = "";
     private static volatile String sDist = "";
     private static volatile String sInstr = "";
     private static volatile String sWarn = "";
-    private static volatile int sWarnLevel = 0; // 0 khong, 1 vang, 2 do
+    private static volatile int sWarnLevel = 0;
     private static volatile String sSignImg = "";
     private static volatile String sSignText = "";
     private static volatile String sWxTemp = "";
     private static volatile String sWxText = "";
     private static volatile String sAiText = "";
     private static volatile boolean sBubbleVisible = false;
-    private static volatile String sMicMode = "tap"; // tap | wake | off
+    private static volatile String sMicMode = "tap";
 
     private static OverlayService instance;
 
@@ -83,6 +95,9 @@ public class OverlayService extends Service {
     private TextView tvWxText;
     private TextView tvAiText;
     private Button btnMic;
+    private TextView tvMusicTitle;
+    private TextView tvMusicSource;
+    private Button btnPlayPause;
     private WindowManager.LayoutParams params;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String lastSignImg = "";
@@ -93,6 +108,21 @@ public class OverlayService extends Service {
     private boolean wakeCaptureNext = false;
     private TextToSpeech tts;
     private boolean ttsReady = false;
+
+    // Nhac
+    private ExoPlayer player;
+    private String musicSource = "local"; // local | radio | external
+    private String musicTitle = "";
+    private boolean musicPlaying = false;
+    private List<String[]> localQueue = new ArrayList<>(); // {uri, title}
+    private int localIndex = -1;
+    private MediaController externalController;
+    private final Runnable extPoll = new Runnable() {
+        @Override public void run() {
+            pollExternal();
+            mainHandler.postDelayed(this, 1500);
+        }
+    };
 
     public static void setData(String speed, String dist, String instr, String warn, int warnLevel,
                                String signImg, String signText, String wxTemp, String wxText, String aiText) {
@@ -123,6 +153,27 @@ public class OverlayService extends Service {
         if (instance != null) instance.mainHandler.post(() -> instance.vibrateInternal(ms));
     }
 
+    public static void playLocal(List<String[]> queue, int index) {
+        if (instance != null) instance.mainHandler.post(() -> instance.playLocalInternal(queue, index));
+    }
+
+    public static void playRadio(String url, String name) {
+        if (instance != null) instance.mainHandler.post(() -> instance.playRadioInternal(url, name));
+    }
+
+    public static void musicControl(String action) {
+        if (instance != null) instance.mainHandler.post(() -> instance.musicControlInternal(action));
+    }
+
+    public static void setMusicSource(String source) {
+        if (instance != null) instance.mainHandler.post(() -> instance.setMusicSourceInternal(source));
+    }
+
+    public static String musicStateJson() {
+        if (instance == null) return "{\"source\":\"local\",\"title\":\"\",\"playing\":false}";
+        return instance.musicStateJsonInternal();
+    }
+
     @Override
     public IBinder onBind(Intent intent) { return null; }
 
@@ -141,15 +192,19 @@ public class OverlayService extends Service {
         initTts();
         applyVisibility();
         applyMicMode();
+        mainHandler.removeCallbacks(extPoll);
+        mainHandler.post(extPoll);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         instance = null;
+        mainHandler.removeCallbacks(extPoll);
         stopListening();
         if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) {} recognizer = null; }
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} tts = null; }
+        if (player != null) { try { player.release(); } catch (Exception ignored) {} player = null; }
         if (root != null && wm != null) {
             try { wm.removeView(root); } catch (Exception ignored) {}
             root = null;
@@ -186,7 +241,7 @@ public class OverlayService extends Service {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
             if (micGranted()) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
             startForeground(NOTIF_ID, notif, type);
         } else {
@@ -194,7 +249,6 @@ public class OverlayService extends Service {
         }
     }
 
-    /** Goi lai khi quyen mic vua duoc cap de nang loai dich vu len location|microphone. */
     public void refreshForegroundType() {
         try { startForegroundWithNotification(); } catch (Exception ignored) {}
         applyMicMode();
@@ -227,18 +281,22 @@ public class OverlayService extends Service {
         tvMiniSpeed.setTypeface(Typeface.DEFAULT_BOLD);
         tvMiniSpeed.setGravity(Gravity.CENTER);
         mini.addView(tvMiniSpeed);
-        LinearLayout.LayoutParams miniLp = new LinearLayout.LayoutParams(dp(68), dp(68));
-        mini.setLayoutParams(miniLp);
+        TextView tvHint = new TextView(this);
+        tvHint.setText("chạm mở");
+        tvHint.setTextColor(Color.rgb(148, 163, 184));
+        tvHint.setTextSize(8);
+        tvHint.setGravity(Gravity.CENTER);
+        mini.addView(tvHint);
+        mini.setLayoutParams(new LinearLayout.LayoutParams(dp(70), dp(70)));
         miniView = mini;
 
-        // --- Panel 3 khung ---
+        // --- Panel 4 khung ---
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(10), dp(12), dp(10));
         panel.setBackground(roundBg(Color.argb(240, 15, 23, 42), 18, Color.argb(120, 255, 255, 255)));
         panel.setLayoutParams(new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // Hang tren: toc do + nut mo app + nut thu gon
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -331,6 +389,36 @@ public class OverlayService extends Service {
         aiRow.addView(tvAiText);
         panel.addView(aiRow);
 
+        // Khung 4: nhac
+        panel.addView(frameTitle("Nhạc"));
+        tvMusicTitle = new TextView(this);
+        tvMusicTitle.setTextColor(Color.WHITE);
+        tvMusicTitle.setTextSize(12.5f);
+        tvMusicTitle.setMaxLines(2);
+        tvMusicTitle.setText("Chưa phát nhạc");
+        panel.addView(tvMusicTitle);
+        tvMusicSource = new TextView(this);
+        tvMusicSource.setTextColor(Color.rgb(148, 163, 184));
+        tvMusicSource.setTextSize(10.5f);
+        tvMusicSource.setText("Nguồn: nhạc trong máy");
+        panel.addView(tvMusicSource);
+        LinearLayout musicRow = new LinearLayout(this);
+        musicRow.setOrientation(LinearLayout.HORIZONTAL);
+        musicRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button btnPrev = smallBtn("⏮");
+        btnPrev.setOnClickListener(v -> musicControlInternal("prev"));
+        musicRow.addView(btnPrev);
+        btnPlayPause = smallBtn("▶");
+        btnPlayPause.setOnClickListener(v -> musicControlInternal("toggle"));
+        musicRow.addView(btnPlayPause);
+        Button btnNext = smallBtn("⏭");
+        btnNext.setOnClickListener(v -> musicControlInternal("next"));
+        musicRow.addView(btnNext);
+        Button btnList = smallBtn("Danh sách");
+        btnList.setOnClickListener(v -> { openApp(); OverlayPlugin.emitMusicListRequest(); });
+        musicRow.addView(btnList);
+        panel.addView(musicRow);
+
         panelView = panel;
         panelView.setVisibility(View.GONE);
 
@@ -339,7 +427,7 @@ public class OverlayService extends Service {
         root = container;
 
         attachDrag(miniView, true);
-        attachDrag(head, false);
+        attachDrag(panel, false);
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -348,11 +436,14 @@ public class OverlayService extends Service {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = dp(12);
-        params.y = dp(120);
+        SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        params.x = prefs.getInt("posX", dp(12));
+        params.y = prefs.getInt("posY", dp(120));
         wm.addView(root, params);
     }
 
@@ -384,6 +475,11 @@ public class OverlayService extends Service {
         return b;
     }
 
+    /**
+     * Keo duoc tu moi cho trong tren khung: listener dat o root cua khung,
+     * nut bam van nhan cham binh thuong (nut xu ly cham rieng), keo khi ngon tay
+     * di chuyen qua nguong. Cham ra ngoai khung (ACTION_OUTSIDE) thi thu gon.
+     */
     private void attachDrag(View v, boolean isMini) {
         v.setOnTouchListener(new View.OnTouchListener() {
             private int startX, startY;
@@ -394,32 +490,44 @@ public class OverlayService extends Service {
             @Override
             public boolean onTouch(View view, MotionEvent e) {
                 switch (e.getAction()) {
+                    case MotionEvent.ACTION_OUTSIDE:
+                        if (expanded) setExpanded(false);
+                        return true;
                     case MotionEvent.ACTION_DOWN:
                         startX = params.x; startY = params.y;
                         touchX = e.getRawX(); touchY = e.getRawY();
                         moved = false; downAt = System.currentTimeMillis();
-                        return true;
+                        return false; // de nut con nhan su kien cham
                     case MotionEvent.ACTION_MOVE:
                         int dx = Math.round(e.getRawX() - touchX);
                         int dy = Math.round(e.getRawY() - touchY);
-                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
-                        params.x = startX + dx;
-                        params.y = startY + dy;
-                        if (wm != null) wm.updateViewLayout(root, params);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!moved) {
-                            if (isMini) {
-                                if (System.currentTimeMillis() - downAt > 450) openApp();
-                                else setExpanded(true);
-                            }
+                        if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true;
+                        if (moved) {
+                            params.x = startX + dx;
+                            params.y = startY + dy;
+                            if (wm != null) wm.updateViewLayout(root, params);
+                            return true;
                         }
-                        return true;
+                        return false;
+                    case MotionEvent.ACTION_UP:
+                        if (moved) savePosition();
+                        else if (isMini) {
+                            if (System.currentTimeMillis() - downAt > 450) openApp();
+                            else setExpanded(true);
+                        }
+                        return moved;
                     default:
                         return false;
                 }
             }
         });
+    }
+
+    private void savePosition() {
+        try {
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt("posX", params.x).putInt("posY", params.y).apply();
+        } catch (Exception ignored) {}
     }
 
     private void setExpanded(boolean exp) {
@@ -449,7 +557,6 @@ public class OverlayService extends Service {
         if (tvMiniSpeed != null) tvMiniSpeed.setText(spd.replace(" km/h", "") + "\nkm/h");
         String turn = (sDist.isEmpty() ? "" : sDist + "  ") + sInstr;
         tvTurn.setText(turn.trim().isEmpty() ? "Đang dẫn đường" : turn.trim());
-        // Canh bao
         if (sWarn.isEmpty() || sWarnLevel == 0) {
             tvWarn.setVisibility(View.GONE);
         } else {
@@ -457,14 +564,12 @@ public class OverlayService extends Service {
             tvWarn.setTextColor(sWarnLevel >= 2 ? Color.rgb(248, 113, 113) : Color.rgb(251, 191, 36));
             tvWarn.setVisibility(View.VISIBLE);
         }
-        // Mau bong bong tron theo canh bao
         if (miniView != null) {
             int bg = sWarnLevel >= 2 ? Color.argb(240, 153, 27, 27)
                 : sWarnLevel == 1 ? Color.argb(240, 146, 64, 14)
                 : Color.argb(235, 15, 23, 42);
             miniView.setBackground(roundBg(bg, 999, Color.argb(160, 255, 255, 255)));
         }
-        // Bien bao
         if (!sSignImg.isEmpty() && !sSignImg.equals(lastSignImg)) {
             lastSignImg = sSignImg;
             try {
@@ -477,11 +582,144 @@ public class OverlayService extends Service {
         ivSign.setVisibility(hasSign ? View.VISIBLE : View.GONE);
         tvSign.setVisibility(hasSign ? View.VISIBLE : View.GONE);
         if (hasSign) tvSign.setText(sSignText);
-        // Thoi tiet
         tvWxTemp.setText(sWxTemp.isEmpty() ? "—" : sWxTemp);
         tvWxText.setText(sWxText);
-        // AI
         if (!listening) tvAiText.setText(sAiText.isEmpty() ? "Chạm Nói để hỏi trợ lý" : sAiText);
+        refreshMusicUi();
+    }
+
+    // ---------- Nhac ----------
+
+    private ExoPlayer ensurePlayer() {
+        if (player == null) {
+            player = new ExoPlayer.Builder(this).build();
+            player.addListener(new Player.Listener() {
+                @Override public void onIsPlayingChanged(boolean isPlaying) {
+                    musicPlaying = isPlaying;
+                    refreshMusicUi();
+                    OverlayPlugin.emitMusicState(musicStateJsonInternal());
+                }
+                @Override public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_ENDED && "local".equals(musicSource)) {
+                        musicControlInternal("next");
+                    }
+                }
+            });
+        }
+        return player;
+    }
+
+    private void playLocalInternal(List<String[]> queue, int index) {
+        if (queue == null || queue.isEmpty()) return;
+        localQueue = queue;
+        localIndex = Math.max(0, Math.min(index, queue.size() - 1));
+        musicSource = "local";
+        playLocalAt(localIndex);
+    }
+
+    private void playLocalAt(int index) {
+        if (localQueue.isEmpty()) return;
+        localIndex = (index + localQueue.size()) % localQueue.size();
+        String[] item = localQueue.get(localIndex);
+        musicTitle = item[1];
+        ExoPlayer p = ensurePlayer();
+        p.setMediaItem(MediaItem.fromUri(Uri.parse(item[0])));
+        p.prepare();
+        p.play();
+        refreshMusicUi();
+        OverlayPlugin.emitMusicState(musicStateJsonInternal());
+    }
+
+    private void playRadioInternal(String url, String name) {
+        musicSource = "radio";
+        musicTitle = name == null ? "Radio" : name;
+        ExoPlayer p = ensurePlayer();
+        p.setMediaItem(MediaItem.fromUri(Uri.parse(url)));
+        p.prepare();
+        p.play();
+        refreshMusicUi();
+        OverlayPlugin.emitMusicState(musicStateJsonInternal());
+    }
+
+    private void setMusicSourceInternal(String source) {
+        if (source == null) return;
+        musicSource = source;
+        if ("external".equals(source)) {
+            if (player != null) player.pause();
+            pollExternal();
+        }
+        refreshMusicUi();
+        OverlayPlugin.emitMusicState(musicStateJsonInternal());
+    }
+
+    private void musicControlInternal(String action) {
+        if ("external".equals(musicSource) && externalController != null) {
+            MediaController.TransportControls tc = externalController.getTransportControls();
+            switch (action) {
+                case "toggle":
+                    PlaybackState st = externalController.getPlaybackState();
+                    if (st != null && st.getState() == PlaybackState.STATE_PLAYING) tc.pause();
+                    else tc.play();
+                    break;
+                case "next": tc.skipToNext(); break;
+                case "prev": tc.skipToPrevious(); break;
+                case "play": tc.play(); break;
+                case "pause": tc.pause(); break;
+            }
+            mainHandler.postDelayed(this::pollExternal, 600);
+            return;
+        }
+        ExoPlayer p = ensurePlayer();
+        switch (action) {
+            case "toggle": if (p.isPlaying()) p.pause(); else p.play(); break;
+            case "play": p.play(); break;
+            case "pause": p.pause(); break;
+            case "next": if ("local".equals(musicSource)) playLocalAt(localIndex + 1); break;
+            case "prev": if ("local".equals(musicSource)) playLocalAt(localIndex - 1); break;
+        }
+    }
+
+    private void pollExternal() {
+        try {
+            MediaSessionManager msm = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+            if (msm == null) return;
+            List<MediaController> sessions = msm.getActiveSessions(
+                new ComponentName(this, MediaNotifListener.class));
+            MediaController best = null;
+            for (MediaController c : sessions) {
+                if (c.getPackageName().equals(getPackageName())) continue;
+                PlaybackState st = c.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
+                if (best == null) best = c;
+            }
+            externalController = best;
+            if ("external".equals(musicSource) && best != null) {
+                MediaMetadata md = best.getMetadata();
+                String title = md == null ? "" : nz(md.getString(MediaMetadata.METADATA_KEY_TITLE));
+                String artist = md == null ? "" : nz(md.getString(MediaMetadata.METADATA_KEY_ARTIST));
+                musicTitle = title + (artist.isEmpty() ? "" : " — " + artist);
+                PlaybackState st = best.getPlaybackState();
+                musicPlaying = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+                refreshMusicUi();
+            }
+        } catch (SecurityException ignored) {
+            // Chua cap quyen truy cap thong bao: khung app khac se bao o web
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshMusicUi() {
+        if (tvMusicTitle == null) return;
+        tvMusicTitle.setText(musicTitle == null || musicTitle.isEmpty() ? "Chưa phát nhạc" : musicTitle);
+        String src = "local".equals(musicSource) ? "Nguồn: nhạc trong máy"
+            : "radio".equals(musicSource) ? "Nguồn: radio online"
+            : "Nguồn: app nhạc khác";
+        tvMusicSource.setText(src);
+        btnPlayPause.setText(musicPlaying ? "⏸" : "▶");
+    }
+
+    private String musicStateJsonInternal() {
+        String t = (musicTitle == null ? "" : musicTitle).replace("\\", "\\\\").replace("\"", "\\\"");
+        return "{\"source\":\"" + musicSource + "\",\"title\":\"" + t + "\",\"playing\":" + musicPlaying + "}";
     }
 
     // ---------- Mic / nhan dang giong noi ----------

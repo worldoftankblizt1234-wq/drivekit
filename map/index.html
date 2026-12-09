@@ -469,6 +469,10 @@
       <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(16,185,129,.15); color:#10b981;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7 v5 l3 3"/></svg></span><span><b>Bong bóng nổi</b><small>Hiện trên app khác, mic AI, cảnh báo</small></span></span>
       <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
     </button>
+    <button class="settings-row" onclick="openMusicScreen()">
+      <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(236,72,153,.15); color:#ec4899;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18 V5 l12 -2 v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Nhạc</b><small>Nhạc trong máy, radio online, app nhạc khác</small></span></span>
+      <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </button>
     <button class="settings-row" onclick="openRouteSettings()">
       <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(37,99,235,.15); color:#2563eb;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg></span><span><b>Tuyến đường</b><small>Tự động đổi tuyến khi đi sai đường</small></span></span>
       <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
@@ -554,6 +558,30 @@
       </div>
     </div>
     <button class="btn-auth btn-email" style="margin-top:6px;" onclick="closeOverlaySettings()">Xong</button>
+  </div>
+</div>
+<div class="report-modal" id="musicModal" style="z-index: 2650;">
+  <div class="report-header" style="background: var(--card); border-bottom: 1px solid var(--border); color: var(--text);">
+    <h2><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ec4899;"><path d="M9 18 V5 l12 -2 v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Nhạc</h2>
+    <button class="report-close" style="background:var(--bg-2); color:var(--text);" onclick="closeMusicScreen()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+  </div>
+  <div class="report-body" style="display:flex; flex-direction:column; gap:12px; padding:20px;">
+    <div style="background:var(--bg-2); border:1px solid var(--border); border-radius:12px; padding:12px;">
+      <div id="musicNowTitle" style="font-weight:700; color:var(--text);">Chưa phát nhạc</div>
+      <div id="musicNowSource" style="font-size:.8rem; color:var(--text-muted);">Nguồn: nhạc trong máy</div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="btn-auth btn-email" style="flex:1;" onclick="dkMusicControl('prev')">Bài trước</button>
+        <button class="btn-auth btn-email" style="flex:1;" onclick="dkMusicControl('toggle')">Phát / Dừng</button>
+        <button class="btn-auth btn-email" style="flex:1;" onclick="dkMusicControl('next')">Bài tiếp</button>
+      </div>
+    </div>
+    <div class="segmented-control">
+      <button class="seg-btn" id="musicTab-local" onclick="dkMusicTab('local')">Trong máy</button>
+      <button class="seg-btn" id="musicTab-radio" onclick="dkMusicTab('radio')">Radio</button>
+      <button class="seg-btn" id="musicTab-external" onclick="dkMusicTab('external')">App khác</button>
+    </div>
+    <div id="musicList" style="display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto;"></div>
+    <div id="musicHint" style="font-size:.8rem; color:var(--text-muted);"></div>
   </div>
 </div>
 <div class="report-modal" id="voiceSettingsModal" style="z-index: 2600;">
@@ -714,8 +742,8 @@
 <!-- [v236] vaccine.js: du lieu tinh diem tiem chung (937 diem, window.DRIVEKIT_VACCINES), load TRUOC app.js -->
 <script src="vaccine.js?v=20261207v236"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script src="prompt.js?v=20261208v256"></script>
-<script type="module" src="app.js?v=20261209v305"></script>
+<script src="prompt.js?v=20261209v306"></script>
+<script type="module" src="app.js?v=20261209v306"></script>
 <script type="module" src="tutorial.js?v=20261209v286"></script>
 </body>
 </html>

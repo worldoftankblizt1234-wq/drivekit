@@ -178,6 +178,23 @@
       return { action: 'recenter' };
     }
 
+    /* Nhac / radio (bong bong noi + app) */
+    if (t.length <= 30 && has(t, ['bai tiep theo', 'bai tiep', 'chuyen bai', 'bai khac', 'next'])) {
+      return { action: 'music_next' };
+    }
+    if (t.length <= 30 && has(t, ['bai truoc', 'quay lai bai', 'bai truoc do'])) {
+      return { action: 'music_prev' };
+    }
+    if (t.length <= 30 && has(t, ['tam dung nhac', 'dung nhac', 'tat nhac', 'pause'])) {
+      return { action: 'music_pause' };
+    }
+    if (t.length <= 30 && has(t, ['bat radio', 'mo radio', 'nghe radio', 'vov giao thong', 'dai giao thong'])) {
+      return { action: 'radio_play' };
+    }
+    if (t.length <= 30 && has(t, ['phat nhac', 'bat nhac', 'mo nhac', 'nghe nhac', 'choi nhac', 'phat tiep'])) {
+      return { action: 'music_play' };
+    }
+
     /* Lop giao thong */
     if (has(t, ['tat giao thong', 'an giao thong', 'tat ket xe', 'bo giao thong', 'tat lop giao thong'])) {
       return { action: 'traffic_off' };
