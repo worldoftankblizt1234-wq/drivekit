@@ -385,7 +385,7 @@ async function joinRoomInner(code, asHost) {
   initDataSubscriptions();
   await locateMe(true);
   const myRef = lrDbRef(`live_rooms/${code}/members/${currentUser.uid}`);
-  await lrSetRoom(`live_rooms/${code}/members/${currentUser.uid}`, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
+  await lrSetRoom(`live_rooms/${code}/members/${currentUser.uid}`, { uid: currentUser.uid, name: myName(), photo: currentUser.photoURL || null, lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
   onDisconnect(myRef).remove();
   startGpsLoop();
   subscribeRoom(code);
@@ -546,7 +546,7 @@ async function pushMyPosition() {
   if (!currentUser || !roomCode || !myPos) return;
   try {
     await set(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), {
-      uid: currentUser.uid, name: myName(), lat: myPos.lat, lng: myPos.lng,
+      uid: currentUser.uid, name: myName(), photo: currentUser.photoURL || null, lat: myPos.lat, lng: myPos.lng,
       heading: myHeading || 0, vehicle: myVehicle() || null, timestamp: Date.now(),
     });
   } catch (e) { lrMaybeFailover(e); /* mất mạng: lần sau đẩy lại */ }
@@ -1368,7 +1368,8 @@ function renderMembers() {
     const isMe = m.uid === currentUser?.uid;
     const d = document.createElement('div');
     d.className = 'member-dot' + (isMe ? ' me' : '') + (viewUid === m.uid ? ' viewing' : '');
-    d.textContent = (m.name || 'U').charAt(0).toUpperCase();
+    if (m.photo) { d.innerHTML = `<img src="${esc(m.photo)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;">`; d.style.overflow = 'hidden'; d.style.padding = '0'; }
+    else d.textContent = (m.name || 'U').charAt(0).toUpperCase();
     d.title = m.name || 'User';
     d.addEventListener('click', () => setView(isMe ? null : m.uid));
     strip.appendChild(d);
@@ -1383,7 +1384,9 @@ function renderMembers() {
     const target = [m.lng, m.lat];
     if (!memberMarkers[m.uid]) {
       const el = document.createElement('div');
-      el.className = 'live-pin'; el.textContent = (m.name || 'U').charAt(0).toUpperCase();
+      el.className = 'live-pin';
+      if (m.photo) { el.style.backgroundImage = `url("${m.photo}")`; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; }
+      else el.textContent = (m.name || 'U').charAt(0).toUpperCase();
       el.addEventListener('click', () => setView(m.uid));
       memberMarkers[m.uid] = new maplibregl.Marker({ element: el }).setLngLat(target).addTo(map);
       memberTargets[m.uid] = target;

@@ -53,7 +53,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
    ===================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -2401,7 +2401,8 @@ onAuthStateChanged(auth, (user) => {
     const pa = document.getElementById('profileAvatar');
     if (pn) pn.textContent = user.displayName || user.email.split('@')[0];
     if (pe) pe.textContent = user.email;
-    if (pa && user.photoURL) pa.innerHTML = `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+    if (pa) pa.innerHTML = user.photoURL ? `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : DK_DEFAULT_AVATAR_SVG;
+    dkRefreshPlanChip();
     if (isAppReadyToShow && !wasLoggedIn) { applyScreenState(); return; }
     const params = new URLSearchParams(window.location.search);
     if (params.get('fromLat')) {
@@ -2539,6 +2540,8 @@ if (authToggleBtn) {
     e.preventDefault();
     isRegisterMode = !isRegisterMode;
     if (authError) authError.style.display = 'none';
+    const nameInput = document.getElementById('authName');
+    if (nameInput) nameInput.style.display = isRegisterMode ? '' : 'none';
     if (isRegisterMode) {
       authTitle.textContent = 'Tạo tài khoản 📝';
       authSubtitle.textContent = 'Đăng ký để bắt đầu hành trình';
@@ -2558,12 +2561,17 @@ if (btnSubmitAuth) {
   btnSubmitAuth.addEventListener('click', async () => {
     const email = document.getElementById('authEmail').value;
     const pass = document.getElementById('authPassword').value;
+    const regName = (document.getElementById('authName')?.value || '').trim();
     if (!email || !pass) { authError.textContent = 'Vui lòng nhập đầy đủ Email và Mật khẩu.'; authError.style.display = 'block'; return; }
+    if (isRegisterMode && regName.length < 2) { authError.textContent = 'Vui lòng nhập Tên hiển thị (ít nhất 2 ký tự).'; authError.style.display = 'block'; return; }
     btnSubmitAuth.disabled = true; btnSubmitAuth.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg>';
     authError.style.display = 'none';
     try {
-      if (isRegisterMode) await createUserWithEmailAndPassword(auth, email, pass);
-      else await signInWithEmailAndPassword(auth, email, pass);
+      if (isRegisterMode) {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        try { await updateProfile(cred.user, { displayName: regName }); } catch (e) {}
+        try { await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now() }, { merge: true }); } catch (e) {}
+      } else await signInWithEmailAndPassword(auth, email, pass);
     } catch (err) { authError.textContent = getAuthErrorMessage(err.code); authError.style.display = 'block'; }
     finally { btnSubmitAuth.disabled = false; btnSubmitAuth.textContent = isRegisterMode ? 'Đăng ký tài khoản' : 'Đăng nhập'; }
   });
@@ -2581,6 +2589,154 @@ window.logout = function() {
   signOut(auth);
   closeMenu();
 };
+
+/* ========== HO SO: ten hien thi, avatar, han muc ========== */
+const DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
+const DK_AVATAR_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
+const DK_PLAN_LIMITS = {
+  free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 30 phút/phiên · 3 phiên · 15 cuộc gọi', prio: 'Thường' },
+  plus:    { label: 'PLUS',    weather: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 60 phút/phiên · 5 phiên · 30 cuộc gọi', prio: 'Thường' },
+  premium: { label: 'PREMIUM', weather: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 120 phút/phiên · 10 phiên · 60 cuộc gọi', prio: 'Ưu tiên #2' },
+  connect: { label: 'CONNECT', weather: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 240 phút/phiên · 15 phiên · 90 cuộc gọi', prio: 'Ưu tiên #1' },
+};
+function dkPlanLabel(tc) {
+  if (!tc) return 'Gói FREE';
+  if (tc.unlimited) return 'Admin · không giới hạn';
+  const base = (DK_PLAN_LIMITS[tc.plan] || DK_PLAN_LIMITS.free).label;
+  return 'Gói ' + base + (tc.ai_plan ? ' + AI' : '');
+}
+function dkRefreshPlanChip() {
+  const el = document.getElementById('profilePlan');
+  if (!el) return;
+  try {
+    const cached = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null');
+    el.textContent = cached ? dkPlanLabel(cached) : '';
+  } catch (e) { el.textContent = ''; }
+}
+function dkRenderAvatarEls() {
+  const u = auth.currentUser;
+  const html = (u && u.photoURL) ? `<img src="${u.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : DK_DEFAULT_AVATAR_SVG;
+  const pa = document.getElementById('profileAvatar'); if (pa) pa.innerHTML = html;
+  const da = document.getElementById('dkProfAvatar'); if (da) da.innerHTML = html;
+  const pn = document.getElementById('profileName');
+  if (pn && u) pn.textContent = u.displayName || u.email.split('@')[0];
+}
+window.dkOpenProfile = function() {
+  const u = auth.currentUser;
+  if (!u) return;
+  dkRenderAvatarEls();
+  const nameEl = document.getElementById('dkProfName');
+  if (nameEl) nameEl.value = u.displayName || '';
+  const em = document.getElementById('dkProfEmail'); if (em) em.textContent = u.email;
+  const sheet = document.getElementById('dkProfileSheet');
+  if (sheet) sheet.style.transform = 'translateY(0)';
+  dkLoadQuota();
+};
+window.dkCloseProfile = function() {
+  const sheet = document.getElementById('dkProfileSheet');
+  if (sheet) sheet.style.transform = 'translateY(105%)';
+};
+window.dkSaveName = async function() {
+  const u = auth.currentUser;
+  const name = (document.getElementById('dkProfName')?.value || '').trim();
+  if (!u) return;
+  if (name.length < 2 || name.length > 30) { showCustomToast('Tên hiển thị cần từ 2 đến 30 ký tự.', 'error'); return; }
+  try {
+    await updateProfile(u, { displayName: name });
+    await setDoc(doc(fsdb, 'users', u.uid), { name }, { merge: true });
+    dkRenderAvatarEls();
+    showCustomToast('Đã lưu tên hiển thị.', 'success');
+  } catch (e) { showCustomToast('Lưu tên lỗi, thử lại sau.', 'error'); }
+};
+window.dkAvatarPicked = async function(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file || !auth.currentUser) return;
+  try {
+    showCustomToast('Đang tải ảnh lên...', 'info');
+    const blob = await dkResizeAvatar(file);
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(DK_AVATAR_WORKER + '/api/avatar/upload', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'image/jpeg' }, body: blob });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) throw new Error(d.error || ('HTTP ' + r.status));
+    await updateProfile(auth.currentUser, { photoURL: d.url });
+    try { await setDoc(doc(fsdb, 'users', auth.currentUser.uid), { photo: d.url }, { merge: true }); } catch (e) {}
+    dkRenderAvatarEls();
+    showCustomToast('Đã đổi ảnh đại diện.', 'success');
+  } catch (e) { showCustomToast('Tải ảnh lỗi: ' + (e.message || e), 'error'); }
+};
+function dkResizeAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const S = 256;
+        const c = document.createElement('canvas'); c.width = S; c.height = S;
+        const ctx = c.getContext('2d');
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+        c.toBlob(b => { URL.revokeObjectURL(url); b ? resolve(b) : reject(new Error('Không đọc được ảnh')); }, 'image/jpeg', 0.85);
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Ảnh không hợp lệ')); };
+    img.src = url;
+  });
+}
+function dkQuotaRow(label, pctLeft, text) {
+  const pct = Math.max(0, Math.min(100, Math.round(pctLeft)));
+  const color = pct > 30 ? '#10b981' : (pct > 10 ? '#f59e0b' : '#ef4444');
+  return `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:4px;"><span style="font-weight:600;">${label}</span><span style="color:var(--text-muted);">còn ${pct}%</span></div><div style="background:var(--bg-2); border-radius:8px; height:9px; overflow:hidden;"><div style="background:${color}; height:100%; width:${pct}%;"></div></div><div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">${text}</div></div>`;
+}
+function dkQuotaTextRow(label, text) {
+  return `<div style="margin-bottom:12px;"><div style="font-size:0.85rem; font-weight:600; margin-bottom:3px;">${label}</div><div style="font-size:0.8rem; color:var(--text-muted);">${text}</div></div>`;
+}
+async function dkLoadQuota() {
+  const list = document.getElementById('dkQuotaList');
+  const resetEl = document.getElementById('dkQuotaReset');
+  const planEl = document.getElementById('dkProfPlan');
+  if (!list || !auth.currentUser) return;
+  list.innerHTML = '<div style="font-size:0.85rem; color:var(--text-muted);">Đang tải hạn mức...</div>';
+  let tc = null;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch('https://ai.adofminh123.workers.dev/tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }) });
+    const d = await r.json().catch(() => ({}));
+    if (d && d.tc) { tc = d.tc; try { localStorage.setItem('drivekit_tc_cache', JSON.stringify(tc)); } catch (e) {} }
+  } catch (e) {}
+  if (!tc) { try { tc = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null'); } catch (e) {} }
+  const planKey = (tc && DK_PLAN_LIMITS[tc.plan]) ? tc.plan : 'free';
+  const lim = DK_PLAN_LIMITS[planKey];
+  if (planEl) planEl.textContent = dkPlanLabel(tc);
+  dkRefreshPlanChip();
+  if (resetEl) resetEl.textContent = (tc && tc.period_end) ? ('Chu kỳ hiện tại kết thúc ' + new Date(tc.period_end).toLocaleDateString('vi-VN')) : '';
+  let html = '';
+  if (tc && tc.unlimited) {
+    html += dkQuotaTextRow('TC AI', 'Không giới hạn (Admin)');
+  } else if (tc) {
+    const pct = tc.allowance > 0 ? (tc.monthly_left / tc.allowance) * 100 : 100;
+    html += dkQuotaRow('TC AI', pct, `${tc.monthly_left}/${tc.allowance} TC trong chu kỳ` + (tc.payg_left > 0 ? ` · thêm ${tc.payg_left} TC nạp sẵn` : ''));
+  } else {
+    html += dkQuotaTextRow('TC AI', 'Chưa tải được số TC, kiểm tra mạng rồi mở lại.');
+  }
+  const journeyBytes = (() => { try { return (_fsSavedTrips || []).reduce((s, t) => s + JSON.stringify(t).length, 0); } catch (e) { return 0; } })();
+  const journeyCap = lim.journeyMB * 1024 * 1024;
+  html += dkQuotaRow('Lưu trữ hành trình', 100 - (journeyBytes / journeyCap) * 100, `Đã dùng ${(journeyBytes / 1024).toFixed(0)} KB / ${lim.journeyMB} MB · ${(_fsSavedTrips || []).length} chuyến đi đã lưu`);
+  let chatBytes = 0;
+  try {
+    const r = await fetch('https://ai.adofminh123.workers.dev/chat-history?uid=' + encodeURIComponent(auth.currentUser.uid) + '&limit=200', { signal: AbortSignal.timeout(8000) });
+    const d = await r.json().catch(() => ({}));
+    const msgs = (d && (d.messages || d.history)) || [];
+    chatBytes = msgs.reduce((s, m) => s + String(m.content || '').length, 0);
+  } catch (e) {}
+  const chatCapMB = (tc && tc.ai_plan) ? 50 : lim.chatMB;
+  html += dkQuotaRow('Lưu trữ trò chuyện AI', 100 - (chatBytes / (chatCapMB * 1024 * 1024)) * 100, `Đã dùng khoảng ${(chatBytes / 1024).toFixed(0)} KB / ${chatCapMB} MB`);
+  html += dkQuotaRow('Thời tiết dọc tuyến', 100, `${lim.weather} lượt/chu kỳ · bộ đếm bật khi mở bán gói`);
+  html += dkQuotaRow('Chỉ đường xe tải', 100, `${lim.truck} lượt/chu kỳ · bộ đếm bật khi mở bán gói`);
+  html += dkQuotaTextRow('Live Room', lim.lr);
+  html += dkQuotaTextRow('Ưu tiên xử lý', lim.prio);
+  list.innerHTML = html;
+}
 
 /* ========== DATA SUBSCRIPTIONS ========== */
 function cleanupDataSubscriptions() {
@@ -7701,6 +7857,7 @@ async function pushLivePositionToRTDB() {
   const myData = {
     uid: currentUser.uid,
     name: currentUser.displayName || currentUser.email.split('@')[0],
+    photo: currentUser.photoURL || null,
     lat: lastUserPos.lat,
     lng: lastUserPos.lng,
     accuracy: lastUserPos.accuracy || 10,
