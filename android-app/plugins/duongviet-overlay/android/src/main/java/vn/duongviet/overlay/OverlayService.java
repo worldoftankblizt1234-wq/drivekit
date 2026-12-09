@@ -192,14 +192,67 @@ public class OverlayService extends Service {
         initTts();
         applyVisibility();
         applyMicMode();
+        startNativeGps();
         mainHandler.removeCallbacks(extPoll);
         mainHandler.post(extPoll);
-        return START_STICKY;
+        // Khong tu khoi dong lai sau khi bi dong: dong app la bong bong mat.
+        return START_NOT_STICKY;
+    }
+
+    /** Nguoi dung vuot dong app khoi danh sach gan day: tat han dich vu + bong bong. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    // GPS goc tu dich vu nen: chay deu ca khi app o nen (GPS cua trang web bi
+    // Android giam khi app o nen, gay bao mat GPS oan). Cap ve web qua su kien gpsFix.
+    private android.location.LocationListener gpsListener;
+
+    private void startNativeGps() {
+        if (gpsListener != null) return;
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            android.location.LocationManager lm =
+                (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm == null) return;
+            gpsListener = new android.location.LocationListener() {
+                @Override public void onLocationChanged(android.location.Location loc) {
+                    OverlayPlugin.emitGpsFix(loc.getLatitude(), loc.getLongitude(),
+                        loc.hasAccuracy() ? loc.getAccuracy() : 999f,
+                        loc.hasSpeed() ? loc.getSpeed() : -1f,
+                        loc.hasBearing() ? loc.getBearing() : -1f,
+                        loc.getTime());
+                }
+                @Override public void onStatusChanged(String p, int s, Bundle b) {}
+                @Override public void onProviderEnabled(String p) {}
+                @Override public void onProviderDisabled(String p) {}
+            };
+            if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000, 1f, gpsListener, Looper.getMainLooper());
+            }
+            if (lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 2000, 5f, gpsListener, Looper.getMainLooper());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void stopNativeGps() {
+        if (gpsListener == null) return;
+        try {
+            android.location.LocationManager lm =
+                (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm != null) lm.removeUpdates(gpsListener);
+        } catch (Exception ignored) {}
+        gpsListener = null;
     }
 
     @Override
     public void onDestroy() {
         instance = null;
+        stopNativeGps();
         mainHandler.removeCallbacks(extPoll);
         stopListening();
         if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) {} recognizer = null; }

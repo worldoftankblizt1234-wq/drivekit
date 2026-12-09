@@ -63,6 +63,18 @@ public class OverlayPlugin extends Plugin {
         instance.notifyListeners("musicState", data);
     }
 
+    public static void emitGpsFix(double lat, double lng, float acc, float speed, float bearing, long time) {
+        if (instance == null) return;
+        JSObject data = new JSObject();
+        data.put("lat", lat);
+        data.put("lng", lng);
+        data.put("acc", acc);
+        data.put("speed", speed);
+        data.put("bearing", bearing);
+        data.put("time", time);
+        instance.notifyListeners("gpsFix", data);
+    }
+
     public static void emitMusicListRequest() {
         if (instance == null) return;
         instance.notifyListeners("musicListRequest", new JSObject());

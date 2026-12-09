@@ -3454,7 +3454,23 @@ function drawCurrentRoute() {
   try{ if(map && map.getSource('current-route-source')) map.removeSource('current-route-source'); }catch(e){}
   if (!currentRouteCoords || currentRouteCoords.length === 0) return false;
   // [v220] Ve that bai phai LOUD: thu lai 1 lan neu source/layer cu sot, kiem tra layer ton tai roi moi tra ve.
-  const _geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: currentRouteCoords.map(c => [c[1], c[0]]) } };
+  // Lam day hinh hoc hien thi (diem cach nhau <=12m) de duong xanh muot o khuc cong,
+  // khong cat ngang cua khi diem goc thua. Toa do goc van giu cho logic bam tuyen.
+  const _dispCoords = [];
+  for (let _i = 0; _i < currentRouteCoords.length; _i++) {
+    const _c = currentRouteCoords[_i];
+    _dispCoords.push([_c[1], _c[0]]);
+    if (_i < currentRouteCoords.length - 1) {
+      const _n = currentRouteCoords[_i + 1];
+      const _d = calcDist(_c[0], _c[1], _n[0], _n[1]);
+      const _steps = Math.floor(_d / 12);
+      for (let _s = 1; _s <= _steps; _s++) {
+        const _f = _s / (_steps + 1);
+        _dispCoords.push([_c[1] + (_n[1] - _c[1]) * _f, _c[0] + (_n[0] - _c[0]) * _f]);
+      }
+    }
+  }
+  const _geo = { type: 'Feature', geometry: { type: 'LineString', coordinates: _dispCoords } };
   let _drew = false;
   for (let _try = 0; _try < 2 && !_drew; _try++) {
     try {
@@ -6176,8 +6192,9 @@ function animateMarkerTo(targetPos) {
       const p1 = currentRouteCoords[bestSegmentIndex];
       const p2 = currentRouteCoords[bestSegmentIndex + 1];
       const angle = Math.atan2(p2[0] - p1[0], p2[1] - p1[1]);
-      snappedLat = bestPoint.lat + Math.cos(angle) * 0.00003;
-      snappedLng = bestPoint.lng - Math.sin(angle) * 0.00003;
+      // Mui ten nam dung tren duong xanh (bo do lech ngang 3m truoc day lam duong xanh nhin nhu lech ra ngoai)
+      snappedLat = bestPoint.lat;
+      snappedLng = bestPoint.lng;
       targetHeading = (angle * 180 / Math.PI) + 90;
     }
   }
@@ -6399,9 +6416,11 @@ function _drTick(){
   try{
     if(typeof isNavigating === 'undefined' || !isNavigating){ _drStop(); return; }
     if(!currentRouteCoords || currentRouteCoords.length < 2){ _drStop(); return; }
-    if(!_gpsLastAcceptedAt) return;
-    const gap = (Date.now() - _gpsLastAcceptedAt) / 1000;
-    if(gap <= 5){ _drStop(); return; }
+    const lastAlive = Math.max(_gpsLastAcceptedAt || 0, (typeof window !== 'undefined' && window._gpsLastRawAt) || 0);
+    if(!lastAlive) return;
+    // Mat GPS that khi 10s khong co bat ky fix nao (ke ca fix bi bo loc vi kem).
+    const gap = (Date.now() - lastAlive) / 1000;
+    if(gap <= 10){ _drStop(); return; }
     // [v242] Mui ten chi di theo GPS: mat GPS thi giu nguyen vi tri, khong tu chay doc tuyen nua. Chi bao mat GPS.
     if(!_drActive){ _drActive = true; _drExpired = false; _drStartTs = Date.now(); _drShowLost(true, true); }
     return;
@@ -7586,6 +7605,8 @@ function startWatching() {
   let lastPosForSpeed = null, lastTimeForSpeed = null;
   const _dkGpsCb = (pos) => {
     const now = Date.now();
+    // Ghi nhan fix tho truoc bo loc: con fix tho ve thi GPS con song, chi la kem.
+    try{ window._gpsLastRawAt = now; }catch(e){}
     const acc = pos.coords.accuracy || 999;
     // LOC GPS RAC: accuracy qua kem (>80m) ma da co fix tot truoc do thi bo
     if(acc > 80 && _gpsLastAcceptedPos && calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 200){
@@ -7790,6 +7811,9 @@ function startWatching() {
   // thoi tiet tren may yeu, trong khi web binh thuong. App quay ve dung GPS web nhu trinh duyet
   // (quyen vi tri native van xin o bridge v286 de WebView duoc cap quyen). GPS goc se tinh lai sau
   // khi co cach do tren may that.
+  // App Android: GPS goc tu dich vu nen cap vao cung duong ong nay (chay nen van deu,
+  // khong bi Android giam GPS cua trang web khi app o nen).
+  try{ window._dkFeedGps = _dkGpsCb; }catch(e){}
   watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
 }
 
@@ -9312,14 +9336,67 @@ window.shareLocation = function(lat, lng, name) {
 };
 
 /* ========== NAVIGATION HUD UPDATES ========== */
+// Tien do doc tuyen (met) + vi tri doc tuyen cua tung buoc re, cache theo tuyen.
+// Chon buoc re theo tien do doc tuyen thay vi gan nhat duong chim bay: tuyen vong
+// lai gan diem den thi buoc "den noi" khong con bi chon nham khi con xa theo tuyen.
+let _dkCumCache = { key: '', cum: null, total: 0, stepAlong: null };
+function dkRouteCum() {
+  if (!currentRouteCoords || currentRouteCoords.length < 2) return null;
+  const key = currentRouteCoords.length + ':' + currentRouteCoords[0][0].toFixed(5) + ',' + currentRouteCoords[0][1].toFixed(5) + ':' + currentRouteCoords[currentRouteCoords.length - 1][0].toFixed(5);
+  if (_dkCumCache.key === key && _dkCumCache.cum) return _dkCumCache;
+  const cum = [0];
+  for (let i = 1; i < currentRouteCoords.length; i++) {
+    cum.push(cum[i - 1] + calcDist(currentRouteCoords[i - 1][0], currentRouteCoords[i - 1][1], currentRouteCoords[i][0], currentRouteCoords[i][1]));
+  }
+  let stepAlong = null;
+  if (voiceRouteSteps && voiceRouteSteps.length) {
+    stepAlong = voiceRouteSteps.map(function (st) {
+      if (!st || !st.maneuver || !st.maneuver.location) return null;
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < currentRouteCoords.length; i++) {
+        const d = calcDist(st.maneuver.location[1], st.maneuver.location[0], currentRouteCoords[i][0], currentRouteCoords[i][1]);
+        if (d < bd) { bd = d; bi = i; }
+      }
+      return cum[bi];
+    });
+  }
+  _dkCumCache = { key: key, cum: cum, total: cum[cum.length - 1], stepAlong: stepAlong };
+  return _dkCumCache;
+}
+function dkRouteProgressAlong(lat, lng) {
+  const c = dkRouteCum();
+  if (!c) return null;
+  const idx = Math.max(0, Math.min(currentRouteCoords.length - 2, (typeof lastSnapIndex === 'number' ? lastSnapIndex : 0)));
+  let along = c.cum[idx];
+  try {
+    const pt = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: currentRouteCoords[idx][0], lng: currentRouteCoords[idx][1] }, { lat: currentRouteCoords[idx + 1][0], lng: currentRouteCoords[idx + 1][1] });
+    along += calcDist(currentRouteCoords[idx][0], currentRouteCoords[idx][1], pt.lat, pt.lng);
+  } catch (e) {}
+  return { along: along, total: c.total, cum: c.cum, stepAlong: c.stepAlong };
+}
 function updateNextManeuverHUD(lat, lng) {
   if (!voiceRouteSteps || voiceRouteSteps.length === 0) return;
   let nextStep = null; let minDist = Infinity;
-  for (let i = Math.max(0, voiceStepIndex); i < Math.min(voiceRouteSteps.length, voiceStepIndex + 5); i++) {
-    const step = voiceRouteSteps[i];
-    if (!step?.maneuver?.location) continue;
-    const d = calcDist(lat, lng, step.maneuver.location[1], step.maneuver.location[0]);
-    if (d > 5 && d < minDist) { minDist = d; nextStep = step; }
+  const prog = dkRouteProgressAlong(lat, lng);
+  if (prog && prog.stepAlong) {
+    for (let i = Math.max(0, voiceStepIndex); i < voiceRouteSteps.length; i++) {
+      const sa = prog.stepAlong[i];
+      if (sa === null || sa === undefined) continue;
+      if (sa > prog.along + 3) { nextStep = voiceRouteSteps[i]; minDist = sa - prog.along; break; }
+    }
+    if (!nextStep) {
+      // Da qua buoc cuoi theo tien do: hien buoc den noi neu con xa hon 30m theo tuyen
+      const last = voiceRouteSteps.length - 1;
+      if (prog.total - prog.along > 30) { nextStep = voiceRouteSteps[last]; minDist = prog.total - prog.along; }
+    }
+  }
+  if (!nextStep) {
+    for (let i = Math.max(0, voiceStepIndex); i < Math.min(voiceRouteSteps.length, voiceStepIndex + 5); i++) {
+      const step = voiceRouteSteps[i];
+      if (!step?.maneuver?.location) continue;
+      const d = calcDist(lat, lng, step.maneuver.location[1], step.maneuver.location[0]);
+      if (d > 5 && d < minDist) { minDist = d; nextStep = step; }
+    }
   }
   if (nextStep) {
     let icon = 'fa-arrow-up';
@@ -9353,10 +9430,16 @@ function updateNextManeuverHUD(lat, lng) {
 }
 function updateRemainingHUD() {
   if (!lastUserPos || !endPoint || !currentRouteCoords || currentRouteCoords.length === 0) return;
+  // Quang duong con lai = tong tuyen - tien do da di (truoc day cong ca tuyen tu dau
+  // nen so km khong bao gio giam).
   let remainDist = 0;
-  remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]);
-  for (let i = 0; i < currentRouteCoords.length - 1; i++) {
-    remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
+  const prog = dkRouteProgressAlong(lastUserPos.lat, lastUserPos.lng);
+  if (prog) {
+    remainDist = Math.max(0, prog.total - prog.along);
+  } else {
+    for (let i = 0; i < currentRouteCoords.length - 1; i++) {
+      remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
+    }
   }
   const hd = document.getElementById('hudRemainDist');
   if (hd) hd.textContent = (remainDist / 1000).toFixed(1) + ' km';
@@ -10852,25 +10935,32 @@ try{
 
   // ---- 5. Camera kieu Google: nghieng 55, dau huong len, user o 1/3 duoi ----
   // Helper: bearing cua duong xanh phia truoc (thay vi heading GPS bi lech ngang)
+  // Lay theo dung tien do doc tuyen (lastSnapIndex), khong tim diem gan nhat duong
+  // chim bay trong cua so +60 diem: o cua chu L, diem tren doan ngang sau cua gan
+  // xe hon theo chim bay -> ban do xoay 90 do som truoc khi mui ten toi cua.
   function getRouteBearingAhead(pos){
     try{
       if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
-      // Tim diem gan nhat tren duong xanh
-      let bestIdx = (typeof lastSnapIndex === 'number' ? lastSnapIndex : 0), bestD = Infinity;
-      const s = Math.max(0, bestIdx - 5), e = Math.min(currentRouteCoords.length - 1, bestIdx + 60);
-      for(let i=s;i<=e;i++){
-        const d = calcDist(pos.lat, pos.lng, currentRouteCoords[i][0], currentRouteCoords[i][1]);
-        if(d < bestD){ bestD = d; bestIdx = i; }
-      }
-      // [FIX v9 - video] Bearing cua doan NGAY DUOI CHAN (snap -> snap+1), khong lay +80m
-      // Vi +80m nhay qua cua 90 do -> bearing cheo 45 do nhu video. Doan ngay duoi chan moi lam duong xanh thang dung.
-      let aheadIdx = Math.min(bestIdx + 1, currentRouteCoords.length - 1);
-      // Neu doan nay qua ngan (<8m, do Valhalla chia nho), moi lay them toi 30m, khong lay 80m
+      let bestIdx = Math.max(0, Math.min(currentRouteCoords.length - 2, (typeof lastSnapIndex === 'number' ? lastSnapIndex : 0)));
+      // Huong cua doan dang di; nhin truoc toi 25m nhung dung truoc doan re >35 do
+      // de ban do chi xoay khi xe that su vao cua.
+      const segBearing = function(i){
+        const a = currentRouteCoords[i], b = currentRouteCoords[i + 1];
+        const lat1 = a[0] * Math.PI/180, lat2 = b[0] * Math.PI/180;
+        const dLng = (b[1] - a[1]) * Math.PI/180;
+        const y = Math.sin(dLng) * Math.cos(lat2);
+        const x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng);
+        return (Math.atan2(y, x) * 180/Math.PI + 360) % 360;
+      };
+      const baseBr = segBearing(bestIdx);
+      let aheadIdx = bestIdx + 1;
       let acc = calcDist(currentRouteCoords[bestIdx][0], currentRouteCoords[bestIdx][1], currentRouteCoords[aheadIdx][0], currentRouteCoords[aheadIdx][1]);
-      while(aheadIdx < currentRouteCoords.length - 1 && acc < 8){
+      while(aheadIdx < currentRouteCoords.length - 1 && acc < 25){
+        const nb = segBearing(aheadIdx);
+        let diff = Math.abs(nb - baseBr) % 360; if(diff > 180) diff = 360 - diff;
+        if(diff > 35) break;
         aheadIdx++;
         acc += calcDist(currentRouteCoords[aheadIdx-1][0], currentRouteCoords[aheadIdx-1][1], currentRouteCoords[aheadIdx][0], currentRouteCoords[aheadIdx][1]);
-        if(acc >= 30) break;
       }
       if(aheadIdx === bestIdx) return null;
       // [FIX Claude] Bearing tu doan da SNAP (lastSnapIndex -> +80m), khong tu GPS tho (GPS lech -> nhin ngang)
@@ -10917,7 +11007,14 @@ try{
         if(nowC2 - _lastCamAt < 350) return;
         // [FIX] Bearing = huong duong xanh phia truoc, khong dung heading GPS (hay bi lech ngang khi dung yen / GPS nhieu)
         const routeBr = getRouteBearingAhead(pos);
-        const useBearing = (routeBr !== null && routeBr !== undefined) ? routeBr : (heading || 0);
+        let useBearing = (routeBr !== null && routeBr !== undefined) ? routeBr : (heading || 0);
+        // Lam muot xoay: moi nhip camera chi xoay toi da 25 do ve huong dich,
+        // ban do quay dan khi vao cua thay vi giat ngang mot phat.
+        try{
+          const curB = map.getBearing() || 0;
+          let bd0 = ((useBearing - curB + 540) % 360) - 180;
+          if(Math.abs(bd0) > 25) useBearing = (curB + Math.sign(bd0) * 25 + 360) % 360;
+        }catch(e){}
         try{
           const cc = map.getCenter();
           const dd = calcDist(cc.lat, cc.lng, pos.lat, pos.lng);
@@ -21083,6 +21180,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             window._dkOvVoiceTurn = true;
             window._dkOvAiText = 'Đang xử lý...';
             if (typeof window.dkAiSendVoiceText === 'function') window.dkAiSendVoiceText(text);
+          }catch(e){}
+        });
+        P.Overlay.addListener('gpsFix', function(ev){
+          try{
+            if (!ev || typeof window._dkFeedGps !== 'function') return;
+            window._dkFeedGps({
+              coords: {
+                latitude: ev.lat, longitude: ev.lng,
+                accuracy: ev.acc,
+                speed: (typeof ev.speed === 'number' && ev.speed >= 0) ? ev.speed : null,
+                heading: (typeof ev.bearing === 'number' && ev.bearing >= 0) ? ev.bearing : null
+              },
+              timestamp: ev.time || Date.now()
+            });
           }catch(e){}
         });
         P.Overlay.addListener('musicListRequest', function(){
