@@ -7390,19 +7390,25 @@ function startWatching() {
   // thay cho GPS cua trinh duyet trong WebView -> fix nhanh va deu hon. Web thuong giu nguyen.
   const _capGeo = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Geolocation) ? Capacitor.Plugins.Geolocation : null;
   if (_capGeo) {
-    let _dkLastNativeAt = 0;
+    // [v291] GPS goc ban fix day hon web nhieu; xu ly nang (bam tuyen, HUD) o nhip >1 lan/giay
+    // lam do may yeu. Giu nhip 1 fix/giay nhu web. Neu 8 giay khong co fix nao (quyen/plugin loi)
+    // thi quay ve GPS web de ban do + chip thoi tiet van song.
+    let _dkLastNativeAt = 0, _dkNativeGotFix = false;
+    const _dkWebFallback = () => { if (_dkGen === window._dkWatchGen && !watchId) watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); };
+    setTimeout(() => { if (!_dkNativeGotFix) _dkWebFallback(); }, 8000);
     _capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => {
       if (!pos) return;
+      _dkNativeGotFix = true;
       const _n = Date.now();
-      if (_n - _dkLastNativeAt < 250) return; // GPS goc co the ban fix rat day; xu ly toi da 4 lan/giay
+      if (_n - _dkLastNativeAt < 1000) return;
       _dkLastNativeAt = _n;
-      _dkGpsCb(pos);
+      try { _dkGpsCb(pos); } catch (e) {}
     })
       .then(id => {
         if (_dkGen !== window._dkWatchGen) { _capGeo.clearWatch({ id }).catch(function(){}); return; }
         window._dkNativeWatchId = id;
       })
-      .catch(() => { if (_dkGen === window._dkWatchGen) watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); });
+      .catch(_dkWebFallback);
   } else {
     watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
   }
