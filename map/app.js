@@ -952,12 +952,20 @@ function mapGeoapifyManeuverFrontend(text){
   if(t.includes('xuất phát')||t.includes('bắt đầu')||t.includes('depart')||t.includes('start')) return {type:'depart', modifier:''};
   return {type:'continue', modifier:''};
 }
+// [v293] Timeout cho fetch bang AbortController (AbortSignal.timeout khong co o WebView cu -> loi/hang)
+function dkTimeoutSignal(ms){
+  try{
+    const c = new AbortController();
+    setTimeout(() => { try{ c.abort(); }catch(e){} }, ms);
+    return c.signal;
+  }catch(e){ return undefined; }
+}
 async function fetchGeoapifyRouteFrontend(from, to, mode){
   const gMode=geoapifyRouteModeFrontend(mode);
   for(const key of GEOAPIFY_FRONTEND_KEYS){
     try{
       const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&apiKey=${encodeURIComponent(key)}`;
-      const r=await fetch(u, { headers:{ 'Accept':'application/json' }, signal:AbortSignal.timeout(8000) });
+      const r=await fetch(u, { headers:{ 'Accept':'application/json' }, signal:dkTimeoutSignal(8000) });
       if(!r.ok) continue;
       const j=await r.json();
       const feats=Array.isArray(j.features)?j.features:[];
@@ -1029,7 +1037,7 @@ async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
   // Valhalla 502/503 = server dang ngu / dang khoi dong lai (Codespaces / HF Spaces) -> thu lai 2 lan, moi lan cach 2s
   for(let attempt = 0; attempt < 3; attempt++){
     try{
-      r = await fetch(url);
+      r = await fetch(url, { signal: dkTimeoutSignal(15000) });
       if(r.ok) break;
       if(r.status === 502 || r.status === 503 || r.status === 504){
         lastErr = 'Máy chủ dẫn đường đang khởi động lại (HTTP ' + r.status + ')';
@@ -13138,14 +13146,22 @@ try{
         if (typeof showCustomToast === 'function') showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
         return;
       }
-      await dkRefreshStartFromLiveGps();
       const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
-      // Hien sheet loading nhe
+      // [v293] Hien sheet loading NGAY (truoc khi cho GPS/fetch) de nguoi dung thay dang xu ly,
+      // khong tuong app do. Sheet preview nam tren dirSheet (z-index da nang).
       const sheet = ensureSheet();
       const subEl = sheet.querySelector('#rpVehicleSub');
       if (subEl) subEl.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang tìm tuyến...';
       openSheet();
       previewFetching = true;
+      // Watchdog: qua 35s chua xong thi mo khoa + bao loi co nut thu lai, khong ket vinh vien.
+      setTimeout(() => {
+        if (previewFetching) {
+          previewFetching = false;
+          if (typeof window.dkRouteErrorHelp === 'function') window.dkRouteErrorHelp(sheet, 'Tìm tuyến quá lâu (mạng chậm hoặc máy chủ bận). Bấm Thử lại giúp nhé.');
+        }
+      }, 35000);
+      await dkRefreshStartFromLiveGps();
       try{
         // [v204] Chi duong OFFLINE trong preview V8: ham goc (v202) co fallback goi do thi
         // da tai nhung fetchPreview da ghi de no, nen mirror logic do ngay tai day.
