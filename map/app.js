@@ -961,6 +961,9 @@ window.dkPerfMark = function(label){
     const last = window.dkPerfLog.length ? window.dkPerfLog[window.dkPerfLog.length - 1].t : now;
     window.dkPerfLog.push({ label, t: now, d: Math.round(now - last) });
     if (window.dkPerfLog.length > 40) window.dkPerfLog.shift();
+    // [v295] Luu giai doan cuoi vao localStorage: neu app treo cung va phai tat app,
+    // lan mo sau se bao dung o giai doan nao de biet cho nghen.
+    try{ localStorage.setItem('dk_perf_last', JSON.stringify(window.dkPerfLog.map(x => x.label + ' +' + x.d + 'ms'))); }catch(e){}
     window.dkPerfRender();
   }catch(e){}
 };
@@ -985,6 +988,18 @@ try{
   }
 }catch(e){}
 window.dkYield = function(){ return new Promise(r => setTimeout(r, 0)); };
+// [v295] Neu lan truoc app treo giua luc tim tuyen, bao giai doan cuoi cung dat duoc.
+setTimeout(() => {
+  try{
+    const raw = localStorage.getItem('dk_perf_last');
+    if (!raw) return;
+    localStorage.removeItem('dk_perf_last');
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr) && arr.length && typeof showCustomToast === 'function'){
+      showCustomToast('Lần trước tìm tuyến dừng ở: ' + arr[arr.length - 1] + ' (chụp màn hình này gửi lại nếu còn đơ)', 'warning');
+    }
+  }catch(e){}
+}, 3500);
 // [v293] Timeout cho fetch bang AbortController (AbortSignal.timeout khong co o WebView cu -> loi/hang)
 function dkTimeoutSignal(ms){
   try{
@@ -3462,6 +3477,8 @@ function initMap() {
     touchZoomRotate: true, dragRotate: true,
     // [v294] Trong app: gioi han pixelRatio <=2 de giam tai GPU WebView (may yeu de treo khi ve tuyen).
     pixelRatio: (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? Math.min(window.devicePixelRatio || 1, 2) : (window.devicePixelRatio || 1),
+    // [v295] Trong app: tat hieu ung mo dan cua tile (fade) de bot tai GPU khi doi zoom.
+    fadeDuration: (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 0 : 300,
     // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04): thu xa nhất mức 4,
     // chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.
     minZoom: 4,
@@ -13063,8 +13080,9 @@ try{
         const lngLat = srcCoords.map(c=>[c[1], c[0]]);
         lngLat.forEach(p=> bounds.extend(p));
         const isSel = index === previewSelected;
-        // Casing trang cho tuyen duoc chon de noi tren nen map
-        if (isSel){
+        // [v295] Trong app: bo lop casing trung (bot 1 nguon GeoJSON phai xu ly + ve).
+        const _nativeApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+        if (isSel && !_nativeApp){
           map.addSource('rp-route-src-' + index + '-casing', { type:'geojson', data:{ type:'Feature', geometry:{ type:'LineString', coordinates: lngLat } } });
           map.addLayer({ id:'rp-route-casing-' + index, type:'line', source:'rp-route-src-' + index + '-casing', layout:{ 'line-join':'round', 'line-cap':'round' }, paint:{ 'line-color':'#ffffff', 'line-width':13, 'line-opacity':0.95 } });
         }
@@ -13090,10 +13108,16 @@ try{
         const marker = new maplibregl.Marker({ element: el }).setLngLat(mid).addTo(map);
         previewMarkers.push(marker);
       });
-      // [v294] Trong app: nhay thang toi khung tuyen (khong animation) de tranh treo GPU WebView khi camera bay.
+      // [v295] Trong app: KHONG fitBounds (doi zoom bat tai lai tile + ve lai lop nhan nang -> treo GPU WebView).
+      // Chi can giua tuyen o cung muc zoom hien tai. Web giu nguyen fitBounds.
       try{
         const _isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-        map.fitBounds(bounds, { padding:{ top:90, bottom:300, left:40, right:40 }, maxZoom:17, duration: _isNative ? 0 : 700 });
+        if (_isNative){
+          const c = bounds.getCenter();
+          map.jumpTo({ center: [c.lng, c.lat] });
+        } else {
+          map.fitBounds(bounds, { padding:{ top:90, bottom:300, left:40, right:40 }, maxZoom:17, duration: 700 });
+        }
       }catch(e){}
     }catch(e){ console.warn('drawPreviewRoutes', e); }
   }
@@ -13281,7 +13305,7 @@ try{
         try{ window.dkPerfMark('drawPreviewRoutes done'); }catch(e){}
         await window.dkYield();
         renderPreviewSheet();
-        try{ window.dkPerfMark('renderPreviewSheet done'); }catch(e){}
+        try{ window.dkPerfMark('renderPreviewSheet done'); localStorage.removeItem('dk_perf_last'); }catch(e){}
       }catch(e){
         console.error('fetchPreview:', e);
         if (typeof window.dkRouteErrorHelp === 'function') window.dkRouteErrorHelp(sheet, 'Lỗi tìm tuyến: ' + (e.message || ''));
