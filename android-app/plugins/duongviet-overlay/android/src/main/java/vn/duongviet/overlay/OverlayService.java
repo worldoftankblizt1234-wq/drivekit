@@ -888,46 +888,16 @@ public class OverlayService extends Service {
     }
 
     private void pollExternal() {
-        // Ten app dang phat nhac: he thong cho biet qua cau hinh phat am thanh,
-        // khong can quyen doc thong bao. Ten bai cua app khac thi khong doc duoc.
+        // Nhan biet app khac dang phat nhac bang isMusicActive (API cong khai):
+        // API an doc uid/trang thai bi mot so may chan (REDMI) nen khong dua vao do.
         try {
             android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (am == null) return;
-            String name = "";
-            boolean playing = false;
-            for (android.media.AudioPlaybackConfiguration cfg : am.getActivePlaybackConfigurations()) {
-                // getClientUid la API an (khong nam trong SDK cong khai) -> goi qua reflection,
-                // may nao chan thi bo qua ten app, van dieu khien duoc bang phim media.
-                int uid = -1;
-                try {
-                    java.lang.reflect.Method m = cfg.getClass().getMethod("getClientUid");
-                    Object v = m.invoke(cfg);
-                    if (v instanceof Integer) uid = (Integer) v;
-                } catch (Exception ignored) {}
-                if (uid < 0 || uid == android.os.Process.myUid()) continue;
-                android.media.AudioAttributes at = cfg.getAudioAttributes();
-                if (at != null && at.getUsage() != android.media.AudioAttributes.USAGE_MEDIA) continue;
-                String[] pkgs = getPackageManager().getPackagesForUid(uid);
-                if (pkgs == null || pkgs.length == 0) continue;
-                try {
-                    CharSequence label = getPackageManager().getApplicationLabel(
-                        getPackageManager().getApplicationInfo(pkgs[0], 0));
-                    name = label == null ? pkgs[0] : label.toString();
-                } catch (Exception e) { name = pkgs[0]; }
-                // getPlayerState cung la API an: goi qua reflection, trang thai > 0 la dang phat.
-                playing = true;
-                try {
-                    java.lang.reflect.Method pm = cfg.getClass().getMethod("getPlayerState");
-                    Object pv = pm.invoke(cfg);
-                    if (pv instanceof Integer) playing = (Integer) pv > 0;
-                } catch (Exception ignored) {}
-                break;
-            }
-            boolean changed = !name.equals(externalAppName) || playing != externalPlaying;
-            externalAppName = name;
+            boolean ownPlaying = player != null && player.isPlaying();
+            boolean playing = am.isMusicActive() && !ownPlaying;
+            boolean changed = playing != externalPlaying;
             externalPlaying = playing;
             if ("external".equals(musicSource)) {
-                // User chot bo hien ten app dang phat (may khong doc duoc on dinh)
                 musicTitle = "App nhạc khác";
                 musicPlaying = playing;
                 if (changed) {
@@ -1121,6 +1091,7 @@ public class OverlayService extends Service {
             : "Nguồn: app nhạc khác";
         tvMusicSource.setText(src);
         btnPlayPause.setText(musicPlaying ? "⏸" : "▶");
+        applyMusicFx();
     }
 
     private String musicStateJsonInternal() {
