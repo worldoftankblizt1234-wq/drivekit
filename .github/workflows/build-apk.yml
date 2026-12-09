@@ -25,7 +25,20 @@ jobs:
           npm install
           npm install -D @capacitor/cli@^7
           npx cap add android
-          npx cap sync android
+      - name: Bundle web assets for offline
+        run: |
+          mkdir -p android-app/www/map android-app/www/live-room android-app/www/assets/icons
+          cp map/*.js android-app/www/map/
+          rm -f android-app/www/map/overture_driver_*.js
+          cp map/index.html map/styles.css map/mandatory_places.json map/toll_stations.json map/bien_bao.json map/noidung.html android-app/www/map/
+          cp live-room/* android-app/www/live-room/
+          cp assets/icons/* android-app/www/assets/icons/
+          cp "assets/Biểu tượng AI DriveKit.png" android-app/www/assets/
+          cp manifest.webmanifest android-app/www/
+          ls android-app/www/map | head -20
+      - name: Sync Capacitor
+        working-directory: android-app
+        run: npx cap sync android
       - name: Icons, splash, permissions, version
         run: |
           pip install -q pillow
