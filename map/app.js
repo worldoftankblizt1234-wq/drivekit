@@ -1064,8 +1064,10 @@ async function fetchGeoapifyRouteFrontend(from, to, mode){
 async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
   // [v149] Thu Geoapify tu frontend truoc (trinh duyet goi duoc, Worker bi chan 403).
   // Neu duoc thi tiet kiem quota TomTom; neu loi thi roi xuong Worker nhu cu.
+  try{ window.dkPerfMark && window.dkPerfMark('apiRoute start'); }catch(e){}
   try{
     const gRoutes=await fetchGeoapifyRouteFrontend(origin, dest, mode);
+    try{ window.dkPerfMark && window.dkPerfMark('Geoapify done: ' + (gRoutes ? gRoutes.length : 0)); }catch(e){}
     if(gRoutes && gRoutes.length) return gRoutes;
   }catch(e){ /* roi xuong Worker */ }
   let url = `${WORKER_URL}/api/route?fromLat=${origin.lat}&fromLng=${origin.lng}&toLat=${dest.lat}&toLng=${dest.lng}&mode=${encodeURIComponent(mode)}`;
@@ -1103,6 +1105,7 @@ async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
     throw new Error(errText);
   }
   const j = await r.json();
+  try{ window.dkPerfMark && window.dkPerfMark('Worker route done: ' + ((j.routes || []).length)); }catch(e){}
   if (!j.routes) throw new Error('Không có tuyến đường trả về');
   return j.routes;
 }
@@ -1682,10 +1685,14 @@ async function dkRefreshStartFromLiveGps(){
       return true;
     }
     if(typeof navigator !== 'undefined' && navigator.geolocation){
-      var pos = await new Promise(function(res){
-        try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { timeout: 8000, maximumAge: 0 }); }
-        catch(e){ res(null); }
-      });
+      // [v296] Chan toi da 3s: getCurrentPosition co the treo lau o mot so WebView/trinh duyet.
+      var pos = await Promise.race([
+        new Promise(function(res){
+          try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { timeout: 8000, maximumAge: 0 }); }
+          catch(e){ res(null); }
+        }),
+        new Promise(function(res){ setTimeout(function(){ res(null); }, 3000); })
+      ]);
       if(pos && pos.coords && isFinite(pos.coords.latitude) && isFinite(pos.coords.longitude)){
         lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
         startPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude, name: 'Vị trí của tôi' };
@@ -13313,7 +13320,15 @@ try{
       }finally{
         previewFetching = false;
       }
-    }catch(e){}
+    }catch(e){
+      // [v296] Khong nuot loi im lang nua: hien loi + nut thu lai de biet cho nghen.
+      try{ window.dkPerfMark('fetchPreview ERROR: ' + (e && e.message ? e.message : e)); }catch(_){}
+      try{
+        const s2 = ensureSheet();
+        if (typeof window.dkRouteErrorHelp === 'function') window.dkRouteErrorHelp(s2, 'Lỗi tìm tuyến: ' + (e && e.message ? e.message : 'không rõ'));
+        else if (typeof showCustomToast === 'function') showCustomToast('Lỗi tìm tuyến: ' + (e && e.message ? e.message : ''), 'warning');
+      }catch(_){}
+    }
   }
 
   /* --- Ghi de ham goc --- */
