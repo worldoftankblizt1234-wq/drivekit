@@ -896,8 +896,15 @@ public class OverlayService extends Service {
             String name = "";
             boolean playing = false;
             for (android.media.AudioPlaybackConfiguration cfg : am.getActivePlaybackConfigurations()) {
-                int uid = cfg.getClientUid();
-                if (uid == android.os.Process.myUid()) continue;
+                // getClientUid la API an (khong nam trong SDK cong khai) -> goi qua reflection,
+                // may nao chan thi bo qua ten app, van dieu khien duoc bang phim media.
+                int uid = -1;
+                try {
+                    java.lang.reflect.Method m = cfg.getClass().getMethod("getClientUid");
+                    Object v = m.invoke(cfg);
+                    if (v instanceof Integer) uid = (Integer) v;
+                } catch (Exception ignored) {}
+                if (uid < 0 || uid == android.os.Process.myUid()) continue;
                 android.media.AudioAttributes at = cfg.getAudioAttributes();
                 if (at != null && at.getUsage() != android.media.AudioAttributes.USAGE_MEDIA) continue;
                 String[] pkgs = getPackageManager().getPackagesForUid(uid);
@@ -907,11 +914,13 @@ public class OverlayService extends Service {
                         getPackageManager().getApplicationInfo(pkgs[0], 0));
                     name = label == null ? pkgs[0] : label.toString();
                 } catch (Exception e) { name = pkgs[0]; }
-                if (Build.VERSION.SDK_INT >= 28) {
-                    playing = cfg.getPlayerState() == android.media.AudioPlaybackConfiguration.PLAYER_STATE_STARTED;
-                } else {
-                    playing = true;
-                }
+                // getPlayerState cung la API an: goi qua reflection, trang thai > 0 la dang phat.
+                playing = true;
+                try {
+                    java.lang.reflect.Method pm = cfg.getClass().getMethod("getPlayerState");
+                    Object pv = pm.invoke(cfg);
+                    if (pv instanceof Integer) playing = (Integer) pv > 0;
+                } catch (Exception ignored) {}
                 break;
             }
             boolean changed = !name.equals(externalAppName) || playing != externalPlaying;
@@ -1097,7 +1106,7 @@ public class OverlayService extends Service {
             paint.setColor(Color.rgb(56, 189, 248));
             canvas.drawPath(arrow, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1.5f));
+            paint.setStrokeWidth(Math.max(1f, dp(1) * 1.5f));
             paint.setColor(Color.WHITE);
             canvas.drawPath(arrow, paint);
         }
