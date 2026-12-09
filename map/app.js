@@ -13000,6 +13000,7 @@ try{
       </div>
       <div class="rp-dest-wx" id="rpDestWx" style="display:none"></div>
       <div class="rp-chips" id="rpChips"></div>
+      <button type="button" class="rp-more-btn" id="rpMoreBtn">Chi tiết thời tiết &amp; phí ⌄</button>
       <div class="rp-toll" id="rpToll" style="display:none"></div>
       <div class="rp-actions">
         <button type="button" class="rp-start-btn" id="rpStartBtn">▶&nbsp;Bắt đầu</button>
@@ -13009,6 +13010,45 @@ try{
       </div>
     `;
     document.body.appendChild(sheet);
+    // [v300] Sheet gon mac dinh: an the thoi tiet + nut tra cuu phi lon, keo len/bam
+    // "Chi tiet" moi mo rong - sheet cu che ~60% man hinh (user bao 2026-12-09).
+    const rpSetCompact = (compact)=>{
+      sheet.classList.toggle('rp-compact', compact);
+      const mb = sheet.querySelector('#rpMoreBtn');
+      if (mb) mb.textContent = compact ? 'Chi tiết thời tiết & phí ⌄' : 'Thu gọn ⌃';
+    };
+    sheet._rpSetCompact = rpSetCompact;
+    sheet.querySelector('#rpMoreBtn').addEventListener('click', ()=>{
+      rpSetCompact(!sheet.classList.contains('rp-compact'));
+    });
+    // Keo tay cam: keo len mo rong, keo xuong thu gon (dang gon thi dong sheet), cham tay cam doi trang thai.
+    try{
+      const handle = sheet.querySelector('.rp-handle');
+      let dragY = null, dragMoved = false;
+      const onDown = (e)=>{ dragY = (e.touches ? e.touches[0].clientY : e.clientY); dragMoved = false; };
+      const onMove = (e)=>{
+        if (dragY === null) return;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY);
+        const dy = y - dragY;
+        if (Math.abs(dy) > 8) dragMoved = true;
+        if (dy < -36){ rpSetCompact(false); dragY = y; }
+        else if (dy > 56){
+          if (!sheet.classList.contains('rp-compact')) rpSetCompact(true);
+          else closePreview();
+          dragY = null;
+        }
+      };
+      const onUp = ()=>{
+        if (dragY !== null && !dragMoved) rpSetCompact(!sheet.classList.contains('rp-compact'));
+        dragY = null;
+      };
+      handle.addEventListener('touchstart', onDown, { passive:true });
+      handle.addEventListener('touchmove', onMove, { passive:true });
+      handle.addEventListener('touchend', onUp);
+      handle.addEventListener('mousedown', onDown);
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    }catch(e){}
     // Bắt đầu -> dan tuyen da chon
     sheet.querySelector('#rpStartBtn').addEventListener('click', confirmStartSelected);
     // Đóng
@@ -13037,6 +13077,7 @@ try{
 
   function openSheet(){
     const s = ensureSheet();
+    if (s._rpSetCompact) s._rpSetCompact(true); // [v300] mo o trang thai gon
     s.classList.add('rp-open');
     document.body.classList.add('rp-preview-open');
     // CHE DO CHON DUONG: an sheet Tinh nang nhanh + dong popup/goi y dang mo

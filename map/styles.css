@@ -798,6 +798,20 @@ html body #routePreviewSheet{
   transform:translateY(120%) !important; transition:transform .3s cubic-bezier(.4,0,.2,1) !important;
 }
 html body #routePreviewSheet.rp-open{ transform:translateY(0) !important; }
+/* [v300] Sheet gon: tran chieu cao + cuon trong, nut hanh dong dinh day; trang thai
+   gon an the thoi tiet theo chang + nut tra cuu phi lon de khong che ban do. */
+html body #routePreviewSheet{ max-height:64dvh !important; overflow-y:auto !important; scrollbar-width:none !important; }
+html body #routePreviewSheet::-webkit-scrollbar{ display:none !important; }
+html body #routePreviewSheet .rp-actions{ position:sticky !important; bottom:0 !important; background:var(--card) !important; padding-top:6px !important; }
+html body #routePreviewSheet.rp-compact #rpWxTimeline{ display:none !important; }
+html body #routePreviewSheet.rp-compact .rp-toll .rp-toll-btn{ display:none !important; }
+html body #routePreviewSheet .rp-more-btn{
+  display:block !important; width:100% !important; text-align:center !important;
+  background:none !important; border:none !important; cursor:pointer !important;
+  font-size:12.5px !important; font-weight:700 !important; color:var(--primary) !important;
+  padding:2px 0 8px !important;
+}
+html body #routePreviewSheet .rp-handle{ padding:6px 40px !important; background-clip:content-box !important; cursor:grab !important; touch-action:none !important; }
 html body #routePreviewSheet .rp-handle{
   width:36px !important; height:4px !important; border-radius:4px !important;
   background:var(--border) !important; margin:0 auto 10px !important;
