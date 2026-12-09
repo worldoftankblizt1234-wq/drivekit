@@ -1018,7 +1018,7 @@ public class OverlayService extends Service {
                 new float[]{0f, 0.10f, 0.20f, 0.30f, 0.40f, 0.52f});
             paint.setShader(sweep);
             paint.setAlpha((int) (120 + 135 * level));
-            paint.setStrokeWidth(dp(3.5f) + dp(3) * level);
+            paint.setStrokeWidth(dp(3) + dp(3) * level);
             canvas.save();
             canvas.rotate(sweepAngle, cx, cy);
             canvas.drawArc(arcRect, 0, 360, false, paint);
