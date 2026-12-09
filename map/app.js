@@ -1160,7 +1160,9 @@ async function apiSearch(query, lat = null, lng = null, radius = null) {
 const GEOAPIFY_FRONTEND_KEYS = [
   '93268deaaaf9489d879ec181f1384e9b',
   '4e7d216f24a14d54a8e667e28ca80989',
-  'a676ffec760f48fe9a64c35989e4d0ab'
+  'a676ffec760f48fe9a64c35989e4d0ab',
+  'a77bcf074eab4491a607c861000d81f3',
+  'db5ac55c8403443dbaa2c5b373262610'
 ];
 function geoapifyRouteModeFrontend(mode){
   const m=String(mode||'driving').toLowerCase();
