@@ -7182,9 +7182,10 @@ try{ window.dkInterpReset = dkInterpReset; }catch(e){}
 
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
+  if (window._dkNativeWatchId && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Geolocation) { Capacitor.Plugins.Geolocation.clearWatch({ id: window._dkNativeWatchId }).catch(function(){}); window._dkNativeWatchId = null; }
   try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
   let lastPosForSpeed = null, lastTimeForSpeed = null;
-  watchId = navigator.geolocation.watchPosition(pos => {
+  const _dkGpsCb = (pos) => {
     const now = Date.now();
     const acc = pos.coords.accuracy || 999;
     // LOC GPS RAC: accuracy qua kem (>80m) ma da co fix tot truoc do thi bo
@@ -7379,7 +7380,17 @@ function startWatching() {
     dkCheckCctvProximity(displayPos.lat, displayPos.lng); // [v228b]
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
-  }, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+  };
+  // [v289] Trong app Android: dung GPS goc cua may (Fused Location: GPS + WiFi + song di dong)
+  // thay cho GPS cua trinh duyet trong WebView -> fix nhanh va deu hon. Web thuong giu nguyen.
+  const _capGeo = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Geolocation) ? Capacitor.Plugins.Geolocation : null;
+  if (_capGeo) {
+    _capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => { if (pos) _dkGpsCb(pos); })
+      .then(id => { window._dkNativeWatchId = id; })
+      .catch(() => { watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); });
+  } else {
+    watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+  }
 }
 
 /* ========== PROXIMITY CHECKS + VOICE ========== */
