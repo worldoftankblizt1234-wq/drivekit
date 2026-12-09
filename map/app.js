@@ -20664,18 +20664,28 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           }
         }).catch(function(){});
       };
+      var _ovStarted = false;
       var ovSync = function(){
         try{
+          // Vua cap quyen xong quay lai app thi khoi dong dich vu ngay luc con tien canh.
+          if (!_ovStarted && !document.hidden && P.Overlay.start){
+            P.Overlay.checkPermission().then(function(r){
+              if (r && r.granted){ _ovStarted = true; P.Overlay.start().catch(function(){}); }
+            }).catch(function(){});
+          }
           P.Overlay.update(ovData()).catch(function(){});
           if (document.hidden && !_ovShown){
-            P.Overlay.checkPermission().then(function(r){
-              if (r && r.granted){ _ovShown = true; P.Overlay.show().catch(function(){}); }
-            }).catch(function(){});
+            _ovShown = true; P.Overlay.show().catch(function(){});
           } else if (!document.hidden && _ovShown){
             _ovShown = false; P.Overlay.hide().catch(function(){});
           }
         }catch(e){}
       };
+      // Dich vu bong bong phai khoi dong khi app con o tien canh (Android cam
+      // khoi dong dich vu nen tu trang thai nen); show/hide chi bat tat bong bong.
+      P.Overlay.checkPermission().then(function(r){
+        if (r && r.granted && P.Overlay.start) P.Overlay.start().catch(function(){});
+      }).catch(function(){});
       setTimeout(ovAsk, 3000);
       setInterval(ovSync, 2000);
       document.addEventListener('visibilitychange', ovSync);

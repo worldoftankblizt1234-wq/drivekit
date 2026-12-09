@@ -36,7 +36,22 @@ public class OverlayService extends Service {
     private static volatile String sDist = "";
     private static volatile String sInstr = "";
     private static volatile String sWarn = "";
+    private static volatile boolean sBubbleVisible = false;
     private static OverlayService instance;
+
+    public static void setBubbleVisible(boolean visible) {
+        sBubbleVisible = visible;
+        if (instance != null) {
+            instance.mainHandler.post(instance::applyVisibility);
+        }
+    }
+
+    private void applyVisibility() {
+        if (bubble != null) {
+            bubble.setVisibility(sBubbleVisible ? View.VISIBLE : View.GONE);
+        }
+        refresh();
+    }
 
     private WindowManager wm;
     private View bubble;
@@ -64,11 +79,22 @@ public class OverlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         instance = this;
-        startForegroundWithNotification();
-        if (bubble == null) {
-            createBubble();
+        try {
+            startForegroundWithNotification();
+        } catch (Exception e) {
+            // Thieu quyen vi tri hoac he thong tu choi: dung dich vu thay vi sap app.
+            stopSelf();
+            return START_NOT_STICKY;
         }
-        refresh();
+        if (bubble == null) {
+            try {
+                createBubble();
+            } catch (Exception e) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
+        applyVisibility();
         return START_STICKY;
     }
 

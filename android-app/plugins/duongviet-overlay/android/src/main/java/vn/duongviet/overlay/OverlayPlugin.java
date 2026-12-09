@@ -47,20 +47,41 @@ public class OverlayPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /**
+     * Khoi dong dich vu nen khi app con o tien canh. Android 12+ cam khoi dong
+     * dich vu nen tu trang thai nen (nem ngoai le lam sap app), nen dich vu phai
+     * chay san tu luc app dang mo; show/hide chi bat/tat bong bong.
+     */
     @PluginMethod
-    public void show(PluginCall call) {
+    public void start(PluginCall call) {
         Context ctx = getContext();
         if (!Settings.canDrawOverlays(ctx)) {
             call.reject("Chua co quyen hien thi tren ung dung khac");
             return;
         }
-        Intent intent = new Intent(ctx, OverlayService.class);
-        ContextCompat.startForegroundService(ctx, intent);
+        try {
+            ContextCompat.startForegroundService(ctx, new Intent(ctx, OverlayService.class));
+        } catch (Exception e) {
+            call.reject("Khong khoi dong duoc dich vu bong bong: " + e.getMessage());
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void show(PluginCall call) {
+        OverlayService.setBubbleVisible(true);
         call.resolve();
     }
 
     @PluginMethod
     public void hide(PluginCall call) {
+        OverlayService.setBubbleVisible(false);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
         Context ctx = getContext();
         ctx.stopService(new Intent(ctx, OverlayService.class));
         call.resolve();
