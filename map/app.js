@@ -5831,7 +5831,11 @@ var _dkGpsCircleHidden = null;
 function dkSyncGpsCircleVisibility(){
   try{
     var _inNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
-    var _hide = !!_inNav;
+    // [v298] Vong tron ban kinh GPS chi hien khi dung yen: dang di chuyen thi an
+    // (user chot 2026-12-09). Tre 2 nguong chong nhap nhay: an khi >2m/s, hien lai khi <1m/s.
+    var _spd = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? smoothedSpeed : 0;
+    var _moving = _dkGpsCircleHidden ? (_spd >= 1.0) : (_spd > 2.0);
+    var _hide = !!_inNav || _moving;
     if(_dkGpsCircleHidden === _hide) return;
     _dkGpsCircleHidden = _hide;
     var _v = _hide ? 'none' : 'visible';
@@ -7122,13 +7126,17 @@ function dkInterpStepCore(st, o){
     return out;
   }
   var gap = dkInterpDistM(st.lat, st.lng, o.tLat, o.tLng);
-  if(gap < 0.5) return out;
-  var want = Math.max(sp, gap / 0.9) * dt;
+  // [v298] Muot giua cac fix: hoi tu cham hon (gap/2.2) + vuot muc tieu toi da 1.5s di chuyen
+  // theo toc do that, de mui ten khong dung lai cho fix tiep theo. Mat GPS lau thi tran
+  // dung lai (khong tu chay vo han); dung yen (sp<2) da xu ly o nhanh tren.
+  var extraCap = sp * Math.min((o.gapMs || 0) / 1000, 1.5);
   if(o.coords && o.coords.length > 1 && o.cum && typeof o.tSegIdx === 'number'){
     var sDisp = dkInterpArcPos(o.cum, o.coords, st.segIdx, st.lat, st.lng);
     var sTgt = dkInterpArcPos(o.cum, o.coords, o.tSegIdx, o.tLat, o.tLng);
-    if(sTgt <= sDisp + 0.5) return out; // muc tieu o sau lung: dung, khong lui
-    var sNew = Math.min(sDisp + want, sTgt);
+    var sCap = sTgt + extraCap;
+    if(sDisp >= sCap - 0.5) return out; // da toi tran vuot: dung, khong lui
+    var want = Math.max(sp, (sTgt - sDisp) / 2.2) * dt;
+    var sNew = Math.min(sDisp + want, sCap);
     var pt = dkInterpPointAtArc(o.cum, o.coords, sNew);
     var moved = dkInterpDistM(st.lat, st.lng, pt.lat, pt.lng);
     out.lat = pt.lat; out.lng = pt.lng; out.segIdx = pt.segIdx;
@@ -7136,8 +7144,18 @@ function dkInterpStepCore(st, o){
     else if(typeof o.heading === 'number' && isFinite(o.heading)) out.heading = dkInterpEaseAngle(st.heading, o.heading, 240 * dt);
     return out;
   }
-  var mv = Math.min(want, gap), f = mv / gap;
-  var nLat = st.lat + (o.tLat - st.lat) * f, nLng = st.lng + (o.tLng - st.lng) * f;
+  // Nhanh tu do (khong tuyen): dich dich vuot muc tieu theo huong dang di, tran 1.5s.
+  var tLat2 = o.tLat, tLng2 = o.tLng;
+  if(typeof o.heading === 'number' && isFinite(o.heading) && extraCap > 0){
+    var hRad = o.heading * Math.PI / 180;
+    tLat2 = o.tLat + (extraCap * Math.cos(hRad)) / 111320;
+    tLng2 = o.tLng + (extraCap * Math.sin(hRad)) / (111320 * Math.cos(o.tLat * Math.PI / 180));
+  }
+  var gap2 = dkInterpDistM(st.lat, st.lng, tLat2, tLng2);
+  if(gap2 < 0.5) return out;
+  var want2 = Math.max(sp, gap / 2.2) * dt;
+  var mv = Math.min(want2, gap2), f = mv / gap2;
+  var nLat = st.lat + (tLat2 - st.lat) * f, nLng = st.lng + (tLng2 - st.lng) * f;
   var moved2 = dkInterpDistM(st.lat, st.lng, nLat, nLng);
   out.lat = nLat; out.lng = nLng;
   if(moved2 > 0.5) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, nLat, nLng), 240 * dt);
@@ -7234,7 +7252,7 @@ function dkInterpLoop(ts){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
       if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
     } else {
-      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} dkSyncGpsCircleVisibility(); }
     }
     // Camera: dung dieu kien + duong goi y nhu block GPS handler (v226 giu nguyen).
     try{
@@ -7402,7 +7420,13 @@ function startWatching() {
     // Vi tri tho (lastUserPos) van cap nhat ben duoi cho lac duong/den noi.
     try{
       const _spdF = (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0;
-      if (_dkFreezePos) {
+      // [v298] Chi dong bang hien thi khi dung yen/di cham (<2m/s). Dang di chuyen ma giu
+      // muc tieu den khi du 15m moi cap nhat lam mui ten di tung dot: chay ~1s roi dung
+      // cho du 15m (chu ky ~5s o toc do ~3m/s) - user bao mui ten cu 5 giay dung 1 lan.
+      // Dang di: cho displayPos di thang, noi suy + Kalman da loc nhieu.
+      if (_spdF >= 2) {
+        _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
+      } else if (_dkFreezePos) {
         const _movedF = calcDist(_dkFreezePos.lat, _dkFreezePos.lng, displayPos.lat, displayPos.lng);
         if (_movedF < 15 || (_movedF < 25 && _spdF < 1.0)) { // [v241] nguong giu rong hon bien do nhieu GPS luc dung yen (~10-20m) de mui ten khong truot qua lai
           displayPos = { lat: _dkFreezePos.lat, lng: _dkFreezePos.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: _dkFreezePos.heading, ts: displayPos.ts };
