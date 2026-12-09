@@ -3,9 +3,7 @@
   "appName": "Đường Việt",
   "webDir": "www",
   "server": {
-    "url": "https://drive-kit.pages.dev/map/",
-    "androidScheme": "https",
-    "errorPath": "offline.html"
+    "androidScheme": "https"
   },
   "android": {
     "allowMixedContent": false

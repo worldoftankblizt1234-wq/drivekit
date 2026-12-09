@@ -1,125 +1,137 @@
-/* sw.js - Đường Việt: cache gạch 36h + gói ngoại tuyến không hết hạn + vỏ app (v201) */
-const CACHE_NAME = 'drivekit-map-cache-v2'; // Đổi version để xoá cache cũ
-const OFFLINE_CACHE = 'drivekit-offline-v1'; // Gói ngoại tuyến do người dùng tải
-const SHELL_CACHE = 'drivekit-shell-v1'; // Vỏ app (index/app.js/css) để mở được khi mất mạng
+/* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
+const TILE_CACHE = 'drivekit-map-cache-v2';
+const SHELL_CACHE = 'drivekit-shell-v1';
 const MAP_HOSTS = [
   'api.maptiler.com',
-  'maps.track-asia.com',
-  'tiles.track-asia.com'
+  'maps.track-asia.com'
 ];
-
-// Thời gian sống của cache: 36 giờ tính bằng mili-giây
-// Gói ngoại tuyến KHÔNG hết hạn (quyết định của Lê 2026-12-05): chỉ mất khi
-// người dùng xoá tay hoặc trình duyệt thu hồi vì hết chỗ. Đọc cache gói/vỏ
-// app với TTL vô hạn; cache gạch lướt thường vẫn 36h.
 const MAX_AGE = 36 * 60 * 60 * 1000;
 
+// Vỏ ứng dụng: đủ để mở app khi không có mạng (đăng nhập đã lưu vẫn dùng được)
+const SHELL_FILES = [
+  './',
+  './index.html',
+  './app.js',
+  './styles.css',
+  './prompt.js',
+  './tutorial.js',
+  './dictionary.js',
+  './market.js',
+  './convenience.js',
+  './hospital.js',
+  './cameras.js',
+  './camera-icons.js',
+  './vaccine.js',
+  './poi-categories.js',
+  './mandatory_places.json',
+  './toll_stations.json',
+  './bien_bao.json',
+  './noidung.html',
+  './version.json',
+  '../manifest.webmanifest',
+  '../assets/icons/icon-192.png',
+  '../assets/icons/apple-touch-icon.png',
+  '../live-room/',
+  '../live-room/index.html',
+  '../live-room/app.js'
+];
+const REMOTE_BASE = 'https://drive-kit.pages.dev/map/';
+
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      // Thêm từng file riêng để một file lỗi không làm hỏng cả lượt cài
+      await Promise.all(SHELL_FILES.map((f) =>
+        cache.add(new Request(f, { cache: 'reload' })).catch(() => {})
+      ));
+    }).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    await clients.claim();
-    // Dọn cache cũ của DriveKit, giữ lại 3 cache đang dùng
-    try {
-      const keep = [CACHE_NAME, OFFLINE_CACHE, SHELL_CACHE];
-      const names = await caches.keys();
-      await Promise.all(names.map((n) => {
-        if (n.indexOf('drivekit-') === 0 && keep.indexOf(n) < 0) return caches.delete(n);
-        return null;
-      }));
-    } catch (e) {}
-  })());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE).map((k) => caches.delete(k)))
+    ).then(() => clients.claim())
+  );
 });
 
-function stampHeaders(headers) {
-  const h = new Headers(headers);
-  h.delete('content-encoding');
-  h.delete('content-length');
-  h.set('sw-cached-at', Date.now().toString());
-  return h;
-}
-
-// Đọc cache, trả null nếu chưa có hoặc đã quá hạn (quá hạn thì xoá luôn)
-async function freshIn(cacheName, request, ttl) {
-  try {
-    const cache = await caches.open(cacheName);
-    const hit = await cache.match(request);
-    if (!hit) return null;
-    const at = hit.headers.get('sw-cached-at');
-    if (at && (Date.now() - parseInt(at, 10) >= ttl)) {
-      await cache.delete(request);
-      return null;
-    }
-    return hit;
-  } catch (e) { return null; }
-}
-
-function classify(url) {
-  // Gạch lấy trực tiếp từ MapTiler / TrackAsia
-  if (MAP_HOSTS.some((host) => url.hostname.includes(host))) return 'tile';
-  // Style, font chữ, icon đi qua Worker (không phải API động)
-  if (url.hostname.indexOf('workers.dev') >= 0 && (url.pathname.indexOf('/api/style') === 0 || url.pathname.indexOf('/api/maptiler/') >= 0 || url.pathname.indexOf('/api/trackasia/') >= 0)) return 'asset';
-  // Vỏ app cùng origin, trong thư mục /map/
-  if (url.origin === self.location.origin && url.pathname.indexOf('/map/') === 0 && /\.(html|js|css|json|png|webmanifest)$/.test(url.pathname)) return 'shell';
-  return null;
-}
-
-async function tileStrategy(request) {
-  // 1. Gói ngoại tuyến (không hết hạn) 2. Cache gạch 36h 3. Mạng (lưu vào cache 36h)
-  const off = await freshIn(OFFLINE_CACHE, request, Infinity);
-  if (off) return off;
-  const old = await freshIn(CACHE_NAME, request, MAX_AGE);
-  if (old) return old;
-  const res = await fetch(request);
-  if (res && (res.status === 200 || res.status === 0)) {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(request, new Response(res.clone().body, {
-        status: res.status, statusText: res.statusText, headers: stampHeaders(res.headers)
-      }));
-    } catch (e) {}
+// Lấy bản mới của một file vỏ: trong app Android (localhost) thì lấy từ web chính,
+// trên web thì lấy cùng nguồn. Trả về Response dùng được cho cache cùng nguồn.
+async function fetchShellFresh(url) {
+  if (self.location.hostname === 'localhost') {
+    const name = url.pathname.split('/').pop() || 'index.html';
+    const inLiveRoom = url.pathname.includes('/live-room/');
+    const remote = inLiveRoom
+      ? 'https://drive-kit.pages.dev/live-room/' + name
+      : REMOTE_BASE + name;
+    const res = await fetch(remote, { cache: 'no-store' });
+    if (!res.ok) throw new Error('remote ' + res.status);
+    const body = await res.arrayBuffer();
+    return new Response(body, { status: 200, headers: { 'Content-Type': res.headers.get('Content-Type') || 'text/plain' } });
   }
-  return res;
-}
-
-// Stale-while-revalidate: có cache thì trả ngay, đồng thời tải mới nền để lần sau tươi.
-// Vỏ app ưu tiên SHELL_CACHE (luôn tươi), asset (style/font/icon) ưu tiên gói ngoại tuyến.
-async function swrStrategy(request, kind, event) {
-  const first = kind === 'shell' ? SHELL_CACHE : OFFLINE_CACHE;
-  const second = kind === 'shell' ? OFFLINE_CACHE : SHELL_CACHE;
-  let cached = await freshIn(first, request, Infinity);
-  if (!cached) cached = await freshIn(second, request, Infinity);
-  const doRefresh = async () => {
-    try {
-      const res = await fetch(request);
-      if (res && res.status === 200) {
-        const cache = await caches.open(SHELL_CACHE);
-        await cache.put(request, new Response(res.clone().body, {
-          status: res.status, statusText: res.statusText, headers: stampHeaders(res.headers)
-        }));
-      }
-      return res;
-    } catch (e) { return null; }
-  };
-  if (cached) {
-    if (event && event.waitUntil) event.waitUntil(doRefresh());
-    return cached;
-  }
-  const net = await doRefresh();
-  if (net) return net;
-  throw new Error('DriveKit offline: no cached copy');
+  return fetch(url.href, { cache: 'no-store' });
 }
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  const kind = classify(url);
-  if (!kind) return; // API động (tìm kiếm, chỉ đường, thời tiết...) đi thẳng mạng
-  if (kind === 'tile') {
-    event.respondWith(tileStrategy(event.request));
+
+  // Tile bản đồ: cache 36 giờ như cũ
+  if (MAP_HOSTS.some((host) => url.hostname.includes(host))) {
+    event.respondWith(
+      caches.open(TILE_CACHE).then(async (cache) => {
+        const cachedResponse = await cache.match(event.request);
+        if (cachedResponse) {
+          const cachedAt = cachedResponse.headers.get('sw-cached-at');
+          if (cachedAt && (Date.now() - parseInt(cachedAt, 10) < MAX_AGE)) {
+            return cachedResponse;
+          }
+          await cache.delete(event.request);
+        }
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse.status === 200 || networkResponse.status === 0) {
+            const responseToCache = networkResponse.clone();
+            const headers = new Headers(responseToCache.headers);
+            headers.delete('content-encoding');
+            headers.delete('content-length');
+            headers.set('sw-cached-at', Date.now().toString());
+            const modifiedResponse = new Response(responseToCache.body, {
+              status: responseToCache.status,
+              statusText: responseToCache.statusText,
+              headers: headers
+            });
+            cache.put(event.request, modifiedResponse);
+          }
+          return networkResponse;
+        });
+      })
+    );
     return;
   }
-  event.respondWith(swrStrategy(event.request, kind, event));
+
+  // Vỏ ứng dụng cùng nguồn: trả cache ngay (mở nhanh, mất mạng vẫn mở),
+  // đồng thời tải bản mới ở nền để lần mở sau là bản mới nhất.
+  if (url.origin === self.location.origin && event.request.method === 'GET') {
+    const isNav = event.request.mode === 'navigate';
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cacheKey = isNav ? new Request(new URL('./index.html', self.location.href).href) : event.request;
+        const cached = await cache.match(cacheKey, { ignoreSearch: true });
+        const revalidate = fetchShellFresh(url)
+          .then((fresh) => { if (fresh && fresh.status === 200) cache.put(cacheKey, fresh.clone()); return fresh; })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(revalidate);
+          return cached;
+        }
+        const fresh = await revalidate;
+        if (fresh) return fresh;
+        if (isNav) {
+          const fallback = await cache.match(new URL('./index.html', self.location.href).href);
+          if (fallback) return fallback;
+        }
+        return fetch(event.request);
+      })
+    );
+  }
 });
