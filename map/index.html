@@ -551,6 +551,15 @@
       <div style="font-size:.8rem; color:var(--text-muted); margin-top:8px;">Đỏ: quá tốc độ, đường cấm. Vàng: camera phía trước, mưa, mất GPS.</div>
     </div>
     <div class="voice-setting-row">
+      <span class="voice-setting-title">Vòng sáng theo nhạc</span>
+      <div class="segmented-control">
+        <button class="seg-btn" id="ovFx-beat" onclick="setOvMusicFx('beat')">Theo nhạc</button>
+        <button class="seg-btn" id="ovFx-soft" onclick="setOvMusicFx('soft')">Nhẹ</button>
+        <button class="seg-btn" id="ovFx-off" onclick="setOvMusicFx('off')">Tắt</button>
+      </div>
+      <div style="font-size:.8rem; color:var(--text-muted); margin-top:8px;">Vòng tròn sáng phập phồng theo nhạc khi bong bóng thu nhỏ. Chỉ dùng màu lạnh, không lẫn màu cảnh báo.</div>
+    </div>
+    <div class="voice-setting-row">
       <span class="voice-setting-title">Rung khi cảnh báo</span>
       <div style="display:flex; align-items:center; justify-content:space-between;">
         <span style="font-size:.8rem; color:var(--text-muted);">Rung nhẹ khi có cảnh báo mới trên bong bóng</span>
@@ -743,7 +752,7 @@
 <script src="vaccine.js?v=20261207v236"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
 <script src="prompt.js?v=20261209v307"></script>
-<script type="module" src="app.js?v=20261209v309"></script>
+<script type="module" src="app.js?v=20261209v310"></script>
 <script type="module" src="tutorial.js?v=20261209v286"></script>
 </body>
 </html>

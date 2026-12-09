@@ -869,8 +869,8 @@ window.openSignDisplaySettings = function() {
 };
 // --- Cai dat bong bong noi (app Android) ---
 function dkOvSettings(){
-  try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
-  catch(e){ return { enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }; }
+  try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true, musicFx:'beat' }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
+  catch(e){ return { enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true, musicFx:'beat' }; }
 }
 function dkOvSaveSettings(patch){
   const s = Object.assign(dkOvSettings(), patch);
@@ -891,6 +891,17 @@ window.openOverlaySettings = function() {
   ['red', 'all', 'none'].forEach(m => {
     const b = document.getElementById('ovWarn-' + m);
     if (b) b.classList.toggle('active', s.warnSpeak === m);
+  });
+  ['beat', 'soft', 'off'].forEach(m => {
+    const b = document.getElementById('ovFx-' + m);
+    if (b) b.classList.toggle('active', (s.musicFx || 'beat') === m);
+  });
+};
+window.setOvMusicFx = function(m){
+  dkOvSaveSettings({ musicFx: m });
+  ['beat', 'soft', 'off'].forEach(x => {
+    const b = document.getElementById('ovFx-' + x);
+    if (b) b.classList.toggle('active', x === m);
   });
 };
 window.closeOverlaySettings = function() {
@@ -21027,7 +21038,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var _ovSignCache = {}, _ovLastSignCode = '', _ovLastSignAt = 0, _ovSpeedLimit = 0;
       var _ovLastWarnKey = '', _ovLastWarnSpeakAt = 0;
       var ovCfg = function(){
-        try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
+        try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true, musicFx:'beat' }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
         catch(e){ return { enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }; }
       };
       window._dkOvCfg = ovCfg;
@@ -21163,6 +21174,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           else if (html.indexOf('flag') >= 0) arrow = '🏁 ';
           else if (ovNav()) arrow = '⬆ ';
         }catch(e){}
+        var remainTxt = '';
+        try{ if (ovNav()) remainTxt = (t('hudRemainDist') + ' · ' + t('hudRemainTime')).trim(); }catch(e){}
         return {
           speed: spdKmh + ' km/h',
           dist: ovNav() ? t('hudNextDist') : '',
@@ -21173,7 +21186,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           signText: signText,
           wxTemp: wxTemp,
           wxText: wxText,
-          aiText: window._dkOvAiText || ''
+          aiText: window._dkOvAiText || '',
+          lat: (typeof lastUserPos !== 'undefined' && lastUserPos) ? lastUserPos.lat : 0,
+          lng: (typeof lastUserPos !== 'undefined' && lastUserPos) ? lastUserPos.lng : 0,
+          bearing: (typeof lastHeading !== 'undefined' && lastHeading) ? lastHeading : 0,
+          remain: remainTxt,
+          navigating: !!ovNav()
         };
       };
       var ovAsk = function(){
@@ -21188,6 +21206,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var ovApplyCfg = function(){
         var cfg = ovCfg();
         if (P.Overlay.setMicMode) P.Overlay.setMicMode({ mode: cfg.enabled ? cfg.micMode : 'off' }).catch(function(){});
+        if (P.Overlay.setMusicFx) P.Overlay.setMusicFx({ mode: cfg.musicFx || 'beat' }).catch(function(){});
         if (!cfg.enabled && _ovShown){ _ovShown = false; P.Overlay.hide().catch(function(){}); }
       };
       window._dkOvApplyCfg = ovApplyCfg;
@@ -21204,6 +21223,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             }).catch(function(){});
           }
           P.Overlay.update(ovData()).catch(function(){});
+          // Gui tuyen cho minimap khi tuyen thay doi (giam con toi da 500 diem)
+          try{
+            if (P.Overlay.setRoute){
+              var coords = (typeof currentRouteCoords !== 'undefined' && ovNav()) ? currentRouteCoords : null;
+              var key = coords && coords.length > 1 ? coords.length + ':' + coords[0][0].toFixed(5) + ':' + coords[coords.length - 1][0].toFixed(5) : '';
+              if (key !== window._dkOvRouteKey){
+                window._dkOvRouteKey = key;
+                if (key){
+                  var step = Math.max(1, Math.ceil(coords.length / 500));
+                  var parts = [];
+                  for (var i = 0; i < coords.length; i += step) parts.push(coords[i][1].toFixed(6) + ',' + coords[i][0].toFixed(6));
+                  var last = coords[coords.length - 1];
+                  parts.push(last[1].toFixed(6) + ',' + last[0].toFixed(6));
+                  P.Overlay.setRoute({ coords: parts.join(';'), destLat: last[0], destLng: last[1] }).catch(function(){});
+                } else {
+                  P.Overlay.setRoute({ coords: '', destLat: 0, destLng: 0 }).catch(function(){});
+                }
+              }
+            }
+          }catch(e){}
           if (document.hidden && !_ovShown){
             _ovShown = true; P.Overlay.show().catch(function(){});
           } else if (!document.hidden && _ovShown){

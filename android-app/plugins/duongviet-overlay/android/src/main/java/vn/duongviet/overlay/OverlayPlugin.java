@@ -171,6 +171,10 @@ public class OverlayPlugin extends Plugin {
     @PluginMethod
     public void update(PluginCall call) {
         Integer wl = call.getInt("warnLevel", 0);
+        Double lat = call.getDouble("lat", 0.0);
+        Double lng = call.getDouble("lng", 0.0);
+        Double brg = call.getDouble("bearing", 0.0);
+        Boolean nav = call.getBoolean("navigating", false);
         OverlayService.setData(
             call.getString("speed", ""),
             call.getString("dist", ""),
@@ -181,7 +185,27 @@ public class OverlayPlugin extends Plugin {
             call.getString("signText", ""),
             call.getString("wxTemp", ""),
             call.getString("wxText", ""),
-            call.getString("aiText", ""));
+            call.getString("aiText", ""),
+            lat == null ? 0 : lat,
+            lng == null ? 0 : lng,
+            brg == null ? 0 : brg,
+            call.getString("remain", ""),
+            nav != null && nav);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setRoute(PluginCall call) {
+        Double dLat = call.getDouble("destLat", 0.0);
+        Double dLng = call.getDouble("destLng", 0.0);
+        OverlayService.setRouteData(call.getString("coords", ""),
+            dLat == null ? 0 : dLat, dLng == null ? 0 : dLng);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setMusicFx(PluginCall call) {
+        OverlayService.setMusicFx(call.getString("mode", "beat"));
         call.resolve();
     }
 

@@ -13,7 +13,10 @@ import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -78,6 +81,12 @@ public class OverlayService extends Service {
     private static volatile String sAiText = "";
     private static volatile boolean sBubbleVisible = false;
     private static volatile String sMicMode = "tap";
+    private static volatile double sLat = 0, sLng = 0, sBearing = 0;
+    private static volatile String sRemain = "";
+    private static volatile boolean sNavigating = false;
+    private static volatile double[][] sRoute = null; // [lng, lat]
+    private static volatile double sDestLat = 0, sDestLng = 0;
+    private static volatile String sMusicFx = "beat"; // off | soft | beat
 
     private static OverlayService instance;
 
@@ -98,6 +107,18 @@ public class OverlayService extends Service {
     private TextView tvMusicTitle;
     private TextView tvMusicSource;
     private Button btnPlayPause;
+    private TextView tvRemain;
+    private MiniMapView miniMap;
+    private GlowView glowView;
+    private View miniInner;
+    private View[] frames;
+    private Button[] tabBtns;
+    private int currentFrame = 0;
+    private android.media.audiofx.Visualizer visualizer;
+    private volatile float vizLevel = -1f;
+    private boolean glowRunning = false;
+    private String externalAppName = "";
+    private boolean externalPlaying = false;
     private WindowManager.LayoutParams params;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String lastSignImg = "";
@@ -125,12 +146,42 @@ public class OverlayService extends Service {
     };
 
     public static void setData(String speed, String dist, String instr, String warn, int warnLevel,
-                               String signImg, String signText, String wxTemp, String wxText, String aiText) {
+                               String signImg, String signText, String wxTemp, String wxText, String aiText,
+                               double lat, double lng, double bearing, String remain, boolean navigating) {
         sSpeed = nz(speed); sDist = nz(dist); sInstr = nz(instr); sWarn = nz(warn);
         sWarnLevel = warnLevel;
         sSignImg = nz(signImg); sSignText = nz(signText);
         sWxTemp = nz(wxTemp); sWxText = nz(wxText); sAiText = nz(aiText);
+        sLat = lat; sLng = lng; sBearing = bearing; sRemain = nz(remain); sNavigating = navigating;
         if (instance != null) instance.mainHandler.post(instance::refresh);
+    }
+
+    /** Tuyến đường cho minimap: "lng,lat;lng,lat;..." (đã giảm điểm ở web). */
+    public static void setRouteData(String csv, double destLat, double destLng) {
+        try {
+            if (csv == null || csv.isEmpty()) {
+                sRoute = null;
+            } else {
+                String[] parts = csv.split(";");
+                double[][] pts = new double[parts.length][2];
+                int n = 0;
+                for (String p : parts) {
+                    String[] xy = p.split(",");
+                    if (xy.length != 2) continue;
+                    pts[n][0] = Double.parseDouble(xy[0]);
+                    pts[n][1] = Double.parseDouble(xy[1]);
+                    n++;
+                }
+                sRoute = n >= 2 ? java.util.Arrays.copyOf(pts, n) : null;
+            }
+            sDestLat = destLat; sDestLng = destLng;
+        } catch (Exception ignored) { sRoute = null; }
+        if (instance != null) instance.mainHandler.post(instance::refresh);
+    }
+
+    public static void setMusicFx(String mode) {
+        sMusicFx = nz(mode).isEmpty() ? "beat" : mode;
+        if (instance != null) instance.mainHandler.post(instance::applyMusicFx);
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
@@ -251,6 +302,10 @@ public class OverlayService extends Service {
 
     @Override
     public void onDestroy() {
+        glowRunning = false;
+        mainHandler.removeCallbacks(glowTick);
+        try { if (visualizer != null) { visualizer.setEnabled(false); visualizer.release(); } } catch (Exception ignored) {}
+        visualizer = null;
         instance = null;
         stopNativeGps();
         mainHandler.removeCallbacks(extPoll);
@@ -323,7 +378,11 @@ public class OverlayService extends Service {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // --- Bong bong tron thu nho ---
+        // --- Bong bong tron thu nho (co vong sang theo nhac o ngoai) ---
+        android.widget.FrameLayout miniWrap = new android.widget.FrameLayout(this);
+        miniWrap.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(104)));
+        glowView = new GlowView(this);
+        miniWrap.addView(glowView, new android.widget.FrameLayout.LayoutParams(dp(104), dp(104)));
         LinearLayout mini = new LinearLayout(this);
         mini.setOrientation(LinearLayout.VERTICAL);
         mini.setGravity(Gravity.CENTER);
@@ -340,40 +399,89 @@ public class OverlayService extends Service {
         tvHint.setTextSize(8);
         tvHint.setGravity(Gravity.CENTER);
         mini.addView(tvHint);
-        mini.setLayoutParams(new LinearLayout.LayoutParams(dp(70), dp(70)));
-        miniView = mini;
+        android.widget.FrameLayout.LayoutParams miniLp = new android.widget.FrameLayout.LayoutParams(dp(70), dp(70));
+        miniLp.gravity = Gravity.CENTER;
+        miniWrap.addView(mini, miniLp);
+        miniInner = mini;
+        miniView = miniWrap;
 
-        // --- Panel 4 khung ---
+        // --- Panel gon: dau trang + minimap + 4 nut muc, hien 1 khung mot luc ---
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
-        panel.setBackground(roundBg(Color.argb(240, 15, 23, 42), 18, Color.argb(120, 255, 255, 255)));
-        panel.setLayoutParams(new LinearLayout.LayoutParams(dp(300), LinearLayout.LayoutParams.WRAP_CONTENT));
+        panel.setPadding(dp(10), dp(8), dp(10), dp(8));
+        panel.setBackground(roundBg(Color.argb(242, 15, 23, 42), 18, Color.argb(120, 255, 255, 255)));
+        panel.setLayoutParams(new LinearLayout.LayoutParams(dp(264), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         tvSpeed = new TextView(this);
         tvSpeed.setTextColor(Color.WHITE);
-        tvSpeed.setTextSize(19);
+        tvSpeed.setTextSize(17);
         tvSpeed.setTypeface(Typeface.DEFAULT_BOLD);
-        tvSpeed.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(tvSpeed);
-        Button btnOpen = smallBtn("Mở app");
+        tvRemain = new TextView(this);
+        tvRemain.setTextColor(Color.rgb(148, 163, 184));
+        tvRemain.setTextSize(11.5f);
+        tvRemain.setGravity(Gravity.END);
+        tvRemain.setMaxLines(1);
+        tvRemain.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(tvRemain);
+        Button btnOpen = smallBtn("Mở");
         btnOpen.setOnClickListener(v -> openApp());
         head.addView(btnOpen);
-        Button btnCollapse = smallBtn("Thu gọn");
+        Button btnCollapse = smallBtn("–");
         btnCollapse.setOnClickListener(v -> setExpanded(false));
         head.addView(btnCollapse);
         panel.addView(head);
 
-        // Khung 1: dan duong + bien bao
-        panel.addView(frameTitle("Dẫn đường"));
+        miniMap = new MiniMapView(this);
+        LinearLayout.LayoutParams mmLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(104));
+        mmLp.topMargin = dp(6);
+        miniMap.setLayoutParams(mmLp);
+        miniMap.setVisibility(View.GONE);
+        panel.addView(miniMap);
+
+        tvWarn = new TextView(this);
+        tvWarn.setTextSize(12.5f);
+        tvWarn.setTypeface(Typeface.DEFAULT_BOLD);
+        tvWarn.setMaxLines(2);
+        tvWarn.setVisibility(View.GONE);
+        panel.addView(tvWarn);
+
+        // Hang 4 nut muc
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tabRowLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tabRowLp.topMargin = dp(6);
+        tabRow.setLayoutParams(tabRowLp);
+        String[] tabNames = {"Đường", "Trời", "AI", "Nhạc"};
+        tabBtns = new Button[4];
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            Button b = new Button(this);
+            b.setText(tabNames[i]);
+            b.setTextSize(12);
+            b.setPadding(dp(2), dp(3), dp(2), dp(3));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) blp.leftMargin = dp(4);
+            b.setLayoutParams(blp);
+            b.setOnClickListener(v -> showFrame(idx));
+            tabBtns[i] = b;
+            tabRow.addView(b);
+        }
+        panel.addView(tabRow);
+
+        frames = new View[4];
+
+        // Khung Duong: re tiep theo + bien bao
+        LinearLayout frameNav = new LinearLayout(this);
+        frameNav.setOrientation(LinearLayout.VERTICAL);
         LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
         navRow.setGravity(Gravity.CENTER_VERTICAL);
         ivSign = new ImageView(this);
-        ivSign.setLayoutParams(new LinearLayout.LayoutParams(dp(52), dp(52)));
+        ivSign.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
         ivSign.setVisibility(View.GONE);
         navRow.addView(ivSign);
         LinearLayout navTexts = new LinearLayout(this);
@@ -391,24 +499,19 @@ public class OverlayService extends Service {
         tvSign.setVisibility(View.GONE);
         navTexts.addView(tvSign);
         navRow.addView(navTexts);
-        panel.addView(navRow);
-        tvWarn = new TextView(this);
-        tvWarn.setTextSize(12.5f);
-        tvWarn.setTypeface(Typeface.DEFAULT_BOLD);
-        tvWarn.setMaxLines(2);
-        tvWarn.setVisibility(View.GONE);
-        panel.addView(tvWarn);
+        frameNav.addView(navRow);
+        frames[0] = frameNav;
+        panel.addView(frameNav);
 
-        // Khung 2: thoi tiet
-        panel.addView(frameTitle("Thời tiết"));
-        LinearLayout wxRow = new LinearLayout(this);
-        wxRow.setOrientation(LinearLayout.HORIZONTAL);
-        wxRow.setGravity(Gravity.CENTER_VERTICAL);
+        // Khung Troi: thoi tiet 1 dong gon
+        LinearLayout frameWx = new LinearLayout(this);
+        frameWx.setOrientation(LinearLayout.HORIZONTAL);
+        frameWx.setGravity(Gravity.CENTER_VERTICAL);
         tvWxTemp = new TextView(this);
         tvWxTemp.setTextColor(Color.WHITE);
         tvWxTemp.setTextSize(18);
         tvWxTemp.setTypeface(Typeface.DEFAULT_BOLD);
-        wxRow.addView(tvWxTemp);
+        frameWx.addView(tvWxTemp);
         tvWxText = new TextView(this);
         tvWxText.setTextColor(Color.rgb(203, 213, 225));
         tvWxText.setTextSize(12);
@@ -416,14 +519,14 @@ public class OverlayService extends Service {
         LinearLayout.LayoutParams wxLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         wxLp.leftMargin = dp(8);
         tvWxText.setLayoutParams(wxLp);
-        wxRow.addView(tvWxText);
-        panel.addView(wxRow);
+        frameWx.addView(tvWxText);
+        frames[1] = frameWx;
+        panel.addView(frameWx);
 
-        // Khung 3: AI
-        panel.addView(frameTitle("Trợ lý AI"));
-        LinearLayout aiRow = new LinearLayout(this);
-        aiRow.setOrientation(LinearLayout.HORIZONTAL);
-        aiRow.setGravity(Gravity.CENTER_VERTICAL);
+        // Khung AI: nut noi + cau tra loi gan nhat
+        LinearLayout frameAi = new LinearLayout(this);
+        frameAi.setOrientation(LinearLayout.HORIZONTAL);
+        frameAi.setGravity(Gravity.CENTER_VERTICAL);
         btnMic = new Button(this);
         btnMic.setText("Nói");
         btnMic.setTextSize(13);
@@ -431,7 +534,7 @@ public class OverlayService extends Service {
         btnMic.setBackground(roundBg(Color.rgb(15, 118, 110), 999, 0));
         btnMic.setPadding(dp(14), dp(4), dp(14), dp(4));
         btnMic.setOnClickListener(v -> onMicTap());
-        aiRow.addView(btnMic);
+        frameAi.addView(btnMic);
         tvAiText = new TextView(this);
         tvAiText.setTextColor(Color.rgb(226, 232, 240));
         tvAiText.setTextSize(12);
@@ -439,22 +542,24 @@ public class OverlayService extends Service {
         LinearLayout.LayoutParams aiLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         aiLp.leftMargin = dp(8);
         tvAiText.setLayoutParams(aiLp);
-        aiRow.addView(tvAiText);
-        panel.addView(aiRow);
+        frameAi.addView(tvAiText);
+        frames[2] = frameAi;
+        panel.addView(frameAi);
 
-        // Khung 4: nhac
-        panel.addView(frameTitle("Nhạc"));
+        // Khung Nhac: ten bai/app + dieu khien
+        LinearLayout frameMusic = new LinearLayout(this);
+        frameMusic.setOrientation(LinearLayout.VERTICAL);
         tvMusicTitle = new TextView(this);
         tvMusicTitle.setTextColor(Color.WHITE);
         tvMusicTitle.setTextSize(12.5f);
         tvMusicTitle.setMaxLines(2);
         tvMusicTitle.setText("Chưa phát nhạc");
-        panel.addView(tvMusicTitle);
+        frameMusic.addView(tvMusicTitle);
         tvMusicSource = new TextView(this);
         tvMusicSource.setTextColor(Color.rgb(148, 163, 184));
         tvMusicSource.setTextSize(10.5f);
         tvMusicSource.setText("Nguồn: nhạc trong máy");
-        panel.addView(tvMusicSource);
+        frameMusic.addView(tvMusicSource);
         LinearLayout musicRow = new LinearLayout(this);
         musicRow.setOrientation(LinearLayout.HORIZONTAL);
         musicRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -470,10 +575,13 @@ public class OverlayService extends Service {
         Button btnList = smallBtn("Danh sách");
         btnList.setOnClickListener(v -> { openApp(); OverlayPlugin.emitMusicListRequest(); });
         musicRow.addView(btnList);
-        panel.addView(musicRow);
+        frameMusic.addView(musicRow);
+        frames[3] = frameMusic;
+        panel.addView(frameMusic);
 
         panelView = panel;
         panelView.setVisibility(View.GONE);
+        showFrame(0);
 
         container.addView(miniView);
         container.addView(panelView);
@@ -615,11 +723,35 @@ public class OverlayService extends Service {
         refresh();
     }
 
+    private void showFrame(int idx) {
+        currentFrame = idx;
+        if (frames != null) {
+            for (int i = 0; i < frames.length; i++) {
+                if (frames[i] != null) frames[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+            }
+        }
+        if (tabBtns != null) {
+            for (int i = 0; i < tabBtns.length; i++) {
+                if (tabBtns[i] == null) continue;
+                boolean sel = i == idx;
+                tabBtns[i].setTextColor(sel ? Color.WHITE : Color.rgb(148, 163, 184));
+                tabBtns[i].setBackground(roundBg(sel ? Color.rgb(15, 118, 110) : Color.rgb(30, 41, 59), 999, 0));
+            }
+        }
+    }
+
     private void refresh() {
         if (tvSpeed == null) return;
         String spd = sSpeed.isEmpty() ? "— km/h" : sSpeed;
         tvSpeed.setText(spd);
         if (tvMiniSpeed != null) tvMiniSpeed.setText(spd.replace(" km/h", "") + "\nkm/h");
+        if (tvRemain != null) tvRemain.setText(sNavigating ? sRemain : "");
+        if (miniMap != null) {
+            boolean showMap = sNavigating && sRoute != null && sRoute.length > 1 && (sLat != 0 || sLng != 0);
+            miniMap.setVisibility(showMap ? View.VISIBLE : View.GONE);
+            if (showMap) { miniMap.setPos(sLat, sLng, sBearing); miniMap.invalidate(); }
+        }
+        applyMusicFx();
         String turn = (sDist.isEmpty() ? "" : sDist + "  ") + sInstr;
         tvTurn.setText(turn.trim().isEmpty() ? "Đang dẫn đường" : turn.trim());
         if (sWarn.isEmpty() || sWarnLevel == 0) {
@@ -629,11 +761,11 @@ public class OverlayService extends Service {
             tvWarn.setTextColor(sWarnLevel >= 2 ? Color.rgb(248, 113, 113) : Color.rgb(251, 191, 36));
             tvWarn.setVisibility(View.VISIBLE);
         }
-        if (miniView != null) {
+        if (miniInner != null) {
             int bg = sWarnLevel >= 2 ? Color.argb(240, 153, 27, 27)
                 : sWarnLevel == 1 ? Color.argb(240, 146, 64, 14)
                 : Color.argb(235, 15, 23, 42);
-            miniView.setBackground(roundBg(bg, 999, Color.argb(160, 255, 255, 255)));
+            miniInner.setBackground(roundBg(bg, 999, Color.argb(160, 255, 255, 255)));
         }
         if (!sSignImg.isEmpty() && !sSignImg.equals(lastSignImg)) {
             lastSignImg = sSignImg;
@@ -739,7 +871,7 @@ public class OverlayService extends Service {
                 if ("toggle".equals(action)) musicPlaying = !musicPlaying;
                 else if ("play".equals(action)) musicPlaying = true;
                 else if ("pause".equals(action)) musicPlaying = false;
-                musicTitle = "App nhạc khác";
+                musicTitle = externalAppName.isEmpty() ? "App nhạc khác" : "Đang phát trên " + externalAppName;
                 refreshMusicUi();
                 OverlayPlugin.emitMusicState(musicStateJsonInternal());
             } catch (Exception ignored) {}
@@ -756,8 +888,219 @@ public class OverlayService extends Service {
     }
 
     private void pollExternal() {
-        // Khong con doc phien nhac cua app khac (can quyen doc thong bao -> Play Protect
-        // chan cai dat). Dieu khien bang phim media he thong trong musicControlInternal.
+        // Ten app dang phat nhac: he thong cho biet qua cau hinh phat am thanh,
+        // khong can quyen doc thong bao. Ten bai cua app khac thi khong doc duoc.
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            String name = "";
+            boolean playing = false;
+            for (android.media.AudioPlaybackConfiguration cfg : am.getActivePlaybackConfigurations()) {
+                int uid = cfg.getClientUid();
+                if (uid == android.os.Process.myUid()) continue;
+                android.media.AudioAttributes at = cfg.getAudioAttributes();
+                if (at != null && at.getUsage() != android.media.AudioAttributes.USAGE_MEDIA) continue;
+                String[] pkgs = getPackageManager().getPackagesForUid(uid);
+                if (pkgs == null || pkgs.length == 0) continue;
+                try {
+                    CharSequence label = getPackageManager().getApplicationLabel(
+                        getPackageManager().getApplicationInfo(pkgs[0], 0));
+                    name = label == null ? pkgs[0] : label.toString();
+                } catch (Exception e) { name = pkgs[0]; }
+                if (Build.VERSION.SDK_INT >= 28) {
+                    playing = cfg.getPlayerState() == android.media.AudioPlaybackConfiguration.PLAYER_STATE_STARTED;
+                } else {
+                    playing = true;
+                }
+                break;
+            }
+            boolean changed = !name.equals(externalAppName) || playing != externalPlaying;
+            externalAppName = name;
+            externalPlaying = playing;
+            if ("external".equals(musicSource)) {
+                musicTitle = name.isEmpty() ? "Chưa có app nhạc nào đang phát" : "Đang phát trên " + name;
+                musicPlaying = playing;
+                if (changed) {
+                    refreshMusicUi();
+                    OverlayPlugin.emitMusicState(musicStateJsonInternal());
+                }
+            }
+            if (changed) applyMusicFx();
+        } catch (Exception ignored) {}
+    }
+
+    // ---------- Vong sang theo nhac quanh vong tron nho ----------
+    // Chi mau lanh (ngoc/xanh duong/tim/mint), tranh do/vang/cam cua canh bao.
+
+    private boolean anyMusicPlaying() {
+        return musicPlaying || externalPlaying;
+    }
+
+    private void applyMusicFx() {
+        boolean want = !"off".equals(sMusicFx) && anyMusicPlaying() && sWarnLevel == 0
+            && !expanded && sBubbleVisible;
+        if (want && !glowRunning) {
+            glowRunning = true;
+            mainHandler.post(glowTick);
+        } else if (!want && glowRunning) {
+            glowRunning = false;
+            mainHandler.removeCallbacks(glowTick);
+            if (glowView != null) { glowView.level = 0f; glowView.invalidate(); }
+        }
+        updateVisualizer();
+    }
+
+    private final Runnable glowTick = new Runnable() {
+        @Override public void run() {
+            if (!glowRunning) return;
+            long t = System.currentTimeMillis();
+            float level;
+            if ("beat".equals(sMusicFx) && vizLevel >= 0f) {
+                level = vizLevel;
+            } else {
+                level = 0.38f + 0.28f * (float) Math.sin(t / 300.0);
+            }
+            if (glowView != null) {
+                glowView.level = Math.max(0f, Math.min(1f, level));
+                glowView.hue = 210f + 50f * (float) Math.sin(t / 1900.0); // 160..260 mau lanh
+                glowView.invalidate();
+            }
+            mainHandler.postDelayed(this, 50);
+        }
+    };
+
+    private void updateVisualizer() {
+        try {
+            boolean want = "beat".equals(sMusicFx) && anyMusicPlaying() && sWarnLevel == 0;
+            if (want && visualizer == null) {
+                int session = player != null ? player.getAudioSessionId() : 0;
+                try {
+                    visualizer = new android.media.audiofx.Visualizer(session);
+                    visualizer.setCaptureSize(android.media.audiofx.Visualizer.getCaptureSizeRange()[0]);
+                    visualizer.setDataCaptureListener(new android.media.audiofx.Visualizer.OnDataCaptureListener() {
+                        @Override public void onWaveFormDataCapture(android.media.audiofx.Visualizer v, byte[] wave, int rate) {
+                            double sum = 0;
+                            for (byte b : wave) { int d = (b & 0xFF) - 128; sum += d * d; }
+                            double rms = Math.sqrt(sum / Math.max(1, wave.length)) / 128.0;
+                            vizLevel = (float) Math.min(1.0, rms * 3.2);
+                        }
+                        @Override public void onFftDataCapture(android.media.audiofx.Visualizer v, byte[] fft, int rate) {}
+                    }, android.media.audiofx.Visualizer.getMaxCaptureRate() / 2, true, false);
+                } catch (Exception e) {
+                    visualizer = null;
+                    vizLevel = -1f;
+                }
+            }
+            if (visualizer != null) visualizer.setEnabled(want);
+            if (!want) vizLevel = -1f;
+        } catch (Exception ignored) {}
+    }
+
+    private class GlowView extends View {
+        float level = 0f;
+        float hue = 200f;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        GlowView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (level <= 0.01f) return;
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float base = dp(35);
+            int color = Color.HSVToColor(new float[]{hue, 0.72f, 1f});
+            // Quang ngoai mem
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+            paint.setAlpha((int) (26 + 70 * level));
+            canvas.drawCircle(cx, cy, base + dp(6) + dp(16) * level, paint);
+            // Vong sang chinh
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(3) + dp(2) * level);
+            paint.setAlpha((int) (90 + 150 * level));
+            canvas.drawCircle(cx, cy, base + dp(2) + dp(7) * level, paint);
+        }
+    }
+
+    // ---------- Minimap ve net nhe ----------
+    private class MiniMapView extends View {
+        private double uLat = 0, uLng = 0, bearing = 0;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        MiniMapView(Context c) { super(c); }
+        void setPos(double lat, double lng, double brg) { uLat = lat; uLng = lng; bearing = brg; }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(), h = getHeight();
+            // Nen
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.rgb(11, 18, 32));
+            canvas.drawRoundRect(0, 0, w, h, dp(10), dp(10), paint);
+            double[][] route = sRoute;
+            if (route == null || route.length < 2 || (uLat == 0 && uLng == 0)) return;
+            double mPerDegLat = 111320.0;
+            double mPerDegLng = 111320.0 * Math.cos(Math.toRadians(uLat));
+            float scale = w / 650f; // khung nhin ngang 650m
+            float ux = w / 2f, uy = h * 0.62f;
+            // Diem gan nhat tren tuyen
+            int nearest = 0; double bestD = Double.MAX_VALUE;
+            for (int i = 0; i < route.length; i++) {
+                double dx = (route[i][0] - uLng) * mPerDegLng;
+                double dy = (route[i][1] - uLat) * mPerDegLat;
+                double d = dx * dx + dy * dy;
+                if (d < bestD) { bestD = d; nearest = i; }
+            }
+            canvas.save();
+            canvas.translate(ux, uy);
+            canvas.rotate((float) -bearing);
+            // Luoi mo moi 150m
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(Color.argb(28, 148, 163, 184));
+            float step = 150f * scale;
+            for (float gx = -w; gx <= w; gx += step) canvas.drawLine(gx, -h, gx, h, paint);
+            for (float gy = -h; gy <= h; gy += step) canvas.drawLine(-w, gy, w, gy, paint);
+            // Tuyen: phan da qua xam, phan con lai xanh
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            Path passed = new Path(), ahead = new Path();
+            for (int i = 0; i < route.length; i++) {
+                float x = (float) ((route[i][0] - uLng) * mPerDegLng) * scale;
+                float y = -(float) ((route[i][1] - uLat) * mPerDegLat) * scale;
+                if (i == 0) { passed.moveTo(x, y); }
+                else if (i <= nearest) passed.lineTo(x, y);
+                if (i == nearest) ahead.moveTo(x, y);
+                else if (i > nearest) ahead.lineTo(x, y);
+            }
+            paint.setColor(Color.rgb(71, 85, 105));
+            paint.setStrokeWidth(dp(3));
+            canvas.drawPath(passed, paint);
+            paint.setColor(Color.rgb(34, 197, 94));
+            paint.setStrokeWidth(dp(4));
+            canvas.drawPath(ahead, paint);
+            // Diem den
+            if (sDestLat != 0 || sDestLng != 0) {
+                float dx = (float) ((sDestLng - uLng) * mPerDegLng) * scale;
+                float dy = -(float) ((sDestLat - uLat) * mPerDegLat) * scale;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.rgb(239, 68, 68));
+                canvas.drawCircle(dx, dy, dp(5), paint);
+                paint.setColor(Color.WHITE);
+                canvas.drawCircle(dx, dy, dp(2), paint);
+            }
+            canvas.restore();
+            // Mui ten vi tri (huong len tren sau khi xoay)
+            Path arrow = new Path();
+            arrow.moveTo(ux, uy - dp(9));
+            arrow.lineTo(ux - dp(6), uy + dp(7));
+            arrow.lineTo(ux, uy + dp(3));
+            arrow.lineTo(ux + dp(6), uy + dp(7));
+            arrow.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.rgb(56, 189, 248));
+            canvas.drawPath(arrow, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.WHITE);
+            canvas.drawPath(arrow, paint);
+        }
     }
 
     private void refreshMusicUi() {
