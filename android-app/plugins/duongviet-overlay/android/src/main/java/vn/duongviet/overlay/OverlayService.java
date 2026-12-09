@@ -706,20 +706,31 @@ public class OverlayService extends Service {
     }
 
     private void musicControlInternal(String action) {
-        if ("external".equals(musicSource) && externalController != null) {
-            MediaController.TransportControls tc = externalController.getTransportControls();
-            switch (action) {
-                case "toggle":
-                    PlaybackState st = externalController.getPlaybackState();
-                    if (st != null && st.getState() == PlaybackState.STATE_PLAYING) tc.pause();
-                    else tc.play();
-                    break;
-                case "next": tc.skipToNext(); break;
-                case "prev": tc.skipToPrevious(); break;
-                case "play": tc.play(); break;
-                case "pause": tc.pause(); break;
-            }
-            mainHandler.postDelayed(this::pollExternal, 600);
+        if ("external".equals(musicSource)) {
+            // Dieu khien app nhac khac bang phim media he thong: khong can quyen
+            // doc thong bao (quyen do lam Play Protect chan cung cai dat moi).
+            // Doi lai: khong doc duoc ten bai cua app khac, chi dieu khien phat/dung/chuyen.
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                int key;
+                switch (action) {
+                    case "next": key = android.view.KeyEvent.KEYCODE_MEDIA_NEXT; break;
+                    case "prev": key = android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS; break;
+                    case "play": key = android.view.KeyEvent.KEYCODE_MEDIA_PLAY; break;
+                    case "pause": key = android.view.KeyEvent.KEYCODE_MEDIA_PAUSE; break;
+                    default: key = android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE; break;
+                }
+                if (am != null) {
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
+                }
+                if ("toggle".equals(action)) musicPlaying = !musicPlaying;
+                else if ("play".equals(action)) musicPlaying = true;
+                else if ("pause".equals(action)) musicPlaying = false;
+                musicTitle = "App nhạc khác";
+                refreshMusicUi();
+                OverlayPlugin.emitMusicState(musicStateJsonInternal());
+            } catch (Exception ignored) {}
             return;
         }
         ExoPlayer p = ensurePlayer();
@@ -733,31 +744,8 @@ public class OverlayService extends Service {
     }
 
     private void pollExternal() {
-        try {
-            MediaSessionManager msm = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
-            if (msm == null) return;
-            List<MediaController> sessions = msm.getActiveSessions(
-                new ComponentName(this, MediaNotifListener.class));
-            MediaController best = null;
-            for (MediaController c : sessions) {
-                if (c.getPackageName().equals(getPackageName())) continue;
-                PlaybackState st = c.getPlaybackState();
-                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
-                if (best == null) best = c;
-            }
-            externalController = best;
-            if ("external".equals(musicSource) && best != null) {
-                MediaMetadata md = best.getMetadata();
-                String title = md == null ? "" : nz(md.getString(MediaMetadata.METADATA_KEY_TITLE));
-                String artist = md == null ? "" : nz(md.getString(MediaMetadata.METADATA_KEY_ARTIST));
-                musicTitle = title + (artist.isEmpty() ? "" : " — " + artist);
-                PlaybackState st = best.getPlaybackState();
-                musicPlaying = st != null && st.getState() == PlaybackState.STATE_PLAYING;
-                refreshMusicUi();
-            }
-        } catch (SecurityException ignored) {
-            // Chua cap quyen truy cap thong bao: khung app khac se bao o web
-        } catch (Exception ignored) {}
+        // Khong con doc phien nhac cua app khac (can quyen doc thong bao -> Play Protect
+        // chan cai dat). Dieu khien bang phim media he thong trong musicControlInternal.
     }
 
     private void refreshMusicUi() {

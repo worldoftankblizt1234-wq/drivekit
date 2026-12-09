@@ -985,14 +985,8 @@ window.dkMusicTab = function(tab){
     dkMusicLoadRadio();
   } else {
     OP.setMusicSource({ source: 'external' }).catch(function(){});
-    OP.checkNotifAccess().then(function(r){
-      if (!r.granted){
-        hint.innerHTML = 'Để điều khiển Spotify, YouTube Music... cần cấp quyền "Truy cập thông báo" cho Đường Việt. Quyền này chỉ dùng để đọc tên bài đang phát và gửi lệnh phát/dừng, không đọc nội dung thông báo của bạn. <button class="btn-auth btn-email" onclick="dkMusicAskNotif()">Mở cài đặt cấp quyền</button>';
-      } else {
-        hint.textContent = 'Đang điều khiển app nhạc khác. Mở Spotify hoặc YouTube Music phát một bài, tên bài sẽ hiện ở trên.';
-      }
-      dkMusicRefreshNow();
-    }).catch(function(){});
+    hint.textContent = 'Điều khiển app nhạc khác bằng nút phát/dừng và chuyển bài ở trên. Mở Spotify hoặc YouTube Music phát một bài rồi dùng các nút này. Đường Việt không đọc tên bài của app khác để tránh xin quyền nhạy cảm.';
+    dkMusicRefreshNow();
   }
 };
 window.dkMusicAskMedia = function(){

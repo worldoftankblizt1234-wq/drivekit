@@ -21,15 +21,8 @@
             android:name="vn.duongviet.overlay.OverlayService"
             android:exported="false"
             android:foregroundServiceType="location|microphone|mediaPlayback" />
-        <!-- De lay phien phat nhac cua app khac (Spotify, YouTube Music...) -->
-        <service
-            android:name="vn.duongviet.overlay.MediaNotifListener"
-            android:exported="false"
-            android:label="Đường Việt điều khiển nhạc"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- KHONG khai bao NotificationListenerService: Play Protect chan cung cai dat
+             moi cho app ngoai cua hang co quyen doc thong bao (nguy co gian lan tai chinh).
+             Dieu khien app nhac khac bang phim media he thong, khong can quyen nay. -->
     </application>
 </manifest>
