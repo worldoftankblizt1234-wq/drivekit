@@ -246,14 +246,33 @@ body.light-mode .compass-bg { border-color: rgba(0,0,0,0.1); }
 .sug-section-title.community { color: var(--success); }
 
 /* ---------- AUTH ---------- */
-.auth-screen { position: fixed; inset: 0; z-index: 3000; background: var(--bg); display: flex; flex-direction: column; justify-content: center; padding: 24px; }
-.auth-box { background: var(--card); padding: 32px 24px; border-radius: 24px; border: 1px solid var(--border); }
-.auth-box h2 { font-size: 1.8rem; font-weight: 900; text-align: center; margin-bottom: 8px; }
-.auth-box p { text-align: center; color: var(--text-muted); margin-bottom: 24px; font-size: 0.9rem; }
-.auth-input { width: 100%; padding: 14px 16px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; color: var(--text); margin-bottom: 12px; font-size: 1rem; }
-.btn-auth { width: 100%; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 1rem; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-.btn-google { background: white; color: #333; }
-.btn-email { background: var(--primary); color: white; }
+.auth-screen { position: fixed; inset: 0; z-index: 3000; background: var(--bg); display: flex; flex-direction: column; justify-content: center; padding: 20px; overflow-y: auto; }
+.auth-box { background: var(--card); padding: 28px 22px 22px; border-radius: 24px; border: 1px solid var(--border); width: 100%; max-width: 420px; margin: auto; }
+.auth-logo { display: flex; justify-content: center; margin-bottom: 14px; }
+.auth-logo img { width: 72px; height: 72px; border-radius: 18px; }
+.auth-box h2 { font-size: 1.45rem; font-weight: 900; text-align: center; margin-bottom: 6px; }
+.auth-box p { text-align: center; color: var(--text-muted); margin-bottom: 18px; font-size: 0.9rem; }
+.auth-tabs { display: flex; background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+.auth-tab { flex: 1; padding: 10px; border: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+.auth-tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.auth-divider { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 0.82rem; margin: 4px 0 14px; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.auth-error { background: rgba(239,68,68,0.12); border: 1px solid var(--danger); color: var(--danger); font-size: 0.85rem; font-weight: 600; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; text-align: left; }
+.auth-field { margin-bottom: 12px; }
+.auth-field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+.auth-input { width: 100%; padding: 13px 14px; background: var(--bg-2); border: 1.5px solid var(--border); border-radius: 12px; color: var(--text); font-size: 1rem; box-sizing: border-box; }
+.auth-input:focus { border-color: var(--primary); outline: none; }
+.auth-input.invalid { border-color: var(--danger); }
+.auth-pw-wrap { position: relative; }
+.auth-pw-wrap .auth-input { padding-right: 46px; }
+.auth-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: none; background: transparent; color: var(--text-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.auth-pw-bar { height: 6px; border-radius: 4px; background: var(--bg-2); border: 1px solid var(--border); overflow: hidden; margin-top: 8px; }
+#authPwBarFill { height: 100%; width: 0%; background: var(--danger); transition: width 0.2s, background 0.2s; }
+#authPwHintText { font-size: 0.78rem; color: var(--text-muted); margin-top: 5px; }
+.btn-auth { width: 100%; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 1rem; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+.btn-google { background: #FFFFFF; color: #1F1F1F; border: 1px solid #747775; }
+.btn-email { background: var(--primary); color: white; border: none; }
+.auth-note { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
 
 /* ---------- PROFILE ---------- */
 .profile-header { padding: calc(24px + var(--safe-top)) 24px 20px; background: linear-gradient(135deg, var(--primary), var(--voice)); color: white; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; position: relative; }

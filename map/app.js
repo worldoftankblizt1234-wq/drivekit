@@ -53,7 +53,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
    ===================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -2532,55 +2532,99 @@ let isRegisterMode = false;
 const authTitle = document.getElementById('authTitle');
 const authSubtitle = document.getElementById('authSubtitle');
 const btnSubmitAuth = document.getElementById('btnSubmitAuth');
-const authToggleText = document.getElementById('authToggleText');
-const authToggleBtn = document.getElementById('authToggleBtn');
 const authError = document.getElementById('authError');
-if (authToggleBtn) {
-  authToggleBtn.addEventListener('click', (e) => {
-    e.preventDefault();
-    isRegisterMode = !isRegisterMode;
-    if (authError) authError.style.display = 'none';
-    const nameInput = document.getElementById('authName');
-    if (nameInput) nameInput.style.display = isRegisterMode ? '' : 'none';
-    if (isRegisterMode) {
-      authTitle.textContent = 'Tạo tài khoản 📝';
-      authSubtitle.textContent = 'Đăng ký để bắt đầu hành trình';
-      btnSubmitAuth.textContent = 'Đăng ký tài khoản';
-      authToggleText.textContent = 'Đã có tài khoản?';
-      authToggleBtn.textContent = 'Đăng nhập';
-    } else {
-      authTitle.textContent = 'Đường Việt 🚌';
-      authSubtitle.textContent = 'Mọi hành trình, một giải pháp';
-      btnSubmitAuth.textContent = 'Đăng nhập';
-      authToggleText.textContent = 'Chưa có tài khoản?';
-      authToggleBtn.textContent = 'Đăng ký ngay';
-    }
-  });
+function dkAuthShowError(msg) {
+  if (!authError) return;
+  authError.textContent = msg;
+  authError.style.display = msg ? 'block' : 'none';
 }
+window.dkSetAuthMode = function(register) {
+  isRegisterMode = !!register;
+  dkAuthShowError('');
+  ['authName', 'authEmail', 'authPassword'].forEach(id => document.getElementById(id)?.classList.remove('invalid'));
+  const tabL = document.getElementById('authTabLogin'), tabR = document.getElementById('authTabRegister');
+  if (tabL) tabL.classList.toggle('active', !isRegisterMode);
+  if (tabR) tabR.classList.toggle('active', isRegisterMode);
+  const nameField = document.getElementById('authNameField');
+  if (nameField) nameField.style.display = isRegisterMode ? '' : 'none';
+  const pwHint = document.getElementById('authPwHint');
+  if (pwHint) pwHint.style.display = isRegisterMode ? '' : 'none';
+  const forgot = document.getElementById('authForgot');
+  if (forgot) forgot.style.display = isRegisterMode ? 'none' : '';
+  const pw = document.getElementById('authPassword');
+  if (pw) pw.setAttribute('autocomplete', isRegisterMode ? 'new-password' : 'current-password');
+  const gText = document.getElementById('authGoogleText');
+  if (gText) gText.textContent = isRegisterMode ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google';
+  if (isRegisterMode) {
+    authTitle.textContent = 'Tạo tài khoản Đường Việt';
+    authSubtitle.textContent = 'Chỉ mất khoảng 30 giây, bản đồ cơ bản miễn phí mãi mãi';
+    btnSubmitAuth.textContent = 'Tạo tài khoản';
+  } else {
+    authTitle.textContent = 'Chào mừng đến Đường Việt';
+    authSubtitle.textContent = 'Đăng nhập để tiếp tục hành trình của bạn';
+    btnSubmitAuth.textContent = 'Đăng nhập';
+  }
+};
+window.dkTogglePw = function() {
+  const pw = document.getElementById('authPassword');
+  if (pw) pw.type = pw.type === 'password' ? 'text' : 'password';
+};
+window.dkForgotPw = async function() {
+  const email = (document.getElementById('authEmail')?.value || '').trim();
+  if (!email) { dkAuthShowError('Nhập Email của bạn ở ô trên rồi bấm Quên mật khẩu, chúng tôi sẽ gửi thư đặt lại mật khẩu.'); document.getElementById('authEmail')?.classList.add('invalid'); return; }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    dkAuthShowError('');
+    showCustomToast('Đã gửi thư đặt lại mật khẩu tới ' + email + '. Kiểm tra hộp thư nhé.', 'success');
+  } catch (err) { dkAuthShowError(getAuthErrorMessage(err.code)); }
+};
+(function dkPwStrength() {
+  const pw = document.getElementById('authPassword');
+  if (!pw) return;
+  pw.addEventListener('input', () => {
+    pw.classList.remove('invalid');
+    if (!isRegisterMode) return;
+    const v = pw.value;
+    let score = 0;
+    if (v.length >= 6) score++;
+    if (v.length >= 10) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    const fill = document.getElementById('authPwBarFill');
+    const txt = document.getElementById('authPwHintText');
+    const pct = [8, 30, 50, 70, 85, 100][score];
+    if (fill) { fill.style.width = pct + '%'; fill.style.background = score <= 1 ? 'var(--danger)' : (score <= 3 ? '#f59e0b' : '#10b981'); }
+    if (txt) txt.textContent = v.length < 6 ? 'Mật khẩu ít nhất 6 ký tự.' : (score <= 2 ? 'Mật khẩu còn yếu. Thêm số và chữ hoa để mạnh hơn.' : (score <= 3 ? 'Mật khẩu tạm ổn. Thêm ký tự đặc biệt sẽ mạnh hơn.' : 'Mật khẩu mạnh.'));
+  });
+})();
 if (btnSubmitAuth) {
   btnSubmitAuth.addEventListener('click', async () => {
     const email = document.getElementById('authEmail').value;
     const pass = document.getElementById('authPassword').value;
     const regName = (document.getElementById('authName')?.value || '').trim();
-    if (!email || !pass) { authError.textContent = 'Vui lòng nhập đầy đủ Email và Mật khẩu.'; authError.style.display = 'block'; return; }
-    if (isRegisterMode && regName.length < 2) { authError.textContent = 'Vui lòng nhập Tên hiển thị (ít nhất 2 ký tự).'; authError.style.display = 'block'; return; }
+    ['authName', 'authEmail', 'authPassword'].forEach(id => document.getElementById(id)?.classList.remove('invalid'));
+    if (isRegisterMode && regName.length < 2) { dkAuthShowError('Nhập Tên hiển thị (ít nhất 2 ký tự) để mọi người nhận ra bạn trong Live Room.'); document.getElementById('authName')?.classList.add('invalid'); return; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { dkAuthShowError('Email chưa đúng định dạng, kiểm tra lại giúp nhé.'); document.getElementById('authEmail')?.classList.add('invalid'); return; }
+    if (!pass) { dkAuthShowError('Nhập mật khẩu của bạn.'); document.getElementById('authPassword')?.classList.add('invalid'); return; }
+    if (isRegisterMode && pass.length < 6) { dkAuthShowError('Mật khẩu cần ít nhất 6 ký tự.'); document.getElementById('authPassword')?.classList.add('invalid'); return; }
     btnSubmitAuth.disabled = true; btnSubmitAuth.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg>';
-    authError.style.display = 'none';
+    dkAuthShowError('');
     try {
       if (isRegisterMode) {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
         try { await updateProfile(cred.user, { displayName: regName }); } catch (e) {}
         try { await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now() }, { merge: true }); } catch (e) {}
       } else await signInWithEmailAndPassword(auth, email, pass);
-    } catch (err) { authError.textContent = getAuthErrorMessage(err.code); authError.style.display = 'block'; }
-    finally { btnSubmitAuth.disabled = false; btnSubmitAuth.textContent = isRegisterMode ? 'Đăng ký tài khoản' : 'Đăng nhập'; }
+    } catch (err) { dkAuthShowError(getAuthErrorMessage(err.code)); }
+    finally { btnSubmitAuth.disabled = false; btnSubmitAuth.textContent = isRegisterMode ? 'Tạo tài khoản' : 'Đăng nhập'; }
   });
 }
 const btnGoogleAuth = document.getElementById('btnGoogleAuth');
 if (btnGoogleAuth) {
   btnGoogleAuth.addEventListener('click', async () => {
     try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-    catch (e) { authError.textContent = getAuthErrorMessage(e.code); authError.style.display = 'block'; }
+    catch (e) { dkAuthShowError(getAuthErrorMessage(e.code)); }
   });
 }
 window.logout = function() {
@@ -2630,11 +2674,15 @@ window.dkOpenProfile = function() {
   const em = document.getElementById('dkProfEmail'); if (em) em.textContent = u.email;
   const sheet = document.getElementById('dkProfileSheet');
   if (sheet) sheet.style.transform = 'translateY(0)';
+  const bd = document.getElementById('dkProfileBackdrop');
+  if (bd) bd.style.display = '';
   dkLoadQuota();
 };
 window.dkCloseProfile = function() {
   const sheet = document.getElementById('dkProfileSheet');
   if (sheet) sheet.style.transform = 'translateY(105%)';
+  const bd = document.getElementById('dkProfileBackdrop');
+  if (bd) bd.style.display = 'none';
 };
 window.dkSaveName = async function() {
   const u = auth.currentUser;
@@ -7695,6 +7743,7 @@ setTimeout(() => {
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
   setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
   setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
+  setupSwipeDown('dkProfileSheet', 'dkProfileSwipeHandle', () => { try { window.dkCloseProfile(); } catch (e) {} });
 }, 500);
 
 let zoomHintShown = false;
