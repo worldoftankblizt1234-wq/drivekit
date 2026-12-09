@@ -153,6 +153,13 @@ public class OverlayPlugin extends Plugin {
 
     @PluginMethod
     public void show(PluginCall call) {
+        // Dich vu co the da bi he thong dung: khoi dong lai truoc khi hien bong bong
+        try {
+            Context ctx = getContext();
+            if (Settings.canDrawOverlays(ctx)) {
+                ContextCompat.startForegroundService(ctx, new Intent(ctx, OverlayService.class));
+            }
+        } catch (Exception ignored) {}
         OverlayService.setBubbleVisible(true);
         call.resolve();
     }

@@ -21243,6 +21243,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!_ovStarted && !document.hidden && P.Overlay.start){
             P.Overlay.checkPermission().then(function(r){
               if (r && r.granted){ _ovStarted = true; P.Overlay.start().then(ovApplyCfg).catch(function(){}); }
+              else {
+                // Chua co quyen hien thi tren app khac: hoi lai toi da 1 lan/phut khi dang mo app
+                var now = Date.now();
+                if (!window._ovAskAt || now - window._ovAskAt > 60000){
+                  window._ovAskAt = now;
+                  if (window.confirm('Bật bong bóng nổi trên ứng dụng khác? Mỗi khi bạn thoát Đường Việt ra màn hình chính, bong bóng nhỏ sẽ hiện để quay lại app nhanh.')){
+                    P.Overlay.requestPermission().catch(function(){});
+                  }
+                }
+              }
             }).catch(function(){});
           }
           P.Overlay.update(ovData()).catch(function(){});
