@@ -2234,15 +2234,16 @@ window.fetchNearbyPlaces = async function(event) {
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
-    results.forEach(place => {
+    results.forEach((place, nbIdx) => {
       bounds.extend([place.lon, place.lat]);
       const el = document.createElement('div');
       el.innerHTML = `<div style="background:#ef4444;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);cursor:pointer;" data-lat="${place.lat}" data-lon="${place.lon}"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div>`;
-      el.addEventListener('click', () => flyToNearbyPlace(place.lat, place.lon, place.name));
+      el.addEventListener('click', () => { try{ dkNbSelectPlace(nbIdx, place); }catch(e){ flyToNearbyPlace(place.lat, place.lon, place.name); } });
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([place.lon, place.lat]).addTo(map);
       nearbyResultMarkers.push(marker);
     });
-    map.fitBounds(bounds, { padding: 50, maxZoom: 16 });
+    // [v301] Chua cho sheet muc peek (~26% man hinh) o day duoi de ghim khong bi che.
+    map.fitBounds(bounds, { padding: { top: 90, bottom: Math.round(window.innerHeight * 0.26) + 30, left: 40, right: 40 }, maxZoom: 16 });
     renderNearbyResultsSheet(results, category);
     closeNearbySearchPanel();
   } catch (err) { alert('Lỗi: ' + err.message); }
@@ -2256,30 +2257,126 @@ function renderNearbyResultsSheet(results, category) {
   title.textContent = select.options[select.selectedIndex].text;
   count.textContent = `${results.length} địa điểm`;
   list.innerHTML = '';
-  results.forEach(place => {
+  window._dkNbResults = results;
+  results.forEach((place, nbIdx) => {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
+    div.dataset.nbIdx = String(nbIdx);
     div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
       closeNearbyResultsSheet();
     });
-    div.onclick = () => flyToNearbyPlace(place.lat, place.lon, place.name);
+    div.onclick = () => { try{ dkNbSelectPlace(nbIdx, place); }catch(e){ flyToNearbyPlace(place.lat, place.lon, place.name); } };
     list.appendChild(div);
   });
   const sheet = document.getElementById('nearbyResultsSheet');
   const overlay = document.getElementById('nearbyResultsOverlay');
-  overlay.style.display = 'block';
-  requestAnimationFrame(() => { overlay.style.opacity = '1'; sheet.style.transform = 'translateY(0)'; });
+  // [v301] Khong con lop phu den: ban do van keo/thu phong duoc phia sau sheet.
+  if (overlay) { overlay.style.display = 'none'; overlay.style.opacity = '0'; }
+  dkNbSetState('peek', false);
+  requestAnimationFrame(() => { sheet.style.transform = 'translateY(0)'; });
 }
 window.closeNearbyResultsSheet = function() {
   const sheet = document.getElementById('nearbyResultsSheet');
   const overlay = document.getElementById('nearbyResultsOverlay');
   sheet.style.transform = 'translateY(100%)';
-  overlay.style.opacity = '0';
-  setTimeout(() => { overlay.style.display = 'none'; }, 300);
+  if (overlay) { overlay.style.opacity = '0'; overlay.style.display = 'none'; }
+  setTimeout(() => { dkNbSetState('peek', false); }, 320);
 };
+// [v301] Sheet ket qua Quanh day 3 muc nhu Google Maps: peek 26% / half 52% / full 86%.
+// Keo tay cam hoac tieu de de doi muc; danh sach cuon trong sheet, keo xuong tu dinh
+// danh sach thi thu sheet (nested scroll). Keo xuong qua muc peek thi dong + xoa ket qua.
+var _dkNbState = 'peek';
+var _dkNbHeights = { peek: 26, half: 52, full: 86 };
+function dkNbSetState(state, animate){
+  _dkNbState = state;
+  const sheet = document.getElementById('nearbyResultsSheet');
+  if (!sheet) return;
+  if (animate === false) sheet.style.transition = 'none';
+  sheet.style.height = _dkNbHeights[state] + 'dvh';
+  if (animate === false) requestAnimationFrame(() => { sheet.style.transition = ''; });
+  const hint = sheet.querySelector('.sheet-swipe-text span');
+  if (hint) hint.textContent = state === 'full' ? 'Kéo xuống để thu gọn' : 'Kéo lên để xem thêm';
+}
+window.dkNbSelectPlace = function(idx, place){
+  try{
+    const list = document.getElementById('nearbyResultsList');
+    if (list) {
+      list.querySelectorAll('.nearby-result-item').forEach(el => el.classList.toggle('nearby-active', el.dataset.nbIdx === String(idx)));
+      const card = list.querySelector('[data-nb-idx="' + idx + '"]');
+      if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    if (_dkNbState === 'peek') dkNbSetState('half', true);
+  }catch(e){}
+  flyToNearbyPlace(place.lat, place.lon, place.name);
+};
+function dkNbInitSheetDrag(){
+  const sheet = document.getElementById('nearbyResultsSheet');
+  const list = document.getElementById('nearbyResultsList');
+  const handle = document.getElementById('nearbyResultsSwipeHandle');
+  const head = document.getElementById('nearbyResultsHead');
+  if (!sheet || sheet._dkNbDragInit) return;
+  sheet._dkNbDragInit = true;
+  let startY = 0, startH = 0, dragging = false, fromList = false;
+  const vh = () => window.innerHeight / 100;
+  const curH = () => sheet.getBoundingClientRect().height;
+  const begin = (y, isList) => { startY = y; startH = curH(); dragging = true; fromList = isList; sheet.style.transition = 'none'; };
+  const move = (y) => {
+    if (!dragging) return;
+    const dy = y - startY;
+    let h = startH - dy;
+    const minH = 10 * vh(), maxH = 92 * vh();
+    if (h < minH) h = minH + (h - minH) * 0.3;
+    if (h > maxH) h = maxH;
+    sheet.style.height = h + 'px';
+  };
+  const end = (y) => {
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = '';
+    const hPct = curH() / vh();
+    const dy = y - startY;
+    // Keo xuong manh tu muc peek (hoac keo xuong duoi 18%) -> dong + xoa ket qua nhu cu.
+    if ((_dkNbState === 'peek' && dy > 60) || hPct < 18) { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } return; }
+    // Neo vao muc gan nhat.
+    let best = 'peek', bd = 1e9;
+    Object.keys(_dkNbHeights).forEach(k => { const d = Math.abs(_dkNbHeights[k] - hPct); if (d < bd) { bd = d; best = k; } });
+    dkNbSetState(best, true);
+  };
+  const bindDrag = (el) => {
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => { begin(e.touches[0].clientY, false); }, { passive: true });
+    el.addEventListener('touchmove', (e) => { if (dragging) { e.preventDefault(); move(e.touches[0].clientY); } }, { passive: false });
+    el.addEventListener('touchend', (e) => end(e.changedTouches[0].clientY));
+    el.addEventListener('mousedown', (e) => {
+      begin(e.clientY, false);
+      const mm = (ev) => move(ev.clientY);
+      const mu = (ev) => { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); end(ev.clientY); };
+      document.addEventListener('mousemove', mm);
+      document.addEventListener('mouseup', mu);
+    });
+  };
+  bindDrag(handle); bindDrag(head);
+  // Nested scroll: chua full ma keo len -> mo sheet truoc; dang o dinh danh sach ma keo xuong -> thu sheet.
+  if (list) {
+    let lStartY = 0, lDragging = false;
+    list.addEventListener('touchstart', (e) => { lStartY = e.touches[0].clientY; lDragging = false; }, { passive: true });
+    list.addEventListener('touchmove', (e) => {
+      const y = e.touches[0].clientY;
+      const dy = y - lStartY;
+      if (!lDragging) {
+        if (dy < -6 && _dkNbState !== 'full') { begin(lStartY, true); lDragging = true; }
+        else if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
+        else return;
+      }
+      e.preventDefault();
+      move(y);
+    }, { passive: false });
+    list.addEventListener('touchend', (e) => { if (lDragging) { end(e.changedTouches[0].clientY); lDragging = false; } });
+  }
+}
 // [v171] Dong + XOA SACH ket qua gan toi: an X, vuot xuong hay bam overlay deu xoa het
 // (an sheet, xoa pin do tren ban do, xoa danh sach) — khong de lai dau vet.
 window.clearNearbyResults = function() {
@@ -7853,7 +7950,7 @@ setTimeout(() => {
   setupSwipeDown('dirSheet', 'dirSheetHandle', () => { try{ closeDirections(); }catch(e){} });
   setupSwipeDown('poiDetailSheet', 'poiDetailSwipeHandle', () => closePoiDetail());
   setupSwipeDown('poiSheet', 'poiSheetSwipeHandle', () => closePoiSheet());
-  setupSwipeDown('nearbyResultsSheet', 'nearbyResultsSwipeHandle', () => { try{ clearNearbyResults(); }catch(e){ closeNearbyResultsSheet(); } });
+  try{ dkNbInitSheetDrag(); }catch(e){} // [v301] sheet 3 muc thay cho vuot-dong cu
   setupSwipeDown('dkOffSheet', 'dkOffSwipeHandle', () => { try { window.dkCloseOffline(); } catch (e) {} });
   setupSwipeDown('dkProfileSheet', 'dkProfileSwipeHandle', () => { try { window.dkCloseProfile(); } catch (e) {} });
 }, 500);

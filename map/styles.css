@@ -47,6 +47,10 @@ button { cursor: pointer; }
   transition: background 0.2s; cursor: pointer;
 }
 .nearby-result-item:hover { background: var(--border); }
+/* [v301] The dang chon khi bam ghim tren ban do / bam the */
+.nearby-result-item.nearby-active { border-color: var(--primary) !important; box-shadow: 0 0 0 2px var(--primary) inset; }
+#nearbyResultsSheet .sheet-swipe-hint { touch-action: none; cursor: grab; }
+#nearbyResultsHead { touch-action: none; }
 .nearby-result-icon {
   width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.15);
   color: var(--danger); display: flex; align-items: center; justify-content: center;
