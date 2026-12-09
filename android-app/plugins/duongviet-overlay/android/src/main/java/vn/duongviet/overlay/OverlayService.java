@@ -850,7 +850,19 @@ public class OverlayService extends Service {
     }
 
     private void musicControlInternal(String action) {
-        if ("external".equals(musicSource)) {
+        // Tu nhan dien nguon: app khac dang phat nhac ma trinh phat cua minh
+        // khong phat thi cac nut dieu khien app khac, ke ca khi nguoi dung
+        // chua vao app chon tab "App nhac khac" (truoc day nut bam vao
+        // trinh phat trong rong nen khong co tac dung).
+        boolean ownPlaying = player != null && player.isPlaying();
+        boolean extPlaying = false;
+        try {
+            android.media.AudioManager am0 = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            extPlaying = am0 != null && am0.isMusicActive() && !ownPlaying;
+        } catch (Exception ignored) {}
+        boolean useExternal = !ownPlaying && (extPlaying || "external".equals(musicSource));
+        if (useExternal) {
+            if (!"external".equals(musicSource)) musicSource = "external";
             // Dieu khien app nhac khac bang phim media he thong: khong can quyen
             // doc thong bao (quyen do lam Play Protect chan cung cai dat moi).
             // Doi lai: khong doc duoc ten bai cua app khac, chi dieu khien phat/dung/chuyen.
@@ -897,6 +909,12 @@ public class OverlayService extends Service {
             boolean playing = am.isMusicActive() && !ownPlaying;
             boolean changed = playing != externalPlaying;
             externalPlaying = playing;
+            // App khac bat dau phat nhac: tu chuyen nguon sang app khac de
+            // nut tren bong bong va vong sang theo dung nguon dang phat.
+            if (playing && !"external".equals(musicSource)) {
+                musicSource = "external";
+                changed = true;
+            }
             if ("external".equals(musicSource)) {
                 musicTitle = "App nhạc khác";
                 musicPlaying = playing;
