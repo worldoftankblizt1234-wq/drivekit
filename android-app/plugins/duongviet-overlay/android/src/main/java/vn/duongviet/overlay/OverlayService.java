@@ -871,7 +871,7 @@ public class OverlayService extends Service {
                 if ("toggle".equals(action)) musicPlaying = !musicPlaying;
                 else if ("play".equals(action)) musicPlaying = true;
                 else if ("pause".equals(action)) musicPlaying = false;
-                musicTitle = externalAppName.isEmpty() ? "App nhạc khác" : "Đang phát trên " + externalAppName;
+                musicTitle = "App nhạc khác";
                 refreshMusicUi();
                 OverlayPlugin.emitMusicState(musicStateJsonInternal());
             } catch (Exception ignored) {}
@@ -927,7 +927,8 @@ public class OverlayService extends Service {
             externalAppName = name;
             externalPlaying = playing;
             if ("external".equals(musicSource)) {
-                musicTitle = name.isEmpty() ? "Chưa có app nhạc nào đang phát" : "Đang phát trên " + name;
+                // User chot bo hien ten app dang phat (may khong doc duoc on dinh)
+                musicTitle = "App nhạc khác";
                 musicPlaying = playing;
                 if (changed) {
                     refreshMusicUi();

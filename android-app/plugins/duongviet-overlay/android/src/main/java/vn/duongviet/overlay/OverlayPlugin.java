@@ -30,7 +30,8 @@ import com.getcapacitor.annotation.PermissionCallback;
  */
 @CapacitorPlugin(name = "Overlay", permissions = {
     @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }),
-    @Permission(alias = "mediaAudio", strings = { Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_EXTERNAL_STORAGE })
+    @Permission(alias = "mediaAudio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
+    @Permission(alias = "mediaLegacy", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
 })
 public class OverlayPlugin extends Plugin {
 
@@ -230,29 +231,57 @@ public class OverlayPlugin extends Plugin {
 
     // ---------- Nhac ----------
 
+    // Android 13+ dung READ_MEDIA_AUDIO; may cu dung READ_EXTERNAL_STORAGE.
+    // (Gop ca hai vao mot alias thi may moi khong bao gio "da cap" vi quyen cu
+    // khong cap duoc nua -> nut Cap quyen bam mai khong an.)
+    private String mediaAlias() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? "mediaAudio" : "mediaLegacy";
+    }
+
+    private boolean mediaGranted() {
+        String perm = android.os.Build.VERSION.SDK_INT >= 33
+            ? Manifest.permission.READ_MEDIA_AUDIO
+            : Manifest.permission.READ_EXTERNAL_STORAGE;
+        return androidx.core.content.ContextCompat.checkSelfPermission(getContext(), perm)
+            == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     @PluginMethod
     public void checkMediaPermission(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("granted", getPermissionState("mediaAudio") == PermissionState.GRANTED);
+        ret.put("granted", mediaGranted());
         call.resolve(ret);
     }
 
     @PluginMethod
     public void requestMediaPermission(PluginCall call) {
-        if (getPermissionState("mediaAudio") == PermissionState.GRANTED) {
+        if (mediaGranted()) {
             JSObject ret = new JSObject();
             ret.put("granted", true);
             call.resolve(ret);
             return;
         }
-        requestPermissionForAlias("mediaAudio", call, "mediaPermissionCallback");
+        requestPermissionForAlias(mediaAlias(), call, "mediaPermissionCallback");
     }
 
     @PermissionCallback
     private void mediaPermissionCallback(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("granted", getPermissionState("mediaAudio") == PermissionState.GRANTED);
+        ret.put("granted", mediaGranted());
         call.resolve(ret);
+    }
+
+    /** Mo trang quyen cua app trong Cai dat (khi nguoi dung da tu choi vinh vien). */
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            android.content.Intent intent = new android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception ignored) {}
+        call.resolve();
     }
 
     /** Danh sach bai nhac trong may (MediaStore), toi da 500 bai. */

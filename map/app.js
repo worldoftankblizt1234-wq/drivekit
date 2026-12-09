@@ -1002,11 +1002,21 @@ window.dkMusicTab = function(tab){
 };
 window.dkMusicAskMedia = function(){
   const OP = dkOvPlugin(); if (!OP) return;
-  OP.requestMediaPermission().then(function(r){ if (r.granted) dkMusicLoadLocal(); }).catch(function(){});
+  OP.requestMediaPermission().then(function(r){
+    if (r.granted){ dkMusicLoadLocal(); return; }
+    const hint = document.getElementById('musicHint');
+    if (hint) hint.innerHTML = 'Máy chưa cấp quyền đọc nhạc. Bạn mở Cài đặt của ứng dụng, vào Quyền, bật "Nhạc và âm thanh" rồi quay lại. <button class="btn-auth btn-email" onclick="dkMusicOpenSettings()">Mở cài đặt quyền</button>';
+  }).catch(function(){});
 };
-window.dkMusicAskNotif = function(){
-  const OP = dkOvPlugin(); if (!OP) return;
-  OP.requestNotifAccess().catch(function(){});
+window.dkMusicOpenSettings = function(){
+  const OP = dkOvPlugin(); if (!OP || !OP.openAppSettings) return;
+  OP.openAppSettings().catch(function(){});
+  const recheck = function(){
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', recheck);
+    OP.checkMediaPermission().then(function(r){ if (r.granted) dkMusicLoadLocal(); }).catch(function(){});
+  };
+  document.addEventListener('visibilitychange', recheck);
 };
 function dkMusicLoadLocal(){
   const OP = dkOvPlugin(); if (!OP) return;
