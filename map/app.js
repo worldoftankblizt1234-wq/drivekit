@@ -20640,43 +20640,43 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }catch(e){}
       }, 4000);
     }
-    // Bong bong dan duong noi tren app khac (plugin Overlay): dang dan duong ma app
-    // bi dua xuong nen thi bong bong hien toc do + diem re tiep theo; vao lai app thi an.
+    // Bong bong noi tren app khac (plugin Overlay): cu thoat app ra nen la bong bong
+    // hien, khong can dang dan duong (user chot 2026-12-09). Chua co quyen thi hoi
+    // ngay khi mo app. Vao lai app thi bong bong an.
     if (P.Overlay){
-      var _ovShown = false, _ovAsked = false, _ovGranted = false;
+      var _ovShown = false, _ovAsked = false;
       var ovNav = function(){ return (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav')); };
       var ovData = function(){
         var t = function(id){ var el = document.getElementById(id); return el ? (el.textContent || '').trim() : ''; };
         var warn = '';
         var wl = document.getElementById('hudGpsLost');
         if (wl && !wl.classList.contains('hidden')) warn = 'Đang mất GPS';
-        return { speed: t('hudSpeed') || '0 km/h', dist: t('hudNextDist'), instr: t('hudNextInstr'), warn: warn };
+        var spd = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? Math.round(smoothedSpeed * 3.6) : 0;
+        if (ovNav()) return { speed: spd + ' km/h', dist: t('hudNextDist'), instr: t('hudNextInstr'), warn: warn };
+        return { speed: spd + ' km/h', dist: '', instr: 'Chạm để mở Đường Việt', warn: warn };
+      };
+      var ovAsk = function(){
+        if (_ovAsked) return;
+        _ovAsked = true;
+        P.Overlay.checkPermission().then(function(r){
+          if (!(r && r.granted) && window.confirm('Bật bong bóng nổi trên ứng dụng khác? Mỗi khi bạn thoát Đường Việt ra màn hình chính, bong bóng nhỏ sẽ hiện để quay lại app nhanh.')){
+            P.Overlay.requestPermission().catch(function(){});
+          }
+        }).catch(function(){});
       };
       var ovSync = function(){
         try{
-          if (!ovNav()){
-            if (_ovShown){ _ovShown = false; P.Overlay.hide().catch(function(){}); }
-            return;
-          }
-          if (!_ovAsked){
-            _ovAsked = true;
-            P.Overlay.checkPermission().then(function(r){
-              _ovGranted = !!(r && r.granted);
-              if (!_ovGranted && window.confirm('Bật bong bóng dẫn đường nổi trên ứng dụng khác? Khi bạn thoát ra màn hình chính lúc đang dẫn đường, bong bóng nhỏ sẽ hiện tốc độ và điểm rẽ tiếp theo.')){
-                P.Overlay.requestPermission().catch(function(){});
-              }
-            }).catch(function(){});
-          }
           P.Overlay.update(ovData()).catch(function(){});
           if (document.hidden && !_ovShown){
             P.Overlay.checkPermission().then(function(r){
-              if (r && r.granted){ _ovGranted = true; _ovShown = true; P.Overlay.show().catch(function(){}); }
+              if (r && r.granted){ _ovShown = true; P.Overlay.show().catch(function(){}); }
             }).catch(function(){});
           } else if (!document.hidden && _ovShown){
             _ovShown = false; P.Overlay.hide().catch(function(){});
           }
         }catch(e){}
       };
+      setTimeout(ovAsk, 3000);
       setInterval(ovSync, 2000);
       document.addEventListener('visibilitychange', ovSync);
     }
