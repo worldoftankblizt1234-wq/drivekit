@@ -7182,6 +7182,11 @@ try{ window.dkInterpReset = dkInterpReset; }catch(e){}
 
 function startWatching() {
   if (watchId) navigator.geolocation.clearWatch(watchId);
+  // [v290] Chong chong watcher GPS goc: startWatching bi goi nhieu lan lien tiep (mo chi duong,
+  // bat dau dan duong...) ma id native ve bat dong bo -> watcher cu chua kip xoa da them watcher moi,
+  // callback don dap lam do app. Dung so the he: watcher nao ve muon thi xoa ngay.
+  window._dkWatchGen = (window._dkWatchGen || 0) + 1;
+  const _dkGen = window._dkWatchGen;
   if (window._dkNativeWatchId && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Geolocation) { Capacitor.Plugins.Geolocation.clearWatch({ id: window._dkNativeWatchId }).catch(function(){}); window._dkNativeWatchId = null; }
   try{ _drStartWatchdog(); }catch(e){} // [GPS-PRECISION v157] watchdog mat GPS (1s, chi chay khi dang dan duong)
   let lastPosForSpeed = null, lastTimeForSpeed = null;
@@ -7385,9 +7390,19 @@ function startWatching() {
   // thay cho GPS cua trinh duyet trong WebView -> fix nhanh va deu hon. Web thuong giu nguyen.
   const _capGeo = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Geolocation) ? Capacitor.Plugins.Geolocation : null;
   if (_capGeo) {
-    _capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => { if (pos) _dkGpsCb(pos); })
-      .then(id => { window._dkNativeWatchId = id; })
-      .catch(() => { watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); });
+    let _dkLastNativeAt = 0;
+    _capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => {
+      if (!pos) return;
+      const _n = Date.now();
+      if (_n - _dkLastNativeAt < 250) return; // GPS goc co the ban fix rat day; xu ly toi da 4 lan/giay
+      _dkLastNativeAt = _n;
+      _dkGpsCb(pos);
+    })
+      .then(id => {
+        if (_dkGen !== window._dkWatchGen) { _capGeo.clearWatch({ id }).catch(function(){}); return; }
+        window._dkNativeWatchId = id;
+      })
+      .catch(() => { if (_dkGen === window._dkWatchGen) watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); });
   } else {
     watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
   }
