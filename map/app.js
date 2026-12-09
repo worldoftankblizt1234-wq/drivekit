@@ -20381,11 +20381,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var sheetObs = new MutationObserver(function(){
       var btn = document.getElementById('rpAddStopBtn');
       if (btn && !btn._dkStopBound){
-        btn._dkStopBound = true;
+        // [v297] cloneNode KHONG sao chep thuoc tinh JS (_dkStopBound) sang ban clone:
+        // ban cu danh dau tren nut goc roi clone -> clone khong co dau -> observer thay
+        // nut moi lai clone tiep -> vong lap vo han lam treo trang + sap renderer.
+        // Danh dau tren ca clone va ngat observer sau khi gan xong.
         var clone = btn.cloneNode(true);
+        clone._dkStopBound = true;
         btn.parentNode.replaceChild(clone, btn);
         clone.addEventListener('click', openStopPicker);
         renderStopsRow();
+        try{ sheetObs.disconnect(); }catch(e){}
       }
     });
     sheetObs.observe(document.body, { childList: true, subtree: true });
