@@ -481,6 +481,15 @@ public class OverlayService extends Service {
 
         attachDrag(miniView, true);
         attachDrag(panel, false);
+        // Cham ra ngoai cua so noi: su kien ACTION_OUTSIDE ve root cua cua so,
+        // dat listener o container de thu gon panel.
+        container.setOnTouchListener((view, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                if (expanded) setExpanded(false);
+                return true;
+            }
+            return false;
+        });
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -550,7 +559,10 @@ public class OverlayService extends Service {
                         startX = params.x; startY = params.y;
                         touchX = e.getRawX(); touchY = e.getRawY();
                         moved = false; downAt = System.currentTimeMillis();
-                        return false; // de nut con nhan su kien cham
+                        // PHAI tra true: tra false o ACTION_DOWN thi Android khong gui
+                        // tiep MOVE/UP nua -> cham khong mo, keo khong duoc. Nut bam
+                        // van nhan cham binh thuong vi nut xu ly su kien truoc khung cha.
+                        return true;
                     case MotionEvent.ACTION_MOVE:
                         int dx = Math.round(e.getRawX() - touchX);
                         int dy = Math.round(e.getRawY() - touchY);
