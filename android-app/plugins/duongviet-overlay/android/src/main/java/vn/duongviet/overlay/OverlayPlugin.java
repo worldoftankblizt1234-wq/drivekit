@@ -316,21 +316,6 @@ public class OverlayPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Quyen truy cap thong bao de dieu khien app nhac khac. */
-    @PluginMethod
-    public void checkNotifAccess(PluginCall call) {
-        String enabled = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
-        boolean granted = enabled != null && enabled.contains(getContext().getPackageName());
-        JSObject ret = new JSObject();
-        ret.put("granted", granted);
-        call.resolve(ret);
-    }
-
-    @PluginMethod
-    public void requestNotifAccess(PluginCall call) {
-        Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(intent);
-        call.resolve();
-    }
+    // Da bo han cac ham lien quan quyen doc thong bao: Play Protect chan cung
+    // cai dat moi cho app ngoai cua hang co dau hieu dung quyen nay.
 }
