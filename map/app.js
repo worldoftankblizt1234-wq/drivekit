@@ -7386,32 +7386,11 @@ function startWatching() {
     updateRemainingHUD();
     try{ if(typeof window.wxOnGpsFix==='function') window.wxOnGpsFix(lastUserPos.lat, lastUserPos.lng); }catch(e){}
   };
-  // [v289] Trong app Android: dung GPS goc cua may (Fused Location: GPS + WiFi + song di dong)
-  // thay cho GPS cua trinh duyet trong WebView -> fix nhanh va deu hon. Web thuong giu nguyen.
-  const _capGeo = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Geolocation) ? Capacitor.Plugins.Geolocation : null;
-  if (_capGeo) {
-    // [v291] GPS goc ban fix day hon web nhieu; xu ly nang (bam tuyen, HUD) o nhip >1 lan/giay
-    // lam do may yeu. Giu nhip 1 fix/giay nhu web. Neu 8 giay khong co fix nao (quyen/plugin loi)
-    // thi quay ve GPS web de ban do + chip thoi tiet van song.
-    let _dkLastNativeAt = 0, _dkNativeGotFix = false;
-    const _dkWebFallback = () => { if (_dkGen === window._dkWatchGen && !watchId) watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }); };
-    setTimeout(() => { if (!_dkNativeGotFix) _dkWebFallback(); }, 8000);
-    _capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => {
-      if (!pos) return;
-      _dkNativeGotFix = true;
-      const _n = Date.now();
-      if (_n - _dkLastNativeAt < 1000) return;
-      _dkLastNativeAt = _n;
-      try { _dkGpsCb(pos); } catch (e) {}
-    })
-      .then(id => {
-        if (_dkGen !== window._dkWatchGen) { _capGeo.clearWatch({ id }).catch(function(){}); return; }
-        window._dkNativeWatchId = id;
-      })
-      .catch(_dkWebFallback);
-  } else {
-    watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
-  }
+  // [v292] BO GPS goc trong app: ban v289-v291 dung GPS native lam app do khi chi duong + mat chip
+  // thoi tiet tren may yeu, trong khi web binh thuong. App quay ve dung GPS web nhu trinh duyet
+  // (quyen vi tri native van xin o bridge v286 de WebView duoc cap quyen). GPS goc se tinh lai sau
+  // khi co cach do tren may that.
+  watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
 }
 
 /* ========== PROXIMITY CHECKS + VOICE ========== */
