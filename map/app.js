@@ -952,6 +952,39 @@ function mapGeoapifyManeuverFrontend(text){
   if(t.includes('xuất phát')||t.includes('bắt đầu')||t.includes('depart')||t.includes('start')) return {type:'depart', modifier:''};
   return {type:'continue', modifier:''};
 }
+// [v294] Do hieu nang tim tuyen: bat bang ?dkdebug=1 hoac localStorage dk_debug=1.
+// Ghi moc thoi gian tung giai doan + longtask >150ms vao overlay nho tren man hinh.
+window.dkPerfLog = [];
+window.dkPerfMark = function(label){
+  try{
+    const now = performance.now();
+    const last = window.dkPerfLog.length ? window.dkPerfLog[window.dkPerfLog.length - 1].t : now;
+    window.dkPerfLog.push({ label, t: now, d: Math.round(now - last) });
+    if (window.dkPerfLog.length > 40) window.dkPerfLog.shift();
+    window.dkPerfRender();
+  }catch(e){}
+};
+window.dkPerfRender = function(){
+  try{
+    if (!(localStorage.getItem('dk_debug') === '1' || /[?&]dkdebug=1/.test(location.search))) return;
+    let el = document.getElementById('dkPerfOverlay');
+    if (!el){
+      el = document.createElement('div');
+      el.id = 'dkPerfOverlay';
+      el.style.cssText = 'position:fixed;left:8px;top:calc(120px + var(--safe-top,0px));z-index:9999;background:rgba(0,0,0,.82);color:#7CFC98;font:11px/1.5 monospace;padding:8px 10px;border-radius:10px;max-width:78vw;white-space:pre-wrap;pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.textContent = window.dkPerfLog.map(x => x.label + ' +' + x.d + 'ms').join('\n');
+  }catch(e){}
+};
+try{
+  if (typeof PerformanceObserver !== 'undefined'){
+    new PerformanceObserver(list => {
+      list.getEntries().forEach(en => { if (en.duration > 150) window.dkPerfMark('LONGTASK ' + Math.round(en.duration) + 'ms'); });
+    }).observe({ entryTypes: ['longtask'] });
+  }
+}catch(e){}
+window.dkYield = function(){ return new Promise(r => setTimeout(r, 0)); };
 // [v293] Timeout cho fetch bang AbortController (AbortSignal.timeout khong co o WebView cu -> loi/hang)
 function dkTimeoutSignal(ms){
   try{
@@ -3427,6 +3460,8 @@ function initMap() {
     center: [initialCenter[1], initialCenter[0]], zoom: initialZoom,
     pitch: 0, bearing: 0, attributionControl: true,
     touchZoomRotate: true, dragRotate: true,
+    // [v294] Trong app: gioi han pixelRatio <=2 de giam tai GPU WebView (may yeu de treo khi ve tuyen).
+    pixelRatio: (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? Math.min(window.devicePixelRatio || 1, 2) : (window.devicePixelRatio || 1),
     // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04): thu xa nhất mức 4,
     // chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.
     minZoom: 4,
@@ -13015,7 +13050,17 @@ try{
       order.forEach(index=>{
         const r = previewRoutes[index];
         if (!r || !r.geometry || !r.geometry.coordinates) return;
-        const lngLat = r.geometry.coordinates.map(c=>[c[1], c[0]]);
+        // [v294] Giam diem ve preview (toi da ~900 diem) cho nhe WebView/GPU may yeu;
+        // tuyen day du van dung khi dan duong that.
+        let srcCoords = r.geometry.coordinates;
+        if (srcCoords.length > 900){
+          const step = Math.ceil(srcCoords.length / 900);
+          const dec = [];
+          for (let i = 0; i < srcCoords.length; i += step) dec.push(srcCoords[i]);
+          if (dec[dec.length - 1] !== srcCoords[srcCoords.length - 1]) dec.push(srcCoords[srcCoords.length - 1]);
+          srcCoords = dec;
+        }
+        const lngLat = srcCoords.map(c=>[c[1], c[0]]);
         lngLat.forEach(p=> bounds.extend(p));
         const isSel = index === previewSelected;
         // Casing trang cho tuyen duoc chon de noi tren nen map
@@ -13045,7 +13090,11 @@ try{
         const marker = new maplibregl.Marker({ element: el }).setLngLat(mid).addTo(map);
         previewMarkers.push(marker);
       });
-      try{ map.fitBounds(bounds, { padding:{ top:90, bottom:300, left:40, right:40 }, maxZoom:17 }); }catch(e){}
+      // [v294] Trong app: nhay thang toi khung tuyen (khong animation) de tranh treo GPU WebView khi camera bay.
+      try{
+        const _isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+        map.fitBounds(bounds, { padding:{ top:90, bottom:300, left:40, right:40 }, maxZoom:17, duration: _isNative ? 0 : 700 });
+      }catch(e){}
     }catch(e){ console.warn('drawPreviewRoutes', e); }
   }
 
@@ -13154,6 +13203,7 @@ try{
       if (subEl) subEl.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang tìm tuyến...';
       openSheet();
       previewFetching = true;
+      try{ window.dkPerfLog = []; window.dkPerfMark('fetchPreview start'); }catch(e){}
       // Watchdog: qua 35s chua xong thi mo khoa + bao loi co nut thu lai, khong ket vinh vien.
       setTimeout(() => {
         if (previewFetching) {
@@ -13221,12 +13271,17 @@ try{
         previewRoutes = routes;
         previewSelected = 0;
         try{ alternativeRoutesData = routes; }catch(e){}
+        try{ window.dkPerfMark('routes fetched+filtered (' + routes.length + ')'); }catch(e){}
         // An modal cu (neu dang mo) de chi hien preview moi, khong chong 2 UI
         try{ const m = document.getElementById('routeOptionsModal'); if (m) m.classList.remove('open'); }catch(e){}
         // An dirSheet de map rong hon khi preview
         try{ const ds = document.getElementById('dirSheet'); if (ds) ds.classList.remove('open'); }catch(e){}
+        await window.dkYield();
         drawPreviewRoutes();
+        try{ window.dkPerfMark('drawPreviewRoutes done'); }catch(e){}
+        await window.dkYield();
         renderPreviewSheet();
+        try{ window.dkPerfMark('renderPreviewSheet done'); }catch(e){}
       }catch(e){
         console.error('fetchPreview:', e);
         if (typeof window.dkRouteErrorHelp === 'function') window.dkRouteErrorHelp(sheet, 'Lỗi tìm tuyến: ' + (e.message || ''));
