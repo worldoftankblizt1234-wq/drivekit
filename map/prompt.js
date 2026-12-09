@@ -119,6 +119,12 @@
     var t = stripFiller(dkNorm(rawText));
     if (!t) return null;
     if (t.length > 60) return null; /* lenh cuc bo la cau ngan */
+    /* So du TC / tai nguyen noi chuyen: tra loi tren may bang so that, 0 TC.
+       (LLM tung bia "khong gioi han cau hoi" — cau nay phai di tang cuc bo.) */
+    if (has(t, ['tc', 'tai nguyen', 'so du', 'han muc', 'quota', 'luot hoi', 'gioi han cau hoi', 'hoi duoc bao nhieu', 'con may luot', 'diem ai']) &&
+        has(t, ['bao nhieu', 'con', 'may', 'the nao', 'la gi', 'xem', 'kiem tra', 'gioi han'])) {
+      return { action: 'tc_balance' };
+    }
     /* Con bao xa / bao lau nua toi */
     if (has(t, ['con bao xa', 'con may km', 'bao xa nua', 'bao lau nua toi', 'bao lau nua den', 'may phut nua toi', 'may phut nua den', 'con xa khong', 'sap toi chua', 'sap den chua', 'gan toi chua', 'con bao nhieu km', 'con bao nhieu phut'])) {
       return { action: 'remaining' };
@@ -251,6 +257,7 @@
     '• "Bản đồ vệ tinh" / "Bản đồ thường"\n' +
     '• "Bật 360" / "Tắt 360"\n' +
     '• "Tốc độ hiện tại" / "Còn bao xa" / "Trạm thu phí phía trước" / "Thời tiết"\n' +
+    '• "Còn bao nhiêu TC" — xem số dư TC, miễn phí\n' +
     '• "Đổi sang xe máy" (hoặc ô tô, xe tải, xe buýt, đi bộ)\n' +
     '• "Dừng dẫn đường"\n' +
     '• "Tắt tiếng" / "Bật tiếng" — giọng đọc của trợ lý\n' +

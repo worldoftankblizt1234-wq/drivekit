@@ -16381,7 +16381,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
   const AI_APP_VERSION = 'v286';
-  try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = AI_APP_VERSION; }catch(e){}
+  // Khong hien nhan phien ban tren giao dien (user chot bo nhan vXXX)
+  try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = ''; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
     + 'Bạn giúp tài xế: trả lời câu hỏi, gợi ý địa điểm, lập kế hoạch chuyến đi, phân tích tuyến đường.\n'
     + 'Khi người dùng nhờ chỉ đường tới một địa điểm, ứng dụng sẽ tự tìm địa điểm đó và hiện tuyến đường trên bản đồ — bạn không cần mô tả đường đi bằng chữ.\n'
@@ -16778,6 +16779,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const idToken = await currentUser.getIdToken();
       const r = await fetch(AI_WORKER_URL + 'tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
       const j = await r.json().catch(() => null);
+      if (j && j.tc) window._dkTcInfo = j.tc;
       if (j && j.tc && j.tc.unlimited) { const c = document.getElementById('aiTcChip'); if (c) c.textContent = ' · TC: ∞ Admin'; }
       else if (j && j.tc) aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0));
     }catch(e){}
@@ -18395,6 +18397,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const liveCtx = aiLiveTripContext();
       if (liveCtx) systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + liveCtx;
     }catch(e){}
+    // So du TC that cho AI: hoi ve TC/tai nguyen thi tra loi dung so nay,
+    // tuyet doi khong noi "khong gioi han" (tru Admin).
+    try{
+      const tc = window._dkTcInfo;
+      if (tc && tc.unlimited){
+        systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + 'Người dùng là Admin, dùng AI không giới hạn TC.';
+      } else if (tc && typeof tc.monthly_left === 'number'){
+        const left = Math.max(0, tc.monthly_left) + (tc.payg_left || 0);
+        systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + 'TC của người dùng hiện còn ' + left + ' TC (hạn mức theo chu kỳ 30 ngày, mỗi câu hỏi AI trừ TC theo độ dài trả lời). Nếu người dùng hỏi về TC, tài nguyên trò chuyện hoặc hạn mức, trả lời đúng số TC này và tuyệt đối không nói là không giới hạn số câu hỏi.';
+      }
+    }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
@@ -18428,6 +18441,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       if (typing) typing.remove();
       aiHideError();
+      if (res && res.tc) window._dkTcInfo = res.tc;
       if (res && res.tc && typeof res.tc.monthly_left === 'number') aiTcSetChip(Math.max(0, res.tc.monthly_left) + (res.tc.payg_left || 0));
       // [Luu lich trinh v126] AI tu hieu lich trinh da day du thi them
       // <!--SAVE_TRIP--> cuoi cau tra loi — app boc marker ra (user khong
@@ -18613,6 +18627,32 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
   function aiRunLocalCmd(cmd, userText){
     const act = cmd.action;
+    if (act === 'tc_balance'){
+      window._dkTcTopic = true;
+      const fmtTc = (x) => (Math.round(Number(x) * 2) / 2).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+      const answer = (tc) => {
+        if (!tc){ aiLocalExchange(userText, 'Tôi chưa lấy được số dư TC lúc này. Bạn xem số TC ở dòng trên đầu bảng Trợ lý AI, hoặc thử hỏi lại sau vài giây nhé.'); return; }
+        if (tc.unlimited){ aiLocalExchange(userText, 'Tài khoản Admin của bạn dùng AI không giới hạn TC.'); return; }
+        const monthly = Math.max(0, Number(tc.monthly_left) || 0);
+        const payg = Number(tc.payg_left) || 0;
+        let txt = 'Bạn còn ' + fmtTc(monthly + payg) + ' TC để trò chuyện với tôi';
+        txt += payg > 0 ? ' (trong chu kỳ này ' + fmtTc(monthly) + ' TC, mua thêm ' + fmtTc(payg) + ' TC).' : ' trong chu kỳ 30 ngày này.';
+        txt += ' Mỗi câu hỏi AI trừ TC theo độ dài câu trả lời, còn lệnh nhanh trên máy như "còn bao xa", "thời tiết", "phóng to" thì miễn phí. Hết TC bạn vẫn dùng bản đồ và dẫn đường bình thường.';
+        aiLocalExchange(userText, txt);
+      };
+      (async () => {
+        try{
+          if (currentUser && currentUser.getIdToken){
+            const idToken = await currentUser.getIdToken();
+            const r = await fetch(AI_WORKER_URL + 'tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
+            const j = await r.json().catch(() => null);
+            if (j && j.tc){ window._dkTcInfo = j.tc; answer(j.tc); return; }
+          }
+        }catch(e){}
+        answer(window._dkTcInfo || null);
+      })();
+      return;
+    }
     if (act === 'help'){
       aiLocalExchange(userText, (window.dkLocalCmd && window.dkLocalCmd.HELP_TEXT) || 'Bạn thử ra lệnh: phóng to, về nhà, tìm cây xăn gần nhất.');
       return;
@@ -18879,7 +18919,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // khong goi Worker AI. Dang cho tra loi luong chi duong (aiPendingNav)
     // thi chi cho phep lenh ban do an toan, con lai de aiAsk xu ly cau tra loi.
     try{
-      const lc = (window.dkLocalCmd && typeof window.dkLocalCmd.classify === 'function') ? window.dkLocalCmd.classify(text) : null;
+      if (/(^|\s)(tc|tài nguyên|tai nguyen|hạn mức|han muc)(\s|$|\?)/i.test(text)) window._dkTcTopic = true;
+      let lc = (window.dkLocalCmd && typeof window.dkLocalCmd.classify === 'function') ? window.dkLocalCmd.classify(text) : null;
+      // Cau hoi tiep ngan ("Bao nhieu") ngay sau khi dang noi ve TC -> van la hoi so du TC
+      if (!lc && window._dkTcTopic){
+        const n = (window.dkLocalCmd && window.dkLocalCmd.norm) ? window.dkLocalCmd.norm(text) : '';
+        if (n.length <= 20 && /(bao nhieu|con may|the nao|la sao|con khong)/.test(n)) lc = { action: 'tc_balance' };
+      }
       if (lc){
         const safeDuringPending = ['zoom_in', 'zoom_out', 'recenter', 'stop_nav', 'mute', 'unmute'].includes(lc.action);
         if (!aiPendingNav || safeDuringPending){ aiRunLocalCmd(lc, text); return; }
