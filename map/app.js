@@ -963,7 +963,7 @@ window.dkPerfMark = function(label){
     if (window.dkPerfLog.length > 40) window.dkPerfLog.shift();
     // [v295] Luu giai doan cuoi vao localStorage: neu app treo cung va phai tat app,
     // lan mo sau se bao dung o giai doan nao de biet cho nghen.
-    try{ localStorage.setItem('dk_perf_last', JSON.stringify(window.dkPerfLog.map(x => x.label + ' +' + x.d + 'ms'))); }catch(e){}
+    // [v299] Bo ghi dk_perf_last + bang vang canh bao luc mo app: chan doan dong bang da xong (v297).
     window.dkPerfRender();
   }catch(e){}
 };
@@ -988,18 +988,8 @@ try{
   }
 }catch(e){}
 window.dkYield = function(){ return new Promise(r => setTimeout(r, 0)); };
-// [v295] Neu lan truoc app treo giua luc tim tuyen, bao giai doan cuoi cung dat duoc.
-setTimeout(() => {
-  try{
-    const raw = localStorage.getItem('dk_perf_last');
-    if (!raw) return;
-    localStorage.removeItem('dk_perf_last');
-    const arr = JSON.parse(raw);
-    if (Array.isArray(arr) && arr.length && typeof showCustomToast === 'function'){
-      showCustomToast('Lần trước tìm tuyến dừng ở: ' + arr[arr.length - 1] + ' (chụp màn hình này gửi lại nếu còn đơ)', 'warning');
-    }
-  }catch(e){}
-}, 3500);
+// [v299] Da bo bang vang "Lan truoc tim tuyen dung o..." (chan doan dong bang xong o v297).
+setTimeout(() => { try{ localStorage.removeItem('dk_perf_last'); }catch(e){} }, 3500);
 // [v293] Timeout cho fetch bang AbortController (AbortSignal.timeout khong co o WebView cu -> loi/hang)
 function dkTimeoutSignal(ms){
   try{
@@ -6892,7 +6882,7 @@ async function dkOffDownloadPack(opts) {
       if (!seen[u]) { seen[u] = 1; jobs.push(u); }
     });
   });
-  let done = 0, bytes = 0, failed = 0, idx = 0;
+  let done = 0, bytes = 0, failed = 0, missing = 0, idx = 0;
   const total = jobs.length;
   const failMap = {};
   const firstFails = [];
@@ -6907,9 +6897,16 @@ async function dkOffDownloadPack(opts) {
         + (firstFails.length ? '<br><span style="color:var(--text-muted);">Ví dụ: ' + dkOffEsc(firstFails[0]) + '</span>' : '');
     }
   };
+  const noteMissing = function () {
+    const fi = document.getElementById('dkOffFailInfo');
+    if (fi) {
+      fi.style.display = 'block';
+      fi.innerHTML = '<span style="color:var(--text-muted);">Máy chủ bản đồ đang thiếu ' + missing + ' viên gạch ở một vùng nhỏ (không phải lỗi mạng). Vùng đó khi phóng to ngoại tuyến sẽ kém chi tiết hơn, phần còn lại vẫn tải bình thường.</span>';
+    }
+  };
   const update = function () {
     if (bar) bar.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
-    if (txt) txt.textContent = done.toLocaleString('vi-VN') + ' / ' + total.toLocaleString('vi-VN') + ' • ' + dkOffFmtBytes(bytes) + (failed ? ' • lỗi ' + failed : '');
+    if (txt) txt.textContent = done.toLocaleString('vi-VN') + ' / ' + total.toLocaleString('vi-VN') + ' • ' + dkOffFmtBytes(bytes) + (failed ? ' • lỗi ' + failed : '') + (missing ? ' • thiếu ' + missing : '');
   };
   update();
   const worker = async function () {
@@ -6927,6 +6924,19 @@ async function dkOffDownloadPack(opts) {
             // 404 o font/icon: tai nguyen khong ton tai tren server (online MapLibre
             // cung nhan 404) -> bo qua lang, khong tinh la loi.
             if (res.status === 404 && assetSet[url]) break;
+            // [v299] 400/404 o gach ban do: may chu TrackAsia thieu han mot dai gach
+            // o zoom >=11 (do 2026-12-09: z9/z10 co, z11+ tra 400 lap lai on dinh).
+            // Thu lai 1 lan, van thieu thi dem rieng "thieu", khong bao loi do;
+            // ngoai tuyen MapLibre se ve gach zoom thap hon thay the.
+            if ((res.status === 400 || res.status === 404) && !assetSet[url]) {
+              if (tries < 2) {
+                await new Promise(function (r) { setTimeout(r, 600); });
+                if (dkOffAbort.signal.aborted) return;
+                continue;
+              }
+              missing++; noteMissing();
+              break;
+            }
             failed++; noteFail('HTTP ' + res.status, url);
             break;
           }
@@ -6977,7 +6987,7 @@ async function dkOffDownloadPack(opts) {
   dkOffSaveMeta(list);
   dkOffRenderList();
   dkOffRenderStorage();
-  try { showCustomToast('Đã tải xong gói "' + name + '" (' + dkOffFmtBytes(bytes) + ').', 'success'); } catch (e) {}
+  try { showCustomToast('Đã tải xong gói "' + name + '" (' + dkOffFmtBytes(bytes) + ').' + (missing ? ' Máy chủ bản đồ thiếu ' + missing + ' viên gạch ở một vùng nhỏ.' : ''), 'success'); } catch (e) {}
 }
 var dkOffNamePopOpen = false;
 function dkOffCloseNamePop() {
