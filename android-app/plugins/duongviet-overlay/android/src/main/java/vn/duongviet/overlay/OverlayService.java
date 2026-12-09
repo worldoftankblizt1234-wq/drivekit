@@ -943,6 +943,8 @@ public class OverlayService extends Service {
             if (glowView != null) {
                 glowView.level = Math.max(0f, Math.min(1f, level));
                 glowView.hue = 210f + 50f * (float) Math.sin(t / 1900.0); // 160..260 mau lanh
+                // Vet sang quet quanh mep: quay nhanh hon khi nhac manh (120..230 do/giay)
+                glowView.sweepAngle = (glowView.sweepAngle + 6f + 5.5f * glowView.level) % 360f;
                 glowView.invalidate();
             }
             mainHandler.postDelayed(this, 50);
@@ -979,7 +981,9 @@ public class OverlayService extends Service {
     private class GlowView extends View {
         float level = 0f;
         float hue = 200f;
+        float sweepAngle = 0f;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF arcRect = new android.graphics.RectF();
         GlowView(Context c) { super(c); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
@@ -988,15 +992,46 @@ public class OverlayService extends Service {
             float base = dp(35);
             int color = Color.HSVToColor(new float[]{hue, 0.72f, 1f});
             // Quang ngoai mem
+            paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(color);
-            paint.setAlpha((int) (26 + 70 * level));
-            canvas.drawCircle(cx, cy, base + dp(6) + dp(16) * level, paint);
-            // Vong sang chinh
+            paint.setAlpha((int) (18 + 46 * level));
+            canvas.drawCircle(cx, cy, base + dp(8) + dp(14) * level, paint);
+            // Vong nen mo
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(3) + dp(2) * level);
-            paint.setAlpha((int) (90 + 150 * level));
-            canvas.drawCircle(cx, cy, base + dp(2) + dp(7) * level, paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(dp(2));
+            paint.setAlpha((int) (34 + 40 * level));
+            canvas.drawCircle(cx, cy, base + dp(3), paint);
+            // Vet sang quet quanh mep (kieu vong sang chay quanh hinh tron):
+            // dai sang cong ~140 do, dau sang nhat roi mo dan ve duoi, mau lanh
+            // mint -> ngoc -> xanh duong -> tim. Do sang va do day nhap theo nhac.
+            float r = base + dp(3) + dp(3) * level;
+            arcRect.set(cx - r, cy - r, cx + r, cy + r);
+            int mint = Color.HSVToColor(new float[]{160f, 0.65f, 1f});
+            int cyan = Color.HSVToColor(new float[]{190f, 0.72f, 1f});
+            int blue = Color.HSVToColor(new float[]{220f, 0.72f, 1f});
+            int purple = Color.HSVToColor(new float[]{265f, 0.62f, 1f});
+            int clear = Color.TRANSPARENT;
+            android.graphics.SweepGradient sweep = new android.graphics.SweepGradient(cx, cy,
+                new int[]{clear, mint, cyan, blue, purple, clear},
+                new float[]{0f, 0.10f, 0.20f, 0.30f, 0.40f, 0.52f});
+            paint.setShader(sweep);
+            paint.setAlpha((int) (120 + 135 * level));
+            paint.setStrokeWidth(dp(3.5f) + dp(3) * level);
+            canvas.save();
+            canvas.rotate(sweepAngle, cx, cy);
+            canvas.drawArc(arcRect, 0, 360, false, paint);
+            canvas.restore();
+            paint.setShader(null);
+            // Diem sang o dau vet quet
+            double headRad = Math.toRadians(sweepAngle + 72); // tam dai sang ~0.20 vong
+            float hx = cx + (float) (r * Math.cos(headRad));
+            float hy = cy + (float) (r * Math.sin(headRad));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cyan);
+            paint.setAlpha((int) (50 + 110 * level));
+            canvas.drawCircle(hx, hy, dp(5) + dp(7) * level, paint);
         }
     }
 
