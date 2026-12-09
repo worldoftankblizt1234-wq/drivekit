@@ -465,6 +465,10 @@
       <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(239,68,68,.15); color:#ef4444;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg></span><span><b>Cài đặt hiển thị biển báo</b><small>Bật/tắt biển, chỉ biển tốc độ, cỡ biển</small></span></span>
       <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
     </button>
+    <button class="settings-row" onclick="openOverlaySettings()">
+      <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(16,185,129,.15); color:#10b981;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7 v5 l3 3"/></svg></span><span><b>Bong bóng nổi</b><small>Hiện trên app khác, mic AI, cảnh báo</small></span></span>
+      <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </button>
     <button class="settings-row" onclick="openRouteSettings()">
       <span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(37,99,235,.15); color:#2563eb;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg></span><span><b>Tuyến đường</b><small>Tự động đổi tuyến khi đi sai đường</small></span></span>
       <svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
@@ -509,6 +513,47 @@
       </div>
     </div>
     <button class="btn-auth btn-email" style="margin-top:6px;" onclick="closeSignDisplaySettings()">Xong</button>
+  </div>
+</div>
+<div class="report-modal" id="overlaySettingsModal" style="z-index: 2650;">
+  <div class="report-header" style="background: var(--card); border-bottom: 1px solid var(--border); color: var(--text);">
+    <h2><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><circle cx="12" cy="12" r="9"/><path d="M12 7 v5 l3 3"/></svg> Bong bóng nổi</h2>
+    <button class="report-close" style="background:var(--bg-2); color:var(--text);" onclick="closeOverlaySettings()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+  </div>
+  <div class="report-body" style="display:flex; flex-direction:column; gap:16px; padding:20px;">
+    <div class="voice-setting-row">
+      <span class="voice-setting-title">Hiện bong bóng khi thoát app</span>
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:.8rem; color:var(--text-muted);">Thoát ra màn hình chính là bong bóng hiện, chạm để mở lại app</span>
+        <label class="switch"><input type="checkbox" id="ovEnabledSwitch" onchange="setOvEnabled(this.checked)"><span class="slider"></span></label>
+      </div>
+    </div>
+    <div class="voice-setting-row">
+      <span class="voice-setting-title">Micro nói với AI</span>
+      <div class="segmented-control">
+        <button class="seg-btn" id="ovMic-tap" onclick="setOvMicMode('tap')">Chạm mới nói</button>
+        <button class="seg-btn" id="ovMic-wake" onclick="setOvMicMode('wake')">Nghe câu gọi</button>
+        <button class="seg-btn" id="ovMic-off" onclick="setOvMicMode('off')">Tắt</button>
+      </div>
+      <div style="font-size:.8rem; color:var(--text-muted); margin-top:8px;">"Nghe câu gọi": nói "Đường Việt ơi" rồi ra lệnh, tiện hơn nhưng tốn pin hơn.</div>
+    </div>
+    <div class="voice-setting-row">
+      <span class="voice-setting-title">Đọc cảnh báo bằng loa</span>
+      <div class="segmented-control">
+        <button class="seg-btn" id="ovWarn-red" onclick="setOvWarnSpeak('red')">Chỉ đỏ</button>
+        <button class="seg-btn" id="ovWarn-all" onclick="setOvWarnSpeak('all')">Tất cả</button>
+        <button class="seg-btn" id="ovWarn-none" onclick="setOvWarnSpeak('none')">Không đọc</button>
+      </div>
+      <div style="font-size:.8rem; color:var(--text-muted); margin-top:8px;">Đỏ: quá tốc độ, đường cấm. Vàng: camera phía trước, mưa, mất GPS.</div>
+    </div>
+    <div class="voice-setting-row">
+      <span class="voice-setting-title">Rung khi cảnh báo</span>
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:.8rem; color:var(--text-muted);">Rung nhẹ khi có cảnh báo mới trên bong bóng</span>
+        <label class="switch"><input type="checkbox" id="ovVibrateSwitch" onchange="setOvVibrate(this.checked)"><span class="slider"></span></label>
+      </div>
+    </div>
+    <button class="btn-auth btn-email" style="margin-top:6px;" onclick="closeOverlaySettings()">Xong</button>
   </div>
 </div>
 <div class="report-modal" id="voiceSettingsModal" style="z-index: 2600;">
@@ -670,7 +715,7 @@
 <script src="vaccine.js?v=20261207v236"></script>
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
 <script src="prompt.js?v=20261208v256"></script>
-<script type="module" src="app.js?v=20261209v304"></script>
+<script type="module" src="app.js?v=20261209v305"></script>
 <script type="module" src="tutorial.js?v=20261209v286"></script>
 </body>
 </html>

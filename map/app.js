@@ -867,6 +867,56 @@ window.openSignDisplaySettings = function() {
   });
   ensureSignCatControls();
 };
+// --- Cai dat bong bong noi (app Android) ---
+function dkOvSettings(){
+  try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
+  catch(e){ return { enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }; }
+}
+function dkOvSaveSettings(patch){
+  const s = Object.assign(dkOvSettings(), patch);
+  try{ localStorage.setItem('drivekit_overlay_settings', JSON.stringify(s)); }catch(e){}
+  if (typeof window._dkOvApplyCfg === 'function') window._dkOvApplyCfg();
+  return s;
+}
+window.openOverlaySettings = function() {
+  document.getElementById('settingsModal').classList.remove('open');
+  document.getElementById('overlaySettingsModal').classList.add('open');
+  const s = dkOvSettings();
+  document.getElementById('ovEnabledSwitch').checked = !!s.enabled;
+  document.getElementById('ovVibrateSwitch').checked = !!s.vibrate;
+  ['tap', 'wake', 'off'].forEach(m => {
+    const b = document.getElementById('ovMic-' + m);
+    if (b) b.classList.toggle('active', s.micMode === m);
+  });
+  ['red', 'all', 'none'].forEach(m => {
+    const b = document.getElementById('ovWarn-' + m);
+    if (b) b.classList.toggle('active', s.warnSpeak === m);
+  });
+};
+window.closeOverlaySettings = function() {
+  document.getElementById('overlaySettingsModal').classList.remove('open');
+};
+window.setOvEnabled = function(v){ dkOvSaveSettings({ enabled: !!v }); };
+window.setOvVibrate = function(v){ dkOvSaveSettings({ vibrate: !!v }); };
+window.setOvMicMode = function(m){
+  dkOvSaveSettings({ micMode: m });
+  ['tap', 'wake', 'off'].forEach(x => {
+    const b = document.getElementById('ovMic-' + x);
+    if (b) b.classList.toggle('active', x === m);
+  });
+  // Chon nghe cau goi / cham noi thi xin quyen micro luon neu dang trong app
+  try{
+    const OP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Overlay;
+    if (OP && m !== 'off' && OP.requestMicPermission) OP.requestMicPermission().catch(function(){});
+  }catch(e){}
+};
+window.setOvWarnSpeak = function(m){
+  dkOvSaveSettings({ warnSpeak: m });
+  ['red', 'all', 'none'].forEach(x => {
+    const b = document.getElementById('ovWarn-' + x);
+    if (b) b.classList.toggle('active', x === m);
+  });
+};
 window.closeSignDisplaySettings = function() {
   document.getElementById('signDisplaySettingsModal').classList.remove('open');
   localStorage.setItem('drivekit_sign_display', JSON.stringify(signDisplaySettings));
@@ -15737,6 +15787,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
   }
   window.wxRefreshPreview=wxRefreshPreview;
+  // Bong bong noi doc thoi tiet hien tai qua ham nay (wxChipState nam trong module).
+  window.dkWxBubbleInfo=function(){
+    try{
+      var cur=wxChipState.cur; if(!cur) return null;
+      return { temp: wxTempOf(cur)+'°', desc: wxDescOf(cur) };
+    }catch(e){ return null; }
+  };
   var wxChipState={at:0, lat:0, lon:0, cur:null, fc:null, destTemp:null};
   // FIX 2026-11-27: lastUserPos is null while only browsing (startWatching runs
   // only during navigation), so the chip would never appear. The weather module
@@ -18279,7 +18336,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   /* Doc cau tra loi thanh tieng khi user vua noi (khong doc khi go chu) */
   function aiMaybeSpeakReply(text){
     try{
-      if (!aiSpeakThisTurn || !aiVoiceReplyOn || !window.speechSynthesis) return;
+      if (!aiSpeakThisTurn || !aiVoiceReplyOn) return;
       let t = String(text || '').replace(/\*\*/g, '').replace(/[#>`•]/g, ' ').replace(/\s+/g, ' ').trim();
       if (!t) return;
       if (t.length > 320){
@@ -18287,6 +18344,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
         t = (dot > 80 ? cut.slice(0, dot + 1) : cut) + ' Chi tiết bạn xem trên màn hình nhé.';
       }
+      // Cau hoi tu bong bong noi: tra loi bang loa goc Android + hien chu tren bong bong.
+      if (window._dkOvVoiceTurn){
+        window._dkOvVoiceTurn = false;
+        window._dkOvAiText = t;
+        try{
+          var OP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Overlay;
+          if (OP && OP.speak) OP.speak({ text: t }).catch(function(){});
+        }catch(e){}
+        return;
+      }
+      if (!window.speechSynthesis) return;
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(t);
       u.lang = 'vi-VN';
@@ -18531,6 +18599,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ aiRecog.start(); }catch(e){}
   }
 
+  // Bong bong noi gui lenh giong noi vao luong AI san co (lenh cuc bo + LLM, tra loi bang loa).
+  window.dkAiSendVoiceText = function(text){
+    try{
+      var inp = aiEl('aiInput'); if (!inp) return;
+      inp.value = text;
+      aiLastInputWasVoice = true;
+      aiSendFromInput();
+    }catch(e){}
+  };
   function aiSendFromInput(){
     const input = aiEl('aiInput');
     if (!input) return;
@@ -20640,20 +20717,161 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }catch(e){}
       }, 4000);
     }
-    // Bong bong noi tren app khac (plugin Overlay): cu thoat app ra nen la bong bong
-    // hien, khong can dang dan duong (user chot 2026-12-09). Chua co quyen thi hoi
-    // ngay khi mo app. Vao lai app thi bong bong an.
+    // Bong bong noi tren app khac (plugin Overlay): thoat app la hien, panel 3 khung
+    // (dan duong + bien bao, thoi tiet, AI mic), canh bao vang/do doc loa theo cai dat.
     if (P.Overlay){
-      var _ovShown = false, _ovAsked = false;
+      var _ovShown = false, _ovAsked = false, _ovStarted = false;
+      var _ovSignCache = {}, _ovLastSignCode = '', _ovLastSignAt = 0, _ovSpeedLimit = 0;
+      var _ovLastWarnKey = '', _ovLastWarnSpeakAt = 0;
+      var ovCfg = function(){
+        try{ return Object.assign({ enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }, JSON.parse(localStorage.getItem('drivekit_overlay_settings') || '{}')); }
+        catch(e){ return { enabled:true, micMode:'tap', warnSpeak:'red', vibrate:true }; }
+      };
+      window._dkOvCfg = ovCfg;
       var ovNav = function(){ return (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav')); };
+      var ovBearing = function(lat1, lng1, lat2, lng2){
+        var d = Math.PI / 180;
+        var y = Math.sin((lng2 - lng1) * d) * Math.cos(lat2 * d);
+        var x = Math.cos(lat1 * d) * Math.sin(lat2 * d) - Math.sin(lat1 * d) * Math.cos(lat2 * d) * Math.cos((lng2 - lng1) * d);
+        return (Math.atan2(y, x) / d + 360) % 360;
+      };
+      var ovSignPng = function(code){
+        if (_ovSignCache[code]) return Promise.resolve(_ovSignCache[code]);
+        return loadSvgAsImage(MAPILLARY_SIGN_BASE + '/' + code + '.svg').then(function(img){
+          var c = document.createElement('canvas'); c.width = 96; c.height = 96;
+          c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+          var b64 = c.toDataURL('image/png').split(',')[1] || '';
+          _ovSignCache[code] = b64;
+          return b64;
+        }).catch(function(){ return ''; });
+      };
+      var ovSignAhead = function(){
+        try{
+          if (!map || !map.getSource(TRAFFIC_SIGN_SOURCE_ID) || !lastUserPos) return null;
+          var feats = map.querySourceFeatures(TRAFFIC_SIGN_SOURCE_ID, { sourceLayer: 'traffic_sign' }) || [];
+          var hd = (typeof lastUserPos.heading === 'number' && isFinite(lastUserPos.heading)) ? lastUserPos.heading : null;
+          var spd = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? smoothedSpeed : 0;
+          var best = null;
+          for (var i = 0; i < feats.length; i++){
+            var f = feats[i];
+            if (!f || !f.geometry || f.geometry.type !== 'Point') continue;
+            var code = signFrameCodeOfProps(f.properties);
+            if (!code) continue;
+            var lng = f.geometry.coordinates[0], lat = f.geometry.coordinates[1];
+            var dist = calcDist(lastUserPos.lat, lastUserPos.lng, lat, lng);
+            var lim = /maximum-speed-limit-(\d+)/.exec(code);
+            if (lim && dist < 35) _ovSpeedLimit = parseInt(lim[1], 10);
+            if (dist > 160) continue;
+            if (hd !== null && spd >= 1.5 && dist > 35){
+              var diff = Math.abs(ovBearing(lastUserPos.lat, lastUserPos.lng, lat, lng) - hd) % 360;
+              if (diff > 180) diff = 360 - diff;
+              if (diff > 75) continue;
+            }
+            var prio = lim ? 0 : (/no-entry|no-vehicles|prohibitory/.test(code) ? 1 : 2);
+            var score = prio * 1000 + dist;
+            if (!best || score < best.score) best = { code: code, dist: dist, score: score, limit: lim ? parseInt(lim[1], 10) : 0 };
+          }
+          return best;
+        }catch(e){ return null; }
+      };
+      var ovWarnings = function(spdKmh, sign){
+        var warns = [];
+        try{
+          var limit = (sign && sign.limit) ? sign.limit : _ovSpeedLimit;
+          if (limit > 0 && spdKmh > limit + 5) warns.push({ level: 2, key: 'overspeed' + limit, text: 'Quá tốc độ! Giới hạn ' + limit + ' km/h' });
+          if (ovNav() && typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1){
+            var key = 'zone' + currentRouteCoords.length + ':' + Math.round(currentRouteCoords[0][0] * 1000);
+            if (_ovZoneKey !== key){
+              _ovZoneKey = key;
+              try{ var zr = checkRouteAgainstAvoidZones(currentRouteCoords); _ovZoneBlocked = zr && zr.blocked ? (zr.zoneName || '') : ''; }catch(e){ _ovZoneBlocked = ''; }
+            }
+            if (_ovZoneBlocked) warns.push({ level: 2, key: 'zone', text: 'Tuyến đi qua đoạn cấm xe: ' + _ovZoneBlocked });
+            if (typeof allCctv !== 'undefined' && allCctv.length && lastUserPos){
+              var fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
+              var camBest = null;
+              for (var i = 0; i < allCctv.length; i++){
+                var p = allCctv[i];
+                if (calcDist(lastUserPos.lat, lastUserPos.lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
+                var rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
+                if (rd && rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M){
+                  if (!camBest || rd.alongM < camBest) camBest = rd.alongM;
+                }
+              }
+              if (camBest !== null) warns.push({ level: 1, key: 'cctv', text: 'Camera phía trước ' + Math.max(0, Math.round(camBest)) + ' m' });
+            }
+          }
+          var wl = document.getElementById('hudGpsLost');
+          if (wl && !wl.classList.contains('hidden')) warns.push({ level: 1, key: 'gps', text: 'Đang mất GPS' });
+          var badSeg = document.querySelector('#rpWxTimeline .dk-wx-seg.bad');
+          if (badSeg) warns.push({ level: 1, key: 'rain', text: 'Mưa ở đoạn sắp tới' });
+        }catch(e){}
+        warns.sort(function(a, b){ return b.level - a.level; });
+        return warns;
+      };
+      var _ovZoneKey = '', _ovZoneBlocked = '';
       var ovData = function(){
         var t = function(id){ var el = document.getElementById(id); return el ? (el.textContent || '').trim() : ''; };
-        var warn = '';
-        var wl = document.getElementById('hudGpsLost');
-        if (wl && !wl.classList.contains('hidden')) warn = 'Đang mất GPS';
-        var spd = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? Math.round(smoothedSpeed * 3.6) : 0;
-        if (ovNav()) return { speed: spd + ' km/h', dist: t('hudNextDist'), instr: t('hudNextInstr'), warn: warn };
-        return { speed: spd + ' km/h', dist: '', instr: 'Chạm để mở Đường Việt', warn: warn };
+        var spdKmh = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? Math.round(smoothedSpeed * 3.6) : 0;
+        var sign = ovSignAhead();
+        var warns = ovWarnings(spdKmh, sign);
+        var top = warns[0] || null;
+        // Doc canh bao + rung khi canh bao moi xuat hien (theo cai dat)
+        var cfg = ovCfg();
+        if (top && top.key !== _ovLastWarnKey){
+          _ovLastWarnKey = top.key;
+          var shouldSpeak = cfg.warnSpeak === 'all' || (cfg.warnSpeak === 'red' && top.level >= 2);
+          if (shouldSpeak && Date.now() - _ovLastWarnSpeakAt > 8000){
+            _ovLastWarnSpeakAt = Date.now();
+            if (P.Overlay.speak) P.Overlay.speak({ text: top.text }).catch(function(){});
+          }
+          if (cfg.vibrate && P.Overlay.vibrate) P.Overlay.vibrate({ ms: top.level >= 2 ? 350 : 180 }).catch(function(){});
+        }
+        if (!top) _ovLastWarnKey = '';
+        var signText = '', signImg = '';
+        if (sign){
+          _ovLastSignAt = Date.now();
+          var info = (typeof SIGN_VI_NAMES !== 'undefined' && SIGN_VI_NAMES[sign.code]) ? SIGN_VI_NAMES[sign.code] : null;
+          signText = (info ? info[1] : 'Biển báo') + ' · ' + Math.round(sign.dist) + ' m';
+          if (sign.code !== _ovLastSignCode){
+            _ovLastSignCode = sign.code;
+            ovSignPng(sign.code).then(function(b64){ if (b64 && P.Overlay.update) P.Overlay.update({ signImg: b64 }).catch(function(){}); });
+          }
+        } else if (Date.now() - _ovLastSignAt > 4000){
+          _ovLastSignCode = '';
+        } else if (_ovLastSignCode){
+          var info2 = (typeof SIGN_VI_NAMES !== 'undefined' && SIGN_VI_NAMES[_ovLastSignCode]) ? SIGN_VI_NAMES[_ovLastSignCode] : null;
+          signText = info2 ? info2[1] : 'Biển báo';
+        }
+        var wxTemp = '', wxText = '';
+        try{
+          if (typeof window.dkWxBubbleInfo === 'function'){
+            var wi = window.dkWxBubbleInfo();
+            if (wi){ wxTemp = wi.temp; wxText = wi.desc; }
+          }
+          var dwx = t('rpDestWx');
+          if (ovNav() && dwx) wxText = dwx;
+        }catch(e){}
+        var arrow = '';
+        try{
+          var na = document.getElementById('hudNextArrow');
+          var html = na ? na.innerHTML : '';
+          if (html.indexOf('arrow-left') >= 0 || html.indexOf('undo') >= 0) arrow = '⬅ ';
+          else if (html.indexOf('arrow-right') >= 0 || html.indexOf('redo') >= 0) arrow = '➡ ';
+          else if (html.indexOf('flag') >= 0) arrow = '🏁 ';
+          else if (ovNav()) arrow = '⬆ ';
+        }catch(e){}
+        return {
+          speed: spdKmh + ' km/h',
+          dist: ovNav() ? t('hudNextDist') : '',
+          instr: ovNav() ? (arrow + t('hudNextInstr')) : 'Chạm để mở Đường Việt',
+          warn: top ? top.text : '',
+          warnLevel: top ? top.level : 0,
+          signImg: signImg,
+          signText: signText,
+          wxTemp: wxTemp,
+          wxText: wxText,
+          aiText: window._dkOvAiText || ''
+        };
       };
       var ovAsk = function(){
         if (_ovAsked) return;
@@ -20664,13 +20882,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           }
         }).catch(function(){});
       };
-      var _ovStarted = false;
+      var ovApplyCfg = function(){
+        var cfg = ovCfg();
+        if (P.Overlay.setMicMode) P.Overlay.setMicMode({ mode: cfg.enabled ? cfg.micMode : 'off' }).catch(function(){});
+        if (!cfg.enabled && _ovShown){ _ovShown = false; P.Overlay.hide().catch(function(){}); }
+      };
+      window._dkOvApplyCfg = ovApplyCfg;
       var ovSync = function(){
         try{
-          // Vua cap quyen xong quay lai app thi khoi dong dich vu ngay luc con tien canh.
+          var cfg = ovCfg();
+          if (!cfg.enabled){
+            if (_ovShown){ _ovShown = false; P.Overlay.hide().catch(function(){}); }
+            return;
+          }
           if (!_ovStarted && !document.hidden && P.Overlay.start){
             P.Overlay.checkPermission().then(function(r){
-              if (r && r.granted){ _ovStarted = true; P.Overlay.start().catch(function(){}); }
+              if (r && r.granted){ _ovStarted = true; P.Overlay.start().then(ovApplyCfg).catch(function(){}); }
             }).catch(function(){});
           }
           P.Overlay.update(ovData()).catch(function(){});
@@ -20681,10 +20908,30 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           }
         }catch(e){}
       };
-      // Dich vu bong bong phai khoi dong khi app con o tien canh (Android cam
-      // khoi dong dich vu nen tu trang thai nen); show/hide chi bat tat bong bong.
+      // Nhan lenh giong noi tu bong bong -> di vao luong AI san co (lenh cuc bo + LLM)
+      if (P.Overlay.addListener){
+        P.Overlay.addListener('voiceResult', function(ev){
+          try{
+            var text = ev && ev.text ? String(ev.text).trim() : '';
+            if (!text) return;
+            window._dkOvVoiceTurn = true;
+            window._dkOvAiText = 'Đang xử lý...';
+            if (typeof window.dkAiSendVoiceText === 'function') window.dkAiSendVoiceText(text);
+          }catch(e){}
+        });
+        P.Overlay.addListener('micState', function(ev){
+          try{
+            if (ev && ev.state === 'need_permission' && P.Overlay.requestMicPermission){
+              P.Overlay.requestMicPermission().then(function(r){
+                if (r && r.granted){ window._dkOvAiText = 'Đã cấp quyền micro, chạm Nói để hỏi trợ lý'; }
+                else { window._dkOvAiText = 'Chưa cấp quyền micro'; }
+              }).catch(function(){});
+            }
+          }catch(e){}
+        });
+      }
       P.Overlay.checkPermission().then(function(r){
-        if (r && r.granted && P.Overlay.start) P.Overlay.start().catch(function(){});
+        if (r && r.granted && P.Overlay.start){ _ovStarted = true; P.Overlay.start().then(ovApplyCfg).catch(function(){}); }
       }).catch(function(){});
       setTimeout(ovAsk, 3000);
       setInterval(ovSync, 2000);
