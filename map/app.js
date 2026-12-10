@@ -1408,6 +1408,58 @@ let startPoint = null;
 let endPoint = null;
 let userMarker = null;
 let gpsCircleGeoJSON = null;
+
+// Lam sach hinh hoc tuyen: bo diem trung, bo gai quay dau (spike) va don gian
+// hoa nhe (Douglas-Peucker 3m) de duong ve khong cong veo o nga tu.
+function dkCleanRouteCoords(coords){
+  try{
+    if(!Array.isArray(coords) || coords.length < 3) return coords;
+    let pts = coords.filter(c => Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]));
+    // bo diem gan trung (<1m)
+    pts = pts.filter((c,i) => i===0 || calcDist(pts[i-1][0],pts[i-1][1],c[0],c[1]) >= 1);
+    // bo gai quay dau: diem giua tao vong quay lai gan diem truoc
+    for(let pass=0; pass<3; pass++){
+      const out=[pts[0]];
+      for(let i=1;i<pts.length-1;i++){
+        const a=out[out.length-1], b=pts[i], c=pts[i+1];
+        const ab=calcDist(a[0],a[1],b[0],b[1]), bc=calcDist(b[0],b[1],c[0],c[1]), ac=calcDist(a[0],a[1],c[0],c[1]);
+        if(ab<120 && bc<120 && ac < 0.4*(ab+bc)) continue; // gai: bo b
+        out.push(b);
+      }
+      out.push(pts[pts.length-1]);
+      if(out.length===pts.length){ pts=out; break; }
+      pts=out;
+    }
+    // Douglas-Peucker 3m (do bang khoang cach vuong goc xap xi)
+    const tol=3;
+    const keep=new Array(pts.length).fill(false);
+    keep[0]=keep[pts.length-1]=true;
+    const stack=[[0,pts.length-1]];
+    while(stack.length){
+      const [a,b]=stack.pop();
+      if(b<=a+1) continue;
+      let maxD=-1, maxI=-1;
+      for(let i=a+1;i<b;i++){
+        const d=dkPerpDistM(pts[i], pts[a], pts[b]);
+        if(d>maxD){ maxD=d; maxI=i; }
+      }
+      if(maxD>tol){ keep[maxI]=true; stack.push([a,maxI],[maxI,b]); }
+    }
+    const cleaned=pts.filter((_,i)=>keep[i]);
+    return cleaned.length>=2 ? cleaned : coords;
+  }catch(e){ return coords; }
+}
+function dkPerpDistM(p, a, b){
+  try{
+    const kx=111320*Math.cos(a[0]*Math.PI/180), ky=110540;
+    const ax=0, ay=0, bx=(b[1]-a[1])*kx, by=(b[0]-a[0])*ky, px=(p[1]-a[1])*kx, py=(p[0]-a[0])*ky;
+    const len2=bx*bx+by*by;
+    if(len2===0) return Math.hypot(px,py);
+    let t=(px*bx+py*by)/len2; t=Math.max(0,Math.min(1,t));
+    return Math.hypot(px-t*bx, py-t*by);
+  }catch(e){ return 0; }
+}
+
 let currentRouteCoords = [];
 let currentRouteData = null;
 let alternativeRoutesData = [];
@@ -2053,7 +2105,7 @@ window.selectRouteOption = function(index) {
   alternativeRoutesData = [r, ..._othersSel];
   try{ arrivalHandled = false; }catch(e){}
   currentRouteData = r;
-  currentRouteCoords = r.geometry.coordinates;
+  currentRouteCoords = dkCleanRouteCoords(r.geometry.coordinates);
   clearRouteOptionLayers();
   drawCurrentRoute();
   window.closeRouteOptions();
@@ -9769,7 +9821,7 @@ async function autoReroute(userLat, userLng, bypassCache = false) {
     }catch(e){ voiceStepIndex=0; }
     lastSnapIndex = 0; offRouteCount = 0;
     try{ arrivalHandled = false; }catch(e){}
-    currentRouteCoords = r.geometry.coordinates;
+    currentRouteCoords = dkCleanRouteCoords(r.geometry.coordinates);
     drawCurrentRoute();
     // [AUTO-REROUTE] Bao user + xoay goc ngay theo tuyen moi, khong doi GPS chay moi xoay
     try{ if(typeof showCustomToast==='function') showCustomToast('🔄 Đã tự đổi tuyến mới vì bạn đi sai đường', 'info'); }catch(e){}
@@ -9831,7 +9883,7 @@ window.switchToRoute = function(index) {
   alternativeRoutesData = [selectedRoute, ...otherRoutes];
   try{ localStorage.setItem('alternativeRoutes', JSON.stringify(otherRoutes)); }catch(e){}
   currentRouteData = selectedRoute;
-  currentRouteCoords = selectedRoute.geometry.coordinates;
+  currentRouteCoords = dkCleanRouteCoords(selectedRoute.geometry.coordinates);
   // [FIX ARRIVAL] Doi tuyen la chuyen moi - reset de khong tu nhay 'Ket thuc chuyen di?' sau 3s nhu video giay 16.
   try{ arrivalHandled = false; }catch(e){}
   try{ tripStartTime = Date.now(); }catch(e){}
@@ -13754,7 +13806,7 @@ try{
       try{ alternativeRoutesData = [r, ...others]; }catch(e){}
       try{ arrivalHandled = false; }catch(e){}
       try{ currentRouteData = r; }catch(e){}
-      try{ currentRouteCoords = r.geometry.coordinates; }catch(e){}
+      try{ currentRouteCoords = dkCleanRouteCoords(r.geometry.coordinates); }catch(e){}
       // Dong preview, ve tuyen da chon, bat dau dan
       closePreview();
       try{ if (typeof clearRouteOptionLayers === 'function') clearRouteOptionLayers(); }catch(e){}
@@ -16266,8 +16318,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){ return null; }
   }
   function wxSheetUrl(pos){
-    try{ var _nb=document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating')); if(!_nb) return '/weather.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5); }catch(e){}
-    var u='/weather-map.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5);
+    try{ var _nb=document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating')); if(!_nb) return '../weather.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5); }catch(e){}
+    var u='../weather-map.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5);
     try{
       if(typeof endPoint!=='undefined'&&endPoint&&endPoint.lat){
         u+='&dlat='+endPoint.lat.toFixed(5)+'&dlon='+endPoint.lng.toFixed(5);

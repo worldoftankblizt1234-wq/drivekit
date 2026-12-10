@@ -35,7 +35,9 @@ const SHELL_FILES = [
   '../assets/icons/apple-touch-icon.png',
   '../live-room/',
   '../live-room/index.html',
-  '../live-room/app.js'
+  '../live-room/app.js',
+  '../weather.html',
+  '../weather-map.html'
 ];
 const REMOTE_BASE = 'https://drive-kit.pages.dev/map/';
 
@@ -64,9 +66,12 @@ async function fetchShellFresh(url) {
   if (self.location.hostname === 'localhost') {
     const name = url.pathname.split('/').pop() || 'index.html';
     const inLiveRoom = url.pathname.includes('/live-room/');
+    const isWeather = name === 'weather.html' || name === 'weather-map.html';
     const remote = inLiveRoom
       ? 'https://drive-kit.pages.dev/live-room/' + name
-      : REMOTE_BASE + name;
+      : isWeather
+        ? 'https://drive-kit.pages.dev/' + name
+        : REMOTE_BASE + name;
     const res = await fetch(remote, { cache: 'no-store' });
     if (!res.ok) throw new Error('remote ' + res.status);
     const body = await res.arrayBuffer();
@@ -115,7 +120,7 @@ self.addEventListener('fetch', (event) => {
   // đồng thời tải bản mới ở nền để lần mở sau là bản mới nhất.
   // Chỉ xử lý file trong /map/ và /live-room/; ảnh và file khác để trình
   // duyệt tự tải thẳng, tránh bộ nhớ đệm làm hỏng ảnh.
-  const inShellPath = url.pathname.includes('/map/') || url.pathname.includes('/live-room/');
+  const inShellPath = url.pathname.includes('/map/') || url.pathname.includes('/live-room/') || url.pathname.endsWith('/weather.html') || url.pathname.endsWith('/weather-map.html');
   if (url.origin === self.location.origin && event.request.method === 'GET' && inShellPath) {
     const isNav = event.request.mode === 'navigate';
     event.respondWith(
