@@ -99,7 +99,12 @@
     ['hotel', ['khach san', 'nha nghi']],
     ['ev', ['tram sac', 'sac dien', 'sac xe', 'vinfast']],
     ['ev_bike', ['sac xe may', 'tram sac xe may']],
-    ['battery_swap', ['doi pin', 'tu doi pin', 'tram doi pin', 'thay pin']]
+    ['battery_swap', ['doi pin', 'tu doi pin', 'tram doi pin', 'thay pin']],
+    ['school', ['truong hoc', 'truong', 'dai hoc', 'mam non']],
+    ['post', ['buu dien', 'buu cuc']],
+    ['bus_station', ['ben xe']],
+    ['train_station', ['ga tau', 'ga xe lua', 'nha ga']],
+    ['worship', ['chua', 'nha tho', 'den', 'thanh duong']]
   ];
   /* Tim trong goi dia diem: khop ten (uu tien) + khop loai theo tu khoa.
      Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */

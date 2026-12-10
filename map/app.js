@@ -5294,7 +5294,12 @@ const DK_PLACES_KIND_CONFIG = {
   bank: { label: 'Ngân hàng', color: '#0f766e', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' },
   ev: { label: 'Trạm sạc ô tô', color: '#16a34a', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
   ev_bike: { label: 'Trạm sạc xe máy', color: '#65a30d', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
-  battery_swap: { label: 'Tủ đổi pin', color: '#ca8a04', icon: 'fa-battery-full', glyph: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z' }
+  battery_swap: { label: 'Tủ đổi pin', color: '#ca8a04', icon: 'fa-battery-full', glyph: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z' },
+  school: { label: 'Trường học', color: '#7c3aed', icon: 'fa-school', glyph: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l4 2.18V17c0 1.66 3.13 3 7 3s7-1.34 7-3v-5.82l2 1.09V17h2V9L12 3z' },
+  post: { label: 'Bưu điện', color: '#b45309', icon: 'fa-envelope', glyph: 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z' },
+  bus_station: { label: 'Bến xe', color: '#0369a1', icon: 'fa-bus', glyph: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z' },
+  train_station: { label: 'Ga tàu', color: '#334155', icon: 'fa-train', glyph: 'M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5V21h2.23l2-2h3.54l2 2H18v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-7H6V6h5v4zm2 0V6h5v4h-5zm3.5 7c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z' },
+  worship: { label: 'Chùa / Nhà thờ', color: '#a16207', icon: 'fa-place-of-worship', glyph: 'M12 2L3 9h2v11h6v-6h2v6h6V9h2L12 2z' }
 };
 const DK_PLACES_SRC_ID = 'dk-places-src';
 const DK_PLACES_ICON_LAYER = 'dk-places-icons';
@@ -6282,7 +6287,7 @@ async function doSearch(query) {
       const _pkPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
         : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
       if (_pkPos) {
-        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'] };
+        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'] };
         const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
         (packHits || []).forEach(place => mergedItems.push({ render: () => {
           const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
@@ -16896,6 +16901,31 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{ localStorage.removeItem(AI_LOCAL_LIST_KEY); }catch(e){}
     }catch(e){}
   }
+  function aiLocalDeleteConv(conv){
+    try{
+      try{ localStorage.removeItem(AI_LOCAL_MSG_KEY(conv)); }catch(e){}
+      const list = aiLocalList().filter(x => x.conv !== conv);
+      try{ localStorage.setItem(AI_LOCAL_LIST_KEY, JSON.stringify(list)); }catch(e){}
+    }catch(e){}
+  }
+  async function aiDeleteConv(conv){
+    try{
+      if (!conv) return;
+      if (!confirm('Xóa đoạn chat này?')) return;
+      const uid = aiChatUid();
+      try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+      try{ aiLocalDeleteConv(conv); }catch(e){}
+      if (conv === aiConvId()){
+        aiSetConvId(aiNewConvId());
+        aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
+        const list = aiEl('aiChatList');
+        if (list) list.innerHTML = '';
+        aiAddMsg('ai', 'Đã xóa đoạn chat. Bạn cần giúp gì?');
+      }
+      try{ aiLoadConvList(); }catch(e){}
+    }catch(e){}
+  }
+  window.aiDeleteConv = aiDeleteConv;
   function aiSaveHistorySoon(){
     if (aiHistorySaveTimer) return;
     aiHistorySaveTimer = setTimeout(() => { aiHistorySaveTimer = null; aiSaveHistory(); }, 2000);
@@ -17021,10 +17051,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           item.type = 'button';
           item.className = 'ai-conv-item' + (c.conv === cur ? ' active' : '');
           const title = (c.title || '').trim() || (c.conv === '__old__' ? 'Trò chuyện trước đây' : 'Đoạn chat');
-          item.innerHTML = '<span class="ai-conv-title"></span><span class="ai-conv-meta"></span>';
+          item.innerHTML = '<span class="ai-conv-title"></span><span class="ai-conv-meta"></span><span class="ai-conv-del" title="Xóa đoạn chat này" style="margin-left:auto;padding:2px 6px;color:var(--danger,#dc2626);font-size:15px;">🗑️</span>';
           item.querySelector('.ai-conv-title').textContent = title.length > 40 ? title.slice(0, 40) + '…' : title;
           item.querySelector('.ai-conv-meta').textContent = fmtDate(c.last_ts) + (c.n ? ' · ' + c.n + ' tin' : '');
           item.addEventListener('click', () => { try{ aiSwitchConv(c.conv); }catch(e){} });
+          const delBtn = item.querySelector('.ai-conv-del');
+          if (delBtn) delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); try{ aiDeleteConv(c.conv); }catch(e){} });
           box.appendChild(item);
         }
       };
@@ -21123,7 +21155,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (recents.length){
         html += '<div class="dk-recent-head"><span>Tìm gần đây</span><span class="dk-recent-clear" id="dkRecentClear">Xóa hết</span></div>';
         recents.forEach(function(q){
-          html += '<div class="sug-item" data-dk-recent="' + q.replace(/"/g, '&quot;') + '"><div style="flex:1"><div style="font-weight:700">' + q + '</div></div></div>';
+          html += '<div class="sug-item" data-dk-recent="' + q.replace(/"/g, '&quot;') + '"><div style="flex:1"><div style="font-weight:700">' + q + '</div></div><span class="dk-recent-del" data-dk-recent-del="' + q.replace(/"/g, '&quot;') + '" title="Xóa mục này" style="padding:4px 8px;color:#dc2626;font-size:15px;">✕</span></div>';
         });
       }
       box.innerHTML = html;
@@ -21139,6 +21171,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         el.addEventListener('click', function(){
           var p = saved[parseInt(el.getAttribute('data-dk-saved'), 10)];
           if (p && typeof selectLocation === 'function') selectLocation(p.lat, p.lng, p.address || p.name || 'Địa điểm đã lưu');
+        });
+      });
+      box.querySelectorAll('[data-dk-recent-del]').forEach(function(el){
+        el.addEventListener('click', function(ev){
+          ev.stopPropagation();
+          var q = el.getAttribute('data-dk-recent-del');
+          try{
+            var a = recentsGet().filter(function(x){ return x !== q; });
+            localStorage.setItem(RECENT_KEY, JSON.stringify(a));
+          }catch(e){}
+          renderRecents();
         });
       });
       var clr = document.getElementById('dkRecentClear');
