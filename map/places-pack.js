@@ -64,6 +64,79 @@
     return p;
   }
 
+  function normVi(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+  }
+  var KIND_KEYS = [
+    ['bank', ['ngan hang', 'nganhang']],
+    ['atm', ['atm']],
+    ['coffee', ['ca phe', 'caphe', 'cafe', 'coffee']],
+    ['gas', ['cay xang', 'cay xan', 'tram xang', 'xang dau', 'xang']],
+    ['pharmacy', ['nha thuoc', 'nhathuoc']],
+    ['hospital', ['benh vien', 'phong kham', 'tram y te']],
+    ['repair', ['sua xe', 'va lop', 'garage']],
+    ['carwash', ['rua xe']],
+    ['parking', ['bai do xe', 'bai do', 'do xe', 'giu xe']],
+    ['convenience', ['tien loi', 'sieu thi', 'tap hoa']],
+    ['police', ['cong an', 'don cong an']],
+    ['rental', ['thue xe']],
+    ['fire', ['cuu hoa']],
+    ['restroom', ['nha ve sinh', 've sinh']],
+    ['restaurant', ['nha hang', 'quan an', 'quan com']],
+    ['supermarket', ['sieu thi']],
+    ['hotel', ['khach san', 'nha nghi']]
+  ];
+  /* Tim trong goi dia diem: khop ten (uu tien) + khop loai theo tu khoa.
+     Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */
+  window.dkPlacesSearch = async function (query, lat, lon) {
+    try {
+      var man = window.DK_PLACES_MANIFEST;
+      if (!man || !man.tiles || lat == null || lon == null) return [];
+      var qn = normVi(query);
+      if (qn.length < 2) return [];
+      var qns = qn.replace(/\s+/g, '');
+      var kinds = [];
+      for (var i = 0; i < KIND_KEYS.length; i++) {
+        var ks = KIND_KEYS[i][1];
+        for (var j = 0; j < ks.length; j++) {
+          if (qn.includes(ks[j]) || qns.includes(ks[j].replace(/\s+/g, ''))) { if (man.kinds && man.kinds[KIND_KEYS[i][0]]) kinds.push(KIND_KEYS[i][0]); break; }
+        }
+      }
+      var radiusKm = 30;
+      var cell = man.cell || 0.25;
+      var dLat = radiusKm / 111.0;
+      var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
+      var keys = [];
+      for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+        for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
+          var k = a + '_' + b;
+          if (man.tiles[k]) keys.push(k);
+        }
+      }
+      if (!keys.length) return [];
+      var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
+      var nameHits = [], kindHits = [];
+      var kindSet = new Set(kinds);
+      for (var x = 0; x < lists.length; x++) {
+        var rows = lists[x];
+        for (var y = 0; y < rows.length; y++) {
+          var r = rows[y];
+          var d = hav(lat, lon, r.lat, r.lon);
+          if (d > radiusKm) continue;
+          var nn = normVi(r.name);
+          if (nn.includes(qn) || (qns.length >= 4 && nn.replace(/\s+/g, '').includes(qns))) {
+            nameHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: true });
+          } else if (kindSet.has(r.kind)) {
+            kindHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: false });
+          }
+        }
+      }
+      nameHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
+      kindHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
+      return nameHits.slice(0, 30).concat(kindHits.slice(0, 30)).slice(0, 40);
+    } catch (e) { return []; }
+  };
+
   window.dkPlacesNearby = async function (lat, lon, radiusKm, kinds) {
     try {
       var man = window.DK_PLACES_MANIFEST;

@@ -1145,7 +1145,7 @@ async function apiSearch(query, lat = null, lng = null, radius = null) {
   try {
     let url = `${WORKER_URL}/api/search?q=${encodeURIComponent(query)}`;
     if (lat && lng) { url += `&lat=${lat}&lng=${lng}`; if (radius) url += `&radius=${radius}`; }
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: (typeof dkTimeoutSignal === 'function') ? dkTimeoutSignal(8000) : undefined });
     if (!r.ok) return { results: [], counts: null };
     const j = await r.json();
     return { results: j.results || [], counts: j.counts || null };
@@ -6148,6 +6148,27 @@ async function doSearch(query) {
     div.onclick = () => selectLocation(poi.lat, poi.lng, poi.name);
     return div;
   }}));
+  /* Goi dia diem tinh trong app (216k diem): tim theo ten + tu khoa loai
+     (ngan hang, atm, ca phe, cay xan...) quanh vi tri user / tam ban do.
+     Chay tren may, khong can mang. */
+  try {
+    if (typeof window.dkPlacesSearch === 'function') {
+      const _pkPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
+        : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
+      if (_pkPos) {
+        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'] };
+        const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
+        (packHits || []).forEach(place => mergedItems.push({ render: () => {
+          const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
+          const div = document.createElement('div');
+          div.className = 'sug-item';
+          div.innerHTML = `${dkFaIcon(conf[2], 'color:' + conf[1] + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf[1]};font-weight:700;margin-top:2px;">${conf[0]} • ${place.dist_km} km</div></div>`;
+          div.onclick = () => selectLocation(place.lat, place.lon, place.name);
+          return div;
+        }}));
+      }
+    }
+  } catch (e) {}
   // Hien 20 ket qua dau cua danh sach gop (chua them nut Hien them — doi ket qua
   // dia diem khac ve roi moi tinh tong, de chi co 1 nut duy nhat).
   mergedItems.slice(0, FIRST_N).forEach(it => box.appendChild(it.render()));
