@@ -2,9 +2,21 @@
    window.dkPlacesNearby(lat, lon, radiusKm, kinds) -> [{name,lat,lon,kind,dist_km}]
    Tra ve null khi goi chua co loai duoc hoi (app dung duong lui Worker). */
 (function () {
-  var BASE = 'https://birthday-maps.worldoftankblizt1234.workers.dev/api/places/';
+  var BASE = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/';
   var tileMem = new Map();
   var bandLoading = new Map();
+  var manPromise = null;
+
+  async function getManifest() {
+    if (window.DK_PLACES_MANIFEST && window.DK_PLACES_MANIFEST.tiles) return window.DK_PLACES_MANIFEST;
+    if (!manPromise) {
+      manPromise = fetch(BASE + 'manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+        if (m && m.tiles) window.DK_PLACES_MANIFEST = m;
+        return m;
+      }).catch(function () { return null; });
+    }
+    return manPromise;
+  }
 
   function hav(lat1, lon1, lat2, lon2) {
     var R = 6371, t = Math.PI / 180;
@@ -90,7 +102,7 @@
      Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */
   window.dkPlacesSearch = async function (query, lat, lon) {
     try {
-      var man = window.DK_PLACES_MANIFEST;
+      var man = await getManifest();
       if (!man || !man.tiles || lat == null || lon == null) return [];
       var qn = normVi(query);
       if (qn.length < 2) return [];
@@ -139,7 +151,7 @@
 
   window.dkPlacesNearby = async function (lat, lon, radiusKm, kinds) {
     try {
-      var man = window.DK_PLACES_MANIFEST;
+      var man = await getManifest();
       if (!man || !man.tiles) return null;
       var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
       if (kindSet && man.kinds) {
@@ -172,5 +184,37 @@
     } catch (e) {
       return null;
     }
+  };
+
+  /* Lay diem trong khung ban do de ve icon: bounds {west,south,east,north}. */
+  window.dkPlacesTilesForBounds = async function (bounds, kinds, cap) {
+    try {
+      var man = await getManifest();
+      if (!man || !man.tiles) return [];
+      var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
+      var cell = man.cell || 0.25;
+      var keys = [];
+      for (var a = Math.floor(bounds.south / cell); a <= Math.floor(bounds.north / cell); a++) {
+        for (var b = Math.floor(bounds.west / cell); b <= Math.floor(bounds.east / cell); b++) {
+          var k = a + '_' + b;
+          if (man.tiles[k]) keys.push(k);
+        }
+      }
+      if (!keys.length || keys.length > 24) return [];
+      var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
+      var out = [];
+      var max = cap || 1500;
+      for (var i = 0; i < lists.length; i++) {
+        var rows = lists[i];
+        for (var j = 0; j < rows.length; j++) {
+          var r = rows[j];
+          if (kindSet && !kindSet.has(r.kind)) continue;
+          if (r.lat < bounds.south || r.lat > bounds.north || r.lon < bounds.west || r.lon > bounds.east) continue;
+          out.push(r);
+          if (out.length >= max) return out;
+        }
+      }
+      return out;
+    } catch (e) { return []; }
   };
 })();

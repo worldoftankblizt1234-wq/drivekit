@@ -3952,6 +3952,7 @@ function initMap() {
     loadMarkets();
     loadHospitals(); // [v230]
     loadPharmacies();
+    initDkPlacesIconLayer();
     loadVaccines(); // [v236]
     renderSavedPlacesOnMap();
     renderReportsOnMap();
@@ -5235,6 +5236,109 @@ function addDriverServicesLayer() {
    nut "Di toi dia diem nay" nhu cho/sieu thi). */
 window.openDriverDetail = function(props, coords) {
   const conf = DRIVER_KIND_CONFIG[props.kind] || DRIVER_KIND_CONFIG.gas;
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${conf.color}, ${conf.color}dd);">${dkFaIcon(conf.icon)}</div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${conf.color};">${dkFaIcon(conf.icon)} ${conf.label}</span>
+      </div>
+    </div>
+    <div class="poi-detail-coords">
+      <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
+/* Lop icon dia diem tu goi du lieu (Supabase): nha hang, ca phe, khach san,
+   sieu thi, tien loi, ngan hang. Chi hien icon, khong hien chu. */
+const DK_PLACES_KIND_CONFIG = {
+  restaurant: { label: 'Nhà hàng', color: '#ea580c', icon: 'fa-utensils', glyph: 'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97L6.5 22h3l-.25-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8h3V2c-2.76 0-5.5 2.24-5.5 4z' },
+  coffee: { label: 'Cà phê', color: '#92400e', icon: 'fa-coffee', glyph: 'M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 5h-2V5h2v3zM2 21h18v-2H2v2z' },
+  hotel: { label: 'Khách sạn', color: '#7c3aed', icon: 'fa-bed', glyph: 'M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z' },
+  supermarket: { label: 'Siêu thị', color: '#059669', icon: 'fa-shopping-cart', glyph: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45C4.52 15.37 4 16.35 4 17.5c0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-1.68C4.09 2.15 3.72 2 3.33 2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z' },
+  convenience: { label: 'Cửa hàng tiện lợi', color: '#0891b2', icon: 'fa-store', glyph: 'M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z' },
+  bank: { label: 'Ngân hàng', color: '#0f766e', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' }
+};
+const DK_PLACES_SRC_ID = 'dk-places-src';
+const DK_PLACES_ICON_LAYER = 'dk-places-icons';
+let dkPlacesClickBound = false;
+let dkPlacesMoveBound = false;
+let dkPlacesTimer = null;
+function dkPlacesSvgDataUri(kind) {
+  const conf = DK_PLACES_KIND_CONFIG[kind];
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + conf.color + '" stroke="#ffffff" stroke-width="4"/><g transform="translate(20 20)"><path d="' + conf.glyph + '" fill="#ffffff"/></g></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function dkPlacesLoadIcons() {
+  return Promise.all(Object.keys(DK_PLACES_KIND_CONFIG).map(kind => new Promise(resolve => {
+    const name = 'dk-place-icon-' + kind;
+    if (map.hasImage(name)) return resolve(true);
+    try {
+      map.loadImage(dkPlacesSvgDataUri(kind), (err, img) => {
+        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
+        resolve(!err && !!img);
+      });
+    } catch (e) { resolve(false); }
+  })));
+}
+async function dkPlacesRefreshIcons() {
+  if (!map || typeof window.dkPlacesTilesForBounds !== 'function') return;
+  if (map.getZoom() < 14) {
+    const src0 = map.getSource(DK_PLACES_SRC_ID);
+    if (src0) src0.setData({ type: 'FeatureCollection', features: [] });
+    return;
+  }
+  const b = map.getBounds();
+  const rows = await window.dkPlacesTilesForBounds(
+    { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
+    Object.keys(DK_PLACES_KIND_CONFIG), 1500);
+  const features = rows.map(r => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
+    properties: { name: r.name, kind: r.kind, icon: 'dk-place-icon-' + r.kind }
+  }));
+  const data = { type: 'FeatureCollection', features };
+  if (!map.getSource(DK_PLACES_SRC_ID)) {
+    map.addSource(DK_PLACES_SRC_ID, { type: 'geojson', data });
+  } else {
+    map.getSource(DK_PLACES_SRC_ID).setData(data);
+  }
+  dkPlacesLoadIcons().then(() => {
+    if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
+      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': false } }); } catch (e) {}
+    }
+  });
+  if (!dkPlacesClickBound) {
+    dkPlacesClickBound = true;
+    map.on('click', DK_PLACES_ICON_LAYER, (e) => {
+      const f = e.features && e.features[0];
+      if (!f) return;
+      const coords = f.geometry && f.geometry.coordinates;
+      if (!coords) return;
+      openDkPlaceDetail(f.properties || {}, coords);
+    });
+  }
+}
+function initDkPlacesIconLayer() {
+  if (!map || dkPlacesMoveBound) return;
+  dkPlacesMoveBound = true;
+  map.on('moveend', () => {
+    if (dkPlacesTimer) clearTimeout(dkPlacesTimer);
+    dkPlacesTimer = setTimeout(dkPlacesRefreshIcons, 350);
+  });
+  dkPlacesRefreshIcons();
+}
+window.openDkPlaceDetail = function(props, coords) {
+  const conf = DK_PLACES_KIND_CONFIG[props.kind] || DK_PLACES_KIND_CONFIG.restaurant;
   const lng = coords[0], lat = coords[1];
   currentDetailPoi = { lat, lng, name: props.name || '' };
   const content = document.getElementById('poiDetailContent');
@@ -8273,6 +8377,7 @@ function changeLayer(type, btn) {
       renderReportsOnMap();
       if (typeof addTollStationLayer === 'function') addTollStationLayer();
       if (typeof addCamerasLayer === 'function') addCamerasLayer();
+      if (typeof dkPlacesRefreshIcons === 'function') dkPlacesRefreshIcons();
       if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
       if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); // [v175] Ap lai toggle lop sau khi doi nen ban do
     }, 100);
