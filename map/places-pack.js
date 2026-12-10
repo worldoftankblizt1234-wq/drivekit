@@ -96,7 +96,10 @@
     ['restroom', ['nha ve sinh', 've sinh']],
     ['restaurant', ['nha hang', 'quan an', 'quan com']],
     ['supermarket', ['sieu thi']],
-    ['hotel', ['khach san', 'nha nghi']]
+    ['hotel', ['khach san', 'nha nghi']],
+    ['ev', ['tram sac', 'sac dien', 'sac xe', 'vinfast']],
+    ['ev_bike', ['sac xe may', 'tram sac xe may']],
+    ['battery_swap', ['doi pin', 'tu doi pin', 'tram doi pin', 'thay pin']]
   ];
   /* Tim trong goi dia diem: khop ten (uu tien) + khop loai theo tu khoa.
      Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */

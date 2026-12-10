@@ -2446,7 +2446,7 @@ const NEARBY_ME_WORKERS = [
 ];
 const NEARBY_CATEGORY_KINDS = {
   gas_station: ['gas'],
-  ev_charging_station: ['ev'],
+  ev_charging_station: ['ev', 'ev_bike', 'battery_swap'],
   restaurant: ['restaurant'],
   cafe: ['coffee'],
   fast_food_restaurant: ['restaurant'],
@@ -5291,7 +5291,10 @@ const DK_PLACES_KIND_CONFIG = {
   hotel: { label: 'Khách sạn', color: '#7c3aed', icon: 'fa-bed', glyph: 'M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z' },
   supermarket: { label: 'Siêu thị', color: '#059669', icon: 'fa-shopping-cart', glyph: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45C4.52 15.37 4 16.35 4 17.5c0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-1.68C4.09 2.15 3.72 2 3.33 2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z' },
   convenience: { label: 'Cửa hàng tiện lợi', color: '#0891b2', icon: 'fa-store', glyph: 'M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z' },
-  bank: { label: 'Ngân hàng', color: '#0f766e', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' }
+  bank: { label: 'Ngân hàng', color: '#0f766e', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' },
+  ev: { label: 'Trạm sạc ô tô', color: '#16a34a', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
+  ev_bike: { label: 'Trạm sạc xe máy', color: '#65a30d', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
+  battery_swap: { label: 'Tủ đổi pin', color: '#ca8a04', icon: 'fa-battery-full', glyph: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z' }
 };
 const DK_PLACES_SRC_ID = 'dk-places-src';
 const DK_PLACES_ICON_LAYER = 'dk-places-icons';
@@ -6279,7 +6282,7 @@ async function doSearch(query) {
       const _pkPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
         : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
       if (_pkPos) {
-        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'] };
+        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'] };
         const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
         (packHits || []).forEach(place => mergedItems.push({ render: () => {
           const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
