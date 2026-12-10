@@ -7685,8 +7685,12 @@ function startWatching() {
     if ((speed === null || isNaN(speed)) && lastPosForSpeed && lastTimeForSpeed) {
       const dist = calcDist(lastPosForSpeed.lat, lastPosForSpeed.lng, pos.coords.latitude, pos.coords.longitude);
       const time = (now - lastTimeForSpeed) / 1000;
-      if (time > 0) speed = dist / time;
+      if (time >= 0.5) speed = dist / time;
     }
+    // Toc do GPS doi khi nhay rac len hang tram m/s (hien 3000 km/h tren bong
+    // bong). Xe duong bo khong the qua 70 m/s (252 km/h): vuot nguong thi bo
+    // qua mau nay, giu toc do truoc do.
+    if (typeof speed !== 'number' || !isFinite(speed) || speed < 0 || speed > 70) speed = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? smoothedSpeed : 0;
     lastPosForSpeed = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     lastTimeForSpeed = now;
     const newPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, speed: speed || 0, accuracy: pos.coords.accuracy || 10, heading: pos.coords.heading, ts: now };
