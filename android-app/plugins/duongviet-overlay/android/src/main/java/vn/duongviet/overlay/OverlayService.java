@@ -285,7 +285,7 @@ public class OverlayService extends Service {
                         }
                         if (sp >= 0f && sp <= 70f) {
                             float kmh = sp * 3.6f;
-                            nativeSpeedKmh = nativeSpeedKmh < 0f ? kmh : (0.3f * kmh + 0.7f * nativeSpeedKmh);
+                            nativeSpeedKmh = nativeSpeedKmh < 0f ? kmh : (0.2f * kmh + 0.8f * nativeSpeedKmh);
                             nativeSpeedAt = System.currentTimeMillis();
                         }
                         lastNativeLoc = loc;
