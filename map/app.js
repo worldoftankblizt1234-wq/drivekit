@@ -1526,6 +1526,7 @@ let allMandatoryPlaces = [];
 let allMarkets = [];
 let allDriverServices = [];
 let allHospitals = []; // [v230] hospital.js
+let allPharmacies = []; // pharmacy.js (OSM + Foursquare)
 let allVaccines = []; // [v236] vaccine.js
 let allCommunityPois = [];
 let allReports = {};
@@ -1679,7 +1680,7 @@ const POI_TAG_CONFIG = {
   medical: { icon: 'fa-hospital', label: 'Y tế', color: '#16a34a' },
   other: { icon: 'fa-map-pin', label: 'Địa điểm khác', color: '#64748b' }
 };
-const ZOOM_CONFIG = { communityPoi: 15, vaccine: 12, vaccineLabel: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
+const ZOOM_CONFIG = { communityPoi: 15, vaccine: 12, vaccineLabel: 15, restStop: 13, tollStation: 14, camera: 14, savedPlace: 14, report: 14, mandatoryPlace: 10, mandatoryPlaceLabel: 12, market: 12, marketLabel: 15, pharmacy: 13, pharmacyLabel: 15, driverService: 12, driverServiceLabel: 15, savedPlaceAlwaysShow: ['home', 'company'] };
 
 /* ========== DEBUG TOOL ========== */
 window.toggleSearchDebug = function() {
@@ -2360,7 +2361,7 @@ const NEARBY_DROP_HINTS = {
 // Nearby tuong ung: convenience_store -> 'convenience', superstore -> 'supermarket'.
 // Cho (kind 'market') khong co muc Nearby — khong map sang superstore.
 // [v230] Muc Benh vien: hospital + clinic + health_station tu hospital.js.
-const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'], medical: ['vaccine'] }; // [v230] them muc Benh vien; [v236] them muc Y te (diem tiem chung)
+const NEARBY_STATIC_KIND = { convenience_store: ['convenience'], superstore: ['supermarket'], hospital: ['hospital', 'clinic', 'health_station'], medical: ['vaccine'], pharmacy: ['pharmacy'] }; // [v230] them muc Benh vien; [v236] them muc Y te (diem tiem chung)
 function nearbyStaticPoints(lat, lon, radiusKm, category){
   const kinds = NEARBY_STATIC_KIND[category];
   if(!kinds) return [];
@@ -2385,6 +2386,17 @@ function nearbyStaticPoints(lat, lon, radiusKm, category){
     const d = liveHaversine(lat, lon, p.lat, p.lng);
     if(!(d <= radiusKm)) continue;
     out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static', hospKind: p.kind });
+  }
+  // Nha thuoc (pharmacy.js): cung co che.
+  try {
+    if(typeof allPharmacies !== 'undefined' && !allPharmacies.length && typeof loadPharmacies === 'function') loadPharmacies();
+  }catch(e){}
+  if(Array.isArray(allPharmacies)) for(const p of allPharmacies){
+    if(!p || !kinds.includes(p.kind)) continue;
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
+    const d = liveHaversine(lat, lon, p.lat, p.lng);
+    if(!(d <= radiusKm)) continue;
+    out.push({ name: p.name, lat: p.lat, lon: p.lng, distance_km: Math.round(d*10)/10, source: 'static' });
   }
   // [v236] Diem tiem chung: cung co che, them nhan vaxKind de sheet hien loai Y te.
   try {
@@ -3939,6 +3951,7 @@ function initMap() {
     loadMandatoryPlaces();
     loadMarkets();
     loadHospitals(); // [v230]
+    loadPharmacies();
     loadVaccines(); // [v236]
     renderSavedPlacesOnMap();
     renderReportsOnMap();
@@ -4693,6 +4706,94 @@ function loadHospitals() {
     return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: HOSP_KIND_CONFIG[p.kind] ? p.kind : 'hospital', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
   });
 }
+/* ========== NHA THUOC (pharmacy.js, du lieu tinh OSM + Foursquare) ==========
+   Du lieu tinh trong map/pharmacy.js (classic script, load TRUOC app.js nen
+   window.DRIVEKIT_PHARMACIES co san dong bo): diem {name, lat, lng, id}.
+   Ve pin tren ban do tu zoom 13, ten tu zoom 15; vao TIM KIEM (ten + nhan
+   'nha thuoc') va Nearby muc Nha thuoc (qua nearbyStaticPoints). Chi chua
+   diem MOI so voi du lieu Overture/D1 de khong trung pin. Neu file chua
+   load duoc thi bo qua em, khong loi. */
+const PHARMACY_SRC_ID = 'pharmacies-src';
+const PHARMACY_ICON_LAYER = 'pharmacies-icon';
+const PHARMACY_LABEL_LAYER = 'pharmacies-label';
+const PHARMACY_CONF = { label: 'Nhà thuốc', color: '#16a34a', icon: 'fa-pills' };
+let pharmacyLayerClickBound = false;
+function loadPharmacies() {
+  if (allPharmacies.length) { addPharmaciesLayer(); return; }
+  const ph = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_PHARMACIES)) ? window.DRIVEKIT_PHARMACIES : [];
+  allPharmacies = ph.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name).map(p => {
+    const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
+    return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lng, kind: 'pharmacy', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
+  });
+  if (allPharmacies.length) addPharmaciesLayer();
+}
+function pharmaciesGeoJSON() {
+  return { type: 'FeatureCollection', features: allPharmacies.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, icon: 'pharmacy-icon' } })) };
+}
+function pharmacySvgDataUri() {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + PHARMACY_CONF.color + '" stroke="#ffffff" stroke-width="4"/><path d="M27 18 h10 v9 h9 v10 h-9 v9 h-10 v-9 h-9 v-10 h9 z" fill="#fff"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function addPharmaciesLayer() {
+  if (!map || !allPharmacies.length) return;
+  try {
+    if (!map.getSource(PHARMACY_SRC_ID)) {
+      map.addSource(PHARMACY_SRC_ID, { type: 'geojson', data: pharmaciesGeoJSON() });
+    } else {
+      map.getSource(PHARMACY_SRC_ID).setData(pharmaciesGeoJSON());
+    }
+    const addIconLayer = () => {
+      if (!map.getLayer(PHARMACY_ICON_LAYER)) {
+        try { map.addLayer({ id: PHARMACY_ICON_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacy, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      }
+    };
+    if (map.hasImage('pharmacy-icon')) addIconLayer();
+    else {
+      try {
+        map.loadImage(pharmacySvgDataUri(), (err, img) => {
+          if (!err && img) { try { map.addImage('pharmacy-icon', img, { pixelRatio: 2 }); } catch (e) {} }
+          addIconLayer();
+        });
+      } catch (e) { addIconLayer(); }
+    }
+    if (!pharmacyLayerClickBound) {
+      pharmacyLayerClickBound = true;
+      map.on('click', PHARMACY_ICON_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const coords = f.geometry && f.geometry.coordinates;
+        if (!coords) return;
+        openPharmacyDetail(f.properties || {}, coords);
+      });
+    }
+    if (!map.getLayer(PHARMACY_LABEL_LAYER)) {
+      map.addLayer({ id: PHARMACY_LABEL_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacyLabel, layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': false }, paint: { 'text-color': '#14532d', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+    }
+  } catch (e) { console.warn('Pharmacy layer:', e); }
+}
+window.openPharmacyDetail = function(props, coords) {
+  const lng = coords[0], lat = coords[1];
+  currentDetailPoi = { lat, lng, name: props.name || '' };
+  const content = document.getElementById('poiDetailContent');
+  content.innerHTML = `
+    <div class="poi-detail-header">
+      <div class="poi-detail-icon" style="background: linear-gradient(135deg, ${PHARMACY_CONF.color}, ${PHARMACY_CONF.color}dd);">${dkFaIcon(PHARMACY_CONF.icon)}</div>
+      <div class="poi-detail-header-text">
+        <div class="poi-detail-name">${escapeHtml(props.name || '')}</div>
+        <span class="poi-detail-tag-badge" style="background:${PHARMACY_CONF.color};">${dkFaIcon(PHARMACY_CONF.icon)} ${PHARMACY_CONF.label}</span>
+      </div>
+    </div>
+    <div class="poi-detail-coords">
+      <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+      <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
+    </div>
+    <div class="poi-detail-actions">
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+    </div>`;
+  document.getElementById('poiDetailSheet').classList.add('open');
+  if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
+};
 function marketsGeoJSON() {
   return { type: 'FeatureCollection', features: allMarkets.map(p => {
     const kind = MARKET_KIND_CONFIG[p.kind] ? p.kind : 'supermarket';
@@ -5965,6 +6066,28 @@ async function doSearch(query) {
     const distTxt = _hospPos ? ' • ' + (calcDist(_hospPos.lat, _hospPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
     const provTxt = place.province ? ' • ' + escapeHtml(place.province) : '';
     div.innerHTML = `${dkFaIcon(conf.icon, 'color:' + conf.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${conf.color};font-weight:700;margin-top:2px;">${conf.label}${provTxt}${distTxt}</div></div>`;
+    div.onclick = () => selectLocation(place.lat, place.lng, place.name);
+    return div;
+  }}));
+  /* Nha thuoc (pharmacy.js): tim theo ten (uu tien) + nhan 'nha thuoc'.
+     Nhan loai xep gan nhat truoc khi co vi tri user. */
+  try{ if(typeof allPharmacies !== 'undefined' && !allPharmacies.length && typeof loadPharmacies === 'function') loadPharmacies(); }catch(e){}
+  const pharmNameHits = [];
+  const pharmKindHits = [];
+  const _pharmPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
+  for (const p of allPharmacies) {
+    if (!p.name) continue;
+    const nn = p._nn || normalizeVi(p.name);
+    const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
+    if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { pharmNameHits.push(p); continue; }
+    if (qNorm.length >= 3 && ('nha thuoc'.includes(qNorm) || qNorm.includes('nha thuoc') || 'nhathuoc'.includes(qNoSpace) || qNoSpace.includes('nhathuoc'))) pharmKindHits.push(p);
+  }
+  if (_pharmPos) pharmKindHits.sort((a, b) => calcDist(_pharmPos.lat, _pharmPos.lng, a.lat, a.lng) - calcDist(_pharmPos.lat, _pharmPos.lng, b.lat, b.lng));
+  pharmNameHits.concat(pharmKindHits).forEach(place => mergedItems.push({ render: () => {
+    const div = document.createElement('div');
+    div.className = 'sug-item';
+    const distTxt = _pharmPos ? ' • ' + (calcDist(_pharmPos.lat, _pharmPos.lng, place.lat, place.lng) / 1000).toFixed(1) + ' km' : '';
+    div.innerHTML = `${dkFaIcon(PHARMACY_CONF.icon, 'color:' + PHARMACY_CONF.color + ';font-size:1.1rem;')}<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${PHARMACY_CONF.color};font-weight:700;margin-top:2px;">${PHARMACY_CONF.label}${distTxt}</div></div>`;
     div.onclick = () => selectLocation(place.lat, place.lng, place.name);
     return div;
   }}));

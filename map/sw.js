@@ -19,6 +19,7 @@ const SHELL_FILES = [
   './market.js',
   './convenience.js',
   './hospital.js',
+  './pharmacy.js',
   './cameras.js',
   './camera-icons.js',
   './vaccine.js',
