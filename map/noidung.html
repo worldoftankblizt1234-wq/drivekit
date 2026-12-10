@@ -39,6 +39,9 @@
   <div class="empty">Đang tải lịch trình…</div>
 </div>
 <script>
+// Neu trang nay bi mo thang (khong nam trong khung cua trang chinh) thi
+// quay ve trang ban do ngay, khong hien trang lich trinh rong.
+try{ if (window.parent === window) location.replace('./'); }catch(e){}
 (function(){
   "use strict";
   var root = document.getElementById('root');
