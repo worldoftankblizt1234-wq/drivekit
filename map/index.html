@@ -647,7 +647,16 @@
     }
   }, 10000);
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW error:', err)); });
+    window.addEventListener('load', () => {
+      // Khi ban moi cua bo nho dem vua nhan quyen dieu khien, tai lai trang
+      // mot lan de dung ngay ban moi, tranh canh lan mo dau van la ban cu.
+      let dkSwReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (dkSwReloaded) return; dkSwReloaded = true;
+        try{ location.reload(); }catch(e){}
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => { try{ reg.update(); }catch(e){} }).catch(err => console.warn('SW error:', err));
+    });
   }
 </script>
 
