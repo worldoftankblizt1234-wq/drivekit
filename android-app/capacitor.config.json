@@ -3,7 +3,13 @@
   "appName": "Đường Việt",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "allowNavigation": [
+      "*.firebaseapp.com",
+      "accounts.google.com",
+      "*.google.com",
+      "*.gstatic.com"
+    ]
   },
   "android": {
     "allowMixedContent": false

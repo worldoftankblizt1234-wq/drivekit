@@ -53,7 +53,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
    ===================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -75,6 +75,8 @@ let firebaseInitError = null;
 try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
+  // Hoan tat dang nhap Google kieu chuyen trang (trong app Android) khi quay lai trang.
+  try { getRedirectResult(auth).catch(function(){}); } catch(e){}
   db = getDatabase(app);
   fsdb = getFirestore(app);
 } catch (e) {
@@ -3005,8 +3007,20 @@ if (btnSubmitAuth) {
 const btnGoogleAuth = document.getElementById('btnGoogleAuth');
 if (btnGoogleAuth) {
   btnGoogleAuth.addEventListener('click', async () => {
-    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-    catch (e) { dkAuthShowError(getAuthErrorMessage(e.code)); }
+    const provider = new GoogleAuthProvider();
+    const inApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    try {
+      // Trong app Android: cua so bat len bi WebView day ra trinh duyet ngoai,
+      // mat trang thai dang nhap (loi "missing initial state"). Dung chuyen trang
+      // ngay trong app, quay lai thi getRedirectResult o tren hoan tat.
+      if (inApp) { await signInWithRedirect(auth, provider); return; }
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      if (!inApp && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request')) {
+        try { await signInWithRedirect(auth, provider); return; } catch(e2){}
+      }
+      dkAuthShowError(getAuthErrorMessage(e && e.code));
+    }
   });
 }
 window.logout = function() {
