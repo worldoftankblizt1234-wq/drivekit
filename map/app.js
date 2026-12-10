@@ -2452,6 +2452,13 @@ const NEARBY_CATEGORY_KINDS = {
 async function fetchNearbyMeD1(lat, lon, radiusKm, category){
   const kinds = NEARBY_CATEGORY_KINDS[category] || [];
   if (!kinds.length) return [];
+  // Goi dia diem tinh tren may truoc (khong ton han muc D1); null = goi chua san sang -> duong lui Worker.
+  if (typeof window.dkPlacesNearby === 'function') {
+    try {
+      const local = await window.dkPlacesNearby(lat, lon, radiusKm, kinds);
+      if (Array.isArray(local)) return local.map(r => ({ name: r.name, lat: r.lat, lon: r.lon, distance_km: r.dist_km, source: 'places-pack', kind: r.kind }));
+    } catch(e) { console.warn('PlacesPack:', e); }
+  }
   const targets = NEARBY_ME_WORKERS.filter(w => w.kinds.some(k => kinds.includes(k)));
   if (!targets.length) return [];
   const settled = await Promise.allSettled(targets.map(async w => {
