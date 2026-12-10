@@ -228,10 +228,16 @@
     }catch(e){}
     return false;
   }
+  // Bat tay voi trang cha: bao san sang, trang cha gui du lieu sang.
+  function askParent(){
+    try{ if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'noidung-ready' }, '*'); }catch(e){}
+  }
+  askParent();
   if (!tryLocal()){
     var tries = 0;
     var iv = setInterval(function(){
       tries++;
+      askParent();
       if (rendered || tryLocal() || tries >= 15) clearInterval(iv);
     }, 1000);
   }

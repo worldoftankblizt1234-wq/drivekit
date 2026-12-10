@@ -9244,6 +9244,18 @@ function openNoidungPopup(t){
   send();
   setTimeout(send, 600);
   setTimeout(send, 1500);
+  // Trang lich trinh bao san sang thi gui lai du lieu ngay.
+  if (!window._noidungReadyBound){
+    window._noidungReadyBound = true;
+    window.addEventListener('message', function(e){
+      try{
+        if (e && e.data && e.data.type === 'noidung-ready' && noidungTrip){
+          const f2 = document.getElementById('noidungFrame');
+          if (f2 && f2.contentWindow) f2.contentWindow.postMessage({ type: 'noidung-trip', trip: noidungTrip, userName: noidungUserName() }, '*');
+        }
+      }catch(err){}
+    });
+  }
 }
 function closeNoidungPopup(){
   const m = document.getElementById('noidungModal');
