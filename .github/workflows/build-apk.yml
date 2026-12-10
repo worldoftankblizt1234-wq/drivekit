@@ -29,8 +29,9 @@ jobs:
         run: |
           mkdir -p android-app/www/map android-app/www/live-room android-app/www/assets/icons
           cp map/*.js android-app/www/map/
-          rm -f android-app/www/map/overture_driver_*.js
-          cp map/index.html map/styles.css map/mandatory_places.json map/toll_stations.json map/bien_bao.json map/noidung.html android-app/www/map/
+          DATA=https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/data
+          for f in market.js convenience.js hospital.js pharmacy.js cameras.js camera-icons.js vaccine.js mandatory_places.json toll_stations.json places-manifest.js places-band-4.js places-band-5.js places-band-6.js places-band-7.js places-band-8.js places-band-9.js places-band-10.js places-band-11.js; do curl -sfL "$DATA/$f" -o "android-app/www/map/$f"; done
+          cp map/index.html map/styles.css map/noidung.html android-app/www/map/
           cp live-room/* android-app/www/live-room/
           cp assets/icons/* android-app/www/assets/icons/
           cp assets/ai-icon.png android-app/www/assets/
