@@ -55,7 +55,7 @@
 </div>
 <div class="auth-screen hidden" id="authScreen">
   <div class="auth-box">
-    <div class="auth-logo"><img src="../assets/icons/icon-192.png" alt="Đường Việt" /></div>
+    <div class="auth-logo"><img src="../assets/icons/icon-192.png" alt="Đường Việt" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/icons/icon-192.png';" /></div>
     <h2 id="authTitle">Chào mừng đến Đường Việt</h2>
     <p id="authSubtitle">Đăng nhập để tiếp tục hành trình của bạn</p>
     <div class="auth-tabs" role="tablist">
@@ -117,7 +117,7 @@
   <button class="fab-layers" id="btnLayerMenu" onclick="event.stopPropagation(); toggleLayerMenu()" title="Lớp bản đồ"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L21 8 L12 13 L3 8 Z"/><path d="M3 13 L12 18 L21 13"/><path d="M3 17.5 L12 22 L21 17.5"/></svg></button>
   <button class="fab-layers" id="btnQuickPin" onclick="event.stopPropagation(); openQuickPin()" style="bottom: calc(140px + var(--safe-bottom)); right: 16px; left: auto; background: var(--success); color: white; border: none; box-shadow: 0 4px 15px rgba(16,185,129,0.4);" title="Ghim nhanh vị trí"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
   <button class="fab-layers" id="btnNearbySearch" onclick="openNearbySearchPanel()" style="bottom: calc(260px + var(--safe-bottom)); right: 16px; left: auto; background: var(--warning); color: white; border: none; box-shadow: 0 4px 15px rgba(245,158,11,0.4);" title="Tìm kiếm xung quanh"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M5 20 a7 7 0 0 1 14 0"/><path d="M12 8.5 V13"/><path d="M8.5 11.5 L12 13 L15.5 11.5"/></svg></button>
-  <button class="fab-ai" id="btnAiFab" onclick="openAiSheet()" title="Trợ lý AI"><img src="../assets/ai-icon.png" alt="Trợ lý AI"></button>
+  <button class="fab-ai" id="btnAiFab" onclick="openAiSheet()" title="Trợ lý AI"><img src="../assets/ai-icon.png" alt="Trợ lý AI" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/ai-icon.png';"></button>
   <div class="layer-menu" id="layerMenu">
     <button class="layer-option active" onclick="changeLayer('trackasia-maplibre', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg> 1. TrackAsia + MapLibre</div><div class="layer-desc">Vector TrackAsia</div></button>
     <button class="layer-option" onclick="changeLayer('maptiler', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/><path d="M15 12 a2.5 2.5 0 1 0 0.01 0"/></svg> 2. MapTiler Streets V4 + MapLibre</div><div class="layer-desc">Key: aEzMCP0ANRz52vd1RvrW</div></button>
@@ -275,7 +275,7 @@
   <div class="sheet-swipe-hint" onclick="closeAiSheet()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
   <div class="ai-header">
     <div class="ai-title">
-      <span class="ai-avatar"><img src="../assets/ai-icon.png" alt="Trợ lý AI"></span>
+      <span class="ai-avatar"><img src="../assets/ai-icon.png" alt="Trợ lý AI" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/ai-icon.png';"></span>
       <div class="ai-title-text"><h3>Trợ lý AI</h3><span class="ai-subtitle">Hỏi đáp · Tìm địa điểm · Lập kế hoạch · Phân tích tuyến đường</span> <span class="ai-version" id="aiAppVersion" style="font-size:11px;color:var(--text-muted)"></span><span id="aiTcChip" style="font-size:11px;color:var(--text-muted)"></span></div>
     </div>
     <button class="ai-menu" onclick="aiOpenHistoryDrawer()" aria-label="Lịch sử chat"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>

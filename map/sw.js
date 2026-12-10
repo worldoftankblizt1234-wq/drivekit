@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v2';
+const SHELL_CACHE = 'drivekit-shell-v3';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -113,7 +113,10 @@ self.addEventListener('fetch', (event) => {
 
   // Vỏ ứng dụng cùng nguồn: trả cache ngay (mở nhanh, mất mạng vẫn mở),
   // đồng thời tải bản mới ở nền để lần mở sau là bản mới nhất.
-  if (url.origin === self.location.origin && event.request.method === 'GET') {
+  // Chỉ xử lý file trong /map/ và /live-room/; ảnh và file khác để trình
+  // duyệt tự tải thẳng, tránh bộ nhớ đệm làm hỏng ảnh.
+  const inShellPath = url.pathname.includes('/map/') || url.pathname.includes('/live-room/');
+  if (url.origin === self.location.origin && event.request.method === 'GET' && inShellPath) {
     const isNav = event.request.mode === 'navigate';
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
