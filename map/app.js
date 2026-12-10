@@ -53,7 +53,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
    ===================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -3010,10 +3010,17 @@ if (btnGoogleAuth) {
     const provider = new GoogleAuthProvider();
     const inApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
     try {
-      // Trong app Android: cua so bat len bi WebView day ra trinh duyet ngoai,
-      // mat trang thai dang nhap (loi "missing initial state"). Dung chuyen trang
-      // ngay trong app, quay lai thi getRedirectResult o tren hoan tat.
-      if (inApp) { await signInWithRedirect(auth, provider); return; }
+      // Trong app Android: dang nhap Google goc cua he thong (bang chon tai khoan),
+      // khong qua trinh duyet nen khong bi Google tu choi WebView.
+      if (inApp) {
+        const OP = dkOvPlugin();
+        if (OP && OP.googleSignIn) {
+          const r = await OP.googleSignIn();
+          await signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken));
+          return;
+        }
+        await signInWithRedirect(auth, provider); return;
+      }
       await signInWithPopup(auth, provider);
     } catch (e) {
       if (!inApp && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request')) {
@@ -3024,6 +3031,7 @@ if (btnGoogleAuth) {
   });
 }
 window.logout = function() {
+  try { const OP = dkOvPlugin(); if (OP && OP.googleSignOut) OP.googleSignOut().catch(function(){}); } catch(e){}
   if (liveEnabled) stopLiveSession();
   cleanupDataSubscriptions();
   signOut(auth);

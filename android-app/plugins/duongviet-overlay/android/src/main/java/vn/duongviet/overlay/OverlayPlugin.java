@@ -42,6 +42,29 @@ public class OverlayPlugin extends Plugin {
         instance = this;
     }
 
+    @PluginMethod
+    public void googleSignIn(PluginCall call) {
+        GoogleSignInHelper.signIn(getActivity(), new GoogleSignInHelper.Callback() {
+            @Override
+            public void onToken(String idToken) {
+                JSObject ret = new JSObject();
+                ret.put("idToken", idToken);
+                call.resolve(ret);
+            }
+
+            @Override
+            public void onError(String code, String message) {
+                call.reject(message, code);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void googleSignOut(PluginCall call) {
+        GoogleSignInHelper.signOut(getActivity());
+        call.resolve();
+    }
+
     public static void emitVoiceResult(String text) {
         if (instance == null) return;
         JSObject data = new JSObject();
