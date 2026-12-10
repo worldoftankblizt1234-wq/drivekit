@@ -1,12 +1,10 @@
-/* Goi dia diem tinh (places packs) — tim quanh day tren may, thay truy van D1.
-   Du lieu: cac o luoi 0.25 do tren Tigris qua Worker birthday-maps /api/places/.
+/* Goi dia diem tinh nhung trong code (places-manifest.js + places-band-*.js).
    window.dkPlacesNearby(lat, lon, radiusKm, kinds) -> [{name,lat,lon,kind,dist_km}]
-   Tra ve null khi goi chua san sang (app se dung duong lui Worker D1). */
+   Tra ve null khi goi chua co loai duoc hoi (app dung duong lui Worker). */
 (function () {
   var BASE = 'https://birthday-maps.worldoftankblizt1234.workers.dev/api/places/';
-  var CACHE_NAME = 'drivekit-places-v1';
-  var manifestP = null;
   var tileMem = new Map();
+  var bandLoading = new Map();
 
   function hav(lat1, lon1, lat2, lon2) {
     var R = 6371, t = Math.PI / 180;
@@ -14,56 +12,53 @@
     return 2 * R * Math.asin(Math.sqrt(a));
   }
 
-  async function loadManifest() {
-    if (!manifestP) {
-      manifestP = (async function () {
-        try {
-          var cache = await caches.open(CACHE_NAME);
-          var hit = await cache.match(BASE + 'manifest.json');
-          if (hit) { try { return await hit.clone().json(); } catch (e) {} }
-        } catch (e) {}
-        var res = await fetch(BASE + 'manifest.json');
-        if (!res.ok) throw new Error('manifest ' + res.status);
-        var man = await res.json();
-        try { var c2 = await caches.open(CACHE_NAME); await c2.put(BASE + 'manifest.json', new Response(JSON.stringify(man), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {}
-        return man;
-      })().catch(function (e) { manifestP = null; throw e; });
+  function loadBand(file) {
+    if (!bandLoading.has(file)) {
+      bandLoading.set(file, new Promise(function (resolve) {
+        var s = document.createElement('script');
+        s.src = file;
+        s.onload = function () { resolve(true); };
+        s.onerror = function () { resolve(false); };
+        document.head.appendChild(s);
+      }));
     }
-    return manifestP;
+    return bandLoading.get(file);
+  }
+
+  async function gunzipToRows(buf) {
+    if (typeof DecompressionStream === 'undefined') return [];
+    var text = await new Response(new Response(buf).body.pipeThrough(new DecompressionStream('gzip'))).text();
+    var rows = [];
+    var lines = text.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      var f = lines[i].split('\t');
+      if (f.length < 4) continue;
+      rows.push({ name: f[0], lat: (+f[1]) / 1e5, lon: (+f[2]) / 1e5, kind: f[3] });
+    }
+    return rows;
   }
 
   async function loadTile(key, man) {
     if (tileMem.has(key)) return tileMem.get(key);
     var p = (async function () {
-      var url = BASE + key + '.gz';
-      var buf = null;
+      var info = man.tiles[key];
+      if (info && info.f) {
+        await loadBand(info.f);
+        var b64 = window.DK_PLACES_PACKS && window.DK_PLACES_PACKS[key];
+        if (b64) {
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return gunzipToRows(bytes.buffer);
+        }
+      }
+      // Duong lui: tai goi tu may chu.
       try {
-        var cache = await caches.open(CACHE_NAME);
-        var hit = await cache.match(url);
-        if (hit) buf = await hit.arrayBuffer();
-      } catch (e) {}
-      if (!buf) {
-        var res = await fetch(url);
+        var res = await fetch(BASE + key + '.gz');
         if (!res.ok) return [];
-        buf = await res.arrayBuffer();
-        try { var c2 = await caches.open(CACHE_NAME); await c2.put(url, new Response(buf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
-      }
-      var text;
-      if (typeof DecompressionStream !== 'undefined') {
-        var stream = new Response(buf).body.pipeThrough(new DecompressionStream('gzip'));
-        text = await new Response(stream).text();
-      } else {
-        return [];
-      }
-      var rows = [];
-      var lines = text.split('\n');
-      for (var i = 0; i < lines.length; i++) {
-        if (!lines[i]) continue;
-        var f = lines[i].split('\t');
-        if (f.length < 4) continue;
-        rows.push({ name: f[0], lat: (+f[1]) / 1e5, lon: (+f[2]) / 1e5, kind: f[3] });
-      }
-      return rows;
+        return gunzipToRows(await res.arrayBuffer());
+      } catch (e) { return []; }
     })().catch(function () { return []; });
     tileMem.set(key, p);
     return p;
@@ -71,8 +66,12 @@
 
   window.dkPlacesNearby = async function (lat, lon, radiusKm, kinds) {
     try {
-      var man = await loadManifest();
+      var man = window.DK_PLACES_MANIFEST;
       if (!man || !man.tiles) return null;
+      var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
+      if (kindSet && man.kinds) {
+        for (var kk of kindSet) { if (!man.kinds[kk]) return null; }
+      }
       var cell = man.cell || 0.25;
       var dLat = radiusKm / 111.0;
       var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
@@ -84,11 +83,6 @@
         }
       }
       if (!keys.length) return null;
-      var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
-      // Goi chua co loai duoc hoi -> tra null de app dung duong lui Worker.
-      if (kindSet && man.kinds) {
-        for (var kk of kindSet) { if (!man.kinds[kk]) return null; }
-      }
       var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
       var out = [];
       for (var i = 0; i < lists.length; i++) {
