@@ -18769,6 +18769,44 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
   function aiRunLocalCmd(cmd, userText){
     const act = cmd.action;
+    if (act === 'tc_price'){
+      window._dkTcTopic = true;
+      const fmtN = (n) => Math.round(n).toLocaleString('vi-VN');
+      const packs = [{tc:3500,price:50000},{tc:1800,price:30000},{tc:500,price:10000}];
+      const bestCost = (want) => {
+        let best = null;
+        for (let a = Math.floor(want/3500); a <= Math.floor(want/3500)+1; a++){
+          const rem = want - a*3500;
+          for (let b = Math.max(0, Math.floor(rem/1800)); b <= Math.max(0, Math.floor(rem/1800))+1; b++){
+            const rem2 = rem - b*1800;
+            const c = Math.ceil(Math.max(0, rem2)/500);
+            const cost = a*50000 + b*30000 + c*10000, got = a*3500 + b*1800 + c*500;
+            if (got >= want && (!best || cost < best.cost || (cost === best.cost && got > best.got))) best = { cost, got };
+          }
+        }
+        return best;
+      };
+      const discount = (got) => got > 20000 ? {pct:5, gift:true} : got > 8000 ? {pct:3} : got > 5000 ? {pct:2.2} : got > 2000 ? {pct:1.2} : {pct:0};
+      let txt = '';
+      const want = cmd.amount;
+      if (want && want > 0){
+        const bc = bestCost(Math.min(want, 1000000));
+        const d = discount(bc.got);
+        const final = Math.round(bc.cost * (1 - d.pct/100) / 100) * 100;
+        txt = 'Mua ' + fmtN(want) + ' TC thì gói rẻ nhất là ' + fmtN(bc.got) + ' TC, giá ' + fmtN(final) + 'đ';
+        if (d.pct > 0) txt += ' (giá gốc ' + fmtN(bc.cost) + 'đ, đã giảm ' + String(d.pct).replace('.', ',') + '% cho đơn trên ' + fmtN(bc.got > 20000 ? 20000 : bc.got > 8000 ? 8000 : bc.got > 5000 ? 5000 : 2000) + ' TC)';
+        txt += '.';
+        const blocks = Math.floor(bc.got / 2500);
+        if (blocks > 0) txt += ' Ưu đãi theo gói: CONNECT tặng thêm ' + fmtN(blocks*5) + ' TC, PREMIUM tặng thêm ' + fmtN(blocks*2) + ' TC cho đơn này.';
+        if (d.gift) txt += ' Đơn trên 20.000 TC còn tặng 1 tháng trải nghiệm PLUS, PREMIUM hoặc CONNECT.';
+        txt += ' TC mua thêm không hết hạn, dùng tới khi hết là hết, và được trừ sau TC của gói tháng.';
+      } else {
+        txt = 'Bảng giá nạp thêm TC: 10.000đ = 500 TC · 30.000đ = 1.800 TC · 50.000đ = 3.500 TC. Mua càng nhiều càng rẻ: đơn trên 2.000 TC giảm 1,2%, trên 5.000 TC giảm 2,2%, trên 8.000 TC giảm 3%, trên 20.000 TC giảm 5% và tặng 1 tháng trải nghiệm PLUS, PREMIUM hoặc CONNECT. CONNECT tặng thêm 5 TC, PREMIUM tặng thêm 2 TC cho mỗi mốc đủ 2.500 TC nạp vào. TC mua thêm không hết hạn.';
+      }
+      txt += ' Hiện tính năng mua TC chưa mở bán, đây là bảng giá khi mở bán chính thức.';
+      aiLocalExchange(userText, txt);
+      return;
+    }
     if (act === 'tc_balance'){
       window._dkTcTopic = true;
       const fmtTc = (x) => (Math.round(Number(x) * 2) / 2).toLocaleString('vi-VN', { maximumFractionDigits: 1 });

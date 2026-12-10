@@ -121,6 +121,13 @@
     if (t.length > 60) return null; /* lenh cuc bo la cau ngan */
     /* So du TC / tai nguyen noi chuyen: tra loi tren may bang so that, 0 TC.
        (LLM tung bia "khong gioi han cau hoi" — cau nay phai di tang cuc bo.) */
+    /* Hoi gia mua / uu dai TC: tinh gia tren may theo bang gia PAYG da chot. */
+    if (has(t, ['tc', 'tai nguyen', 'diem ai']) &&
+        has(t, ['mua', 'nap', 'gia', 'uu dai', 'khuyen mai', 'giam gia', 'tang them', 'mua them', 'nap them'])) {
+      var _m = t.replace(/\./g, '').match(/(\d[\d,]*)/);
+      var _amt = _m ? parseInt(_m[1].replace(/,/g, ''), 10) : null;
+      return { action: 'tc_price', amount: (_amt && _amt > 0) ? _amt : null };
+    }
     if (has(t, ['tc', 'tai nguyen', 'so du', 'han muc', 'quota', 'luot hoi', 'gioi han cau hoi', 'hoi duoc bao nhieu', 'con may luot', 'diem ai']) &&
         has(t, ['bao nhieu', 'con', 'may', 'the nao', 'la gi', 'xem', 'kiem tra', 'gioi han'])) {
       return { action: 'tc_balance' };
