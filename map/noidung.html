@@ -213,7 +213,9 @@
   window.addEventListener('message', function(e){
     try{
       if (e && e.data && e.data.type === 'noidung-trip' && e.data.trip) render(e.data.trip, e.data.userName);
-    }catch(err){}
+    }catch(err){
+      try{ root.innerHTML = '<div class="card"><h2>🗓️ Lịch trình</h2><div class="para">' + md((e.data.trip && e.data.trip.planText) || '') + '</div></div>'; rendered = true; }catch(e2){}
+    }
   });
 
   // Fallback: doc tu localStorage (parent ghi truoc khi mo popup)
@@ -227,8 +229,15 @@
     return false;
   }
   if (!tryLocal()){
-    setTimeout(function(){ if (!rendered) tryLocal(); }, 2000);
+    var tries = 0;
+    var iv = setInterval(function(){
+      tries++;
+      if (rendered || tryLocal() || tries >= 15) clearInterval(iv);
+    }, 1000);
   }
+  setTimeout(function(){
+    if (!rendered) root.innerHTML = '<div class="empty">Chưa tải được lịch trình. Hãy đóng cửa sổ này rồi mở lại chuyến đi.</div>';
+  }, 16000);
 })();
 </script>
 </body>

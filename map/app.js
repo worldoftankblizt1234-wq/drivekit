@@ -9242,6 +9242,8 @@ function openNoidungPopup(t){
   frame._noidungLoad = send;
   frame.addEventListener('load', send);
   send();
+  setTimeout(send, 600);
+  setTimeout(send, 1500);
 }
 function closeNoidungPopup(){
   const m = document.getElementById('noidungModal');
