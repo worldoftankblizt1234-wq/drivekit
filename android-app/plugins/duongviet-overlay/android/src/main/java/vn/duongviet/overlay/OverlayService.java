@@ -304,13 +304,50 @@ public class OverlayService extends Service {
             if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
                 lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000, 1f, gpsListener, Looper.getMainLooper());
             }
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try { lm.requestLocationUpdates(android.location.LocationManager.FUSED_PROVIDER, 1000, 0f, gpsListener, Looper.getMainLooper()); } catch (Exception ignored) {}
+            }
             if (lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 2000, 5f, gpsListener, Looper.getMainLooper());
+                lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 2000, 0f, gpsListener, Looper.getMainLooper());
             }
         } catch (Exception ignored) {}
+        mainHandler.removeCallbacks(gpsKeepAlive);
+        mainHandler.postDelayed(gpsKeepAlive, 5000);
     }
 
+    private final Runnable gpsKeepAlive = new Runnable() {
+        @Override public void run() {
+            try {
+                long age = lastNativeLoc == null ? Long.MAX_VALUE : System.currentTimeMillis() - lastNativeLoc.getTime();
+                if (age > 8000) {
+                    android.location.LocationManager lm =
+                        (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+                    if (lm != null && ContextCompat.checkSelfPermission(OverlayService.this, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        android.location.Location best = null;
+                        String[] provs = { android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER };
+                        for (String pv : provs) {
+                            try { android.location.Location l = lm.getLastKnownLocation(pv); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; } catch (Exception ignored) {}
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 31) {
+                            try { android.location.Location l = lm.getLastKnownLocation(android.location.LocationManager.FUSED_PROVIDER); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; } catch (Exception ignored) {}
+                        }
+                        if (best != null && (lastNativeLoc == null || best.getTime() > lastNativeLoc.getTime())) {
+                            lastNativeLoc = best;
+                            OverlayPlugin.emitGpsFix(best.getLatitude(), best.getLongitude(),
+                                best.hasAccuracy() ? best.getAccuracy() : 999f,
+                                best.hasSpeed() ? best.getSpeed() : -1f,
+                                best.hasBearing() ? best.getBearing() : -1f,
+                                best.getTime());
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            mainHandler.postDelayed(this, 5000);
+        }
+    };
+
     private void stopNativeGps() {
+        mainHandler.removeCallbacks(gpsKeepAlive);
         if (gpsListener == null) return;
         try {
             android.location.LocationManager lm =

@@ -6481,9 +6481,11 @@ function _drTick(){
     if(!currentRouteCoords || currentRouteCoords.length < 2){ _drStop(); return; }
     const lastAlive = Math.max(_gpsLastAcceptedAt || 0, (typeof window !== 'undefined' && window._gpsLastRawAt) || 0);
     if(!lastAlive) return;
-    // Mat GPS that khi 10s khong co bat ky fix nao (ke ca fix bi bo loc vi kem).
+    // Mat GPS that khi khong co fix nao: dang chay 10s, dung yen 60s
+    // (trong nha GPS yeu, dung yen thi vi tri cu van dung, khong bao mat GPS oan).
     const gap = (Date.now() - lastAlive) / 1000;
-    if(gap <= 10){ _drStop(); return; }
+    const still = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed) ? smoothedSpeed : 0) < 0.5;
+    if(gap <= (still ? 60 : 10)){ _drStop(); return; }
     // [v242] Mui ten chi di theo GPS: mat GPS thi giu nguyen vi tri, khong tu chay doc tuyen nua. Chi bao mat GPS.
     if(!_drActive){ _drActive = true; _drExpired = false; _drStartTs = Date.now(); _drShowLost(true, true); }
     return;
@@ -7669,7 +7671,8 @@ function startWatching() {
   const _dkGpsCb = (pos) => {
     const now = Date.now();
     // Ghi nhan fix tho truoc bo loc: con fix tho ve thi GPS con song, chi la kem.
-    try{ window._gpsLastRawAt = now; }catch(e){}
+    // Fix cu (giu song bang vi tri luu tru) khong tinh la GPS con song.
+    try{ const fixTs = pos.timestamp || now; if (now - fixTs < 20000) window._gpsLastRawAt = now; }catch(e){}
     const acc = pos.coords.accuracy || 999;
     // LOC GPS RAC: accuracy qua kem (>80m) ma da co fix tot truoc do thi bo
     if(acc > 80 && _gpsLastAcceptedPos && calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 200){
