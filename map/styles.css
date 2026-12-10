@@ -1594,6 +1594,6 @@ html body #btnCompass #compassNeedle path:nth-of-type(1){ fill:#ef4444 !importan
 html body #btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; }
 html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64748b !important; stroke-width:1 !important; }
 
-/* Icon theo tuong phan: nen den thi trang, nen trang thi den */
-html body:not(.light-mode) #mainLocateBtn svg *, html body:not(.light-mode) #btnLayerMenu svg *{ stroke:#f1f5f9 !important; }
-html body:not(.light-mode) #btnLayerMenu svg path{ fill:#f1f5f9 !important; }
+/* 3 nut nay nen TRANG o ca hai giao dien nen icon luon den, ke ca giao dien toi */
+html body:not(.light-mode) #mainLocateBtn svg *, html body:not(.light-mode) #btnLayerMenu svg *{ stroke:#0f172a !important; }
+html body:not(.light-mode) #btnLayerMenu svg path{ fill:#0f172a !important; }
