@@ -17,16 +17,22 @@
    hoac mat mang: tu chuyen sang ban dong goi san trong may, khong ket trang cho.
    Chen CSS bang script de CSS treo khong chan duoc trang. */
 (function(){
-  function css(id,cdn,local){
-    var l=document.createElement('link'); l.rel='stylesheet'; l.id=id; l.href=cdn;
-    l.onerror=function(){ l.onerror=null; l.href=local; };
-    document.head.appendChild(l);
-    setTimeout(function(){ try{ if(!l.sheet) l.href=local; }catch(e){} },2500);
+  function localCss(){
+    if (window.__dkVendorCss) { window.__dkVendorCss(); return; }
+    var s=document.createElement('script'); s.src='vendor-css.js';
+    s.onload=function(){ if(window.__dkVendorCss) window.__dkVendorCss(); };
+    document.head.appendChild(s);
   }
-  css('dkFaCss','https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css','vendor/fontawesome/css/all.min.css');
-  css('dkMlCss','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css','vendor/maplibre-gl.css');
+  function css(id,cdn){
+    var l=document.createElement('link'); l.rel='stylesheet'; l.id=id; l.href=cdn;
+    l.onerror=function(){ l.onerror=null; localCss(); };
+    document.head.appendChild(l);
+    setTimeout(function(){ try{ if(!l.sheet) localCss(); }catch(e){} },2500);
+  }
+  css('dkFaCss','https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css');
+  css('dkMlCss','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css');
   var done=false;
-  function local(){ if(done) return; done=true; var s=document.createElement('script'); s.src='vendor/maplibre-gl.js'; document.head.appendChild(s); }
+  function local(){ if(done) return; done=true; var s=document.createElement('script'); s.src='maplibre-gl.js'; document.head.appendChild(s); }
   var s=document.createElement('script');
   s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
   s.onload=function(){ done=true; };
