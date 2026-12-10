@@ -260,6 +260,11 @@ public class OverlayService extends Service {
     // GPS goc tu dich vu nen: chay deu ca khi app o nen (GPS cua trang web bi
     // Android giam khi app o nen, gay bao mat GPS oan). Cap ve web qua su kien gpsFix.
     private android.location.LocationListener gpsListener;
+    // Toc do tinh thang tu GPS goc cua dich vu nen: bong bong hien dung ke ca
+    // khi trang web trong app bi Android tam dung o nen.
+    private volatile float nativeSpeedKmh = -1f;
+    private volatile long nativeSpeedAt = 0;
+    private android.location.Location lastNativeLoc;
 
     private void startNativeGps() {
         if (gpsListener != null) return;
@@ -271,6 +276,21 @@ public class OverlayService extends Service {
             if (lm == null) return;
             gpsListener = new android.location.LocationListener() {
                 @Override public void onLocationChanged(android.location.Location loc) {
+                    try {
+                        float sp = -1f;
+                        if (loc.hasSpeed()) sp = loc.getSpeed();
+                        if ((sp < 0f || sp > 70f) && lastNativeLoc != null) {
+                            float dt = (loc.getTime() - lastNativeLoc.getTime()) / 1000f;
+                            if (dt >= 0.5f) sp = loc.distanceTo(lastNativeLoc) / dt;
+                        }
+                        if (sp >= 0f && sp <= 70f) {
+                            float kmh = sp * 3.6f;
+                            nativeSpeedKmh = nativeSpeedKmh < 0f ? kmh : (0.3f * kmh + 0.7f * nativeSpeedKmh);
+                            nativeSpeedAt = System.currentTimeMillis();
+                        }
+                        lastNativeLoc = loc;
+                        mainHandler.post(() -> refresh());
+                    } catch (Exception ignored) {}
                     OverlayPlugin.emitGpsFix(loc.getLatitude(), loc.getLongitude(),
                         loc.hasAccuracy() ? loc.getAccuracy() : 999f,
                         loc.hasSpeed() ? loc.getSpeed() : -1f,
@@ -742,7 +762,12 @@ public class OverlayService extends Service {
 
     private void refresh() {
         if (tvSpeed == null) return;
-        String spd = sSpeed.isEmpty() ? "— km/h" : sSpeed;
+        String spd;
+        if (nativeSpeedKmh >= 0f && System.currentTimeMillis() - nativeSpeedAt < 5000) {
+            spd = Math.round(nativeSpeedKmh) + " km/h";
+        } else {
+            spd = sSpeed.isEmpty() ? "— km/h" : sSpeed;
+        }
         tvSpeed.setText(spd);
         if (tvMiniSpeed != null) tvMiniSpeed.setText(spd.replace(" km/h", "") + "\nkm/h");
         if (tvRemain != null) tvRemain.setText(sNavigating ? sRemain : "");
