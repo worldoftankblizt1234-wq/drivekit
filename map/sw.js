@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v3';
+const SHELL_CACHE = 'drivekit-shell-v4';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -125,7 +125,17 @@ self.addEventListener('fetch', (event) => {
         const revalidate = fetchShellFresh(url)
           .then((fresh) => { if (fresh && fresh.status === 200) cache.put(cacheKey, fresh.clone()); return fresh; })
           .catch(() => null);
-        if (cached) {
+        if (isNav) {
+          // Mở app: ưu tiên bản mới từ mạng (chờ tối đa 2,5 giây) để lần mở
+          // đầu tiên đã là bản mới nhất; mạng chậm hoặc mất mạng thì dùng
+          // bản đã lưu.
+          const freshFirst = await Promise.race([
+            revalidate,
+            new Promise((r) => setTimeout(() => r(null), 2500))
+          ]);
+          if (freshFirst && freshFirst.status === 200) return freshFirst;
+          if (cached) return cached;
+        } else if (cached) {
           event.waitUntil(revalidate);
           return cached;
         }

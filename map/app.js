@@ -2785,7 +2785,7 @@ onAuthStateChanged(auth, (user) => {
     const pa = document.getElementById('profileAvatar');
     if (pn) pn.textContent = user.displayName || user.email.split('@')[0];
     if (pe) pe.textContent = user.email;
-    if (pa) pa.innerHTML = user.photoURL ? `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : DK_DEFAULT_AVATAR_SVG;
+    if (pa) pa.innerHTML = user.photoURL ? `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" onerror="this.outerHTML=window.DK_DEFAULT_AVATAR_SVG||''">` : DK_DEFAULT_AVATAR_SVG;
     dkRefreshPlanChip();
     if (isAppReadyToShow && !wasLoggedIn) { applyScreenState(); return; }
     const params = new URLSearchParams(window.location.search);
@@ -3039,7 +3039,7 @@ window.logout = function() {
 };
 
 /* ========== HO SO: ten hien thi, avatar, han muc ========== */
-const DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
+const DK_DEFAULT_AVATAR_SVG = window.DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
 const DK_AVATAR_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
 const DK_PLAN_LIMITS = {
   free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 30 phút/phiên · 3 phiên · 15 cuộc gọi', prio: 'Thường' },
@@ -3063,7 +3063,7 @@ function dkRefreshPlanChip() {
 }
 function dkRenderAvatarEls() {
   const u = auth.currentUser;
-  const html = (u && u.photoURL) ? `<img src="${u.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : DK_DEFAULT_AVATAR_SVG;
+  const html = (u && u.photoURL) ? `<img src="${u.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" onerror="this.outerHTML=window.DK_DEFAULT_AVATAR_SVG||''">` : DK_DEFAULT_AVATAR_SVG;
   const pa = document.getElementById('profileAvatar'); if (pa) pa.innerHTML = html;
   const da = document.getElementById('dkProfAvatar'); if (da) da.innerHTML = html;
   const pn = document.getElementById('profileName');
