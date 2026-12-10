@@ -12,9 +12,29 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Fira+Code:wght@500;600;700&display=swap&subset=vietnamese" rel="stylesheet" media="print" onload="this.media='all'" />
 <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Fira+Code:wght@500;600;700&display=swap&subset=vietnamese" rel="stylesheet" /></noscript>
-<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css" />
-<link href="vendor/maplibre-gl.css" rel="stylesheet" />
-<script src="vendor/maplibre-gl.js"></script>
+<script>
+/* Co mang: tai thu vien tu may chu ngoai (CDN). May chu ngoai treo/loi qua 2,5 giay
+   hoac mat mang: tu chuyen sang ban dong goi san trong may, khong ket trang cho.
+   Chen CSS bang script de CSS treo khong chan duoc trang. */
+(function(){
+  function css(id,cdn,local){
+    var l=document.createElement('link'); l.rel='stylesheet'; l.id=id; l.href=cdn;
+    l.onerror=function(){ l.onerror=null; l.href=local; };
+    document.head.appendChild(l);
+    setTimeout(function(){ try{ if(!l.sheet) l.href=local; }catch(e){} },2500);
+  }
+  css('dkFaCss','https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css','vendor/fontawesome/css/all.min.css');
+  css('dkMlCss','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css','vendor/maplibre-gl.css');
+  var done=false;
+  function local(){ if(done) return; done=true; var s=document.createElement('script'); s.src='vendor/maplibre-gl.js'; document.head.appendChild(s); }
+  var s=document.createElement('script');
+  s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+  s.onload=function(){ done=true; };
+  s.onerror=local;
+  document.head.appendChild(s);
+  setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
+})();
+</script>
 <link rel="stylesheet" href="styles.css?v=20261209v301" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>

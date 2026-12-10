@@ -3812,6 +3812,13 @@ window.toggleTraffic = function(isChecked){
 
 function initMap() {
   if (map) return;
+  if (typeof maplibregl === 'undefined') {
+    // Thu vien ban do dang tai (CDN cham thi ban dong goi trong may sap toi): cho roi thu lai.
+    window.__dkMlTries = (window.__dkMlTries || 0) + 1;
+    if (window.__dkMlTries <= 50) { setTimeout(initMap, 300); return; }
+    try { showCustomToast('Không tải được thư viện bản đồ, kiểm tra mạng rồi mở lại', 'warning'); } catch(e){}
+    return;
+  }
   map = new maplibregl.Map({
     container: 'map', style: TRACKASIA_STYLE,
     center: [initialCenter[1], initialCenter[0]], zoom: initialZoom,
