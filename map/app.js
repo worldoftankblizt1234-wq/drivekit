@@ -4089,8 +4089,8 @@ function createSavedPlacePin(place) {
   const icons = { home: { icon: 'fa-home', color: '#10b981' }, cafe: { icon: 'fa-coffee', color: '#f59e0b' }, restaurant: { icon: 'fa-utensils', color: '#ef4444' }, company: { icon: 'fa-building', color: '#3b82f6' }, school: { icon: 'fa-school', color: '#8b5cf6' }, other: { icon: 'fa-map-marker-alt', color: '#64748b' } };
   const conf = icons[place.type] || icons.other;
   const wrapper = document.createElement('div');
-  wrapper.style.width = '30px'; wrapper.style.height = '30px'; wrapper.style.position = 'relative';
-  wrapper.innerHTML = `<div class="custom-pin" style="width: 30px; height: 30px; background: ${conf.color}; border-color: ${conf.color};">${dkFaIcon(conf.icon, 'color: white;')}</div><div class="custom-pin-close" data-del-id="${place._id}" title="Xoá"><i class="fas fa-times"></i></div>`;
+  wrapper.style.width = '46px'; wrapper.style.height = '38.63px'; wrapper.style.position = 'relative';
+  wrapper.innerHTML = `<div class="custom-pin" style="width: 32px; height: 32px; background: ${conf.color}; border-color: ${conf.color};">${dkFaIcon(conf.icon, 'color: white;')}</div><div class="custom-pin-close" data-del-id="${place._id}" title="Xoá"><i class="fas fa-times"></i></div>`;
   wrapper.querySelector('.custom-pin-close').addEventListener('click', (e) => {
     e.stopPropagation();
     deleteSavedPlace(place.source, place._id);
@@ -4173,7 +4173,7 @@ function renderRestStopMarkers() {
     if (!isInViewport(poi.lat, poi.lng)) return;
     if (restStopFilterActive && poi.tag !== 'rest_stop' && poi.tag !== 'gas_station') return;
     const el = document.createElement('div');
-    el.style.width = '40px'; el.style.height = '40px';
+    el.style.width = '58px'; el.style.height = '48.28px'; el.style.position = 'relative';
     el.innerHTML = `<div class="community-poi-pin rest-stop-pin"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
@@ -5465,7 +5465,7 @@ function renderCommunityPoisOnMap() {
     if (!isInViewport(poi.lat, poi.lng)) return;
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const el = document.createElement('div');
-    el.style.width = '32px'; el.style.height = '32px';
+    el.style.width = '46px'; el.style.height = '38.63px'; el.style.position = 'relative';
     el.innerHTML = `<div class="community-poi-pin">${dkFaIcon(conf.icon)}<div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
