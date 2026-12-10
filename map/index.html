@@ -41,28 +41,19 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=20261209v301" />
+<link rel="stylesheet" href="styles.css?v=20261210load2" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
 <div class="loading-screen" id="loadingScreen">
-  <div class="loading-hero">
-    <div class="loading-logo-wrap">
-      <span class="loading-ring"></span>
-      <span class="loading-ring loading-ring-2"></span>
-      <div class="loading-logo"><img src="../assets/icons/icon-192.png" alt="Đường Việt" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/icons/icon-192.png';" /></div>
-    </div>
+  <div class="loading-center">
+    <img class="loading-icon" src="../assets/icons/icon-192.png" alt="Đường Việt" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/icons/icon-192.png';" />
     <h2 class="loading-brand">Đường Việt</h2>
-    <p class="loading-tagline">Dẫn đường thông minh cho người Việt</p>
   </div>
-  <div class="loading-progress-wrap">
+  <div class="loading-bottom">
     <div class="loading-bar"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
-    <div class="loading-row">
-      <p class="loading-text" id="loadingText">Đang khởi tạo hệ thống...</p>
-      <div class="loading-percent" id="loadingPercent">0%</div>
-    </div>
+    <p class="loading-text"><span id="loadingText">Đang khởi tạo hệ thống...</span> <span class="loading-percent" id="loadingPercent">0%</span></p>
   </div>
-  <p class="loading-foot">Bản đồ &amp; dẫn đường miễn phí</p>
 </div>
 <div class="auth-screen hidden" id="authScreen">
   <div class="auth-box">
