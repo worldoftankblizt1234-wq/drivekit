@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v5';
+const SHELL_CACHE = 'drivekit-shell-v6';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -16,17 +16,7 @@ const SHELL_FILES = [
   './prompt.js',
   './tutorial.js',
   './dictionary.js',
-  './market.js',
-  './convenience.js',
-  './hospital.js',
-  './pharmacy.js',
-  './cameras.js',
-  './camera-icons.js',
-  './vaccine.js',
   './poi-categories.js',
-  './mandatory_places.json',
-  './toll_stations.json',
-  './bien_bao.json',
   './noidung.html',
   './version.json',
   './maplibre-gl.js',

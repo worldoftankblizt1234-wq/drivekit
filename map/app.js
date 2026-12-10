@@ -4265,8 +4265,8 @@ let tollLayerClickBound = false;
 async function loadTollStations() {
   if (allTollStations.length) { addTollStationLayer(); return; }
   try {
-    const r = await fetch('toll_stations.json');
-    const d = await r.json();
+    const text = await dkFetchDataText('toll_stations.json');
+    const d = text ? JSON.parse(text) : {};
     allTollStations = (d.stations || []).filter(s => s && typeof s.lat === 'number' && typeof s.lng === 'number');
     addTollStationLayer();
   } catch (e) { console.warn('Toll stations:', e); }
@@ -4347,10 +4347,11 @@ const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-
 // speed_camera (OSM, ca 43 diem hien tai) dung icon toc do,
 // enforcement -> icon vi pham, ai -> icon AI.
 const CAMERA_TYPE_ICON = { speed_camera: 'speed', enforcement: 'violation', ai: 'ai' };
-function loadCameras() {
+async function loadCameras() {
   if (allCameras.length) { addCamerasLayer(); return; }
   try {
-    const raw = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CAMERAS)) ? window.DRIVEKIT_CAMERAS : [];
+    const raw0 = await dkLoadDataGlobal('cameras.js', 'DRIVEKIT_CAMERAS');
+    const raw = Array.isArray(raw0) ? raw0 : [];
     allCameras = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
     if (allCameras.length) addCamerasLayer();
   } catch (e) { console.warn('Speed cameras:', e); }
@@ -4364,7 +4365,8 @@ function loadCameraIcons() {
   // URI tren WebView -> layer them xong nhung khong co anh nen khong hien pin.
   // Giai ma thang: fetch(dataURI) -> blob -> createImageBitmap -> addImage.
   // Loi thi roi ve loadImage cu. Resolve khi xong (ke ca khi loi).
-  const icons = (typeof window !== 'undefined' && window.DRIVEKIT_CAMERA_ICONS) || {};
+  return dkLoadDataGlobal('camera-icons.js', 'DRIVEKIT_CAMERA_ICONS').then(icons0 => {
+  const icons = icons0 || {};
   return Promise.all(Object.keys(CAMERA_ICON_NAMES).map(key => new Promise(resolve => {
     const name = CAMERA_ICON_NAMES[key];
     if (map.hasImage(name)) return resolve(true);
@@ -4390,6 +4392,7 @@ function loadCameraIcons() {
       }
     } catch (e) { viaLoadImage(); }
   })));
+  });
 }
 function addCamerasLayer() {
   if (!map || !allCameras.length) return;
@@ -4609,8 +4612,8 @@ let mandatoryLayerClickBound = false;
 async function loadMandatoryPlaces() {
   if (allMandatoryPlaces.length) { addMandatoryPlacesLayer(); return; }
   try {
-    const r = await fetch('mandatory_places.json');
-    const d = await r.json();
+    const text = await dkFetchDataText('mandatory_places.json');
+    const d = text ? JSON.parse(text) : {};
     allMandatoryPlaces = (d.places || []).filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
     addMandatoryPlacesLayer();
   } catch (e) { console.warn('Mandatory places:', e); }
@@ -4678,12 +4681,41 @@ const MARKET_KIND_CONFIG = {
   convenience: { label: 'Cửa hàng tiện lợi', color: '#0ea5e9', icon: 'fa-bag-shopping', emoji: '🏪' }
 };
 let marketLayerClickBound = false;
-function loadMarkets() {
+/* Du lieu tinh nam tren Supabase (bucket places/data). Thu tu doc: bien
+   toan cuc (ban APK dong goi san) -> file cuc bo -> Supabase, co luu dem. */
+const DK_SUPABASE_DATA = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/data/';
+async function dkFetchDataText(file) {
+  const urls = [file, DK_SUPABASE_DATA + file];
+  let cache = null;
+  try { cache = await caches.open('dk-data-v1'); } catch (e) {}
+  for (const u of urls) {
+    try {
+      let res = cache ? await cache.match(u) : null;
+      if (!res) {
+        res = await fetch(u);
+        if (res && res.ok && cache) { try { await cache.put(u, res.clone()); } catch (e) {} }
+      }
+      if (res && res.ok) return await res.text();
+    } catch (e) {}
+  }
+  return null;
+}
+async function dkLoadDataGlobal(file, globalName) {
+  const g = (typeof window !== 'undefined') ? window[globalName] : undefined;
+  if (g != null && (!Array.isArray(g) || g.length)) return g;
+  const text = await dkFetchDataText(file);
+  if (!text) return Array.isArray(g) ? g : null;
+  try {
+    const val = new Function('window', text + ';return window.' + globalName + ';')({});
+    if (val != null) { window[globalName] = val; return val; }
+  } catch (e) {}
+  return Array.isArray(g) ? g : null;
+}
+async function loadMarkets() {
   if (allMarkets.length) { addMarketsLayer(); return; }
-  const mk = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_MARKETS)) ? window.DRIVEKIT_MARKETS : [];
-  // [v209] convenience.js tach rieng: gop cua hang tien loi vao allMarkets (cung dinh dang, cung xu ly o duoi). Khong co file thi giong nhu cu.
-  const cv = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_CONVENIENCE)) ? window.DRIVEKIT_CONVENIENCE : [];
-  const raw = mk.concat(cv);
+  const mk = await dkLoadDataGlobal('market.js', 'DRIVEKIT_MARKETS');
+  const cv = await dkLoadDataGlobal('convenience.js', 'DRIVEKIT_CONVENIENCE');
+  const raw = (Array.isArray(mk) ? mk : []).concat(Array.isArray(cv) ? cv : []);
   allMarkets = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name);
   if (allMarkets.length) addMarketsLayer();
 }
@@ -4699,9 +4731,10 @@ const HOSP_KIND_CONFIG = {
   clinic: { label: 'Phòng khám', color: '#f59e0b', icon: 'fa-clinic-medical' },
   health_station: { label: 'Trạm y tế', color: '#10b981', icon: 'fa-house-medical' }
 };
-function loadHospitals() {
+async function loadHospitals() {
   if (allHospitals.length) return;
-  const hs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_HOSPITALS)) ? window.DRIVEKIT_HOSPITALS : [];
+  const hs0 = await dkLoadDataGlobal('hospital.js', 'DRIVEKIT_HOSPITALS');
+  const hs = Array.isArray(hs0) ? hs0 : [];
   allHospitals = hs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
     const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
     return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: HOSP_KIND_CONFIG[p.kind] ? p.kind : 'hospital', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
@@ -4719,9 +4752,10 @@ const PHARMACY_ICON_LAYER = 'pharmacies-icon';
 const PHARMACY_LABEL_LAYER = 'pharmacies-label';
 const PHARMACY_CONF = { label: 'Nhà thuốc', color: '#16a34a', icon: 'fa-pills' };
 let pharmacyLayerClickBound = false;
-function loadPharmacies() {
+async function loadPharmacies() {
   if (allPharmacies.length) { addPharmaciesLayer(); return; }
-  const ph = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_PHARMACIES)) ? window.DRIVEKIT_PHARMACIES : [];
+  const ph0 = await dkLoadDataGlobal('pharmacy.js', 'DRIVEKIT_PHARMACIES');
+  const ph = Array.isArray(ph0) ? ph0 : [];
   allPharmacies = ph.filter(p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && p.name).map(p => {
     const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
     return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lng, kind: 'pharmacy', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
@@ -4905,9 +4939,10 @@ const VACCINE_KIND_CONFIG = {
 };
 const VACCINE_CHAIN_LABEL = { vnvc: 'VNVC', longchau: 'Long Châu', dnvc: 'DNVC', safpo: 'Safpo', potec: 'Potec' };
 let vaccineLayerClickBound = false;
-function loadVaccines() {
+async function loadVaccines() {
   if (allVaccines.length) { addVaccinesLayer(); return; }
-  const vs = (typeof window !== 'undefined' && Array.isArray(window.DRIVEKIT_VACCINES)) ? window.DRIVEKIT_VACCINES : [];
+  const vs0 = await dkLoadDataGlobal('vaccine.js', 'DRIVEKIT_VACCINES');
+  const vs = Array.isArray(vs0) ? vs0 : [];
   allVaccines = vs.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && p.name).map(p => {
     const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
     return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: 'vaccine', chain: p.chain || 'other', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
@@ -5298,13 +5333,14 @@ async function dkPlacesRefreshIcons() {
     return;
   }
   const b = map.getBounds();
+  const driverKinds = ['gas', 'atm', 'parking', 'repair', 'carwash', 'police', 'fire', 'restroom', 'rental'];
   const rows = await window.dkPlacesTilesForBounds(
     { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
-    Object.keys(DK_PLACES_KIND_CONFIG), 1500);
+    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 1500);
   const features = rows.map(r => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
-    properties: { name: r.name, kind: r.kind, icon: 'dk-place-icon-' + r.kind }
+    properties: { name: r.name, kind: r.kind, icon: DK_PLACES_KIND_CONFIG[r.kind] ? ('dk-place-icon-' + r.kind) : ('driver-icon-' + r.kind) }
   }));
   const data = { type: 'FeatureCollection', features };
   if (!map.getSource(DK_PLACES_SRC_ID)) {
@@ -5312,7 +5348,7 @@ async function dkPlacesRefreshIcons() {
   } else {
     map.getSource(DK_PLACES_SRC_ID).setData(data);
   }
-  dkPlacesLoadIcons().then(() => {
+  Promise.all([dkPlacesLoadIcons(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve()]).then(() => {
     if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
       try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': false } }); } catch (e) {}
     }
@@ -5324,7 +5360,9 @@ async function dkPlacesRefreshIcons() {
       if (!f) return;
       const coords = f.geometry && f.geometry.coordinates;
       if (!coords) return;
-      openDkPlaceDetail(f.properties || {}, coords);
+      const p = f.properties || {};
+      if (DK_PLACES_KIND_CONFIG[p.kind]) openDkPlaceDetail(p, coords);
+      else if (typeof openDriverDetail === 'function') openDriverDetail(p, coords);
     });
   }
 }
