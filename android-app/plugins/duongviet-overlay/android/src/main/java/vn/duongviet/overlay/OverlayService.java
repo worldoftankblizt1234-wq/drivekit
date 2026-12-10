@@ -279,11 +279,17 @@ public class OverlayService extends Service {
                     try {
                         float sp = -1f;
                         if (loc.hasSpeed()) sp = loc.getSpeed();
-                        if ((sp < 0f || sp > 70f) && lastNativeLoc != null) {
+                        else if (lastNativeLoc != null && loc.getProvider() != null
+                                && loc.getProvider().equals(lastNativeLoc.getProvider())) {
+                            // Chi tinh toc do tu khoang cach khi cung nguon dinh vi:
+                            // tron GPS/NETWORK/FUSED lam khoang cach nhay ao khi dung yen.
                             float dt = (loc.getTime() - lastNativeLoc.getTime()) / 1000f;
-                            if (dt >= 0.5f) sp = loc.distanceTo(lastNativeLoc) / dt;
+                            float dist = loc.distanceTo(lastNativeLoc);
+                            float acc = loc.hasAccuracy() ? loc.getAccuracy() : 999f;
+                            if (dt >= 0.5f) sp = dist < Math.max(8f, acc) ? 0f : dist / dt;
                         }
                         if (sp >= 0f && sp <= 70f) {
+                            if (sp < 0.8f) sp = 0f;
                             float kmh = sp * 3.6f;
                             nativeSpeedKmh = nativeSpeedKmh < 0f ? kmh : (0.2f * kmh + 0.8f * nativeSpeedKmh);
                             nativeSpeedAt = System.currentTimeMillis();

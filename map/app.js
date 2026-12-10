@@ -7745,7 +7745,7 @@ function startWatching() {
     if ((speed === null || isNaN(speed)) && lastPosForSpeed && lastTimeForSpeed) {
       const dist = calcDist(lastPosForSpeed.lat, lastPosForSpeed.lng, pos.coords.latitude, pos.coords.longitude);
       const time = (now - lastTimeForSpeed) / 1000;
-      if (time >= 0.5) speed = dist / time;
+      if (time >= 0.5) speed = dist < Math.max(8, pos.coords.accuracy || 10) ? 0 : dist / time;
     }
     // Toc do GPS doi khi nhay rac len hang tram m/s (hien 3000 km/h tren bong
     // bong). Xe duong bo khong the qua 70 m/s (252 km/h): vuot nguong thi bo
