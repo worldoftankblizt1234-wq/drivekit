@@ -4784,12 +4784,7 @@ function addPharmaciesLayer() {
     };
     if (map.hasImage('pharmacy-icon')) addIconLayer();
     else {
-      try {
-        map.loadImage(pharmacySvgDataUri(), (err, img) => {
-          if (!err && img) { try { map.addImage('pharmacy-icon', img, { pixelRatio: 2 }); } catch (e) {} }
-          addIconLayer();
-        });
-      } catch (e) { addIconLayer(); }
+      dkSvgIconToMap('pharmacy-icon', pharmacySvgDataUri()).then(addIconLayer);
     }
     if (!pharmacyLayerClickBound) {
       pharmacyLayerClickBound = true;
@@ -4856,16 +4851,7 @@ function loadMarketSvgIcons() {
   // Nap ca 3 icon SVG vao map. Resolve khi xong (ke ca khi loi — layer van
   // them duoc, chi la pin tam khong co icon cho den khi nap lai).
   const kinds = Object.keys(MARKET_KIND_CONFIG);
-  return Promise.all(kinds.map(kind => new Promise(resolve => {
-    const name = 'market-icon-' + kind;
-    if (map.hasImage(name)) return resolve(true);
-    try {
-      map.loadImage(marketSvgDataUri(kind), (err, img) => {
-        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
-        resolve(!err && !!img);
-      });
-    } catch (e) { resolve(false); }
-  })));
+  return Promise.all(kinds.map(kind => dkSvgIconToMap('market-icon-' + kind, marketSvgDataUri(kind))));
 }
 function addMarketsLayer() {
   if (!map || !allMarkets.length) return;
@@ -4959,15 +4945,7 @@ function vaccineSvgDataUri() {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 function loadVaccineSvgIcon() {
-  return new Promise(resolve => {
-    if (map.hasImage('vaccine-icon')) return resolve(true);
-    try {
-      map.loadImage(vaccineSvgDataUri(), (err, img) => {
-        if (!err && img) { try { map.addImage('vaccine-icon', img, { pixelRatio: 2 }); } catch (e) {} }
-        resolve(!err && !!img);
-      });
-    } catch (e) { resolve(false); }
-  });
+  return dkSvgIconToMap('vaccine-icon', vaccineSvgDataUri());
 }
 function addVaccinesLayer() {
   if (!map || !allVaccines.length) return;
@@ -5222,20 +5200,32 @@ function driverSvgDataUri(kind) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + conf.color + '" stroke="#ffffff" stroke-width="4"/>' + glyph + '</svg>';
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+/* Nap icon SVG (data URI) bang the Image roi ve len canvas: map.loadImage
+   voi data URI SVG khong on dinh tren WebView Android (icon khong hien).
+   Cach nay giong cach ve icon tram thu phi (canvas + getImageData). */
+function dkSvgIconToMap(name, dataUri) {
+  return new Promise(resolve => {
+    if (!map || map.hasImage(name)) return resolve(true);
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 64, 64);
+          map.addImage(name, ctx.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+          resolve(true);
+        } catch (e) { resolve(false); }
+      };
+      img.onerror = () => resolve(false);
+      img.src = dataUri;
+    } catch (e) { resolve(false); }
+  });
+}
 function loadDriverSvgIcons() {
   // Nap ca 11 icon SVG vao map. Resolve khi xong (ke ca khi loi — layer van
   // them duoc, chi la pin tam khong co icon cho den khi nap lai).
   const kinds = Object.keys(DRIVER_KIND_CONFIG);
-  return Promise.all(kinds.map(kind => new Promise(resolve => {
-    const name = 'driver-icon-' + kind;
-    if (map.hasImage(name)) return resolve(true);
-    try {
-      map.loadImage(driverSvgDataUri(kind), (err, img) => {
-        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
-        resolve(!err && !!img);
-      });
-    } catch (e) { resolve(false); }
-  })));
+  return Promise.all(kinds.map(kind => dkSvgIconToMap('driver-icon-' + kind, driverSvgDataUri(kind))));
 }
 function addDriverServicesLayer() {
   if (!map || !allDriverServices.length) return;
@@ -5314,16 +5304,7 @@ function dkPlacesSvgDataUri(kind) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 function dkPlacesLoadIcons() {
-  return Promise.all(Object.keys(DK_PLACES_KIND_CONFIG).map(kind => new Promise(resolve => {
-    const name = 'dk-place-icon-' + kind;
-    if (map.hasImage(name)) return resolve(true);
-    try {
-      map.loadImage(dkPlacesSvgDataUri(kind), (err, img) => {
-        if (!err && img) { try { map.addImage(name, img, { pixelRatio: 2 }); } catch (e) {} }
-        resolve(!err && !!img);
-      });
-    } catch (e) { resolve(false); }
-  })));
+  return Promise.all(Object.keys(DK_PLACES_KIND_CONFIG).map(kind => dkSvgIconToMap('dk-place-icon-' + kind, dkPlacesSvgDataUri(kind))));
 }
 async function dkPlacesRefreshIcons() {
   if (!map || typeof window.dkPlacesTilesForBounds !== 'function') return;
