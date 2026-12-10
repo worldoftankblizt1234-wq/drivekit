@@ -2724,6 +2724,8 @@ function loadStartTicker(){
         loadShown++;
         var pctEl = document.getElementById('loadingPercent');
         if (pctEl) pctEl.textContent = loadShown + '%';
+        var barEl = document.getElementById('loadingBarFill');
+        if (barEl) barEl.style.width = loadShown + '%';
       }
       if (loadFinishing && loadShown >= 100){
         clearInterval(loadTickTimer); loadTickTimer = null;
@@ -2731,6 +2733,8 @@ function loadStartTicker(){
         var pctEl2 = document.getElementById('loadingPercent');
         var tEl = document.getElementById('loadingText');
         if (pctEl2) pctEl2.textContent = '100%';
+        var barEl2 = document.getElementById('loadingBarFill');
+        if (barEl2) barEl2.style.width = '100%';
         if (tEl) tEl.textContent = 'Hoàn tất!';
         setTimeout(applyScreenState, 300);
       }
