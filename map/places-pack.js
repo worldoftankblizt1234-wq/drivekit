@@ -118,7 +118,8 @@
     ['services', ['dich vu', 'van phong', 'cong ty']],
     ['pet', ['thu cung', 'thu y', 'cho meo']],
     ['farm', ['nong trai', 'trang trai']],
-    ['airport', ['san bay']]
+    ['airport', ['san bay']],
+    ['rest_stop', ['tram dung nghi', 'dung chan', 'tram dung', 'rest stop']]
   ];
   /* Tim trong goi dia diem: khop ten (uu tien) + khop loai theo tu khoa.
      Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */

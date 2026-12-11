@@ -2475,6 +2475,7 @@ const NEARBY_CATEGORY_KINDS = {
   worship: ['worship'],
   bus_station: ['bus_station'],
   train_station: ['train_station'],
+  rest_stop: ['rest_stop'],
 };
 async function fetchNearbyMeD1(lat, lon, radiusKm, category){
   const kinds = NEARBY_CATEGORY_KINDS[category] || [];
