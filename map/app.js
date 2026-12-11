@@ -3450,7 +3450,7 @@ function initDataSubscriptions() {
     const data = snap.val() || {};
     _rtdbReports = {};
     Object.entries(data).forEach(([k, v]) => {
-      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera' || v.type === 'traffic_sign') return;
+      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera') return;
       _rtdbReports[k] = { id: k, _id: k, source: 'rtdb', ...v };
     });
     recomputeReports();

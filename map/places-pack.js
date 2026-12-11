@@ -202,8 +202,10 @@
           if (d <= radiusKm) out.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100 });
         }
       }
-      out.sort(function (x, y) { return x.dist_km - y.dist_km; });
-      return out.slice(0, 50);
+      var CHAINS = ['lotte', 'big c', 'go!', 'coopmart', 'co.op', 'vinmart', 'winmart', 'bach hoa xanh', 'aeon', 'mega market', 'emart', 'kingfood', 'satramart', 'gs25', 'circle k', 'familymart', '7-eleven', 'ministop', 'long chau', 'pharmacity', 'an khang', 'trung son', 'highlands', 'the coffee house', 'phuc long', 'starbucks', 'vinfast', 'petrolimex', 'pvoil'];
+      function isChain(nm) { var n = normVi(nm || ''); for (var ci = 0; ci < CHAINS.length; ci++) { if (n.indexOf(CHAINS[ci]) !== -1) return 1; } return 0; }
+      out.sort(function (x, y) { return (isChain(y.name) - isChain(x.name)) || (x.dist_km - y.dist_km); });
+      return out.slice(0, 120);
     } catch (e) {
       return null;
     }
