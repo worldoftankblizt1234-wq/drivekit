@@ -317,6 +317,7 @@ function getSignLayerFilter() {
 }
 function applySignLayerFilter() {
   try { if (map && map.getLayer(TRAFFIC_SIGN_LAYER_ID)) map.setFilter(TRAFFIC_SIGN_LAYER_ID, getSignLayerFilter()); } catch (e) {}
+  try { if (map && map.getLayer(DK_USER_SIGN_LAYER)) map.setFilter(DK_USER_SIGN_LAYER, getSignLayerFilter()); } catch (e) {}
 }
 window.setSignCat = function(cat, on) {
   try {
@@ -844,10 +845,73 @@ function initSignFrames() {
   }
 }
 
+
+// Bien bao do nguoi dung dong gop: hien thi y het bien du lieu (cung icon,
+// cung popup ten bien), khong phan biet nguon.
+function dkShowSignPopup(lngLat, code) {
+  const nm = signViName(code);
+  const imgUrl = signIconUrl(code);
+  new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(lngLat)
+    .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="dkSignImgErr(this)">${nm.ma ? `<small>${nm.ma}</small>` : ''}</div>`)
+    .addTo(map);
+}
+const DK_USER_SIGN_SRC = 'dk-user-signs';
+const DK_USER_SIGN_LAYER = 'dk-user-signs-layer';
+function dkEnsureUserSignLayer() {
+  try {
+    if (!map || !map.isStyleLoaded()) return false;
+    if (!map.getSource(DK_USER_SIGN_SRC)) {
+      map.addSource(DK_USER_SIGN_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    }
+    if (!map.getLayer(DK_USER_SIGN_LAYER)) {
+      const sizeMul = getSignIconSize();
+      map.addLayer({
+        id: DK_USER_SIGN_LAYER, type: 'symbol', source: DK_USER_SIGN_SRC,
+        minzoom: 16,
+        filter: getSignLayerFilter(),
+        layout: {
+          'icon-image': ['coalesce', ['get', 'object_value'], 'sign-fallback'],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.4 * sizeMul, 18, 0.9 * sizeMul],
+          'icon-allow-overlap': true,
+          'icon-anchor': 'center'
+        },
+        paint: { 'icon-opacity': 0.95 }
+      });
+      map.on('click', DK_USER_SIGN_LAYER, (ev) => {
+        try { if (document.body && document.body.classList.contains('rp-preview-open')) return; } catch (e) {}
+        const f = ev.features && ev.features[0];
+        if (!f) return;
+        dkShowSignPopup(ev.lngLat, (f.properties && f.properties.object_value) || 'Không rõ');
+      });
+      map.on('mouseenter', DK_USER_SIGN_LAYER, () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', DK_USER_SIGN_LAYER, () => { map.getCanvas().style.cursor = ''; });
+    }
+    if (!signDisplaySettings.show) map.setLayoutProperty(DK_USER_SIGN_LAYER, 'visibility', 'none');
+    return true;
+  } catch (e) { return false; }
+}
+function dkRenderUserSigns() {
+  try {
+    if (!dkEnsureUserSignLayer()) return;
+    const now = Date.now();
+    const feats = [];
+    for (const key in allReports) {
+      const rep = allReports[key];
+      if (!rep || rep.type !== 'traffic_sign' || !rep.sign_code) continue;
+      if (rep.expiresAt && now > rep.expiresAt) continue;
+      if (typeof rep.lat !== 'number' || typeof rep.lng !== 'number') continue;
+      ensureSignIcon(rep.sign_code);
+      feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [rep.lng, rep.lat] }, properties: { object_value: rep.sign_code } });
+    }
+    const src = map.getSource(DK_USER_SIGN_SRC);
+    if (src) src.setData({ type: 'FeatureCollection', features: feats });
+  } catch (e) {}
+}
+
 function addMapillarySignsLayer() {
   if (!map || !map.isStyleLoaded()) return false;
   if (!map.hasImage('sign-fallback')) { try { map.addImage('sign-fallback', getFallbackSignImageData()); } catch(e){} }
-  if (map.getLayer(TRAFFIC_SIGN_LAYER_ID)) { try { initSignFrames(); } catch (e) {} return true; }
+  if (map.getLayer(TRAFFIC_SIGN_LAYER_ID)) { try { initSignFrames(); } catch (e) {} try { dkRenderUserSigns(); } catch (e) {} return true; }
   if (!map.getSource(TRAFFIC_SIGN_SOURCE_ID)) return false;
 
   let iconExpr = ['coalesce', ['get', 'object_value'], ['get', 'value'], 'sign-fallback'];
@@ -891,11 +955,7 @@ function addMapillarySignsLayer() {
     try{ if (touchMarker && touchMarker.getPopup && touchMarker.getPopup() && touchMarker.getPopup().isOpen() && typeof closePopupSmoothly === 'function') closePopupSmoothly(touchMarker); }catch(e){}
     const f = ev.features[0];
     const code = (f.properties && (f.properties.object_value || f.properties.value)) || 'Không rõ';
-    const nm = signViName(code);
-    const imgUrl = signIconUrl(code);
-    new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(ev.lngLat)
-      .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="dkSignImgErr(this)">${nm.ma ? `<small>${nm.ma}</small>` : ''}</div>`)
-      .addTo(map);
+    dkShowSignPopup(ev.lngLat, code);
   });
   map.on('mouseenter', TRAFFIC_SIGN_LAYER_ID, () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', TRAFFIC_SIGN_LAYER_ID, () => { map.getCanvas().style.cursor = ''; });
@@ -962,6 +1022,7 @@ window.toggleMapillarySigns = function() {
   const v = map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility');
   const next = v === 'none' ? 'visible' : 'none';
   map.setLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility', next);
+  try { if (map.getLayer(DK_USER_SIGN_LAYER)) map.setLayoutProperty(DK_USER_SIGN_LAYER, 'visibility', next); } catch (e) {}
   showCustomToast(next === 'visible' ? '🚸 Đã bật biển báo' : 'Đã tắt biển báo', 'info');
 };
 
@@ -1245,6 +1306,7 @@ window.setSignShowMapillary = function(on) {
   localStorage.setItem('drivekit_sign_display', JSON.stringify(signDisplaySettings));
   if (map && map.getLayer(TRAFFIC_SIGN_LAYER_ID)) {
     map.setLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility', on ? 'visible' : 'none');
+    try { if (map.getLayer(DK_USER_SIGN_LAYER)) map.setLayoutProperty(DK_USER_SIGN_LAYER, 'visibility', on ? 'visible' : 'none'); } catch (e) {}
   }
 };
 window.setSignSpeedOnly = function(on) {
@@ -4464,7 +4526,7 @@ function addTollStationLayer() {
       map.addImage('toll-station-icon', makeTollStationIcon(), { pixelRatio: 2 });
     }
     if (!map.getLayer(TOLL_ICON_LAYER)) {
-      map.addLayer({ id: TOLL_ICON_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: ZOOM_CONFIG.tollStation, layout: { 'icon-image': 'toll-station-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+      map.addLayer({ id: TOLL_ICON_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: ZOOM_CONFIG.tollStation, layout: { 'icon-image': 'toll-station-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } });
     }
     if (!tollLayerClickBound) {
       tollLayerClickBound = true;
@@ -4823,7 +4885,7 @@ function addMandatoryPlacesLayer() {
       map.addImage('mandatory-place-icon', makeMandatoryPlaceIcon(), { pixelRatio: 2 });
     }
     if (!map.getLayer(MANDATORY_ICON_LAYER)) {
-      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': 1, 'icon-allow-overlap': true } });
+      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } });
     }
     if (!mandatoryLayerClickBound) {
       mandatoryLayerClickBound = true;
@@ -4955,7 +5017,7 @@ function addPharmaciesLayer() {
     }
     const addIconLayer = () => {
       if (!map.getLayer(PHARMACY_ICON_LAYER)) {
-        try { map.addLayer({ id: PHARMACY_ICON_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacy, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: PHARMACY_ICON_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacy, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
       }
     };
     if (map.hasImage('pharmacy-icon')) addIconLayer();
@@ -5066,7 +5128,7 @@ function addMarketsLayer() {
     // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
     loadMarketSvgIcons().then(() => {
       if (!map.getLayer(MARKET_ICON_LAYER)) {
-        try { map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
       }
       if (typeof dvSyncLayerVis === 'function') dvSyncLayerVis('markets', MARKET_ICON_LAYER, MARKET_LABEL_LAYER); // [v175] Ap lai toggle lop
     });
@@ -5161,7 +5223,7 @@ function addVaccinesLayer() {
     }
     loadVaccineSvgIcon().then(() => {
       if (!map.getLayer(VACCINE_ICON_LAYER)) {
-        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
       }
     });
     if (!vaccineLayerClickBound) {
@@ -5441,7 +5503,7 @@ function addDriverServicesLayer() {
     // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
     loadDriverSvgIcons().then(() => {
       if (!map.getLayer(DRIVER_ICON_LAYER)) {
-        try { map.addLayer({ id: DRIVER_ICON_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverService, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: DRIVER_ICON_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverService, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
       }
     });
     if (!driverLayerClickBound) {
@@ -5578,7 +5640,7 @@ async function dkPlacesRefreshIcons() {
   }
   Promise.all([dkPlacesLoadIcons(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve()]).then(() => {
     if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
-      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
+      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
     }
   });
   if (!dkPlacesClickBound) {
@@ -6040,6 +6102,7 @@ function renderReportsOnMap() {
   reportMarkers = [];
   const now = Date.now();
   const currentZoom = map ? map.getZoom() : 17;
+  try { dkRenderUserSigns(); } catch (e) {}
   if (currentZoom < ZOOM_CONFIG.report) return;
   for (const key in allReports) {
     const rep = allReports[key];
@@ -6056,12 +6119,9 @@ function renderReportsOnMap() {
       bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-road-circle-xmark" style="font-size:1.1rem;"></i></div>',
       road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
+    if (rep.type === 'traffic_sign') continue; // bien dong gop: ve bang layer bien nhu bien du lieu (dkRenderUserSigns)
     const el = document.createElement('div');
-    if (rep.type === 'traffic_sign' && rep.sign_code) {
-      el.innerHTML = '<div style="background:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #f59e0b;box-shadow:0 4px 8px rgba(0,0,0,0.3);overflow:hidden;"><img src="' + signIconUrl(rep.sign_code) + '" style="width:28px;height:28px;" onerror="dkSignImgErr(this)"></div>';
-    } else {
-      el.innerHTML = icons[rep.type] || icons.pothole;
-    }
+    el.innerHTML = icons[rep.type] || icons.pothole;
     let title = rep.type === 'traffic_sign' ? (rep.sign_name || dkSignName(rep.sign_code)) : rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
     const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`<b>${title}</b><br><small>Cảnh báo động (RTDB)</small>`);
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([rep.lng, rep.lat]).setPopup(popup).addTo(map);
