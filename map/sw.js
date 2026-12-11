@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v8';
+const SHELL_CACHE = 'drivekit-shell-v9';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -134,6 +134,11 @@ self.addEventListener('fetch', (event) => {
           if (freshFirst && freshFirst.status === 200) return freshFirst;
           if (cached) return cached;
         } else if (cached) {
+          const freshFirst = await Promise.race([
+            revalidate,
+            new Promise((r) => setTimeout(() => r(null), 1200))
+          ]);
+          if (freshFirst && freshFirst.status === 200) return freshFirst;
           event.waitUntil(revalidate);
           return cached;
         }
