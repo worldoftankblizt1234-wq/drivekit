@@ -5237,10 +5237,9 @@ function dkSvgIconToMap(name, dataUri) {
   });
 }
 function loadDriverSvgIcons() {
-  // Nap ca 11 icon SVG vao map. Resolve khi xong (ke ca khi loi — layer van
-  // them duoc, chi la pin tam khong co icon cho den khi nap lai).
+  // Nap icon tung loai tu thu muc assets/icons/place-<loai>.png; loi thi ve bang code.
   const kinds = Object.keys(DRIVER_KIND_CONFIG);
-  return Promise.all(kinds.map(kind => dkSvgIconToMap('driver-icon-' + kind, driverSvgDataUri(kind))));
+  return Promise.all(kinds.map(kind => dkPlaceIconFileToMap(kind, 'driver-icon-' + kind)));
 }
 function addDriverServicesLayer() {
   if (!map || !allDriverServices.length) return;
@@ -5342,7 +5341,26 @@ function dkPlacesSvgDataUri(kind) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 function dkPlacesLoadIcons() {
-  return Promise.all(Object.keys(DK_PLACES_KIND_CONFIG).map(kind => dkSvgIconToMap('dk-place-icon-' + kind, dkPlacesSvgDataUri(kind))));
+  return Promise.all(Object.keys(DK_PLACES_KIND_CONFIG).map(kind => dkPlaceIconFileToMap(kind)));
+}
+/* Icon tung loai nam trong thu muc assets/icons/place-<loai>.png (vong tron mau + hinh trang).
+   Tai file anh roi ve len canvas de nap vao ban do; loi thi ve bang code du phong. */
+function dkPlaceIconFileToMap(kind, nameOverride) {
+  const name = nameOverride || ('dk-place-icon-' + kind);
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        c.getContext('2d').drawImage(img, 0, 0, 64, 64);
+        const data = c.getContext('2d').getImageData(0, 0, 64, 64);
+        if (map && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
+      } catch (e) { /* fall through */ }
+      resolve();
+    };
+    img.onerror = () => { const uri = DK_PLACES_KIND_CONFIG[kind] ? dkPlacesSvgDataUri(kind) : driverSvgDataUri(kind); dkSvgIconToMap(name, uri).then(resolve, resolve); };
+    img.src = '../assets/icons/place-' + kind + '.png';
+  });
 }
 async function dkPlacesRefreshIcons() {
   if (!map || typeof window.dkPlacesTilesForBounds !== 'function') return;
