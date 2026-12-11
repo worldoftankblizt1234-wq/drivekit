@@ -5414,9 +5414,9 @@ function dkSvgIconToMap(name, dataUri) {
       const img = new Image();
       img.onload = () => {
         try {
-          const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 64, 64);
-          map.addImage(name, ctx.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+          const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 96, 96);
+          map.addImage(name, ctx.getImageData(0, 0, 96, 96), { pixelRatio: 2 });
           resolve(true);
         } catch (e) { resolve(false); }
       };
