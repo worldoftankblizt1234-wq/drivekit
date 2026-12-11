@@ -4908,15 +4908,27 @@ const DK_SUPABASE_DATA = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/ob
 async function dkFetchDataText(file) {
   const urls = [file, DK_SUPABASE_DATA + file];
   let cache = null;
-  try { cache = await caches.open('dk-data-v1'); } catch (e) {}
+  try { cache = await caches.open('dk-data-v2'); } catch (e) {}
+  // pages.dev tra HTML trang chu (200) cho file du lieu khong con tren repo:
+  // phai loai bo noi dung HTML, neu khong JSON.parse loi va dataset rong.
+  const _isHtml = (t) => { const s = (t || '').replace(/^\s+/, ''); return s.charAt(0) === '<'; };
   for (const u of urls) {
     try {
       let res = cache ? await cache.match(u) : null;
-      if (!res) {
-        res = await fetch(u);
-        if (res && res.ok && cache) { try { await cache.put(u, res.clone()); } catch (e) {} }
+      if (res) {
+        const t = await res.clone().text();
+        if (t && !_isHtml(t)) return t;
+        try { await cache.delete(u); } catch (e) {}
+        res = null;
       }
-      if (res && res.ok) return await res.text();
+      res = await fetch(u);
+      if (res && res.ok) {
+        const t = await res.text();
+        if (t && !_isHtml(t)) {
+          if (cache) { try { await cache.put(u, new Response(t, { headers: { 'Content-Type': 'text/plain' } })); } catch (e) {} }
+          return t;
+        }
+      }
     } catch (e) {}
   }
   return null;

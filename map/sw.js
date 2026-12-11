@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v9';
+const SHELL_CACHE = 'drivekit-shell-v10';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -65,6 +65,8 @@ async function fetchShellFresh(url) {
         : REMOTE_BASE + name;
     const res = await fetch(remote, { cache: 'no-store' });
     if (!res.ok) throw new Error('remote ' + res.status);
+    const _ct = res.headers.get('Content-Type') || '';
+    if (_ct.includes('text/html') && !name.endsWith('.html')) throw new Error('remote html fallback');
     const body = await res.arrayBuffer();
     return new Response(body, { status: 200, headers: { 'Content-Type': res.headers.get('Content-Type') || 'text/plain' } });
   }
@@ -112,6 +114,10 @@ self.addEventListener('fetch', (event) => {
   // Chỉ xử lý file trong /map/ và /live-room/; ảnh và file khác để trình
   // duyệt tự tải thẳng, tránh bộ nhớ đệm làm hỏng ảnh.
   const inShellPath = url.pathname.includes('/map/') || url.pathname.includes('/live-room/') || url.pathname.endsWith('/weather.html') || url.pathname.endsWith('/weather-map.html');
+  // File du lieu (khong con tren repo, ban that o Supabase): khong qua cache vo,
+  // tranh pages.dev tra HTML trang chu roi bi luu thanh "du lieu" hong.
+  const DK_DATA_FILES = ['mandatory_places.json','toll_stations.json','hospital.js','market.js','pharmacy.js','vaccine.js','cameras.js','convenience.js','camera-icons.js'];
+  if (DK_DATA_FILES.some((f) => url.pathname.endsWith('/' + f))) return;
   if (url.origin === self.location.origin && event.request.method === 'GET' && inShellPath) {
     const isNav = event.request.mode === 'navigate';
     event.respondWith(
