@@ -104,7 +104,21 @@
     ['post', ['buu dien', 'buu cuc']],
     ['bus_station', ['ben xe']],
     ['train_station', ['ga tau', 'ga xe lua', 'nha ga']],
-    ['worship', ['chua', 'nha tho', 'den', 'thanh duong']]
+    ['worship', ['chua', 'nha tho', 'den', 'thanh duong']],
+    ['shopping', ['mua sam', 'cua hang', 'thoi trang', 'dien may', 'dien thoai', 'qua tang', 'hoa tuoi']],
+    ['beauty', ['lam dep', 'toc', 'nail', 'salon', 'tham my']],
+    ['wellness', ['spa', 'massage', 'xong hoi']],
+    ['entertainment', ['giai tri', 'karaoke', 'rap phim', 'cinema', 'bar', 'club', 'bao tang', 'cong vien']],
+    ['sport', ['the thao', 'gym', 'phong tap', 'san bong', 'ho boi', 'yoga']],
+    ['clinic', ['phong kham', 'nha khoa', 'rang ham mat', 'xet nghiem']],
+    ['government', ['uy ban', 'co quan', 'hanh chinh', 'toa an']],
+    ['car_dealer', ['showroom', 'dai ly xe', 'o to', 'xe may']],
+    ['travel', ['du lich', 'tour', 've may bay', 'phong ve']],
+    ['realestate', ['bat dong san', 'nha dat', 'can ho']],
+    ['services', ['dich vu', 'van phong', 'cong ty']],
+    ['pet', ['thu cung', 'thu y', 'cho meo']],
+    ['farm', ['nong trai', 'trang trai']],
+    ['airport', ['san bay']]
   ];
   /* Tim trong goi dia diem: khop ten (uu tien) + khop loai theo tu khoa.
      Tra ve [{name,lat,lon,kind,dist_km,byName}] hoac [] (khong tra null). */

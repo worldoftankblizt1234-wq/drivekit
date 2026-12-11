@@ -2460,6 +2460,21 @@ const NEARBY_CATEGORY_KINDS = {
   pharmacy_and_drug_store: ['pharmacy'],
   public_restroom: [],
   police_station: ['police'],
+  school: ['school'],
+  shopping: ['shopping'],
+  beauty: ['beauty', 'wellness'],
+  entertainment: ['entertainment'],
+  sport: ['sport'],
+  clinic: ['clinic'],
+  government: ['government', 'post'],
+  car_dealer: ['car_dealer'],
+  travel: ['travel', 'airport'],
+  realestate: ['realestate'],
+  services: ['services'],
+  pet: ['pet'],
+  worship: ['worship'],
+  bus_station: ['bus_station'],
+  train_station: ['train_station'],
 };
 async function fetchNearbyMeD1(lat, lon, radiusKm, category){
   const kinds = NEARBY_CATEGORY_KINDS[category] || [];
@@ -5299,7 +5314,22 @@ const DK_PLACES_KIND_CONFIG = {
   post: { label: 'Bưu điện', color: '#b45309', icon: 'fa-envelope', glyph: 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z' },
   bus_station: { label: 'Bến xe', color: '#0369a1', icon: 'fa-bus', glyph: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z' },
   train_station: { label: 'Ga tàu', color: '#334155', icon: 'fa-train', glyph: 'M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5V21h2.23l2-2h3.54l2 2H18v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-7H6V6h5v4zm2 0V6h5v4h-5zm3.5 7c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z' },
-  worship: { label: 'Chùa / Nhà thờ', color: '#a16207', icon: 'fa-place-of-worship', glyph: 'M12 2L3 9h2v11h6v-6h2v6h6V9h2L12 2z' }
+  worship: { label: 'Chùa / Nhà thờ', color: '#a16207', icon: 'fa-place-of-worship', glyph: 'M12 2L3 9h2v11h6v-6h2v6h6V9h2L12 2z' },
+  shopping: { label: 'Mua sắm', color: '#db2777', icon: 'fa-bag-shopping', glyph: 'M18 6h-2c0-2.21-1.79-4-4-4S8 3.79 8 6H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6-2c1.1 0 2 .9 2 2h-4c0-1.1.9-2 2-2zm6 16H6V8h2v2c0 .55.45 1 1 1s1-.45 1-1V8h4v2c0 .55.45 1 1 1s1-.45 1-1V8h2v12z' },
+  beauty: { label: 'Làm đẹp', color: '#e11d48', icon: 'fa-scissors', glyph: 'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 2l-6.26 6.26 1.44 1.44L20.44 3.44 19 2z' },
+  wellness: { label: 'Spa / Massage', color: '#9333ea', icon: 'fa-spa', glyph: 'M12 22c4.97 0 9-4.03 9-9-4.97 0-9 4.03-9 9zM5.6 21.2c4.78-2.44 7.24-7.04 7.2-12.04-4.97.1-8.97 3.9-9.4 8.84.54.44 1.44 1.64 2.2 3.2zM3 13c0-4.97 4.03-9 9-9 0 4.97-4.03 9-9 9zM12 2C7.03 2 3 6.03 3 11c4.97 0 9-4.03 9-9z' },
+  entertainment: { label: 'Giải trí', color: '#7c2d12', icon: 'fa-ticket', glyph: 'M22 10V6c0-1.11-.9-2-2-2H4c-1.1 0-2 .9-2 2v4c1.1 0 2 .9 2 2s-.9 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2s.9-2 2-2z' },
+  sport: { label: 'Thể thao', color: '#15803d', icon: 'fa-dumbbell', glyph: 'M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9 3.57 7.43 2 5 4.43 6.57 6 2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.57-1.57L16.57 22 19 19.57 17.43 18z' },
+  clinic: { label: 'Phòng khám', color: '#0d9488', icon: 'fa-stethoscope', glyph: 'M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h2v4c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-4h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 10h-2v2c0 1.1-.9 2-2 2h-6c-1.1 0-2-.9-2-2v-2H5V5h2.18C7.6 6.16 8.7 7 10 7h4c1.3 0 2.4-.84 2.82-2H19v8z' },
+  government: { label: 'Cơ quan nhà nước', color: '#475569', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' },
+  car_dealer: { label: 'Showroom xe', color: '#0369a1', icon: 'fa-car', glyph: 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z' },
+  travel: { label: 'Du lịch', color: '#0284c7', icon: 'fa-plane', glyph: 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z' },
+  realestate: { label: 'Bất động sản', color: '#b45309', icon: 'fa-house', glyph: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
+  services: { label: 'Dịch vụ', color: '#64748b', icon: 'fa-briefcase', glyph: 'M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z' },
+  pet: { label: 'Thú cưng', color: '#a16207', icon: 'fa-paw', glyph: 'M4.5 9.5c-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5 2.5-1.12 2.5-2.5-1.12-2.5-2.5-2.5zm15 0c-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5 2.5-1.12 2.5-2.5-1.12-2.5-2.5-2.5zM12 10c-2.76 0-5 2.24-5 5 0 1.66 1.34 3 3 3h4c1.66 0 3-1.34 3-3 0-2.76-2.24-5-5-5zm-6.5-5C4.12 5 3 6.12 3 7.5S4.12 10 5.5 10 8 8.88 8 7.5 6.88 5 5.5 5zm13 0C17.12 5 16 6.12 16 7.5S17.12 10 18.5 10 21 8.88 21 7.5 19.88 5 18.5 5zM12 2C9.79 2 8 3.79 8 6s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4z' },
+  farm: { label: 'Nông trại', color: '#65a30d', icon: 'fa-tractor', glyph: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h-2v-6h2v6zm0-8h-2V7h2v2zm4 8h-2v-6h2v6zm0-8h-2V7h2v2z' },
+  airport: { label: 'Sân bay', color: '#1e40af', icon: 'fa-plane-departure', glyph: 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z' },
+  other: { label: 'Địa điểm', color: '#78716c', icon: 'fa-location-dot', glyph: 'M12 2C8.13 2 5 5.13 5 8.5c0 5.25 7 13 7 13s7-7.75 7-13C19 5.13 15.87 2 12 2zm0 9.5c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z' }
 };
 const DK_PLACES_SRC_ID = 'dk-places-src';
 const DK_PLACES_ICON_LAYER = 'dk-places-icons';
@@ -6287,7 +6317,7 @@ async function doSearch(query) {
       const _pkPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
         : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
       if (_pkPos) {
-        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'] };
+        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'], shopping:['Mua sắm','#db2777','fa-bag-shopping'], beauty:['Làm đẹp','#e11d48','fa-scissors'], wellness:['Spa / Massage','#9333ea','fa-spa'], entertainment:['Giải trí','#7c2d12','fa-ticket'], sport:['Thể thao','#15803d','fa-dumbbell'], clinic:['Phòng khám','#0d9488','fa-stethoscope'], government:['Cơ quan nhà nước','#475569','fa-landmark'], car_dealer:['Showroom xe','#0369a1','fa-car'], travel:['Du lịch','#0284c7','fa-plane'], realestate:['Bất động sản','#b45309','fa-house'], services:['Dịch vụ','#64748b','fa-briefcase'], pet:['Thú cưng','#a16207','fa-paw'], farm:['Nông trại','#65a30d','fa-tractor'], airport:['Sân bay','#1e40af','fa-plane-departure'], other:['Địa điểm','#78716c','fa-location-dot'] };
         const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
         (packHits || []).forEach(place => mergedItems.push({ render: () => {
           const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
