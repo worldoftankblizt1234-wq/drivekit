@@ -130,6 +130,7 @@
       var qn = normVi(query);
       if (qn.length < 2) return [];
       var qns = qn.replace(/\s+/g, '');
+      var qtokens = qn.split(/\s+/).filter(function (t) { return t.length >= 2; });
       var kinds = [];
       for (var i = 0; i < KIND_KEYS.length; i++) {
         var ks = KIND_KEYS[i][1];
@@ -137,36 +138,50 @@
           if (qn.includes(ks[j]) || qns.includes(ks[j].replace(/\s+/g, ''))) { if (man.kinds && man.kinds[KIND_KEYS[i][0]]) kinds.push(KIND_KEYS[i][0]); break; }
         }
       }
-      var radiusKm = 30;
-      var cell = man.cell || 0.25;
-      var dLat = radiusKm / 111.0;
-      var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
-      var keys = [];
-      for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
-        for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
-          var k = a + '_' + b;
-          if (man.tiles[k]) keys.push(k);
-        }
-      }
-      if (!keys.length) return [];
-      var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
-      var nameHits = [], kindHits = [];
       var kindSet = new Set(kinds);
-      for (var x = 0; x < lists.length; x++) {
-        var rows = lists[x];
-        for (var y = 0; y < rows.length; y++) {
-          var r = rows[y];
-          var d = hav(lat, lon, r.lat, r.lon);
-          if (d > radiusKm) continue;
-          var nn = normVi(r.name);
-          if (nn.includes(qn) || (qns.length >= 4 && nn.replace(/\s+/g, '').includes(qns))) {
-            nameHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: true });
-          } else if (kindSet.has(r.kind)) {
-            kindHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: false });
+      var cell = man.cell || 0.25;
+      function tileKeys(radiusKm) {
+        var dLat = radiusKm / 111.0;
+        var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
+        var keys = [];
+        for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+          for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
+            var k = a + '_' + b;
+            if (man.tiles[k]) keys.push(k);
+          }
+        }
+        return keys;
+      }
+      function scanRows(lists, radiusKm, nameHits, kindHits, seen) {
+        for (var x = 0; x < lists.length; x++) {
+          var rows = lists[x];
+          for (var y = 0; y < rows.length; y++) {
+            var r = rows[y];
+            var d = havKm(lat, lon, r.lat, r.lon);
+            if (d > radiusKm) continue;
+            var nn = normVi(r.name);
+            var phrase = nn.includes(qn) || (qns.length >= 4 && nn.replace(/\s+/g, '').includes(qns));
+            var score = 0;
+            for (var t = 0; t < qtokens.length; t++) { if (nn.includes(qtokens[t])) score++; }
+            var key = r.name + '|' + r.lat + '|' + r.lon;
+            if (phrase || score >= Math.max(2, qtokens.length - 1)) {
+              if (!seen[key]) { seen[key] = 1; nameHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: true, _score: phrase ? 99 : score }); }
+            } else if (kindSet.has(r.kind)) {
+              if (!seen[key]) { seen[key] = 1; kindHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: false }); }
+            }
           }
         }
       }
-      nameHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
+      var nameHits = [], kindHits = [], seen = {};
+      var stages = [30, 150, 600];
+      for (var s = 0; s < stages.length; s++) {
+        var keys = tileKeys(stages[s]);
+        if (!keys.length) continue;
+        var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
+        scanRows(lists, stages[s], nameHits, s === 0 ? kindHits : [], seen);
+        if (nameHits.length >= 5) break;
+      }
+      nameHits.sort(function (p, q2) { return (q2._score - p._score) || (p.dist_km - q2.dist_km); });
       kindHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
       return nameHits.slice(0, 30).concat(kindHits.slice(0, 30)).slice(0, 40);
     } catch (e) { return []; }
