@@ -120,7 +120,7 @@ async function dkPoiWrite(op, payload) {
     body: JSON.stringify({ idToken, op, ...(payload || {}) })
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  if (!r.ok || !j.ok) throw new Error((j.error || ('HTTP ' + r.status)) + (j.detail ? ' (' + j.detail + ')' : ''));
   return j;
 }
 
@@ -145,6 +145,12 @@ const NEARBY_API_URL = 'https://map-birthday.anhminhadof123.workers.dev/api/near
 /* ========== MAPILLARY SIGNS ========== */
 const MAPILLARY_VTP_URL = (z, x, y) => `${WORKER_URL}/api/mapillary-tiles/${z}/${x}/${y}`;
 const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@main/map/mapillary_signs';
+/* File icon bien tren kho co hau to bien the --g1..--g5 (code catalog khong co hau to).
+   Dung --g1 truoc, thieu thi thu tiep cac bien the sau. */
+function signIconUrl(code, g){ return MAPILLARY_SIGN_BASE + '/' + String(code || '').replace(/--g\d+$/, '') + '--g' + (g || 1) + '.svg'; }
+window.dkSignImgErr = function(el){ try{ var g = +(el.dataset.g || 1); if (g >= 5){ el.style.display = 'none'; return; } el.dataset.g = g + 1; el.src = el.src.replace(/--g\d\.svg(\?.*)?$/, '--g' + (g + 1) + '.svg'); }catch(e){ el.style.display = 'none'; } };
+async function loadSignSvgImage(code){ for (var g = 1; g <= 5; g++){ try{ return await loadSvgAsImage(signIconUrl(code, g)); }catch(e){} } throw new Error('sign icon not found: ' + code); }
+async function rasterizeSignSvg(code, size){ for (var g = 1; g <= 5; g++){ try{ return await rasterizeSvg(signIconUrl(code, g), size || 48); }catch(e){} } throw new Error('sign icon not found: ' + code); }
 const TRAFFIC_SIGN_SOURCE_ID = 'mapillary-traffic-signs';
 const TRAFFIC_SIGN_LAYER_ID  = 'mapillary-traffic-signs-layer';
 const SIGN_FRAME_SOURCE_ID = 'mapillary-sign-frames';
@@ -246,7 +252,7 @@ async function ensureSignIcon(code) {
 
   const promise = (async () => {
     try {
-      const raster = await rasterizeSvg(`${MAPILLARY_SIGN_BASE}/${code}.svg`, 48);
+      const raster = await rasterizeSignSvg(code, 48);
       if (!map.hasImage(code)) map.addImage(code, raster, { sdf: false });
       return code;
     } catch (err) {
@@ -362,7 +368,7 @@ function signFrameRoundRect(ctx, x, y, w, h, r) {
 function signFrameLoadIcon(code) {
   try {
     if (_signFrameIconCache.has(code)) return _signFrameIconCache.get(code);
-    const p = loadSvgAsImage(MAPILLARY_SIGN_BASE + '/' + code + '.svg').then(
+    const p = loadSignSvgImage(code).then(
       function(img) { return img; },
       function() { return null; }
     );
@@ -628,7 +634,7 @@ function showSignFramePopup(f, lngLat) {
     let items = '';
     codes.forEach(function(code) {
       const nm = signViName(code);
-      items += '<div class="dk-sign-row"><img src="' + MAPILLARY_SIGN_BASE + '/' + code + '.svg" onerror="this.style.display=\'none\'"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
+      items += '<div class="dk-sign-row"><img src="' + signIconUrl(code) + '" onerror="dkSignImgErr(this)"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
     });
     new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(lngLat)
       .setHTML('<div class="dk-sign-title">' + codes.length + ' biển báo tại đây</div>' + items)
@@ -701,7 +707,7 @@ function dkNavSignChipTick(){
   _dkSignCluster = cl;
   if (!cl || !cl.signs.length){ chip.classList.add('hidden'); return; }
   var icons = cl.signs.slice(0, 4).map(function(s){
-    return '<img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" alt="" onerror="this.style.display=\'none\'">';
+    return '<img src="' + signIconUrl(s.code) + '" alt="" onerror="dkSignImgErr(this)">';
   }).join('');
   var more = cl.signs.length > 4 ? '<span class="dk-sign-more">+' + (cl.signs.length - 4) + '</span>' : '';
   var names = cl.signs.slice(0, 2).map(function(s){ return signViName(s.code).ten; }).join(' · ');
@@ -715,7 +721,7 @@ window.dkNavSignChipTap = function(){
   if (!cl || !cl.signs.length || !map) return;
   var items = cl.signs.map(function(s){
     var nm = signViName(s.code);
-    return '<div class="dk-sign-row"><img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" onerror="this.style.display=\'none\'"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
+    return '<div class="dk-sign-row"><img src="' + signIconUrl(s.code) + '" onerror="dkSignImgErr(this)"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
   }).join('');
   new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat([cl.lng, cl.lat])
     .setHTML('<div class="dk-sign-title">' + cl.signs.length + ' biển báo phía trước</div>' + items).addTo(map);
@@ -748,7 +754,7 @@ window.renderSignPicker = function(){
   });
   var shown = list.slice(0, 160);
   grid.innerHTML = shown.map(function(s){
-    return '<button class="dk-sign-pick" onclick="submitTrafficSign(\'' + s.code + '\')"><img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" loading="lazy" onerror="this.style.display=\'none\'"><span>' + s.name + '</span></button>';
+    return '<button class="dk-sign-pick" onclick="submitTrafficSign(\'' + s.code + '\')"><img src="' + signIconUrl(s.code) + '" loading="lazy" onerror="dkSignImgErr(this)"><span>' + s.name + '</span></button>';
   }).join('') + (list.length > shown.length ? '<div class="dk-sign-pick-note">Còn ' + (list.length - shown.length) + ' biển — gõ tên để tìm nhanh hơn</div>' : '');
 };
 window.submitTrafficSign = async function(code){
@@ -886,9 +892,9 @@ function addMapillarySignsLayer() {
     const f = ev.features[0];
     const code = (f.properties && (f.properties.object_value || f.properties.value)) || 'Không rõ';
     const nm = signViName(code);
-    const imgUrl = `${MAPILLARY_SIGN_BASE}/${code}.svg`;
+    const imgUrl = signIconUrl(code);
     new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(ev.lngLat)
-      .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="this.style.display='none'">${nm.ma ? `<small>${nm.ma}</small>` : ''}</div>`)
+      .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="dkSignImgErr(this)">${nm.ma ? `<small>${nm.ma}</small>` : ''}</div>`)
       .addTo(map);
   });
   map.on('mouseenter', TRAFFIC_SIGN_LAYER_ID, () => { map.getCanvas().style.cursor = 'pointer'; });
@@ -2614,7 +2620,19 @@ async function fetchNearbyMeD1(lat, lon, radiusKm, category){
   if (typeof window.dkPlacesNearby === 'function') {
     try {
       const local = await window.dkPlacesNearby(lat, lon, radiusKm, kinds);
-      if (Array.isArray(local)) return local.map(r => ({ name: r.name, lat: r.lat, lon: r.lon, distance_km: r.dist_km, source: 'places-pack', kind: r.kind }));
+      if (Array.isArray(local)){
+        const mapped = local.map(r => ({ name: r.name, lat: r.lat, lon: r.lon, distance_km: r.dist_km, source: 'places-pack', kind: r.kind }));
+        // Gan dia chi/dien thoai cho cac diem dau (goi places-detail, co cache theo o).
+        if (typeof window.dkPlacesDetail === 'function'){
+          await Promise.all(mapped.slice(0, 12).map(async r => {
+            try{
+              const det = await window.dkPlacesDetail(r.name, r.lat, r.lon);
+              if (det){ if (det.address) r.address = det.address; if (det.phone) r.phone = det.phone; if (det.website) r.website = det.website; }
+            }catch(e){}
+          }));
+        }
+        return mapped;
+      }
     } catch(e) { console.warn('PlacesPack:', e); }
   }
   const targets = NEARBY_ME_WORKERS.filter(w => w.kinds.some(k => kinds.includes(k)));
@@ -2713,7 +2731,7 @@ function renderNearbyResultsSheet(results, category) {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
     div.dataset.nbIdx = String(nbIdx);
-    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div></div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div>${place.address ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.address) + '</div>' : ''}${place.phone ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.phone) + '</div>' : ''}</div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -4456,9 +4474,21 @@ function addTollStationLayer() {
         const p = f.properties || {};
         const coords = f.geometry && f.geometry.coordinates;
         if (!coords) return;
+        const stFull = allTollStations.find(s => Math.abs(s.lat - Number(p.lat)) < 0.0001 && Math.abs(s.lng - Number(p.lng)) < 0.0001);
+        let priceHtml = '';
+        if (stFull && stFull.prices){
+          const gNow = (typeof tollGroupForCurrentVehicle === 'function') ? tollGroupForCurrentVehicle() : null;
+          const rows = [1,2,3,4,5].map(g => {
+            const v = stFull.prices[g] != null ? stFull.prices[g] : stFull.prices[String(g)];
+            if (v == null) return '';
+            const hl = gNow && gNow.group === g ? ' style="font-weight:800;color:#b45309"' : '';
+            return '<div' + hl + '>Nhóm ' + g + ': ' + (typeof tollFormatVND === 'function' ? tollFormatVND(+v) : (+v).toLocaleString('vi-VN') + 'đ') + '</div>';
+          }).join('');
+          if (rows) priceHtml = '<div style="margin-top:6px;font-size:0.8rem">' + rows + '</div>';
+        }
         new maplibregl.Popup({ offset: 18 })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div><button onclick="openTollCalculator()" style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Tra cứu phí cao tốc</button>`)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(p.name || 'Trạm thu phí')}</div><div style="font-size:0.75rem;color:#666">Trạm thu phí · ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div>${priceHtml}<button onclick="openTollCalculator()" style="margin-top:8px;width:100%;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Tra cứu phí cao tốc</button>`)
           .addTo(map);
       });
     }
@@ -4947,6 +4977,30 @@ function addPharmaciesLayer() {
     }
   } catch (e) { console.warn('Pharmacy layer:', e); }
 }
+// Thong tin chi tiet (dia chi/dien thoai/web) tu goi places-detail theo o luoi (2026-12-11).
+function dkFillPlaceDetailExtra(name, lat, lng){
+  if (typeof window.dkPlacesDetail !== 'function') return;
+  window.dkPlacesDetail(name || '', lat, lng).then(function(det){
+    const box = document.getElementById('poiDetailExtra');
+    if (!box || !det) return;
+    if (!currentDetailPoi || Math.abs(currentDetailPoi.lat - lat) > 0.0001 || Math.abs(currentDetailPoi.lng - lng) > 0.0001) return;
+    let h = '';
+    const row = (icon, inner) => '<div class="poi-detail-coords" style="margin-top:6px">' + icon + '<div class="poi-detail-coords-text">' + inner + '</div></div>';
+    const icPin = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+    const icPhone = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg>';
+    const icWeb = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+    if (det.address) h += row(icPin, escapeHtml(det.address));
+    if (det.phone){
+      const tel = String(det.phone).replace(/[^0-9+]/g, '');
+      h += row(icPhone, '<a href="tel:' + escapeHtml(tel) + '" style="color:var(--primary);text-decoration:none;font-weight:700">' + escapeHtml(det.phone) + '</a>');
+    }
+    if (det.website){
+      const url = /^https?:\/\//i.test(det.website) ? det.website : 'https://' + det.website;
+      h += row(icWeb, '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:none;word-break:break-all">' + escapeHtml(det.website) + '</a>');
+    }
+    box.innerHTML = h;
+  }).catch(function(){});
+}
 window.openPharmacyDetail = function(props, coords) {
   const lng = coords[0], lat = coords[1];
   currentDetailPoi = { lat, lng, name: props.name || '' };
@@ -4964,10 +5018,12 @@ window.openPharmacyDetail = function(props, coords) {
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
       <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
     </div>
+    <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
+  dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 function marketsGeoJSON() {
@@ -5050,10 +5106,12 @@ window.openMarketDetail = function(props, coords) {
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
       <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
     </div>
+    <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
+  dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 /* ========== DIEM TIEM CHUNG (vaccine.js, du lieu tinh) ==========
@@ -5422,10 +5480,12 @@ window.openDriverDetail = function(props, coords) {
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
       <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
     </div>
+    <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
+  dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 /* Lop icon dia diem tu goi du lieu (Supabase): nha hang, ca phe, khach san,
@@ -5504,7 +5564,7 @@ async function dkPlacesRefreshIcons() {
   const driverKinds = ['gas', 'atm', 'parking', 'repair', 'carwash', 'police', 'fire', 'restroom', 'rental'];
   const rows = await window.dkPlacesTilesForBounds(
     { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
-    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 1500);
+    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 800);
   const features = rows.map(r => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
@@ -5518,7 +5578,7 @@ async function dkPlacesRefreshIcons() {
   }
   Promise.all([dkPlacesLoadIcons(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve()]).then(() => {
     if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
-      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': false } }); } catch (e) {}
+      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 1, 'icon-allow-overlap': true } }); } catch (e) {}
     }
   });
   if (!dkPlacesClickBound) {
@@ -5561,10 +5621,12 @@ window.openDkPlaceDetail = function(props, coords) {
       <div class="poi-detail-coords-text">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
       <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
     </div>
+    <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
+  dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 // Dich vu lai xe gan 1 diem (dung cho AI): tra ve [{p, d}] sap theo km (d = met).
@@ -5767,7 +5829,7 @@ function restStopsNearCoords(coordsLatLng, radiusM){
 async function tollMatchPrices(coordsLatLng, routeText, group){
   const prices = await loadTollPrices();
   const result = { pairs: [], fullRoutes: [], stations: [], total: 0 };
-  if (!prices.length || !group) return result;
+  if (!group) return result;
   if (!allTollStations.length && typeof loadTollStations === 'function'){
     try{ await Promise.race([loadTollStations(), new Promise(r => setTimeout(r, 3000))]); }catch(e){}
   }
@@ -5794,6 +5856,34 @@ async function tollMatchPrices(coordsLatLng, routeText, group){
     }
   }
   result.total = result.pairs.reduce((s, x) => s + x.price, 0) + result.fullRoutes.reduce((s, x) => s + x.price, 0);
+  // Gia tung tram (2026-12-11): tram tren tuyen co bang gia 5 nhom trong
+  // toll_stations.json (308 tram co gia chinh thuc). He thong thu kin: gia
+  // tram = phi doan tu tram truoc toi tram nay; tram dau vao khong co gia.
+  // Chi dung khi bang GAS khong khop cap/toan tuyen nao de tranh cong trung.
+  result.segments = [];
+  result.segmentTotal = 0;
+  if (!result.pairs.length && !result.fullRoutes.length && stations.length){
+    const withProg = stations.map(st => {
+      let bi = -1, bd = Infinity;
+      for (let i = 0; i < coordsLatLng.length; i++){
+        const d = calcDist(st.lat, st.lng, coordsLatLng[i][0], coordsLatLng[i][1]);
+        if (d < bd){ bd = d; bi = i; }
+      }
+      return { st, prog: bi };
+    }).sort((a, b) => a.prog - b.prog);
+    const seenSt = new Set();
+    for (const x of withProg){
+      const st = x.st;
+      const key = st.name + '|' + st.lat.toFixed(3) + '|' + st.lng.toFixed(3);
+      if (seenSt.has(key)) continue;
+      seenSt.add(key);
+      const pr = st.prices && (st.prices[group] != null ? st.prices[group] : st.prices[String(group)]);
+      if (pr == null || !(+pr > 0)) continue;
+      result.segments.push({ station: st, price: +pr });
+      result.segmentTotal += +pr;
+    }
+    if (result.segments.length) result.total = result.segmentTotal;
+  }
   return result;
 }
 function tollRouteTextFor(coordsRoute){
@@ -5846,13 +5936,15 @@ async function renderPreviewToll(route){
     const coords = (route.geometry && route.geometry.coordinates ? route.geometry.coordinates.slice() : []);
     const match = await tollMatchPrices(coords, tollRouteTextFor({ route }), g.group);
     if (token !== tollPreviewToken) return; // user da chon tuyen khac
-    if (!match.pairs.length && !match.fullRoutes.length){
-      el.innerHTML = '<span class="rp-toll-none"><svg class="dk-ic rp-toll-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Chưa có giá phí cho tuyến này trong bảng (127 dòng)</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
+    if (!match.pairs.length && !match.fullRoutes.length && !(match.segments && match.segments.length)){
+      el.innerHTML = '<span class="rp-toll-none"><svg class="dk-ic rp-toll-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Chưa có giá phí cho tuyến này</span> <button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button>';
       return;
     }
     const lines = [];
     match.pairs.forEach(x => lines.push(escapeHtml(x.item.route) + ' · ' + escapeHtml(x.item.pair) + ': <b>' + tollFormatVND(x.price) + '</b>'));
     match.fullRoutes.forEach(x => lines.push(escapeHtml(x.item.route) + ' · toàn tuyến: <b>' + tollFormatVND(x.price) + '</b>'));
+    (match.segments || []).forEach(x => lines.push(escapeHtml(x.station.name || 'Trạm thu phí') + ': <b>' + tollFormatVND(x.price) + '</b>'));
+    if (match.segments && match.segments.length) lines.push('<span style="opacity:.75">Ước tính cộng dồn theo từng trạm trên tuyến</span>');
     const totalTxt = match.total ? 'Tổng: <b>' + tollFormatVND(match.total) + '</b>' : '';
     el.innerHTML = '<button type="button" class="rp-toll-head" onclick="toggleRpTollDetail()"><svg class="dk-ic rp-toll-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg><span class="rp-toll-title">Phí cao tốc (' + escapeHtml(g.label) + ')</span><span class="rp-toll-total">' + totalTxt + '</span><svg class="dk-ic rp-toll-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="rp-toll-detail" style="display:none">' + lines.join('<br>') + '</div><div class="rp-toll-actions" style="display:none"><button type="button" class="rp-toll-btn" onclick="openTollCalculator()">Tra cứu phí cao tốc</button></div>';
   }catch(e){
@@ -5966,7 +6058,7 @@ function renderReportsOnMap() {
     };
     const el = document.createElement('div');
     if (rep.type === 'traffic_sign' && rep.sign_code) {
-      el.innerHTML = '<div style="background:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #f59e0b;box-shadow:0 4px 8px rgba(0,0,0,0.3);overflow:hidden;"><img src="' + MAPILLARY_SIGN_BASE + '/' + rep.sign_code + '.svg" style="width:28px;height:28px;" onerror="this.style.display=\'none\'"></div>';
+      el.innerHTML = '<div style="background:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #f59e0b;box-shadow:0 4px 8px rgba(0,0,0,0.3);overflow:hidden;"><img src="' + signIconUrl(rep.sign_code) + '" style="width:28px;height:28px;" onerror="dkSignImgErr(this)"></div>';
     } else {
       el.innerHTML = icons[rep.type] || icons.pothole;
     }
@@ -21726,7 +21818,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       };
       var ovSignPng = function(code){
         if (_ovSignCache[code]) return Promise.resolve(_ovSignCache[code]);
-        return loadSvgAsImage(MAPILLARY_SIGN_BASE + '/' + code + '.svg').then(function(img){
+        return loadSignSvgImage(code).then(function(img){
           var c = document.createElement('canvas'); c.width = 96; c.height = 96;
           c.getContext('2d').drawImage(img, 0, 0, 96, 96);
           var b64 = c.toDataURL('image/png').split(',')[1] || '';

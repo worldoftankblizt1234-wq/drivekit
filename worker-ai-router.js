@@ -236,6 +236,76 @@ function nearbyIsChain(name){
 // NEARBY ME (D1 places) — GET /api/nearby-me?lat=&lon=&radius_km=5&kinds=gas,coffee
 // kinds: loai cach nhau dau phay; de trong = tat ca loai trong D1 nay.
 // Tra ve {ok:true, results:[{id,name,lat,lon,kind,dist_km}]} sap theo khoang cach, toi da 50.
+/* ===== PLACES PACKS: tim dia diem tu goi tinh, thay truy van D1 =====
+   Goi nam tren Tigris qua Worker birthday-maps /api/places/.
+   Tra ve null khi goi chua san sang hoac chua co loai duoc hoi (de duong lui D1 chay). */
+const PLACES_PACK_BASE = 'https://birthday-maps.worldoftankblizt1234.workers.dev/api/places/';
+let _placesManifest = null, _placesManifestAt = 0;
+const _placesTileCache = new Map();
+async function placesPackManifest() {
+  if (_placesManifest && Date.now() - _placesManifestAt < 10 * 60 * 1000) return _placesManifest;
+  const res = await fetch(PLACES_PACK_BASE + 'manifest.json');
+  if (!res.ok) throw new Error('manifest ' + res.status);
+  _placesManifest = await res.json();
+  _placesManifestAt = Date.now();
+  return _placesManifest;
+}
+async function placesPackTile(key) {
+  if (_placesTileCache.has(key)) return _placesTileCache.get(key);
+  const p = (async () => {
+    const cacheKey = new Request(PLACES_PACK_BASE + key + '.gz');
+    try { const hit = await caches.default.match(cacheKey); if (hit) return await hit.json(); } catch (e) {}
+    const res = await fetch(PLACES_PACK_BASE + key + '.gz');
+    if (!res.ok) return [];
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    const rows = [];
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      const f = line.split('\t');
+      if (f.length < 4) continue;
+      rows.push({ name: f[0], lat: (+f[1]) / 1e5, lon: (+f[2]) / 1e5, kind: f[3] });
+    }
+    try { await caches.default.put(cacheKey, new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } })); } catch (e) {}
+    return rows;
+  })().catch(() => []);
+  _placesTileCache.set(key, p);
+  return p;
+}
+async function placesPackNearby(lat, lon, radiusKm, kinds) {
+  try {
+    const man = await placesPackManifest();
+    if (!man || !man.tiles) return null;
+    if (kinds.length && man.kinds) { for (const k of kinds) { if (!man.kinds[k]) return null; } }
+    const cell = man.cell || 0.25;
+    const dLat = radiusKm / 111.0;
+    const dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
+    const keys = [];
+    for (let a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+      for (let b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
+        const k = a + '_' + b;
+        if (man.tiles[k]) keys.push(k);
+      }
+    }
+    if (!keys.length) return null;
+    const kindSet = kinds.length ? new Set(kinds) : null;
+    const lists = await Promise.all(keys.map(placesPackTile));
+    const R = 6371, toRad = d => d * Math.PI / 180;
+    const out = [];
+    for (const rows of lists) {
+      for (const r of rows) {
+        if (kindSet && !kindSet.has(r.kind)) continue;
+        const a = Math.sin(toRad(r.lat - lat) / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(r.lat)) * Math.sin(toRad(r.lon - lon) / 2) ** 2;
+        const d = 2 * R * Math.asin(Math.sqrt(a));
+        if (d <= radiusKm) out.push({ id: null, name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100 });
+      }
+    }
+    out.sort((x, y) => ((nearbyIsChain(y.name) ? 1 : 0) - (nearbyIsChain(x.name) ? 1 : 0)) || (x.dist_km - y.dist_km));
+    return out.slice(0, 50);
+  } catch (e) {
+    return null;
+  }
+}
+
 async function handleNearbyMe(p, env){
   const ok=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{...CORS,'Content-Type':'application/json'}});
   const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
@@ -248,19 +318,28 @@ async function handleNearbyMe(p, env){
   const dLon=radiusKm/(111.0*Math.cos(lat*Math.PI/180));
   const minLat=lat-dLat, maxLat=lat+dLat, minLon=lon-dLon, maxLon=lon+dLon;
   const kinds=(p.get('kinds')||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const packRes = await placesPackNearby(lat, lon, radiusKm, kinds);
+  if (packRes) return ok({ok:true, results:packRes});
+  /* Cache 30 phut theo o toa do lam tron 3 so le (~110m): giam doc D1 lap lai.
+     Can index: CREATE INDEX IF NOT EXISTS idx_places_kind_lat_lon ON places(kind, lat, lon);
+     CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places(lat, lon); */
+  const cacheKey=new Request(`https://nearby-me.cache/${lat.toFixed(3)},${lon.toFixed(3)},${radiusKm},${kinds.slice().sort().join('.')}`);
+  try{ const hit=await caches.default.match(cacheKey); if(hit) return hit; }catch(e){}
   let rows;
   if(kinds.length){
     const ph=kinds.map(()=>'?').join(',');
-    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND kind IN (${ph})`).bind(minLat, maxLat, minLon, maxLon, ...kinds).all()).results||[];
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE kind IN (${ph}) AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 300`).bind(...kinds, minLat, maxLat, minLon, maxLon).all()).results||[];
   }else{
-    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`).bind(minLat, maxLat, minLon, maxLon).all()).results||[];
+    rows=(await d1.prepare(`SELECT id, name, lat, lon, kind FROM places WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 300`).bind(minLat, maxLat, minLon, maxLon).all()).results||[];
   }
   const R=6371, toRad=d=>d*Math.PI/180;
   const out=rows.map(r=>{
     const a=Math.sin(toRad(r.lat-lat)/2)**2+Math.cos(toRad(lat))*Math.cos(toRad(r.lat))*Math.sin(toRad(r.lon-lon)/2)**2;
     return {id:r.id, name:r.name, lat:r.lat, lon:r.lon, kind:r.kind, dist_km:Math.round(2*R*Math.asin(Math.sqrt(a))*100)/100};
   }).filter(r=>r.dist_km<=radiusKm).sort((a,b)=>((nearbyIsChain(b.name)?1:0)-(nearbyIsChain(a.name)?1:0))||(a.dist_km-b.dist_km)).slice(0,50);
-  return ok({ok:true, results:out});
+  const resp=ok({ok:true, results:out});
+  try{ const c=resp.clone(); const h=new Headers(c.headers); h.set('Cache-Control','public, max-age=1800'); await caches.default.put(cacheKey, new Response(c.body,{status:c.status,headers:h})); }catch(e){}
+  return resp;
 }
 
 /* [v265 TC 2026-12-08, cong thuc v267] TC (AI credit) tru linh hoat theo token:
@@ -452,7 +531,9 @@ function poiRtdbPathOk(path) {
 async function poiRtdbWrite(env, method, path, data) {
   const token = await poiServiceToken(env);
   if (!token) return { ok: false, status: 503, error: 'poi_service_not_configured' };
-  const r = await fetch(POI_RTDB_BASE + '/' + path + '.json', { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
+  // RTDB REST nhan ID token qua tham so ?auth= (Bearer chi cho OAuth2 token,
+  // gui ID token bang Bearer bi 401 -> poi_rtdb_failed).
+  const r = await fetch(POI_RTDB_BASE + '/' + path + '.json?auth=' + encodeURIComponent(token), { method, headers: { 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
   if (!r.ok) return { ok: false, status: 502, error: 'poi_rtdb_failed', detail: r.status };
   return { ok: true, path };
 }
@@ -496,6 +577,12 @@ async function handlePoiWrite(request, env) {
       expiresAt: Number(data.expiresAt) || (now + 3600000),
       uid: auth.uid
     };
+    // Bao cao bien bao: giu ma + ten bien (sanitize) de app ve lai icon bien.
+    if (clean.type === 'traffic_sign') {
+      const sc = String(data.sign_code || '').slice(0, 80);
+      if (/^[a-z0-9-]+$/.test(sc)) clean.sign_code = sc;
+      clean.sign_name = String(data.sign_name || '').slice(0, 120);
+    }
     const out = await poiRtdbWrite(env, 'PUT', 'reports/' + now + '_' + auth.uid, clean);
     return poiJson(out.ok ? { ok: true, id: now + '_' + auth.uid } : out, out.ok ? 200 : out.status);
   }

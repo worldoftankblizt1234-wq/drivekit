@@ -240,4 +240,53 @@
       return out;
     } catch (e) { return []; }
   };
+
+  /* Thong tin chi tiet (dia chi/dien thoai/web) theo o luoi: places-detail/<key>.gz
+     Dong: ten \t latE5 \t lonE5 \t dia chi \t dien thoai \t web. Tai theo o khi bam diem. */
+  var detailMem = new Map();
+  async function loadDetailTile(key) {
+    if (detailMem.has(key)) return detailMem.get(key);
+    var p = (async function () {
+      try {
+        var res = await fetch(BASE + 'places-detail/' + key + '.gz');
+        if (!res.ok || typeof DecompressionStream === 'undefined') return [];
+        var text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+        var rows = [];
+        var lines = text.split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          if (!lines[i]) continue;
+          var f = lines[i].split('\t');
+          if (f.length < 3) continue;
+          rows.push({ name: f[0], lat: (+f[1]) / 1e5, lon: (+f[2]) / 1e5, address: f[3] || '', phone: f[4] || '', website: f[5] || '' });
+        }
+        return rows;
+      } catch (e) { return []; }
+    })().catch(function () { return []; });
+    detailMem.set(key, p);
+    return p;
+  }
+
+  /* Tra thong tin chi tiet cho 1 diem: khop toa do (5 chu so) + ten chuan hoa. Tra null neu khong co. */
+  window.dkPlacesDetail = async function (name, lat, lon) {
+    try {
+      var man = await getManifest();
+      var cell = (man && man.cell) || 0.25;
+      var key = Math.floor(lat / cell) + '_' + Math.floor(lon / cell);
+      var rows = await loadDetailTile(key);
+      if (!rows.length) return null;
+      var qn = normVi(name || '');
+      var best = null, bestScore = -1;
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var dLat = Math.abs(r.lat - lat), dLon = Math.abs(r.lon - lon);
+        if (dLat > 0.002 || dLon > 0.002) continue;
+        var score = 0;
+        if (dLat < 0.00005 && dLon < 0.00005) score += 2;
+        if (qn && normVi(r.name) === qn) score += 3;
+        else if (qn && (normVi(r.name).indexOf(qn) >= 0 || qn.indexOf(normVi(r.name)) >= 0)) score += 1;
+        if (score > bestScore) { bestScore = score; best = r; }
+      }
+      return bestScore >= 2 ? best : null;
+    } catch (e) { return null; }
+  };
 })();
