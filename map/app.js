@@ -4412,7 +4412,7 @@ function renderRestStopMarkers() {
     el.style.width = '40px'; el.style.height = '40px';
     el.innerHTML = `<div class="community-poi-pin rest-stop-pin"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
 
-    const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
     restStopMarkers.push(marker);
   });
@@ -6030,7 +6030,7 @@ function renderCommunityPoisOnMap() {
     el.style.width = '32px'; el.style.height = '32px';
     el.innerHTML = `<div class="community-poi-pin">${dkFaIcon(conf.icon)}<div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
 
-    const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([poi.lng, poi.lat]).addTo(map);
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([poi.lng, poi.lat]).addTo(map);
     el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
     communityPoiMarkers.push(marker);
   });
