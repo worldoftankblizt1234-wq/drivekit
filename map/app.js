@@ -4868,7 +4868,7 @@ function addMandatoryPlacesLayer() {
       map.addImage('mandatory-place-icon', makeMandatoryPlaceIcon(), { pixelRatio: 2 });
     }
     if (!map.getLayer(MANDATORY_ICON_LAYER)) {
-      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.32, 17, 0.46, 19, 0.5], 'icon-allow-overlap': true } });
+      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 14, 0.85, 17, 1.0], 'icon-allow-overlap': true } });
     }
     if (!mandatoryLayerClickBound) {
       mandatoryLayerClickBound = true;
