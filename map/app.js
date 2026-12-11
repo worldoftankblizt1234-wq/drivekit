@@ -6476,7 +6476,11 @@ async function doSearch(query) {
   mandatoryMatches.forEach(place => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
-    div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;">Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
+    const _img = (place.images && place.images[0] && place.images[0].url) ? place.images[0].url : '';
+    div.innerHTML = (_img
+      ? `<img src="${_img}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;">`
+      : `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;font-size:1.1rem;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg>`)
+      + `<div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:#0d9488;font-weight:700;margin-top:2px;">Thư viện địa điểm${place.province ? ' • ' + escapeHtml(place.province) : ''}</div></div>`;
     div.onclick = () => selectMandatoryPlace(place);
     return div;
   }}));
