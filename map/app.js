@@ -4526,7 +4526,7 @@ function addTollStationLayer() {
       map.addImage('toll-station-icon', makeTollStationIcon(), { pixelRatio: 2 });
     }
     if (!map.getLayer(TOLL_ICON_LAYER)) {
-      map.addLayer({ id: TOLL_ICON_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: ZOOM_CONFIG.tollStation, layout: { 'icon-image': 'toll-station-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } });
+      map.addLayer({ id: TOLL_ICON_LAYER, type: 'symbol', source: TOLL_SRC_ID, minzoom: ZOOM_CONFIG.tollStation, layout: { 'icon-image': 'toll-station-icon', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } });
     }
     if (!tollLayerClickBound) {
       tollLayerClickBound = true;
@@ -4885,7 +4885,7 @@ function addMandatoryPlacesLayer() {
       map.addImage('mandatory-place-icon', makeMandatoryPlaceIcon(), { pixelRatio: 2 });
     }
     if (!map.getLayer(MANDATORY_ICON_LAYER)) {
-      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } });
+      map.addLayer({ id: MANDATORY_ICON_LAYER, type: 'symbol', source: MANDATORY_SRC_ID, minzoom: ZOOM_CONFIG.mandatoryPlace, layout: { 'icon-image': 'mandatory-place-icon', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } });
     }
     if (!mandatoryLayerClickBound) {
       mandatoryLayerClickBound = true;
@@ -5017,7 +5017,7 @@ function addPharmaciesLayer() {
     }
     const addIconLayer = () => {
       if (!map.getLayer(PHARMACY_ICON_LAYER)) {
-        try { map.addLayer({ id: PHARMACY_ICON_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacy, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: PHARMACY_ICON_LAYER, type: 'symbol', source: PHARMACY_SRC_ID, minzoom: ZOOM_CONFIG.pharmacy, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
       }
     };
     if (map.hasImage('pharmacy-icon')) addIconLayer();
@@ -5128,7 +5128,7 @@ function addMarketsLayer() {
     // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
     loadMarketSvgIcons().then(() => {
       if (!map.getLayer(MARKET_ICON_LAYER)) {
-        try { map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: MARKET_ICON_LAYER, type: 'symbol', source: MARKET_SRC_ID, minzoom: ZOOM_CONFIG.market, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
       }
       if (typeof dvSyncLayerVis === 'function') dvSyncLayerVis('markets', MARKET_ICON_LAYER, MARKET_LABEL_LAYER); // [v175] Ap lai toggle lop
     });
@@ -5223,7 +5223,7 @@ function addVaccinesLayer() {
     }
     loadVaccineSvgIcon().then(() => {
       if (!map.getLayer(VACCINE_ICON_LAYER)) {
-        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: VACCINE_ICON_LAYER, type: 'symbol', source: VACCINE_SRC_ID, minzoom: ZOOM_CONFIG.vaccine, layout: { 'icon-image': 'vaccine-icon', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
       }
     });
     if (!vaccineLayerClickBound) {
@@ -5503,7 +5503,7 @@ function addDriverServicesLayer() {
     // Nap icon SVG truoc roi moi them layer icon (de pin khong mat icon).
     loadDriverSvgIcons().then(() => {
       if (!map.getLayer(DRIVER_ICON_LAYER)) {
-        try { map.addLayer({ id: DRIVER_ICON_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverService, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
+        try { map.addLayer({ id: DRIVER_ICON_LAYER, type: 'symbol', source: DRIVER_SRC_ID, minzoom: ZOOM_CONFIG.driverService, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
       }
     });
     if (!driverLayerClickBound) {
@@ -5640,7 +5640,7 @@ async function dkPlacesRefreshIcons() {
   }
   Promise.all([dkPlacesLoadIcons(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve()]).then(() => {
     if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
-      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': 0.55, 'icon-allow-overlap': true } }); } catch (e) {}
+      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
     }
   });
   if (!dkPlacesClickBound) {
