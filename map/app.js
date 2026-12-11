@@ -605,9 +605,12 @@ function signViName(code){
     var c = String(code || '');
     var base = c.replace(/--g[0-9]+$/, '');
     var hit = SIGN_VI_NAMES[base] || SIGN_VI_NAMES[c];
-    if (hit) return { ma: hit[0], ten: hit[1] };
     var sp = base.match(/maximum-speed-limit-(\d+)/);
-    if (sp) return { ma: 'P.127-' + sp[1], ten: 'Tốc độ tối đa ' + sp[1] };
+    if (sp) return { ma: 'P.127-' + sp[1], ten: 'Giới hạn tốc độ ' + sp[1] + ' km/h' };
+    var spMin = base.match(/minimum-speed-limit-(\d+)/);
+    if (spMin) return { ma: '', ten: 'Tốc độ tối thiểu ' + spMin[1] + ' km/h' };
+    if (typeof DK_SIGN_DICT !== 'undefined' && DK_SIGN_DICT[base]) return { ma: hit ? hit[0] : '', ten: DK_SIGN_DICT[base].name };
+    if (hit) return { ma: hit[0], ten: hit[1] };
     if (base.indexOf('regulatory--') === 0) return { ma: '', ten: 'Biển cấm' };
     if (base.indexOf('warning--') === 0) return { ma: '', ten: 'Biển cảnh báo' };
     if (base.indexOf('mandatory--') === 0) return { ma: '', ten: 'Biển hiệu lệnh' };
@@ -632,6 +635,133 @@ function showSignFramePopup(f, lngLat) {
       .addTo(map);
   } catch (e) {}
 }
+
+/* ===== Bien bao dan duong: cum bien phia truoc + chon bien bao cao (dictionary-signs.js) ===== */
+var _dkSignChipAt = 0, _dkSignCluster = null;
+function dkSignPrio(code){
+  if (/maximum-speed-limit-\d+/.test(code)) return 0;
+  if (/no-entry|no-vehicles|no-motor|stop|yield/.test(code)) return 1;
+  if (code.indexOf('regulatory--') === 0) return 2;
+  if (code.indexOf('warning--') === 0) return 3;
+  return 4;
+}
+function dkSignClusterAhead(){
+  try{
+    if (!lastUserPos || !map) return null;
+    var hd = (typeof lastUserPos.heading === 'number' && isFinite(lastUserPos.heading)) ? lastUserPos.heading : null;
+    var spd = (typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed)) ? smoothedSpeed : 0;
+    var cands = [];
+    var feats = [];
+    try{ feats = map.querySourceFeatures(TRAFFIC_SIGN_SOURCE_ID, { sourceLayer: 'traffic_sign' }) || []; }catch(e){}
+    for (var i = 0; i < feats.length; i++){
+      var f = feats[i];
+      if (!f || !f.geometry || f.geometry.type !== 'Point') continue;
+      var code = signFrameCodeOfProps(f.properties);
+      if (!code) continue;
+      cands.push({ code: String(code).replace(/--g\d+$/, ''), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] });
+    }
+    try{
+      var now = Date.now();
+      for (var k in allReports){
+        var r = allReports[k];
+        if (r && r.type === 'traffic_sign' && r.sign_code && now <= (r.expiresAt || 0))
+          cands.push({ code: String(r.sign_code).replace(/--g\d+$/, ''), lat: r.lat, lng: r.lng });
+      }
+    }catch(e){}
+    var ahead = [];
+    cands.forEach(function(c){
+      var dist = calcDist(lastUserPos.lat, lastUserPos.lng, c.lat, c.lng);
+      if (dist > 200) return;
+      if (hd !== null && spd >= 1.5 && dist > 35){
+        var diff = Math.abs(ovBearing(lastUserPos.lat, lastUserPos.lng, c.lat, c.lng) - hd) % 360;
+        if (diff > 180) diff = 360 - diff;
+        if (diff > 75) return;
+      }
+      ahead.push({ code: c.code, lat: c.lat, lng: c.lng, dist: dist, prio: dkSignPrio(c.code) });
+    });
+    if (!ahead.length) return null;
+    ahead.sort(function(a, b){ return a.dist - b.dist; });
+    var anchor = ahead[0];
+    var cluster = ahead.filter(function(c){ return calcDist(anchor.lat, anchor.lng, c.lat, c.lng) <= 40; });
+    var seen = {}, uniq = [];
+    cluster.forEach(function(c){ if (!seen[c.code]){ seen[c.code] = 1; uniq.push(c); } });
+    uniq.sort(function(a, b){ return (a.prio - b.prio) || (a.dist - b.dist); });
+    return { signs: uniq, dist: anchor.dist, lat: anchor.lat, lng: anchor.lng };
+  }catch(e){ return null; }
+}
+function dkNavSignChipTick(){
+  var now = Date.now();
+  if (now - _dkSignChipAt < 900) return;
+  _dkSignChipAt = now;
+  var chip = document.getElementById('dkNavSignChip');
+  if (!chip) return;
+  var nav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
+  if (!nav){ chip.classList.add('hidden'); _dkSignCluster = null; return; }
+  var cl = dkSignClusterAhead();
+  _dkSignCluster = cl;
+  if (!cl || !cl.signs.length){ chip.classList.add('hidden'); return; }
+  var icons = cl.signs.slice(0, 4).map(function(s){
+    return '<img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" alt="" onerror="this.style.display=\'none\'">';
+  }).join('');
+  var more = cl.signs.length > 4 ? '<span class="dk-sign-more">+' + (cl.signs.length - 4) + '</span>' : '';
+  var names = cl.signs.slice(0, 2).map(function(s){ return signViName(s.code).ten; }).join(' · ');
+  if (cl.signs.length > 2) names += ' · +' + (cl.signs.length - 2) + ' biển';
+  var dTxt = cl.dist < 1000 ? Math.round(cl.dist) + ' m' : (cl.dist / 1000).toFixed(1) + ' km';
+  chip.innerHTML = '<span class="dk-sign-icons">' + icons + more + '</span><span class="dk-sign-txt"><b>' + names + '</b><small>còn ' + dTxt + '</small></span>';
+  chip.classList.remove('hidden');
+}
+window.dkNavSignChipTap = function(){
+  var cl = _dkSignCluster;
+  if (!cl || !cl.signs.length || !map) return;
+  var items = cl.signs.map(function(s){
+    var nm = signViName(s.code);
+    return '<div class="dk-sign-row"><img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" onerror="this.style.display=\'none\'"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
+  }).join('');
+  new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat([cl.lng, cl.lat])
+    .setHTML('<div class="dk-sign-title">' + cl.signs.length + ' biển báo phía trước</div>' + items).addTo(map);
+};
+/* ===== Chon bien bao de bao cao (kho Mapillary, ten tieng Viet cu the) ===== */
+var _dkSignGroup = 'all';
+window.openSignPicker = function(){
+  document.getElementById('signsMenuModal').classList.remove('open');
+  document.getElementById('signPickerModal').classList.add('open');
+  renderSignPicker();
+};
+window.closeSignPicker = function(){
+  document.getElementById('signPickerModal').classList.remove('open');
+  document.getElementById('signsMenuModal').classList.add('open');
+};
+window.dkSignGroupTab = function(g, el){
+  _dkSignGroup = g;
+  document.querySelectorAll('#signPickerTabs button').forEach(function(b){ b.classList.toggle('active', b === el); });
+  renderSignPicker();
+};
+function dkNormTxt(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); }
+window.renderSignPicker = function(){
+  var grid = document.getElementById('signPickerGrid');
+  if (!grid || typeof DK_SIGN_CATALOG === 'undefined') return;
+  var q = dkNormTxt((document.getElementById('signPickerSearch') || {}).value || '');
+  var list = DK_SIGN_CATALOG.filter(function(s){
+    if (_dkSignGroup !== 'all' && s.group !== _dkSignGroup) return false;
+    if (q && dkNormTxt(s.name).indexOf(q) < 0 && s.code.indexOf(q) < 0) return false;
+    return true;
+  });
+  var shown = list.slice(0, 160);
+  grid.innerHTML = shown.map(function(s){
+    return '<button class="dk-sign-pick" onclick="submitTrafficSign(\'' + s.code + '\')"><img src="' + MAPILLARY_SIGN_BASE + '/' + s.code + '.svg" loading="lazy" onerror="this.style.display=\'none\'"><span>' + s.name + '</span></button>';
+  }).join('') + (list.length > shown.length ? '<div class="dk-sign-pick-note">Còn ' + (list.length - shown.length) + ' biển — gõ tên để tìm nhanh hơn</div>' : '');
+};
+window.submitTrafficSign = async function(code){
+  if (!lastUserPos) return alert('Chưa lấy được vị trí GPS!');
+  document.getElementById('signPickerModal').classList.remove('open');
+  var now = Date.now();
+  try{
+    await dkPoiWrite('create_report', { data: { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'traffic_sign', sign_code: code, sign_name: dkSignName(code), timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid } });
+    showCustomToast('Đã báo cáo biển: ' + dkSignName(code), 'success');
+    try{ renderReportsOnMap(); }catch(e){}
+  }catch(e){ alert('Lỗi: ' + e.message); }
+};
+
 function signFramesWrapSettings() {
   try {
     if (_signFramesWrapped) return;
@@ -3302,7 +3432,7 @@ function initDataSubscriptions() {
     const data = snap.val() || {};
     _rtdbReports = {};
     Object.entries(data).forEach(([k, v]) => {
-      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera') return;
+      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera' || v.type === 'traffic_sign') return;
       _rtdbReports[k] = { id: k, _id: k, source: 'rtdb', ...v };
     });
     recomputeReports();
@@ -5835,8 +5965,12 @@ function renderReportsOnMap() {
       road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
     const el = document.createElement('div');
-    el.innerHTML = icons[rep.type] || icons.pothole;
-    let title = rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
+    if (rep.type === 'traffic_sign' && rep.sign_code) {
+      el.innerHTML = '<div style="background:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #f59e0b;box-shadow:0 4px 8px rgba(0,0,0,0.3);overflow:hidden;"><img src="' + MAPILLARY_SIGN_BASE + '/' + rep.sign_code + '.svg" style="width:28px;height:28px;" onerror="this.style.display=\'none\'"></div>';
+    } else {
+      el.innerHTML = icons[rep.type] || icons.pothole;
+    }
+    let title = rep.type === 'traffic_sign' ? (rep.sign_name || dkSignName(rep.sign_code)) : rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
     const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`<b>${title}</b><br><small>Cảnh báo động (RTDB)</small>`);
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([rep.lng, rep.lat]).setPopup(popup).addTo(map);
     reportMarkers.push(marker);
@@ -8097,6 +8231,7 @@ function startWatching() {
     smoothedSpeed = (0.2 * newPos.speed) + (0.8 * smoothedSpeed);
     const hs = document.getElementById('hudSpeed');
     if (hs) hs.textContent = Math.round(smoothedSpeed * 3.6) + ' km/h';
+    try{ dkNavSignChipTick(); }catch(e){}
     // [GPS-PRECISION v157] Heading: GPS heading chi tin khi chay >=2m/s; toc do thap/khong co heading -> la ban IMU.
     try{
       const _spdH = (typeof newPos.speed === 'number' && isFinite(newPos.speed)) ? newPos.speed : 0;
