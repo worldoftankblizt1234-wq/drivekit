@@ -5542,9 +5542,9 @@ function dkPlaceIconFileToMap(kind, nameOverride) {
     const img = new Image();
     img.onload = () => {
       try {
-        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-        c.getContext('2d').drawImage(img, 0, 0, 64, 64);
-        const data = c.getContext('2d').getImageData(0, 0, 64, 64);
+        const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+        c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+        const data = c.getContext('2d').getImageData(0, 0, 96, 96);
         if (map && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
       } catch (e) { /* fall through */ }
       resolve();
