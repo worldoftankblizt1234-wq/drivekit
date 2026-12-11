@@ -4461,24 +4461,7 @@ window.deleteSavedPlace = async function(source, id) {
   if (!confirm('Bạn có chắc muốn xoá ghim này?')) return;
   try { await deleteDoc(doc(fsdb, `users/${currentUser.uid}/savedPlaces/${id}`)); } catch(e) { alert('Lỗi xoá: ' + e.message); }
 };
-function renderRestStopMarkers() {
-  restStopMarkers.forEach(m => m.remove());
-  restStopMarkers = [];
-  if (typeof dvLayers !== 'undefined' && dvLayers.rest === false) return; // [v175] Lop tram dung nghi da tat
-  const z = map ? map.getZoom() : 17;
-  if (z < ZOOM_CONFIG.restStop) return;
-  allRestStops.forEach(poi => {
-    if (!isInViewport(poi.lat, poi.lng)) return;
-    if (restStopFilterActive && poi.tag !== 'rest_stop' && poi.tag !== 'gas_station') return;
-    const el = document.createElement('div');
-    el.style.width = '40px'; el.style.height = '40px';
-    el.innerHTML = `<div class="community-poi-pin rest-stop-pin"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg><div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
-
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([poi.lng, poi.lat]).addTo(map);
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
-    restStopMarkers.push(marker);
-  });
-}
+function renderRestStopMarkers() { dkRenderCommunityLayer(); }
 // Tram thu phi (v86/v89): du lieu tinh tu OSM (map/toll_stations.json, 515 tram sau khi gom trung).
 // v89: KHONG dung marker DOM nua — 515 marker DOM lam do web khi zoom (v86) va loc theo khung
 // hinh van chua du (v88). Dua tram len lop ban do (GeoJSON source + symbol layer) de GPU ve,
@@ -5083,6 +5066,7 @@ window.openPharmacyDetail = function(props, coords) {
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5171,6 +5155,7 @@ window.openMarketDetail = function(props, coords) {
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5266,6 +5251,7 @@ window.openVaccineDetail = function(props, coords) {
     </div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -5545,6 +5531,7 @@ window.openDriverDetail = function(props, coords) {
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5666,7 +5653,7 @@ function initDkPlacesIconLayer() {
   dkPlacesRefreshIcons();
 }
 window.openDkPlaceDetail = function(props, coords) {
-  const conf = DK_PLACES_KIND_CONFIG[props.kind] || DK_PLACES_KIND_CONFIG.restaurant;
+  const conf = DK_PLACES_KIND_CONFIG[props.kind] || (typeof DK_EXTRA_KIND_CONF !== 'undefined' && DK_EXTRA_KIND_CONF[props.kind]) || DK_PLACES_KIND_CONFIG.restaurant;
   const lng = coords[0], lat = coords[1];
   currentDetailPoi = { lat, lng, name: props.name || '' };
   const content = document.getElementById('poiDetailContent');
@@ -5686,6 +5673,7 @@ window.openDkPlaceDetail = function(props, coords) {
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -6079,24 +6067,68 @@ window.openTollCalculator = openTollCalculator;
 // v121 2026-12-02: app.js chay dang module nen onclick trong HTML khong thay
 // ham noi bo — phai gan len window nhu openTollCalculator (nut mui ten o hop phi cao toc).
 window.toggleRpTollDetail = toggleRpTollDetail;
-function renderCommunityPoisOnMap() {
-  communityPoiMarkers.forEach(m => m.remove());
-  communityPoiMarkers = [];
-  if (typeof dvLayers !== 'undefined' && dvLayers.community === false) return; // [v175] Lop cong dong da tat
-  const currentZoom = map ? map.getZoom() : 17;
-  if (currentZoom < ZOOM_CONFIG.communityPoi) return;
-  allCommunityPois.forEach(poi => {
-    if (!isInViewport(poi.lat, poi.lng)) return;
-    const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
-    const el = document.createElement('div');
-    el.style.width = '32px'; el.style.height = '32px';
-    el.innerHTML = `<div class="community-poi-pin">${dkFaIcon(conf.icon)}<div class="verified-badge"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></div></div>`;
-
-    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([poi.lng, poi.lat]).addTo(map);
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); openPoiDetail(poi.source, poi._id); });
-    communityPoiMarkers.push(marker);
-  });
+// POI cong dong + tram dung nghi Firestore: ve bang cung lop icon nhu du lieu
+// dia diem (cung icon tron theo loai, cung co, bam vao mo cung bang chi tiet).
+const DK_COMMUNITY_SRC = 'dk-community-pois';
+const DK_COMMUNITY_LAYER = 'dk-community-pois-layer';
+const DK_TAG_TO_KIND = { supermarket: 'supermarket', rest_stop: 'rest_stop', gas_station: 'gas', toll_station: 'other', cafe: 'coffee', restaurant: 'restaurant', pharmacy: 'pharmacy', atm: 'atm', repair: 'repair', hotel: 'hotel', hospital: 'hospital', parking: 'parking', ev_charging: 'ev', market: 'shopping', wc: 'restroom', car_wash: 'carwash', electronics: 'shopping', eatery: 'restaurant', medical: 'clinic', other: 'other' };
+const DK_EXTRA_KIND_CONF = {
+  rest_stop: { label: 'Trạm dừng nghỉ', color: '#3b82f6', icon: 'fa-bed' },
+  pharmacy: { label: 'Nhà thuốc', color: '#06b6d4', icon: 'fa-prescription-bottle-medical' },
+  hospital: { label: 'Bệnh viện', color: '#e11d48', icon: 'fa-hospital' }
+};
+function dkCommunityIconName(kind) {
+  if (typeof DK_PLACES_KIND_CONFIG !== 'undefined' && DK_PLACES_KIND_CONFIG[kind]) return 'dk-place-icon-' + kind;
+  if (DK_EXTRA_KIND_CONF[kind]) return 'dk-place-icon-' + kind;
+  return 'driver-icon-' + kind;
 }
+function dkRenderCommunityLayer() {
+  try {
+    if (!map || !map.isStyleLoaded()) return;
+    const feats = [];
+    const showCommunity = !(typeof dvLayers !== 'undefined' && dvLayers.community === false);
+    const showRest = !(typeof dvLayers !== 'undefined' && dvLayers.rest === false);
+    if (showCommunity) {
+      (allCommunityPois || []).forEach(poi => {
+        if (typeof poi.lat !== 'number' || typeof poi.lng !== 'number') return;
+        const kind = DK_TAG_TO_KIND[poi.tag] || 'other';
+        feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [poi.lng, poi.lat] }, properties: { name: poi.name || '', kind, icon: dkCommunityIconName(kind) } });
+      });
+    }
+    if (showRest) {
+      (allRestStops || []).forEach(poi => {
+        if (typeof poi.lat !== 'number' || typeof poi.lng !== 'number') return;
+        if (restStopFilterActive && poi.tag !== 'rest_stop' && poi.tag !== 'gas_station') return;
+        const kind = DK_TAG_TO_KIND[poi.tag] || 'rest_stop';
+        feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [poi.lng, poi.lat] }, properties: { name: poi.name || '', kind, icon: dkCommunityIconName(kind) } });
+      });
+    }
+    if (!map.getSource(DK_COMMUNITY_SRC)) {
+      map.addSource(DK_COMMUNITY_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+    } else {
+      map.getSource(DK_COMMUNITY_SRC).setData({ type: 'FeatureCollection', features: feats });
+    }
+    Promise.all([(typeof dkPlacesLoadIcons === 'function') ? dkPlacesLoadIcons() : Promise.resolve(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve(), (typeof dkPlaceIconFileToMap === 'function') ? Promise.all(Object.keys(DK_EXTRA_KIND_CONF).map(k => dkPlaceIconFileToMap(k))) : Promise.resolve()]).then(() => {
+      try {
+        if (!map.getLayer(DK_COMMUNITY_LAYER)) {
+          map.addLayer({ id: DK_COMMUNITY_LAYER, type: 'symbol', source: DK_COMMUNITY_SRC, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } });
+          map.on('click', DK_COMMUNITY_LAYER, (e) => {
+            const f = e.features && e.features[0];
+            if (!f) return;
+            const coords = f.geometry && f.geometry.coordinates;
+            if (!coords) return;
+            const p = f.properties || {};
+            if ((typeof DK_PLACES_KIND_CONFIG !== 'undefined' && DK_PLACES_KIND_CONFIG[p.kind]) || DK_EXTRA_KIND_CONF[p.kind]) openDkPlaceDetail(p, coords);
+            else if (typeof openDriverDetail === 'function') openDriverDetail(p, coords);
+          });
+          map.on('mouseenter', DK_COMMUNITY_LAYER, () => { map.getCanvas().style.cursor = 'pointer'; });
+          map.on('mouseleave', DK_COMMUNITY_LAYER, () => { map.getCanvas().style.cursor = ''; });
+        }
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
+function renderCommunityPoisOnMap() { dkRenderCommunityLayer(); }
 function renderReportsOnMap() {
   reportMarkers.forEach(m => m.remove());
   reportMarkers = [];
@@ -8833,6 +8865,7 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
     ${place.desc ? `<div class="mand-place-desc">${escapeHtml(place.desc)}</div>` : ''}
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
