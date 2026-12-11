@@ -5613,7 +5613,7 @@ async function dkPlacesRefreshIcons() {
   const driverKinds = ['gas', 'atm', 'parking', 'repair', 'carwash', 'police', 'fire', 'restroom', 'rental'];
   const rows = await window.dkPlacesTilesForBounds(
     { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
-    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 800);
+    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 500);
   const features = rows.map(r => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
@@ -5627,7 +5627,7 @@ async function dkPlacesRefreshIcons() {
   }
   Promise.all([dkPlacesLoadIcons(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve()]).then(() => {
     if (!map.getLayer(DK_PLACES_ICON_LAYER)) {
-      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } }); } catch (e) {}
+      try { map.addLayer({ id: DK_PLACES_ICON_LAYER, type: 'symbol', source: DK_PLACES_SRC_ID, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 2 } }); } catch (e) {}
     }
   });
   if (!dkPlacesClickBound) {
@@ -6111,7 +6111,7 @@ function dkRenderCommunityLayer() {
     Promise.all([(typeof dkPlacesLoadIcons === 'function') ? dkPlacesLoadIcons() : Promise.resolve(), (typeof loadDriverSvgIcons === 'function') ? loadDriverSvgIcons() : Promise.resolve(), (typeof dkPlaceIconFileToMap === 'function') ? Promise.all(Object.keys(DK_EXTRA_KIND_CONF).map(k => dkPlaceIconFileToMap(k))) : Promise.resolve()]).then(() => {
       try {
         if (!map.getLayer(DK_COMMUNITY_LAYER)) {
-          map.addLayer({ id: DK_COMMUNITY_LAYER, type: 'symbol', source: DK_COMMUNITY_SRC, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': true } });
+          map.addLayer({ id: DK_COMMUNITY_LAYER, type: 'symbol', source: DK_COMMUNITY_SRC, minzoom: 14, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.35, 17, 0.5, 19, 0.55], 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 2 } });
           map.on('click', DK_COMMUNITY_LAYER, (e) => {
             const f = e.features && e.features[0];
             if (!f) return;

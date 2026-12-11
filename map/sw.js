@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v7';
+const SHELL_CACHE = 'drivekit-shell-v8';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -118,7 +118,8 @@ self.addEventListener('fetch', (event) => {
       caches.open(SHELL_CACHE).then(async (cache) => {
         const isIndexNav = isNav && (url.pathname.endsWith('/map/') || url.pathname.endsWith('/map/index.html') || url.pathname.endsWith('/live-room/') || url.pathname.endsWith('/live-room/index.html'));
         const cacheKey = isIndexNav ? new Request(new URL('./index.html', self.location.href).href) : event.request;
-        const cached = await cache.match(cacheKey, { ignoreSearch: true });
+        let cached = await cache.match(cacheKey);
+        if (!cached && !url.search) cached = await cache.match(cacheKey, { ignoreSearch: true });
         const revalidate = fetchShellFresh(url)
           .then((fresh) => { if (fresh && fresh.status === 200) cache.put(cacheKey, fresh.clone()); return fresh; })
           .catch(() => null);
