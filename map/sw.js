@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v10';
+const SHELL_CACHE = 'drivekit-shell-v11';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -18,6 +18,7 @@ const SHELL_FILES = [
   './dictionary.js',
   './poi-categories.js',
   './noidung.html',
+  './pricing-buy.html',
   './version.json',
   './maplibre-gl.js',
   './vendor-css.js',
@@ -70,7 +71,15 @@ async function fetchShellFresh(url) {
     const body = await res.arrayBuffer();
     return new Response(body, { status: 200, headers: { 'Content-Type': res.headers.get('Content-Type') || 'text/plain' } });
   }
-  return fetch(url.href, { cache: 'no-store' });
+  const res = await fetch(url.href, { cache: 'no-store' });
+  // pages.dev chuyen huong .html -> URL sach (308). Tra thang response da
+  // chuyen huong cho dieu huong iframe thi Chrome chan (trang trang loi),
+  // nen dong goi lai thanh response moi de xoa co redirected.
+  if (res.redirected) {
+    const body = await res.arrayBuffer();
+    return new Response(body, { status: 200, headers: { 'Content-Type': res.headers.get('Content-Type') || 'text/html; charset=utf-8' } });
+  }
+  return res;
 }
 
 self.addEventListener('fetch', (event) => {
