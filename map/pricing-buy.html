@@ -83,6 +83,10 @@
   .bank-btn img{width:34px;height:34px;border-radius:9px;background:#fff;object-fit:contain}
   .bank-btn small{font-size:10px;font-weight:700;color:var(--success)}
   .bank-btn.last{border:2px solid var(--primary)}
+  .bank-btn .bank-init{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--primary);color:#fff;font-size:15px;font-weight:800}
+  .bank-search{width:100%;box-sizing:border-box;margin:10px 0 2px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-2);color:var(--text);font:inherit;font-size:14px}
+  .bank-more{width:100%;margin-top:9px}
+  .bank-empty{grid-column:1/-1;text-align:center;color:var(--muted,#888);font-size:13px;padding:8px 0}
   .pay-qr-wrap{display:none}
   .pay-qr-wrap.show{display:block}
   .pay-panel h2{margin:0 0 4px;font-size:19px}
@@ -184,7 +188,9 @@
     <h2 id="payTitle">Thanh toán</h2>
     <div class="pay-amount" id="payAmount"></div>
     <p class="pay-row">Bấm ngân hàng của bạn, app ngân hàng tự mở và điền sẵn:</p>
+    <input class="bank-search" id="bankSearch" type="search" placeholder="Tìm ngân hàng…" autocomplete="off">
     <div class="bank-grid" id="bankGrid"></div>
+    <button class="btn ghost bank-more" type="button" id="bankMore">Xem thêm ngân hàng</button>
     <div class="pay-qr-wrap" id="payQrWrap">
       <img class="pay-qr" id="payQr" alt="Mã QR chuyển khoản VietQR">
       <p class="pay-row">Quét QR bằng app ngân hàng, hoặc chuyển khoản tới <b id="payBank"></b> · <b id="payAccount"></b></p>
@@ -320,30 +326,92 @@
   var pay = { planKey: null, tier: null, code: null, amount: 0, account: '', qr: '', expiresAt: 0, poll: null, tick: null, busy: false, paid: false };
   // Ma app theo api.vietqr.io/v2/android-app-deeplinks (autofill=1: dien san giao dich)
   var BANKS = [
-    { app: 'mb', name: 'MB Bank', fill: 1 }, { app: 'vcb', name: 'Vietcombank' },
-    { app: 'tcb', name: 'Techcombank' }, { app: 'bidv', name: 'BIDV', fill: 1 },
-    { app: 'icb', name: 'VietinBank', fill: 1 }, { app: 'vba', name: 'Agribank' },
-    { app: 'acb', name: 'ACB', fill: 1 }, { app: 'tpb', name: 'TPBank' },
-    { app: 'vpb', name: 'VPBank' }, { app: 'ocb', name: 'OCB', fill: 1 },
-    { app: 'cake', name: 'CAKE' }, { app: 'hdb', name: 'HDBank' },
-    { app: 'lpb', name: 'LPBank' }, { app: 'shb', name: 'SHB' }
+    { app: "mb", name: "MB Bank", bank: "Ngân hàng TMCP Quân đội", fill: 1 },
+    { app: "vcb", name: "Vietcombank", bank: "Ngân hàng TMCP Ngoại Thương Việt Nam" },
+    { app: "vba", name: "Agribank", bank: "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam" },
+    { app: "icb", name: "VietinBank", bank: "Ngân hàng TMCP Công thương Việt Nam", fill: 1 },
+    { app: "bidv", name: "BIDV", bank: "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam", fill: 1 },
+    { app: "tcb", name: "Techcombank", bank: "Ngân hàng TMCP Kỹ thương Việt Nam" },
+    { app: "vpb", name: "VPBank", bank: "Ngân hàng TMCP Việt Nam Thịnh Vượng" },
+    { app: "cake", name: "CAKE", bank: "TMCP Việt Nam Thịnh Vượng - Ngân hàng số CAKE by VPBank" },
+    { app: "ocb", name: "OCB", bank: "Ngân hàng TMCP Phương Đông", fill: 1 },
+    { app: "tpb", name: "TPBank", bank: "Ngân hàng TMCP Tiên Phong" },
+    { app: "acb", name: "ACB", bank: "Ngân hàng TMCP Á Châu", fill: 1 },
+    { app: "lpb", name: "LPBank", bank: "Ngân hàng TMCP Bưu Điện Liên Việt" },
+    { app: "timo", name: "Timo", bank: "Ngân hàng TMCP Bản Việt" },
+    { app: "vib-2", name: "MyVIB", bank: "Ngân hàng TMCP Quốc tế Việt Nam" },
+    { app: "hdb", name: "HDBank", bank: "Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh" },
+    { app: "vib", name: "MyVIB", bank: "Ngân hàng TMCP Quốc tế Việt Nam" },
+    { app: "shb", name: "SHB", bank: "Ngân hàng TMCP Sài Gòn - Hà Nội" },
+    { app: "seab", name: "SeABank", bank: "Ngân hàng TMCP Đông Nam Á" },
+    { app: "shbvn", name: "Shinhan", bank: "Ngân hàng TNHH MTV Shinhan Việt Nam" },
+    { app: "scb", name: "SCB", bank: "Ngân hàng TMCP Sài Gòn" },
+    { app: "nab", name: "Nam A Bank", bank: "Ngân hàng TMCP Nam Á" },
+    { app: "abb", name: "ABBank", bank: "Ngân hàng TMCP An Bình" },
+    { app: "eib", name: "Eximbank", bank: "Ngân hàng TMCP Xuất Nhập khẩu Việt Nam" },
+    { app: "coopbank", name: "Co-opBank", bank: "Ngân hàng Hợp tác xã Việt Nam" },
+    { app: "pvcb", name: "PVcomBank", bank: "Ngân hàng TMCP Đại Chúng Việt Nam" },
+    { app: "wvn", name: "Woori", bank: "Ngân hàng TNHH MTV Woori Việt Nam" },
+    { app: "klb", name: "KienlongBank", bank: "Ngân hàng TMCP Kiên Long" },
+    { app: "bvb", name: "BAOVIET", bank: "Ngân hàng TMCP Bảo Việt" },
+    { app: "vab", name: "Vietbank", bank: "Ngân hàng TMCP Việt Á" },
+    { app: "ncb", name: "NCB", bank: "Ngân hàng TMCP Quốc Dân" },
+    { app: "acb-biz", name: "ACB ONE Biz", bank: "Ngân hàng TMCP Á Châu" },
+    { app: "mbv", name: "MBV Bank", bank: "Ngân hàng TNHH MTV Việt Nam Hiện Đại" },
+    { app: "pbvn", name: "Public Bank", bank: "Ngân hàng TNHH MTV Public Việt Nam" },
+    { app: "sgicb", name: "SAIGONBANK", bank: "Ngân hàng TMCP Sài Gòn Công Thương" },
+    { app: "cimb", name: "CIMB", bank: "Ngân hàng TNHH MTV CIMB Việt Nam" }
   ];
+  var bankExpanded = false;
+  function bankNorm(t) {
+    return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  }
   function renderBanks() {
     var last = null;
     try { last = localStorage.getItem('drivekit_pay_bank'); } catch (e) {}
+    var q = bankNorm((document.getElementById('bankSearch') || {}).value || '').trim();
     var list = BANKS.slice().sort(function (a, b) { return (b.app === last) - (a.app === last); });
+    if (q) list = list.filter(function (b) { return bankNorm(b.name + ' ' + b.bank + ' ' + b.app).indexOf(q) >= 0; });
+    var moreBtn = document.getElementById('bankMore');
+    if (!q && !bankExpanded && list.length > 12) {
+      moreBtn.style.display = '';
+      moreBtn.textContent = 'Xem thêm ngân hàng (' + (list.length - 12) + ')';
+      list = list.slice(0, 12);
+    } else if (!q && bankExpanded) {
+      moreBtn.style.display = '';
+      moreBtn.textContent = 'Thu gọn ngân hàng';
+    } else moreBtn.style.display = 'none';
     var grid = document.getElementById('bankGrid');
     grid.innerHTML = '';
+    if (!list.length) {
+      var empty = document.createElement('div');
+      empty.className = 'bank-empty';
+      empty.textContent = 'Không tìm thấy ngân hàng, bạn quét mã QR bên dưới nhé.';
+      grid.appendChild(empty);
+      return;
+    }
     list.forEach(function (b) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'bank-btn' + (b.app === last ? ' last' : '');
-      btn.innerHTML = '<img alt="" loading="lazy" src="https://cdn.vietqr.io/bank-app-icon/' + b.app + '-android.webp" onerror="this.style.display=\'none\'">' +
+      btn.innerHTML = '<img alt="" loading="lazy" src="https://cdn.vietqr.io/bank-app-icon/' + b.app + '-android.webp">' +
         '<span>' + b.name + '</span>' + (b.fill ? '<small>Điền sẵn</small>' : '');
+      var img = btn.querySelector('img');
+      img.addEventListener('error', function () {
+        var init = document.createElement('span');
+        init.className = 'bank-init';
+        init.textContent = b.name.charAt(0);
+        img.replaceWith(init);
+      });
       btn.addEventListener('click', function () { openBank(b.app); });
       grid.appendChild(btn);
     });
   }
+  document.getElementById('bankMore').addEventListener('click', function () {
+    bankExpanded = !bankExpanded;
+    renderBanks();
+  });
+  document.getElementById('bankSearch').addEventListener('input', renderBanks);
   function openBank(app) {
     if (!pay.code || !pay.account) return;
     try { localStorage.setItem('drivekit_pay_bank', app); } catch (e) {}
@@ -359,6 +427,8 @@
   }
   function openPanel() { document.getElementById('payOverlay').classList.add('show'); }
   function closePanel() {
+    bankExpanded = false;
+    var bs = document.getElementById('bankSearch'); if (bs) bs.value = '';
     stopTimers();
     document.getElementById('payOverlay').classList.remove('show');
   }
