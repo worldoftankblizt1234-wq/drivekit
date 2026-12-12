@@ -599,8 +599,8 @@ var SIGN_VI_NAMES = {
   'warning--pedestrians': ['W.226', 'Người đi bộ'],
   'warning--road-work': ['W.227', 'Công trường'],
   'warning--roundabout': ['W.206', 'Vòng xuyến'],
-  'warning--slippery-road': ['W.224', 'Đường trơn'],
-  'warning--speed-bump': ['W.222a', 'Gờ giảm tốc'],
+  'warning--slippery-road': ['W.222a', 'Đường trơn'],
+  'warning--speed-bump': ['W.221b', 'Gờ giảm tốc'],
   'warning--traffic-signals': ['W.209', 'Đèn tín hiệu'],
   'warning--turn-left': ['', 'Cảnh báo rẽ trái'],
   'warning--turn-right': ['', 'Cảnh báo rẽ phải'],
@@ -616,7 +616,7 @@ function signViName(code){
     if (sp) return { ma: 'P.127-' + sp[1], ten: 'Giới hạn tốc độ ' + sp[1] + ' km/h' };
     var spMin = base.match(/minimum-speed-limit-(\d+)/);
     if (spMin) return { ma: '', ten: 'Tốc độ tối thiểu ' + spMin[1] + ' km/h' };
-    if (typeof DK_SIGN_DICT !== 'undefined' && DK_SIGN_DICT[base]) return { ma: hit ? hit[0] : '', ten: DK_SIGN_DICT[base].name };
+    if (typeof DK_SIGN_DICT !== 'undefined' && DK_SIGN_DICT[base]) { var e = DK_SIGN_DICT[base]; return { ma: e.vn || (hit ? hit[0] : ''), ten: e.vn ? e.name.replace(e.vn + ' ', '') : e.name }; }
     if (hit) return { ma: hit[0], ten: hit[1] };
     if (base.indexOf('regulatory--') === 0) return { ma: '', ten: 'Biển cấm' };
     if (base.indexOf('warning--') === 0) return { ma: '', ten: 'Biển cảnh báo' };
@@ -753,7 +753,7 @@ window.renderSignPicker = function(){
     if (q && dkNormTxt(s.name).indexOf(q) < 0 && s.code.indexOf(q) < 0) return false;
     return true;
   });
-  var shown = list.slice(0, 160);
+  var shown = list.slice(0, 300);
   grid.innerHTML = shown.map(function(s){
     return '<button class="dk-sign-pick" onclick="submitTrafficSign(\'' + s.code + '\')"><img src="' + signIconUrl(s.code) + '" loading="lazy" onerror="dkSignImgErr(this)"><span>' + s.name + '</span></button>';
   }).join('') + (list.length > shown.length ? '<div class="dk-sign-pick-note">Còn ' + (list.length - shown.length) + ' biển — gõ tên để tìm nhanh hơn</div>' : '');

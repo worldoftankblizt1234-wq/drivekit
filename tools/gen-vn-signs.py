@@ -28,6 +28,8 @@ def G(inner, tx=0, ty=0, s=1.0):
     return f'<g transform="translate({50+tx:.1f} {50+ty:.1f}) scale({s}) translate(-50 -50)">{inner}</g>'
 
 def txt(t, x=50, y=50, size=40, fill=BLK, weight=700, anchor='middle'):
+    if len(str(t)) > 3:
+        size = min(size, 92 / (0.60 * len(str(t))))
     return (f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{size}" '
             f'font-weight="{weight}" fill="{fill}" text-anchor="{anchor}" '
             f'dominant-baseline="central">{t}</text>')
@@ -182,10 +184,13 @@ def p_bike(c, b, rider=False):
     return s
 
 def p_ped(c, b, child=False):
-    s = (circ(52, 16, 9, c)
-         + path('M50 26 L46 50', c, 9)
-         + path('M46 50 L34 78 M46 50 L60 68 L58 84', c, 9)
-         + path('M49 34 L34 48 M49 34 L64 44', c, 8))
+    # filled walking silhouette (head/torso/limbs with real thickness)
+    s = (circ(54, 15, 10, c)
+         + poly('46,24 60,27 54,52 40,50', c)
+         + path('M52 32 L36 46 L30 60', c, 10)
+         + path('M54 34 L68 44 L74 58', c, 10)
+         + path('M47 50 L36 70 L28 86', c, 12)
+         + path('M47 50 L62 64 L60 86', c, 12))
     return G(s, 0, 6, 0.78) if child else s
 
 def p_children(c, b):
@@ -769,11 +774,107 @@ def pic(name, c, b):
     return txt('!', 50, 50, 72, c)
 
 # ---------------------------------------------------------------- frames
-def frame_warn(inner):
+# Per-code pictogram fit inside the warning triangle: (scale, ty offset).
+# Computed 2026-12-12 by rendering each pictogram and searching the largest
+# scale (cap 0.55) and vertical offset keeping every ink pixel >= 2.5 units
+# (100-box) clear of the triangle's inner edge (apex 50,5 / base y=86,
+# stroke 9), preferring optical centre cy~59.5. Pictograms fill their square
+# box, so one shared transform either overflowed the base/sides (old
+# scale 0.55, ty 16: 233/245 codes touched or crossed an edge) or shrank
+# everything. Recompute this table if pictogram shapes change.
+WARN_FIT = {
+    'warning--accident-area': (0.55, 9.5), 'warning--added-lane-from-entering-roadway': (0.49, 6.5), 'warning--added-lane-left': (0.49, 6.5),
+    'warning--added-lane-right': (0.49, 6.5), 'warning--animal-drawn-vehicles': (0.4, 14.5), 'warning--arch-bridge': (0.55, 9.5),
+    'warning--atv-and-snowmobiles': (0.49, 9.5), 'warning--atv-crossing': (0.54, 9.5), 'warning--axle-restriction': (0.5, 11.0),
+    'warning--bear-crossing': (0.43, 12.5), 'warning--bicycles-and-others': (0.55, 8.0), 'warning--bicycles-caution-on-rail-tracks': (0.55, 8.0),
+    'warning--bicycles-crossing': (0.55, 8.0), 'warning--bollard': (0.46, 10.0), 'warning--bridge': (0.46, 4.0),
+    'warning--bus-stop-ahead': (0.54, 10.0), 'warning--camel-crossing': (0.43, 12.5), 'warning--camera': (0.55, 9.5),
+    'warning--carts': (0.55, 9.5), 'warning--checkpoint': (0.46, 10.0), 'warning--children': (0.55, 5.5),
+    'warning--cliff': (0.43, 11.0), 'warning--closed-lane-in-triple-lanes': (0.51, 8.0), 'warning--construction-ahead': (0.55, 8.0),
+    'warning--crossroads': (0.45, 8.0), 'warning--crossroads-with-priority-to-the-right': (0.45, 8.0), 'warning--curve-left': (0.48, 9.0),
+    'warning--curve-left-with-junction': (0.53, 14.5), 'warning--curve-out-intersection-left': (0.49, 6.0), 'warning--curve-out-intersection-right': (0.49, 6.0),
+    'warning--curve-right': (0.48, 9.0), 'warning--curve-right-with-junction': (0.55, 14.0), 'warning--dangerous-crosswinds-left': (0.47, 8.5),
+    'warning--dangerous-crosswinds-right': (0.47, 8.5), 'warning--dead-end': (0.45, 8.0), 'warning--dead-end-go-left': (0.5, 8.5),
+    'warning--dead-end-go-right': (0.49, 9.0), 'warning--descent-or-climbing-lanes-in-triple-lanes': (0.55, 8.0), 'warning--detour-ahead': (0.55, 9.5),
+    'warning--detour-or-construction-ahead': (0.55, 8.0), 'warning--dip': (0.5, 11.5), 'warning--disabled-persons-crossing': (0.55, 7.0),
+    'warning--divided-highway': (0.51, 8.0), 'warning--divided-highway-ends': (0.49, 10.0), 'warning--divided-highway-on-left': (0.51, 8.0),
+    'warning--divided-highway-on-right': (0.51, 8.0), 'warning--divided-highway-to-left': (0.51, 8.0), 'warning--divided-highway-to-right': (0.51, 8.0),
+    'warning--domestic-animals': (0.36, 14.5), 'warning--double-curve-first-left': (0.46, 9.5), 'warning--double-curve-first-right': (0.46, 9.5),
+    'warning--double-descent': (0.55, 11.5), 'warning--double-reverse-curve-left': (0.46, 9.5), 'warning--double-reverse-curve-right': (0.46, 9.5),
+    'warning--double-side-roads-left': (0.49, 6.0), 'warning--double-side-roads-right': (0.49, 6.0), 'warning--double-turn-first-left': (0.46, 9.5),
+    'warning--double-turn-first-right': (0.46, 9.5), 'warning--dual-lanes-all-directions-on-left': (0.42, 13.0), 'warning--dual-lanes-all-directions-on-right': (0.42, 13.0),
+    'warning--dual-lanes-go-straight-or-turn-left': (0.45, 12.0), 'warning--dual-lanes-go-straight-or-turn-right': (0.45, 12.0), 'warning--dual-lanes-left-turn': (0.55, 8.0),
+    'warning--dual-lanes-left-turn-or-go-straight': (0.45, 12.0), 'warning--dual-lanes-right-turn': (0.54, 8.5), 'warning--dual-lanes-right-turn-or-go-straight': (0.45, 12.0),
+    'warning--dual-lanes-turn-left': (0.55, 8.0), 'warning--dual-lanes-turn-left-or-right': (0.45, 12.0), 'warning--dual-lanes-turn-right': (0.54, 8.5),
+    'warning--dual-path-cyclists-and-pedestrians': (0.55, 9.5), 'warning--electricity': (0.39, 12.5), 'warning--elephant-crossing': (0.5, 9.5),
+    'warning--emergency-vehicles': (0.55, 9.5), 'warning--emu-crossing': (0.43, 12.5), 'warning--entering-roadway-merge': (0.49, 6.5),
+    'warning--equestrians-crossing': (0.4, 14.5), 'warning--expressway': (0.51, 8.0), 'warning--falling-rocks-or-debris-left': (0.46, 12.5),
+    'warning--falling-rocks-or-debris-right': (0.46, 12.5), 'warning--ferry': (0.55, 9.5), 'warning--flaggers-in-road': (0.51, 8.5),
+    'warning--foggy-road': (0.55, 9.5), 'warning--ford': (0.43, 10.5), 'warning--forest': (0.55, 9.0),
+    'warning--fresh-oil': (0.5, 11.5), 'warning--frog-crossing': (0.43, 12.5), 'warning--gate': (0.46, 10.0),
+    'warning--gate-left': (0.46, 10.0), 'warning--gate-right': (0.46, 10.0), 'warning--go-left': (0.55, 9.5),
+    'warning--go-right': (0.55, 9.5), 'warning--golf-carts-crossing': (0.55, 9.5), 'warning--gravel-road-surface': (0.52, 9.5),
+    'warning--hairpin-curve-left': (0.55, 6.0), 'warning--hairpin-curve-right': (0.55, 6.0), 'warning--height-restriction': (0.48, 11.5),
+    'warning--horizontal-alignment-left': (0.48, 8.5), 'warning--horizontal-alignment-right': (0.48, 8.0), 'warning--horse-crossing': (0.4, 14.5),
+    'warning--icy-road': (0.49, 9.5), 'warning--junction-with-a-side-road-acute-left': (0.41, 10.0), 'warning--junction-with-a-side-road-acute-right': (0.41, 10.0),
+    'warning--junction-with-a-side-road-perpendicular-left': (0.49, 6.0), 'warning--junction-with-a-side-road-perpendicular-right': (0.49, 6.0), 'warning--junction-with-merge-from-left': (0.49, 6.5),
+    'warning--junction-with-merge-from-right': (0.49, 6.5), 'warning--junction-with-side-roads': (0.43, 9.0), 'warning--kangaloo-crossing': (0.43, 12.5),
+    'warning--keep-distance': (0.55, 11.0), 'warning--keep-left': (0.55, 9.5), 'warning--keep-right': (0.55, 9.5),
+    'warning--kiwi-crossing': (0.43, 12.5), 'warning--koala-crossing': (0.43, 12.5), 'warning--lane-closed-in-dual-lanes-left': (0.51, 8.0),
+    'warning--lane-closed-in-dual-lanes-right': (0.51, 8.0), 'warning--length-restriction': (0.43, 10.0), 'warning--light-rail-transit-vehicles': (0.55, 8.0),
+    'warning--limited-lighting-under-trees': (0.55, 9.0), 'warning--logging-vehicles': (0.47, 13.5), 'warning--loop-270-degree': (0.55, 6.0),
+    'warning--loop-pretzel': (0.55, 6.0), 'warning--loose-road-surface': (0.5, 11.5), 'warning--low-flying-aircraft': (0.55, 5.0),
+    'warning--low-ground-clearance': (0.5, 11.5), 'warning--monkey-crossing': (0.43, 12.5), 'warning--motorcycles-crossing': (0.55, 8.0),
+    'warning--narrow-bridge': (0.43, 11.0), 'warning--no-passing-zone': (0.55, 11.0), 'warning--occupied-lanes': (0.55, 11.0),
+    'warning--offset-roads': (0.45, 8.0), 'warning--opening-or-swing-bridge': (0.44, 4.0), 'warning--other-danger': (0.55, 9.5),
+    'warning--panda-crossing': (0.43, 12.5), 'warning--pass-left-or-right': (0.55, 9.5), 'warning--pavement-ahead': (0.5, 11.5),
+    'warning--pavement-ends': (0.5, 11.5), 'warning--pedestrians-crossing': (0.55, 7.5), 'warning--playground': (0.55, 8.5),
+    'warning--polar-bear-crossing': (0.43, 12.5), 'warning--quay-or-river-bank': (0.44, 11.5), 'warning--rabbit-crossing': (0.43, 12.5),
+    'warning--raccoon-crossing': (0.43, 12.5), 'warning--railroad-crossing': (0.48, 9.0), 'warning--railroad-crossing-with-barriers': (0.46, 10.0),
+    'warning--railroad-crossing-without-barriers': (0.55, 6.5), 'warning--railroad-intersection': (0.48, 9.0), 'warning--ramp-closed': (0.46, 10.0),
+    'warning--reduced-maximum-speed-limit': (0.44, 9.5), 'warning--reserved-lane': (0.55, 9.5), 'warning--restricted-zone': (0.55, 9.5),
+    'warning--reversible-lanes': (0.55, 9.5), 'warning--rickshaws-crossing': (0.55, 7.5), 'warning--road-blocks': (0.46, 10.0),
+    'warning--road-bump': (0.55, 7.5), 'warning--road-bump-with-speed-limit': (0.55, 7.5), 'warning--road-closed': (0.46, 10.0),
+    'warning--road-narrows': (0.43, 10.0), 'warning--road-narrows-left': (0.46, 10.0), 'warning--road-narrows-left-ahead': (0.46, 10.0),
+    'warning--road-narrows-right': (0.46, 10.0), 'warning--road-narrows-right-ahead': (0.46, 10.0), 'warning--road-toll-ahead': (0.5, 12.0),
+    'warning--road-widens': (0.55, 5.5), 'warning--road-widens-left': (0.48, 9.5), 'warning--road-widens-right': (0.48, 9.5),
+    'warning--roadworks': (0.55, 8.0), 'warning--roadworks-go-left-or-straight': (0.55, 8.0), 'warning--roadworks-go-right-or-straight': (0.55, 8.0),
+    'warning--roundabout': (0.55, 9.5), 'warning--ruts': (0.5, 11.5), 'warning--sand': (0.5, 11.5),
+    'warning--sand-drift': (0.5, 11.5), 'warning--school-zone': (0.55, 5.5), 'warning--severe-weather': (0.55, 9.5),
+    'warning--shared-lane-motorcycles-bicycles': (0.55, 10.0), 'warning--sharp-turn': (0.49, 9.0), 'warning--single-reverse-curve': (0.46, 9.5),
+    'warning--skewed-t-roads-left': (0.41, 10.0), 'warning--skewed-t-roads-right': (0.41, 10.0), 'warning--skiers': (0.55, 6.0),
+    'warning--slippery-bicycles': (0.55, 5.0), 'warning--slippery-motorcycles': (0.54, 5.5), 'warning--slippery-road-surface': (0.53, 6.0),
+    'warning--slow': (0.53, 15.5), 'warning--snow-tractors': (0.49, 9.5), 'warning--snowmobiles': (0.49, 9.5),
+    'warning--snowmobiles-and-others': (0.49, 9.5), 'warning--soft-road-surface': (0.5, 11.5), 'warning--soft-shoulder': (0.52, 7.0),
+    'warning--speed-camera': (0.55, 9.5), 'warning--steep-ascent': (0.55, 11.5), 'warning--steep-ascent-and-descent': (0.55, 11.5),
+    'warning--steep-descent': (0.55, 11.5), 'warning--stop-ahead': (0.54, 10.0), 'warning--t-roads': (0.45, 8.0),
+    'warning--tanks-crossing': (0.49, 14.0), 'warning--texts': (0.55, 9.5), 'warning--towing': (0.55, 9.5),
+    'warning--tractors': (0.55, 9.5), 'warning--traffic-merges-at-signalized-intersections': (0.55, 6.5), 'warning--traffic-merges-left': (0.49, 6.5),
+    'warning--traffic-merges-left-and-right': (0.49, 6.5), 'warning--traffic-merges-left-buses': (0.49, 6.5), 'warning--traffic-merges-right': (0.49, 6.5),
+    'warning--traffic-merges-right-buses': (0.49, 6.5), 'warning--traffic-queues-likely': (0.55, 11.0), 'warning--traffic-signals': (0.55, 6.5),
+    'warning--traffic-slow': (0.55, 11.0), 'warning--trail-crossing': (0.55, 6.0), 'warning--trams-crossing': (0.55, 8.0),
+    'warning--triple-curve-left': (0.46, 9.5), 'warning--triple-curve-right': (0.46, 9.5), 'warning--triple-lanes-left-turn': (0.55, 8.0),
+    'warning--triple-lanes-left-turn-or-go-straight': (0.45, 12.0), 'warning--triple-lanes-right-turn': (0.54, 8.5), 'warning--triple-lanes-right-turn-or-go-straight': (0.45, 12.0),
+    'warning--triple-lanes-with-directions': (0.55, 8.0), 'warning--triple-reverse-curve-left': (0.46, 9.5), 'warning--triple-reverse-curve-right': (0.46, 9.5),
+    'warning--trucks-crossing': (0.47, 13.5), 'warning--trucks-rollover': (0.47, 13.5), 'warning--tunnel': (0.55, 8.0),
+    'warning--turn-left': (0.5, 8.5), 'warning--turn-left-or-right': (0.45, 12.0), 'warning--turn-right': (0.49, 9.0),
+    'warning--two-way-traffic': (0.55, 9.5), 'warning--u-turn': (0.55, 6.0), 'warning--uneven-road': (0.5, 11.5),
+    'warning--uneven-roads-ahead': (0.5, 11.5), 'warning--vehicles-and-others': (0.55, 9.5), 'warning--vehicles-crossing': (0.55, 9.5),
+    'warning--village': (0.54, 11.0), 'warning--weight-limit': (0.55, 8.0), 'warning--weight-limit-per-tandem-axle': (0.5, 11.0),
+    'warning--width-restriction': (0.48, 13.5), 'warning--wild-animals': (0.37, 14.0), 'warning--wind': (0.47, 8.5),
+    'warning--winding-road': (0.46, 9.5), 'warning--winding-road-first-left': (0.46, 9.5), 'warning--winding-road-first-right': (0.46, 9.5),
+    'warning--winding-road-to-left': (0.46, 9.5), 'warning--winding-road-to-right': (0.46, 9.5), 'warning--wombat-crossing': (0.43, 12.5),
+    'warning--y-roads': (0.41, 9.5), 'warning--yield-ahead': (0.41, 11.5),
+}
+
+def frame_warn(inner, code=None):
     # QCVN 41:2024 W: equilateral triangle, red border, yellow ground.
+    # Pictogram fitted per code (WARN_FIT) so it sits optically centred with
+    # clear margin from all three edges; unknown codes get a safe default.
+    s, ty = WARN_FIT.get(code, (0.44, 8))
     return (f'<polygon points="50,5 95,86 5,86" fill="{YEL}" stroke="{RED}" '
             f'stroke-width="9" stroke-linejoin="round"/>'
-            + G(inner, 0, 16, 0.55))
+            + G(inner, 0, ty, s))
 
 def frame_prohibit(inner):
     return circ(50, 50, 46, WHT, RED, 11) + G(inner, 0, 0, 0.78)
@@ -942,9 +1043,9 @@ def choose(code):
     num = num.group(1) if num else None
 
     def warn(name):
-        return frame_warn(pic(name, BLK, YEL))
+        return frame_warn(pic(name, BLK, YEL), code)
     def warn_combo(names, layout='side'):
-        return frame_warn(combo(names, BLK, YEL, layout))
+        return frame_warn(combo(names, BLK, YEL, layout), code)
     SIDE = {'car': 'car-side', 'bus': 'bus-side'}
     def prohib(name):
         return frame_prohibit(pic(SIDE.get(name, name), BLK, WHT))
@@ -1194,20 +1295,20 @@ def choose(code):
                                 'raccoon', 'wombat', 'bear', 'camel', 'frog')):
             return warn('animal')
         if 'lane-closed' in s or 'closed-lane' in s:
-            return frame_warn(G(pic('barrier', BLK, YEL), 0, 6, 0.9))
+            return frame_warn(G(pic('barrier', BLK, YEL), 0, 6, 0.9), code)
         if 'dual-lanes' in s or 'triple-lanes' in s:
             dirs = arrow_dirs(s) or ['up']
             if 'all-directions' in s:
                 dirs = ['left', 'up', 'right']
-            return frame_warn(p_lane_arrows(BLK, YEL, dirs))
+            return frame_warn(p_lane_arrows(BLK, YEL, dirs), code)
         if 'stop-ahead' in s:
-            return frame_warn(G(frame_stop(), 0, 0, 0.8))
+            return frame_warn(G(frame_stop(), 0, 0, 0.8), code)
         if 'yield-ahead' in s:
-            return frame_warn(G(frame_yield(), 0, 0, 0.82))
+            return frame_warn(G(frame_yield(), 0, 0, 0.82), code)
         if s == 'slow':
-            return frame_warn(txt('ĐI CHẬM', 50, 50, 21, BLK))
+            return frame_warn(txt('ĐI CHẬM', 50, 50, 21, BLK), code)
         if 'reduced-maximum-speed-limit' in s:
-            return frame_warn(G(frame_speed('40', 'max'), 0, 0, 0.85))
+            return frame_warn(G(frame_speed('40', 'max'), 0, 0, 0.85), code)
         if 'dual-path' in s:
             return warn_combo(['bike', 'ped'])
         if 'curve' in s and 'junction' in s:
@@ -1216,7 +1317,7 @@ def choose(code):
         if 'shared-lane' in s:
             return warn_combo(['moto', 'bike'])
         if 'turn-left-or-right' in s:
-            return frame_warn(p_lane_arrows(BLK, YEL, ['left', 'right']))
+            return frame_warn(p_lane_arrows(BLK, YEL, ['left', 'right']), code)
         if 'crossing' in s and not any(k in s for k, _ in W):
             v = vehicles_in(s)
             return warn(v[0] if v else 'ped')
@@ -1771,9 +1872,656 @@ def choose(code):
     FALLBACKS.append(code)
     return frame_comp(pic('excl', BLK, WHT))
 
+# ---------------------------------------------------------------- VN catalog
+# QCVN 41:2024 Vietnamese sign set (user order 2026-12-12: "cai nao ko co o
+# vn cut het"). The picker/dictionary contains ONLY these signs. Icon spec:
+# a Mapillary code (true equivalent exists, file already in mapillary_signs/)
+# or 'draw:<key>' -> VN_DRAW[key]() drawn here, written as vn--<code>--g1.svg
+# (e.g. vn--p103b--g1.svg) so signIconUrl() works unchanged. Non-VN icon
+# files stay on disk for the Mapillary map layer.
+GREEN = '#009444'
+def frame_rect(bg, inner, x=4, y=12, w=92, h=76, border=None):
+    s = rect(x, y, w, h, bg, rx=7, stroke=border, sw=4 if border else 0)
+    return s + G(inner, 0, 0, 0.84)
+def frame_green(inner):
+    return frame_rect(GREEN, inner, border=WHT)
+def frame_blue_rect(inner):
+    return frame_rect(BLUE, inner)
+def frame_comp2(inner):
+    return rect(5, 16, 90, 68, WHT, rx=6, stroke=BLK, sw=5) + G(inner, 0, 0, 0.82)
+def prohib_slash_pic(name):
+    return frame_prohibit(pic(name, BLK, WHT) + line(14, 14, 86, 86, RED, 11))
+def warn_pic(name, code):
+    return frame_warn(pic(name, BLK, YEL), code)
+def blue_pic(name):
+    return frame_blue_circle(pic(name, WHT, BLUE))
+def mirror(s):
+    return f'<g transform="translate(100 0) scale(-1 1)">{s}</g>'
+
+def p_wrench(c, b):
+    return (circ(64, 30, 19, c) + circ(64, 30, 10, b)
+            + poly('52,42 66,56 38,86 24,72', c)
+            + poly('64,12 82,22 68,34 56,24', b))
+def p_fuel_pump(c, b):
+    return (rect(24, 16, 34, 62, c, rx=4) + rect(31, 24, 20, 18, b, rx=2)
+            + path('M58 30 L72 40 V66 a7 7 0 0 0 14 0 V44 L78 34', c, 7)
+            + rect(18, 78, 46, 7, c))
+def p_phone_handset(c, b):
+    return path('M30 14 h16 l6 22 -10 8 a34 34 0 0 0 14 14 l8-10 22 6 v16 a8 8 0 0 1-9 8 A72 72 0 0 1 22 23 a8 8 0 0 1 8-9 Z', c, 0, fill=c)
+def p_tent_pic(c, b):
+    return (poly('50,18 92,82 8,82', c) + poly('50,44 68,82 32,82', b))
+def p_bed_pic(c, b):
+    return (path('M12 66 V30 M12 54 H88 V66 M12 66 H88', c, 8)
+            + circ(28, 44, 8, c) + path('M40 54 Q58 40 88 54', c, 8))
+def p_food_pic(c, b):
+    return (path('M28 14 V40 M18 14 V30 a10 10 0 0 0 20 0 V14 M28 40 V86', c, 7)
+            + path('M72 14 Q60 34 72 48 V86', c, 7))
+def p_market(c, b):
+    return (path('M16 38 L24 18 H76 L84 38 a9 9 0 0 1-17 0 a9 9 0 0 1-17 0 a9 9 0 0 1-17 0 a9 9 0 0 1-17 0 Z', c, 0, fill=c)
+            + rect(24, 50, 52, 32, c) + rect(42, 60, 16, 22, b))
+def p_hotel(c, b):
+    return (rect(26, 12, 48, 76, c, rx=3)
+            + ''.join(rect(34 + (i % 2) * 20, 22 + (i // 2) * 18, 11, 11, b) for i in range(6))
+            + rect(44, 68, 13, 20, b))
+def p_police(c, b):
+    return (path('M50 10 L80 20 V46 Q80 72 50 90 Q20 72 20 46 V20 Z', c, 0, fill=c)
+            + poly('50,26 56,42 73,42 59,52 64,68 50,58 36,68 41,52 27,42 44,42', b))
+def p_historic(c, b):
+    return (path('M14 82 H86 M22 82 V44 M38 82 V44 M62 82 V44 M78 82 V44', c, 8)
+            + poly('50,12 92,38 8,38', c))
+def p_car_wash(c, b):
+    return (G(p_car_side(c, b), 0, 14, 0.82)
+            + path('M24 12 q4 8 0 12 M50 8 q4 8 0 12 M76 12 q4 8 0 12', c, 6))
+def p_weigh(c, b):
+    return (rect(14, 66, 72, 10, c) + G(p_truck_side(c, b), 0, -12, 0.8)
+            + txt('t', 50, 24, 30, c))
+def p_escape_lane(c, b):
+    return (path('M20 88 L44 30 H60 L84 88', c, 8)
+            + ''.join(line(34 + i * 8, 76 - i * 12, 66 - i * 8, 76 - i * 12, c, 6) for i in range(4))
+            + poly('44,30 60,30 52,14', c))
+def p_toll_pic(c, b):
+    return (rect(16, 30, 68, 44, c, rx=4) + rect(26, 40, 20, 24, b)
+            + rect(54, 40, 20, 24, b) + path('M10 30 L50 12 L90 30', c, 8))
+def p_radio(c, b):
+    return (circ(50, 62, 7, c) + path('M50 62 L50 20 M34 34 a22 22 0 0 1 32 0 M24 22 a36 36 0 0 1 52 0', c, 7)
+            + path('M36 88 L50 62 L64 88', c, 7))
+def p_km_post(c, b):
+    return rect(28, 8, 44, 84, WHT, rx=5, stroke=BLK, sw=4) + txt('Km', 50, 34, 24, BLK) + txt('12', 50, 66, 34, BLK)
+def p_chevron_pic(c, b, direction='right'):
+    s = poly('28,14 62,50 28,86 44,86 78,50 44,14', c)
+    return mirror(s) if direction == 'left' else s
+def p_obstacle(c, b, side='both'):
+    s = rect(43, 40, 14, 34, c) + path('M43 48 L57 64 M57 48 L43 64', b, 5)
+    if side in ('both', 'left'):
+        s += path('M32 88 V42 Q32 26 18 24', c, 11) + poly('4,10 34,24 6,40', c)
+    if side in ('both', 'right'):
+        s += path('M68 88 V42 Q68 26 82 24', c, 11) + poly('96,10 66,24 94,40', c)
+    return s
+def p_junction_shape(c, b, kind):
+    # thick = priority road, thin = side road (W.205/W.207 shapes)
+    T, t = 17, 10
+    if kind == 'cross':
+        return line(50, 12, 50, 88, c, T) + line(12, 50, 88, 50, c, T)
+    if kind == 'cross-thin':
+        return line(50, 12, 50, 88, c, T) + line(12, 50, 88, 50, c, t)
+    if kind == 't-down':
+        return line(12, 34, 88, 34, c, T) + line(50, 34, 50, 88, c, T)
+    if kind == 't-up':
+        return line(12, 66, 88, 66, c, T) + line(50, 12, 50, 66, c, T)
+    if kind == 'y':
+        return path('M50 88 V52 M50 52 L24 16 M50 52 L76 16', c, T)
+    if kind == 'side-left':
+        return line(50, 12, 50, 88, c, T) + line(12, 44, 50, 44, c, t)
+    if kind == 'side-right':
+        return line(50, 12, 50, 88, c, T) + line(50, 44, 88, 44, c, t)
+    if kind == 'side-both-offset':
+        return line(50, 12, 50, 88, c, T) + line(12, 38, 50, 38, c, t) + line(50, 62, 88, 62, c, t)
+    if kind == 'curve-priority':
+        return path('M50 88 V46 Q50 30 66 30 H88', c, T) + line(12, 46, 50, 46, c, t)
+    return line(50, 12, 50, 88, c, T)
+def p_rail_diag(c, b, tracks=1):
+    s = ''
+    for i in range(tracks):
+        cx = 50 + i * 30 - (tracks - 1) * 15
+        s += line(cx - 9, 12, cx - 9, 88, c, 7) + line(cx + 9, 12, cx + 9, 88, c, 7)
+        for k in range(5):
+            y = 22 + k * 15
+            s += line(cx - 15, y, cx + 15, y, c, 5)
+    return s
+def p_lane_vehicle(c, b, name, end=False):
+    s = G(pic(name, c, b), 0, 6, 0.8) + line(16, 88, 84, 88, c, 6)
+    if end:
+        s += line(16, 84, 84, 16, RED, 9)
+    return s
+def p_zone_sign(inner, end=False):
+    s = rect(8, 8, 84, 84, WHT, rx=8, stroke=BLK, sw=4) + G(inner, 0, 0, 0.8)
+    if end:
+        s += line(14, 86, 86, 14, RED, 9)
+    return s
+
+VN_DRAW = {
+    # --- P: prohibition variants without Mapillary equivalent
+    'p103a': lambda: prohib_slash_pic('car-side'),
+    'p105': lambda: frame_prohibit(combo(['car-side', 'moto'], BLK, WHT, 'stack') + line(14, 14, 86, 86, RED, 11)),
+    'p103b': lambda: prohib_slash_pic('car-side') ,
+    'p103c': lambda: prohib_slash_pic('car-side'),
+    'p106b': lambda: frame_prohibit(G(pic('truck', BLK, WHT), 0, -8, 0.72) + txt('10t', 50, 78, 24, BLK) + line(14, 14, 86, 86, RED, 11)),
+    'p107b': lambda: frame_prohibit(G(pic('car-side', BLK, WHT), 0, 4, 0.8) + rect(34, 20, 32, 14, BLK, rx=3) + txt('TAXI', 50, 27, 11, WHT) + line(14, 14, 86, 86, RED, 11)),
+    'p108a': lambda: prohib_slash_pic('trailer'),
+    'p110b': lambda: prohib_slash_pic('bike'),
+    'p111a': lambda: prohib_slash_pic('moto:norider'),
+    'p119': lambda: frame_prohibit(G(pic('car-side', BLK, WHT), 0, -10, 0.66) + path('M18 76 H82 M18 68 V84 M82 68 V84', BLK, 6) + txt('m', 50, 90, 20, BLK)),
+    'p120': lambda: frame_prohibit(G(pic('trailer', BLK, WHT), 0, -10, 0.66) + path('M18 76 H82 M18 68 V84 M82 68 V84', BLK, 6) + txt('m', 50, 90, 20, BLK)),
+    'p124b': lambda: frame_prohibit(G(pic('car-side', BLK, WHT), 0, 12, 0.6) + G(p_uturn(BLK, WHT), 0, -22, 0.55) + line(14, 14, 86, 86, RED, 11)),
+    'p124c': lambda: frame_prohibit(combo(['turn:left', 'uturn'], BLK, WHT) + line(14, 14, 86, 86, RED, 11)),
+    'p124d': lambda: frame_prohibit(combo(['turn:right', 'uturn'], BLK, WHT) + line(14, 14, 86, 86, RED, 11)),
+    'p127b': lambda: frame_rect(WHT, G(p_lane_arrows(BLK, WHT, ['up', 'up']), 0, 12, 0.78) + txt('50', 35, 22, 24, BLK) + txt('40', 65, 22, 24, BLK), border=BLK),
+    'p127c': lambda: frame_rect(WHT, G(pic('car-side', BLK, WHT), -22, 8, 0.5) + G(pic('moto', BLK, WHT), 24, 8, 0.5) + txt('50   40', 50, 20, 20, BLK), border=BLK),
+    'p127d': lambda: frame_end(txt('50', 50, 50, 46, BLK), 3),
+    'p129': lambda: frame_prohibit(txt('KIỂM', 50, 38, 24, BLK) + txt('TRA', 50, 64, 24, BLK)),
+    'p131b': lambda: frame_no_park(rect(43, 24, 14, 52, WHT)),
+    'p131c': lambda: frame_no_park(txt('II', 50, 50, 36, WHT)),
+    'p140': lambda: prohib_slash_pic('tractor'),
+    # --- W: warning variants
+    'w212': lambda: frame_warn(path('M26 14 L40 52 L26 88 M74 14 L60 52 L74 88', BLK, 9) + p_waves(BLK, YEL, 64), 'warning--narrow-bridge'),
+    'w201c': lambda: warn_pic('curve:right', 'warning--curve-right'),
+    'w201d': lambda: warn_pic('curve:left', 'warning--curve-left'),
+    'w202a': lambda: warn_pic('double-curve:right', 'warning--double-curve-first-right'),
+    'w202b': lambda: warn_pic('double-curve:left', 'warning--double-curve-first-left'),
+    'w205a': lambda: frame_warn(p_junction_shape(BLK, YEL, 'cross'), 'warning--crossroads'),
+    'w205b': lambda: frame_warn(p_junction_shape(BLK, YEL, 't-down'), 'warning--t-roads'),
+    'w205c': lambda: frame_warn(p_junction_shape(BLK, YEL, 'y'), 'warning--y-roads'),
+    'w205d': lambda: frame_warn(p_junction_shape(BLK, YEL, 'side-both-offset'), 'warning--offset-roads'),
+    'w207a': lambda: frame_warn(p_junction_shape(BLK, YEL, 'cross-thin'), 'warning--crossroads'),
+    'w207b': lambda: frame_warn(p_junction_shape(BLK, YEL, 'side-left'), 'warning--junction-with-a-side-road-perpendicular-left'),
+    'w207c': lambda: frame_warn(p_junction_shape(BLK, YEL, 'side-right'), 'warning--junction-with-a-side-road-perpendicular-right'),
+    'w207d': lambda: frame_warn(p_junction_shape(BLK, YEL, 'curve-priority'), 'warning--curve-out-intersection-right'),
+    'w211b': lambda: warn_pic('tram', 'warning--trams-crossing'),
+    'w213': lambda: warn_pic('bridge', 'warning--bridge'),
+    'w215a': lambda: warn_pic('quay', 'warning--quay-or-river-bank'),
+    'w215b': lambda: warn_pic('cliff', 'warning--cliff'),
+    'w215c': lambda: frame_warn(mirror(pic('cliff', BLK, YEL)), 'warning--cliff'),
+    'w216a': lambda: warn_pic('ford', 'warning--ford'),
+    'w216b': lambda: frame_warn(pic('ford', BLK, YEL) + G(p_waves(BLK, YEL, 30), 0, 0, 0.9), 'warning--ford'),
+    'w221a': lambda: warn_pic('uneven', 'warning--uneven-road'),
+    'w221b': lambda: warn_pic('bump', 'warning--road-bump'),
+    'w222a': lambda: warn_pic('slippery:car', 'warning--slippery-road-surface'),
+    'w222b': lambda: warn_pic('soft-shoulder', 'warning--soft-shoulder'),
+    'w223a': lambda: warn_pic('rocks:right', 'warning--falling-rocks-or-debris-right'),
+    'w223b': lambda: warn_pic('rocks:left', 'warning--falling-rocks-or-debris-left'),
+    'w228a': lambda: warn_pic('rocks:right', 'warning--falling-rocks-or-debris-right'),
+    'w228b': lambda: warn_pic('rocks:left', 'warning--falling-rocks-or-debris-left'),
+    'w228c': lambda: warn_pic('gravel', 'warning--gravel-road-surface'),
+    'w228d': lambda: warn_pic('soft-shoulder', 'warning--soft-shoulder'),
+    'w229': lambda: warn_pic('plane', 'warning--low-flying-aircraft'),
+    'w234': lambda: warn_pic('two-way', 'warning--two-way-traffic'),
+    'w235': lambda: warn_pic('divided:starts', 'warning--divided-highway'),
+    'w236': lambda: warn_pic('divided:ends', 'warning--divided-highway-ends'),
+    'w237': lambda: warn_pic('hump-bridge', 'warning--arch-bridge'),
+    'w238': lambda: frame_warn(G(frame_green(pic('car-side', WHT, GREEN)), 0, 0, 0.8), 'warning--expressway'),
+    'w242a': lambda: frame_warn(p_rail_diag(BLK, YEL, 1), 'warning--railroad-crossing'),
+    'w242b': lambda: frame_warn(p_rail_diag(BLK, YEL, 2), 'warning--railroad-crossing'),
+    'w243a': lambda: frame_warn(p_rail_diag(BLK, YEL, 1), 'warning--railroad-crossing'),
+    'w245a': lambda: frame_warn(txt('ĐI CHẬM', 50, 50, 21, BLK), 'warning--slow'),
+    'w245b': lambda: frame_warn(txt('ĐI CHẬM', 50, 50, 21, BLK), 'warning--slow'),
+    'w246a': lambda: frame_warn(p_obstacle(BLK, YEL, 'both'), 'warning--road-blocks'),
+    'w246b': lambda: frame_warn(p_obstacle(BLK, YEL, 'left'), 'warning--road-blocks'),
+    'w246c': lambda: frame_warn(p_obstacle(BLK, YEL, 'right'), 'warning--road-blocks'),
+    'w247': lambda: frame_warn(G(pic('car-side', BLK, YEL), 0, 6, 0.85) + txt('P', 50, 24, 26, BLK), 'warning--vehicles-crossing'),
+    # --- R: mandatory
+    'r301d': lambda: blue_pic('turn:right'),
+    'r301e': lambda: blue_pic('turn:left'),
+    'r301h': lambda: blue_pic('arrow:left') ,
+    'r302c': lambda: frame_blue_circle(combo(['arrow:down-left', 'arrow:down-right'], WHT, BLUE)),
+    'r304': lambda: blue_pic('bike'),
+    'r308a': lambda: frame_blue_rect(p_lane_arrows(WHT, BLUE, ['up', 'up'])),
+    'r308b': lambda: frame_blue_rect(p_lane_arrows(WHT, BLUE, ['left', 'up'])),
+    'r310a': lambda: frame_blue_circle(G(pic('truck', WHT, BLUE), 0, 10, 0.62) + G(p_arrow(WHT, BLUE, 'up'), 0, -26, 0.5)),
+    'r310b': lambda: frame_blue_circle(G(pic('truck', WHT, BLUE), 0, 10, 0.62) + G(p_arrow(WHT, BLUE, 'left'), 0, -26, 0.5)),
+    'r310c': lambda: frame_blue_circle(G(pic('truck', WHT, BLUE), 0, 10, 0.62) + G(p_arrow(WHT, BLUE, 'right'), 0, -26, 0.5)),
+    'r403a': lambda: frame_blue_rect(pic('car-side', WHT, BLUE)),
+    'r403b': lambda: frame_blue_rect(combo(['car-side', 'moto'], WHT, BLUE)),
+    'r404a': lambda: frame_blue_rect(pic('car-side', WHT, BLUE)) + line(14, 82, 86, 18, RED, 10),
+    'r404b': lambda: frame_blue_rect(combo(['car-side', 'moto'], WHT, BLUE)) + line(14, 82, 86, 18, RED, 10),
+    'r411': lambda: frame_blue_rect(p_lane_arrows(WHT, BLUE, ['left', 'up', 'right'])),
+    'r412a': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'bus-side')),
+    'r412b': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'car-side')),
+    'r412c': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'truck')),
+    'r412d': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'moto')),
+    'r412f': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'car-side')),
+    'r413a': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'bus-side', end=True)),
+    'r413b': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'car-side', end=True)),
+    'r413c': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'truck', end=True)),
+    'r413d': lambda: frame_blue_rect(p_lane_vehicle(WHT, BLUE, 'moto', end=True)),
+    'r415': lambda: frame_blue_rect(combo(['bus-side', 'car-side'], WHT, BLUE)),
+    're9a': lambda: p_zone_sign(frame_no_park()),
+    're9b': lambda: p_zone_sign(frame_no_park() + rect(24, 70, 52, 17, WHT) + txt('7-19h', 50, 79, 17, BLK)),
+    're9c': lambda: p_zone_sign(frame_blue_rect(txt('P', 50, 50, 56, WHT))),
+    're9d': lambda: p_zone_sign(frame_speed('40', 'max')),
+    're10a': lambda: p_zone_sign(frame_no_park(), end=True),
+    're10b': lambda: p_zone_sign(frame_no_park() + rect(24, 70, 52, 17, WHT) + txt('7-19h', 50, 79, 17, BLK), end=True),
+    're10c': lambda: p_zone_sign(frame_blue_rect(txt('P', 50, 50, 56, WHT)), end=True),
+    're10d': lambda: p_zone_sign(frame_speed('40', 'max'), end=True),
+    're11a': lambda: frame_blue_rect(pic('tunnel', WHT, BLUE)),
+    're11b': lambda: frame_blue_rect(pic('tunnel', WHT, BLUE)) + line(14, 82, 86, 18, RED, 10),
+    # --- I: information
+    'i405a': lambda: frame_blue_rect(pic('bar', WHT, BLUE)),
+    'i408a': lambda: frame_blue_rect(txt('P', 36, 50, 52, WHT) + G(pic('car-side', WHT, BLUE), 24, 16, 0.55)),
+    'i409': lambda: frame_blue_rect(p_uturn(WHT, BLUE)),
+    'i410': lambda: frame_blue_rect(combo(['uturn', 'uturn'], WHT, BLUE)),
+    'i413a': lambda: frame_blue_rect(G(pic('bus-side', WHT, BLUE), 0, 8, 0.8) + G(p_arrow(WHT, BLUE, 'up'), 0, -28, 0.45)),
+    'i413b': lambda: frame_blue_rect(G(pic('bus-side', WHT, BLUE), 0, 8, 0.8) + G(p_arrow(WHT, BLUE, 'right'), 0, -28, 0.45)),
+    'i413c': lambda: frame_blue_rect(G(pic('bus-side', WHT, BLUE), 0, 8, 0.8) + G(p_arrow(WHT, BLUE, 'left'), 0, -28, 0.45)),
+    'i414': lambda: frame_blue_rect(txt('ĐÀ LẠT', 42, 36, 22, WHT) + txt('12 km', 42, 62, 20, WHT) + G(p_arrow(WHT, BLUE, 'right'), 30, 0, 0.55)),
+    'i415': lambda: frame_blue_rect(txt('HÀ NỘI', 42, 36, 22, WHT) + txt('50 km', 42, 62, 20, WHT) + G(p_arrow(WHT, BLUE, 'up'), 30, 0, 0.55)),
+    'i416': lambda: frame_blue_rect(txt('ĐI VÒNG', 50, 32, 22, WHT) + G(p_arrow(WHT, BLUE, 'right'), 0, 16, 0.6)),
+    'i417': lambda: frame_blue_rect(G(pic('truck', WHT, BLUE), -20, 6, 0.6) + G(p_arrow(WHT, BLUE, 'right'), 26, 0, 0.6)),
+    'i418': lambda: frame_blue_rect(p_turn(WHT, BLUE, 'right')),
+    'i419': lambda: frame_rect(WHT, txt('ĐỒNG NAI', 50, 50, 24, BLK), border=BLK),
+    'i422': lambda: frame_rect('#7A4A21', p_historic(WHT, '#7A4A21')),
+    'i423a': lambda: frame_blue_rect(pic('ped-crossing', WHT, BLUE)),
+    'i423b': lambda: frame_blue_rect(pic('ped-crossing', WHT, BLUE)),
+    'i423c': lambda: frame_blue_rect(pic('ped', WHT, BLUE)),
+    'i424a': lambda: frame_blue_rect(path('M14 66 H86 M24 66 V40 H76 V66', WHT, 8) + G(p_ped(WHT, BLUE), 0, -16, 0.55)),
+    'i424b': lambda: frame_blue_rect(path('M14 66 H86 M24 66 V40 H76 V66', WHT, 8) + G(p_ped(WHT, BLUE), 0, -16, 0.55)),
+    'i424c': lambda: frame_blue_rect(path('M14 40 H86 M30 40 V66 H70 V40', WHT, 8) + G(p_ped(WHT, BLUE), 0, 14, 0.5)),
+    'i424d': lambda: frame_blue_rect(path('M14 40 H86 M30 40 V66 H70 V40', WHT, 8) + G(p_ped(WHT, BLUE), 0, 14, 0.5)),
+    'i425': lambda: frame_blue_rect(txt('H', 50, 50, 62, WHT)),
+    'i426': lambda: frame_blue_rect(pic('cross-med', WHT, BLUE)),
+    'i427a': lambda: frame_blue_rect(p_wrench(WHT, BLUE)),
+    'i427b': lambda: frame_blue_rect(p_weigh(WHT, BLUE)),
+    'i428': lambda: frame_blue_rect(p_fuel_pump(WHT, BLUE)),
+    'i429': lambda: frame_blue_rect(p_car_wash(WHT, BLUE)),
+    'i430': lambda: frame_blue_rect(p_phone_handset(WHT, BLUE)),
+    'i431': lambda: frame_blue_rect(p_food_pic(WHT, BLUE)),
+    'i432': lambda: frame_blue_rect(p_bed_pic(WHT, BLUE)),
+    'i433a': lambda: frame_blue_rect(pic('tree', WHT, BLUE)),
+    'i433b': lambda: frame_blue_rect(p_tent_pic(WHT, BLUE)),
+    'i433e': lambda: frame_blue_rect(p_hotel(WHT, BLUE)),
+    'i434a': lambda: frame_blue_rect(pic('bus-side', WHT, BLUE)),
+    'i434b': lambda: frame_blue_rect(pic('truck', WHT, BLUE)),
+    'i435': lambda: frame_blue_rect(pic('tram', WHT, BLUE)),
+    'i436': lambda: frame_blue_rect(p_police(WHT, BLUE)),
+    'i437': lambda: frame_green(pic('car-side', WHT, GREEN)),
+    'i438': lambda: frame_green(pic('car-side', WHT, GREEN)) + line(14, 82, 86, 18, RED, 10),
+    'i439': lambda: frame_blue_rect(txt('CẦU', 50, 36, 26, WHT) + txt('...', 50, 64, 26, WHT)),
+    'i440': lambda: frame_blue_rect(pic('roadworks', WHT, BLUE)),
+    'i441a': lambda: frame_blue_rect(G(pic('roadworks', WHT, BLUE), 0, 6, 0.8) + txt('500m', 50, 20, 20, WHT)),
+    'i442': lambda: frame_blue_rect(p_market(WHT, BLUE)),
+    'i443': lambda: frame_blue_rect(pic('trailer', WHT, BLUE)),
+    'i444': lambda: frame_blue_rect(txt('ĐỊA DANH', 50, 38, 22, WHT) + txt('5 km', 50, 64, 20, WHT)),
+    'i445': lambda: frame_blue_rect(pic('uneven', WHT, BLUE)),
+    'i446': lambda: frame_blue_rect(txt('P', 34, 50, 52, WHT) + G(pic('disabled', WHT, BLUE), 26, 4, 0.62)),
+    'i447a': lambda: frame_blue_rect(path('M20 84 V30 Q20 16 40 16 H84 M20 56 H60', WHT, 9) + poly('70,6 92,16 70,26', WHT)),
+    'i448': lambda: frame_blue_rect(p_escape_lane(WHT, BLUE)),
+    'i449': lambda: frame_blue_rect(txt('TÊN ĐƯỜNG', 50, 50, 24, WHT)),
+    # --- S: supplementary
+    's501': lambda: frame_comp2(txt('100 m', 50, 42, 30, BLK) + path('M24 66 H76 M24 58 V74 M76 58 V74', BLK, 6)),
+    's502': lambda: frame_comp2(txt('200 m', 50, 50, 32, BLK)),
+    's503a': lambda: frame_comp2(p_arrow(BLK, WHT, 'left')),
+    's503b': lambda: frame_comp2(combo(['arrow:left', 'arrow:right'], BLK, WHT)),
+    's503c': lambda: frame_comp2(p_arrow(BLK, WHT, 'right')),
+    's503d': lambda: frame_comp2(p_arrow(BLK, WHT, 'up')),
+    's503e': lambda: frame_comp2(combo(['arrow:up', 'arrow:right'], BLK, WHT)),
+    's503f': lambda: frame_comp2(combo(['arrow:left', 'arrow:up'], BLK, WHT)),
+    's504': lambda: frame_comp2(p_arrow(BLK, WHT, 'down')),
+    's505a': lambda: frame_comp2(pic('truck', BLK, WHT)),
+    's505b': lambda: frame_comp2(G(pic('truck', BLK, WHT), -20, 0, 0.58) + txt('10t', 76, 50, 24, BLK)),
+    's505c': lambda: frame_comp2(G(pic('truck', BLK, WHT), -20, 0, 0.58) + txt('6t', 76, 50, 24, BLK)),
+    's506a': lambda: frame_comp2(path('M50 84 V40 Q50 26 66 26 H84', BLK, 13) + line(16, 40, 50, 40, BLK, 7)),
+    's506b': lambda: frame_comp2(path('M50 84 V26', BLK, 13) + line(16, 44, 84, 44, BLK, 7)),
+    's507': lambda: frame_rect('#FFD400', p_chevron_pic(BLK, YEL, 'right'), border=BLK),
+    's508a': lambda: frame_comp2(txt('7h-19h', 50, 50, 30, BLK)),
+    's508b': lambda: frame_comp2(txt('6h-22h', 50, 50, 30, BLK)),
+    's509a': lambda: frame_comp2(txt('TRỪ XE', 50, 38, 24, BLK) + txt('BUÝT', 50, 64, 24, BLK)),
+    's509b': lambda: frame_comp2(txt('CHỈ XE', 50, 38, 24, BLK) + txt('TẢI', 50, 64, 24, BLK)),
+    's510': lambda: frame_comp2(pic('snowflake', BLK, WHT)),
+    # --- IE: expressway (green)
+    'ie450a': lambda: frame_blue_rect(txt('NÚT GIAO', 50, 36, 22, WHT) + txt('2 km', 50, 64, 22, WHT)),
+    'ie450b': lambda: frame_blue_rect(txt('NÚT GIAO', 50, 50, 24, WHT)),
+    'ie451a': lambda: frame_blue_rect(txt('LỐI VÀO', 50, 36, 24, WHT) + txt('1 km', 50, 64, 22, WHT)),
+    'ie451b': lambda: frame_blue_rect(txt('LỐI VÀO', 50, 36, 24, WHT) + G(p_arrow(WHT, BLUE, 'right'), 0, 18, 0.5)),
+    'ie452': lambda: frame_green(txt('BẮT ĐẦU', 50, 34, 24, WHT) + txt('CAO TỐC', 50, 62, 24, WHT)),
+    'ie453a': lambda: frame_green(txt('HẾT CAO TỐC', 50, 36, 21, WHT) + txt('2 km', 50, 64, 22, WHT)),
+    'ie453b': lambda: frame_green(txt('KẾT THÚC', 50, 36, 24, WHT) + txt('CAO TỐC', 50, 62, 24, WHT)),
+    'ie454': lambda: frame_green(txt('LỐI RA', 50, 34, 26, WHT) + txt('500 m', 50, 62, 24, WHT)),
+    'ie455a': lambda: frame_green(txt('LỐI RA 1', 50, 34, 24, WHT) + txt('3 km', 50, 62, 22, WHT)),
+    'ie456a': lambda: frame_green(txt('TRẠM DỪNG', 50, 34, 23, WHT) + txt('NGHỈ 5 km', 50, 62, 23, WHT)),
+    'ie456b': lambda: frame_green(txt('TRẠM DỪNG', 50, 34, 23, WHT) + G(p_arrow(WHT, GREEN, 'right'), 0, 18, 0.5)),
+    'ie457a': lambda: frame_green(txt('P', 34, 50, 52, WHT) + G(p_food_pic(WHT, GREEN), 26, 0, 0.6)),
+    'ie458': lambda: frame_green(txt('DỪNG NGHỈ', 50, 34, 23, WHT) + txt('TIẾP 20 km', 50, 62, 23, WHT)),
+    'ie459a': lambda: frame_green(txt('KHU DU LỊCH', 50, 36, 21, WHT) + txt('4 km', 50, 64, 22, WHT)),
+    'ie460': lambda: frame_green(p_km_post(WHT, GREEN)),
+    'ie461a': lambda: frame_green(txt('KHU DỊCH VỤ', 50, 36, 21, WHT) + txt('6 km', 50, 64, 22, WHT)),
+    'ie461d': lambda: frame_rect('#7A4A21', txt('KHU GIẢI TRÍ', 50, 36, 20, WHT) + G(p_arrow(WHT, '#7A4A21', 'right'), 0, 18, 0.5)),
+    'ie462': lambda: frame_green(G(p_radio(WHT, GREEN), 0, 10, 0.8) + txt('FM 91', 50, 18, 20, WHT)),
+    'ie463a': lambda: frame_green(txt('KIỂM TRA', 50, 32, 23, WHT) + txt('TẢI TRỌNG', 50, 58, 23, WHT)),
+    'ie464a': lambda: frame_green(txt('ĐỊA DANH', 50, 34, 23, WHT) + G(p_arrow(WHT, GREEN, 'right'), 0, 18, 0.55)),
+    'ie464b': lambda: frame_green(txt('ĐỊA DANH', 50, 34, 23, WHT) + G(p_arrow(WHT, GREEN, 'up'), 0, 18, 0.55)),
+    'ie465a': lambda: frame_green(txt('HÀ NỘI', 50, 36, 24, WHT) + txt('50 km', 50, 64, 22, WHT)),
+    'ie466': lambda: frame_green(path('M30 84 V24 M30 54 Q30 40 48 40 H74', WHT, 10) + poly('62,28 86,40 62,52', WHT)),
+    'ie467a': lambda: frame_green(path('M34 84 V20 M66 84 Q66 44 40 30', WHT, 10)),
+    'ie467b': lambda: frame_green(path('M34 84 V20 M66 84 Q66 44 40 30', WHT, 10) + txt('NHẬP LÀN', 50, 20, 19, WHT)),
+    'ie468a': lambda: frame_rect('#FFD400', p_obstacle(BLK, YEL, 'both'), border=BLK),
+    'ie468b': lambda: frame_rect('#FFD400', p_obstacle(BLK, YEL, 'left'), border=BLK),
+    'ie468c': lambda: frame_rect('#FFD400', p_obstacle(BLK, YEL, 'right'), border=BLK),
+    'ie469a': lambda: frame_rect('#FFD400', p_chevron_pic(BLK, YEL, 'right'), border=BLK),
+    'ie469b': lambda: frame_rect('#FFD400', p_chevron_pic(BLK, YEL, 'left'), border=BLK),
+    'ie470': lambda: frame_green(G(p_phone_handset(WHT, GREEN), 0, 10, 0.78) + txt('SOS', 50, 18, 22, WHT)),
+    'ie471': lambda: frame_rect('#FFD400', combo(['car-side', 'car-side'], BLK, YEL) + txt('50 m', 50, 20, 22, BLK), border=BLK),
+    'ie472a': lambda: frame_green(G(p_toll_pic(WHT, GREEN), 0, 12, 0.8) + txt('1 km', 50, 18, 20, WHT)),
+    'ie472b': lambda: frame_green(p_toll_pic(WHT, GREEN)),
+    'ie472c': lambda: frame_green(txt('ETC', 50, 38, 34, WHT) + txt('KHÔNG DỪNG', 50, 66, 17, WHT)),
+    'ie472e': lambda: frame_green(txt('THU PHÍ', 50, 50, 28, WHT)),
+    'ie473': lambda: frame_rect('#FFD400', txt('GIẢM', 50, 36, 28, BLK) + txt('TỐC ĐỘ', 50, 64, 28, BLK), border=BLK),
+    'ie474': lambda: frame_green(txt('LỐI RA', 50, 34, 28, WHT) + G(p_arrow(WHT, GREEN, 'right'), 0, 18, 0.55)),
+}
+
+# (QCVN code, Vietnamese name, group, icon) — icon: Mapillary code or draw:key
+VN_CATALOG = [
+ # Biển cấm P.101-P.140 + DP
+ ('P.101','Đường cấm','Biển cấm','regulatory--road-closed'),
+ ('P.102','Cấm đi ngược chiều','Biển cấm','regulatory--no-entry'),
+ ('P.103a','Cấm ô tô','Biển cấm','draw:p103a'),
+ ('P.103b','Cấm ô tô rẽ phải','Biển cấm','draw:p103b'),
+ ('P.104','Cấm mô tô','Biển cấm','regulatory--no-motorcycles'),
+ ('P.105','Cấm ô tô và mô tô','Biển cấm','draw:p105'),
+ ('P.106a','Cấm ô tô tải','Biển cấm','regulatory--no-heavy-goods-vehicles'),
+ ('P.106b','Cấm ô tô tải theo trọng lượng','Biển cấm','draw:p106b'),
+ ('P.106c','Cấm ô tô tải chở hàng nguy hiểm','Biển cấm','regulatory--no-vehicles-carrying-dangerous-goods'),
+ ('P.107','Cấm ô tô khách và ô tô tải','Biển cấm','regulatory--no-heavy-goods-vehicles-or-buses'),
+ ('P.107a','Cấm ô tô khách','Biển cấm','regulatory--no-buses'),
+ ('P.107b','Cấm xe taxi','Biển cấm','draw:p107b'),
+ ('P.108','Cấm ô tô kéo rơ-moóc','Biển cấm','regulatory--no-trailers'),
+ ('P.108a','Cấm xe sơ-mi rơ-moóc','Biển cấm','draw:p108a'),
+ ('P.109','Cấm máy kéo','Biển cấm','regulatory--no-tractors'),
+ ('P.110a','Cấm xe đạp','Biển cấm','regulatory--no-bicycles'),
+ ('P.110b','Cấm xe đạp thồ','Biển cấm','draw:p110b'),
+ ('P.111a','Cấm xe gắn máy','Biển cấm','draw:p111a'),
+ ('P.112','Cấm người đi bộ','Biển cấm','regulatory--no-pedestrians'),
+ ('P.113','Cấm xe người kéo, đẩy','Biển cấm','regulatory--no-hand-carts'),
+ ('P.114','Cấm xe súc vật kéo','Biển cấm','regulatory--no-carts'),
+ ('P.115','Hạn chế trọng lượng xe','Biển cấm','regulatory--weight-limit'),
+ ('P.116','Hạn chế trọng lượng trên trục xe','Biển cấm','regulatory--axle-limit'),
+ ('P.117','Hạn chế chiều cao','Biển cấm','regulatory--height-limit'),
+ ('P.118','Hạn chế chiều ngang','Biển cấm','regulatory--width-limit'),
+ ('P.119','Hạn chế chiều dài ô tô','Biển cấm','draw:p119'),
+ ('P.120','Hạn chế chiều dài ô tô kéo moóc','Biển cấm','draw:p120'),
+ ('P.121','Cự ly tối thiểu giữa hai xe','Biển cấm','regulatory--minimum-safe-distance'),
+ ('P.123a','Cấm rẽ trái','Biển cấm','regulatory--no-left-turn'),
+ ('P.123b','Cấm rẽ phải','Biển cấm','regulatory--no-right-turn'),
+ ('P.124a','Cấm quay đầu xe','Biển cấm','regulatory--no-u-turn'),
+ ('P.124b','Cấm ô tô quay đầu','Biển cấm','draw:p124b'),
+ ('P.124c','Cấm rẽ trái và quay đầu xe','Biển cấm','draw:p124c'),
+ ('P.125','Cấm vượt','Biển cấm','regulatory--no-overtaking'),
+ ('P.126','Cấm ô tô tải vượt','Biển cấm','regulatory--no-overtaking-by-heavy-goods-vehicles'),
+ ('P.127','Tốc độ tối đa cho phép','Biển cấm','regulatory--maximum-speed-limit-50'),
+ ('P.127a','Tốc độ tối đa cho phép về ban đêm','Biển cấm','regulatory--night-speed-limit-50'),
+ ('P.127b','Tốc độ tối đa trên từng làn đường','Biển cấm','draw:p127b'),
+ ('P.127d','Hết hạn chế tốc độ tối đa','Biển cấm','draw:p127d'),
+ ('P.128','Cấm bóp còi','Biển cấm','regulatory--no-horn'),
+ ('P.129','Kiểm tra','Biển cấm','draw:p129'),
+ ('P.130','Cấm dừng và đỗ xe','Biển cấm','regulatory--no-parking-or-no-stopping'),
+ ('P.131a','Cấm đỗ xe','Biển cấm','regulatory--no-parking'),
+ ('P.131b','Cấm đỗ xe ngày lẻ','Biển cấm','draw:p131b'),
+ ('P.132','Nhường cho xe ngược chiều qua đường hẹp','Biển cấm','regulatory--give-way-to-oncoming-traffic'),
+ ('DP.133','Hết cấm vượt','Biển cấm','regulatory--end-of-no-overtaking'),
+ ('DP.134','Hết hạn chế tốc độ tối đa','Biển cấm','regulatory--end-of-maximum-speed-limit-50'),
+ ('DP.135','Hết tất cả các lệnh cấm','Biển cấm','regulatory--end-of-prohibition'),
+ ('P.136','Cấm đi thẳng','Biển cấm','regulatory--no-straight-through'),
+ ('P.137','Cấm rẽ trái và rẽ phải','Biển cấm','regulatory--no-turns'),
+ ('P.138','Cấm đi thẳng và rẽ trái','Biển cấm','regulatory--no-go-straight-or-turn-left'),
+ ('P.139','Cấm đi thẳng và rẽ phải','Biển cấm','regulatory--no-go-straight-or-turn-right'),
+ ('P.140','Cấm xe công nông và các loại xe tương tự','Biển cấm','draw:p140'),
+ # Cảnh báo W.201-W.247
+ ('W.201a','Chỗ ngoặt nguy hiểm bên trái','Cảnh báo','warning--curve-left'),
+ ('W.201b','Chỗ ngoặt nguy hiểm bên phải','Cảnh báo','warning--curve-right'),
+ ('W.201c','Chỗ ngoặt nguy hiểm có nguy cơ lật bên phải','Cảnh báo','draw:w201c'),
+ ('W.201d','Chỗ ngoặt nguy hiểm có nguy cơ lật bên trái','Cảnh báo','draw:w201d'),
+ ('W.202a','Nhiều chỗ ngoặt nguy hiểm liên tiếp','Cảnh báo','draw:w202a'),
+ ('W.203a','Đường bị hẹp cả hai bên','Cảnh báo','warning--road-narrows'),
+ ('W.203b','Đường bị hẹp bên trái','Cảnh báo','warning--road-narrows-left'),
+ ('W.203c','Đường bị hẹp bên phải','Cảnh báo','warning--road-narrows-right'),
+ ('W.204','Đường hai chiều','Cảnh báo','warning--two-way-traffic'),
+ ('W.205a','Nơi giao nhau của đường đồng cấp','Cảnh báo','draw:w205a'),
+ ('W.205b','Nơi giao nhau của đường đồng cấp','Cảnh báo','draw:w205b'),
+ ('W.205c','Nơi giao nhau của đường đồng cấp','Cảnh báo','draw:w205c'),
+ ('W.206','Giao nhau chạy theo vòng xuyến','Cảnh báo','warning--roundabout'),
+ ('W.207a','Giao nhau với đường không ưu tiên','Cảnh báo','draw:w207a'),
+ ('W.207b','Giao nhau với đường không ưu tiên','Cảnh báo','draw:w207b'),
+ ('W.207c','Giao nhau với đường không ưu tiên','Cảnh báo','draw:w207c'),
+ ('W.208','Giao nhau với đường ưu tiên','Cảnh báo','regulatory--yield'),
+ ('W.209','Giao nhau có tín hiệu đèn','Cảnh báo','warning--traffic-signals'),
+ ('W.210','Giao nhau với đường sắt có rào chắn','Cảnh báo','warning--railroad-crossing-with-barriers'),
+ ('W.211a','Giao nhau với đường sắt không có rào chắn','Cảnh báo','warning--railroad-crossing-without-barriers'),
+ ('W.211b','Giao nhau với đường tàu điện','Cảnh báo','draw:w211b'),
+ ('W.212','Cầu hẹp','Cảnh báo','draw:w212'),
+ ('W.213','Cầu tạm','Cảnh báo','draw:w213'),
+ ('W.214','Cầu xoay - cầu cất','Cảnh báo','warning--opening-or-swing-bridge'),
+ ('W.215a','Kè, vực sâu phía trước','Cảnh báo','draw:w215a'),
+ ('W.215b','Kè, vực sâu bên đường phía bên phải','Cảnh báo','draw:w215b'),
+ ('W.216a','Đường ngầm','Cảnh báo','draw:w216a'),
+ ('W.217','Bến phà','Cảnh báo','warning--ferry'),
+ ('W.218','Cửa chui','Cảnh báo','warning--tunnel'),
+ ('W.219','Dốc xuống nguy hiểm','Cảnh báo','warning--steep-descent'),
+ ('W.220','Dốc lên nguy hiểm','Cảnh báo','warning--steep-ascent'),
+ ('W.221a','Đường ổ gà, sống trâu','Cảnh báo','draw:w221a'),
+ ('W.221b','Đường có gồ giảm tốc','Cảnh báo','draw:w221b'),
+ ('W.222a','Đường trơn','Cảnh báo','draw:w222a'),
+ ('W.222b','Lề đường nguy hiểm','Cảnh báo','draw:w222b'),
+ ('W.223a','Vách núi nguy hiểm','Cảnh báo','draw:w223a'),
+ ('W.224','Đường người đi bộ cắt ngang','Cảnh báo','warning--pedestrians-crossing'),
+ ('W.225','Trẻ em','Cảnh báo','warning--children'),
+ ('W.226','Đường người đi xe đạp cắt ngang','Cảnh báo','warning--bicycles-crossing'),
+ ('W.227','Công trường','Cảnh báo','warning--roadworks'),
+ ('W.228a','Đá lở','Cảnh báo','draw:w228a'),
+ ('W.228c','Sỏi đá bắn lên','Cảnh báo','draw:w228c'),
+ ('W.228d','Nền đường yếu','Cảnh báo','draw:w228d'),
+ ('W.229','Dải máy bay lên xuống','Cảnh báo','draw:w229'),
+ ('W.230','Gia súc','Cảnh báo','warning--domestic-animals'),
+ ('W.231','Thú rừng vượt qua đường','Cảnh báo','warning--wild-animals'),
+ ('W.232','Gió ngang','Cảnh báo','warning--wind'),
+ ('W.233','Nguy hiểm khác','Cảnh báo','warning--other-danger'),
+ ('W.234','Giao nhau với đường hai chiều','Cảnh báo','draw:w234'),
+ ('W.235','Đường đôi','Cảnh báo','draw:w235'),
+ ('W.236','Hết đường đôi','Cảnh báo','draw:w236'),
+ ('W.237','Đường có độ vòng lớn','Cảnh báo','draw:w237'),
+ ('W.238','Đường cao tốc phía trước','Cảnh báo','draw:w238'),
+ ('W.239','Đường cáp điện ở phía trên','Cảnh báo','warning--electricity'),
+ ('W.240','Đường hầm phía trước','Cảnh báo','warning--tunnel'),
+ ('W.241','Ùn tắc giao thông','Cảnh báo','warning--traffic-queues-likely'),
+ ('W.242a','Nơi đường sắt giao vuông góc với đường bộ','Cảnh báo','draw:w242a'),
+ ('W.242b','Nơi hai đường sắt giao nhau với đường bộ','Cảnh báo','draw:w242b'),
+ ('W.243a','Nơi đường sắt giao không vuông góc với đường bộ','Cảnh báo','draw:w243a'),
+ ('W.244','Đoạn đường hay xảy ra tai nạn','Cảnh báo','warning--accident-area'),
+ ('W.245a','Đi chậm','Cảnh báo','draw:w245a'),
+ ('W.246a','Chú ý chướng ngại vật: vòng tránh sang hai bên','Cảnh báo','draw:w246a'),
+ ('W.246b','Chú ý chướng ngại vật: vòng tránh sang bên trái','Cảnh báo','draw:w246b'),
+ ('W.246c','Chú ý chướng ngại vật: vòng tránh sang bên phải','Cảnh báo','draw:w246c'),
+ ('W.247','Chú ý xe đỗ','Cảnh báo','draw:w247'),
+ # Hiệu lệnh R.122, R.301-R.310, R.403-R.421, R.E
+ ('R.122','Dừng lại','Hiệu lệnh','regulatory--stop'),
+ ('R.301a','Các xe chỉ được đi thẳng','Hiệu lệnh','regulatory--go-straight'),
+ ('R.301b','Các xe chỉ được rẽ phải','Hiệu lệnh','regulatory--turn-right'),
+ ('R.301c','Các xe chỉ được rẽ trái','Hiệu lệnh','regulatory--turn-left'),
+ ('R.301d','Các xe chỉ được rẽ phải','Hiệu lệnh','draw:r301d'),
+ ('R.301f','Các xe chỉ được đi thẳng và rẽ phải','Hiệu lệnh','regulatory--go-straight-or-turn-right'),
+ ('R.301g','Các xe chỉ được đi thẳng và rẽ trái','Hiệu lệnh','regulatory--go-straight-or-turn-left'),
+ ('R.301h','Các xe chỉ được rẽ trái và phải','Hiệu lệnh','regulatory--turn-left-or-right'),
+ ('R.302a','Hướng phải đi vòng chướng ngại vật','Hiệu lệnh','regulatory--keep-right'),
+ ('R.302b','Hướng phải đi vòng chướng ngại vật','Hiệu lệnh','regulatory--keep-left'),
+ ('R.302c','Hướng phải đi vòng chướng ngại vật','Hiệu lệnh','draw:r302c'),
+ ('R.303','Nơi giao nhau chạy theo vòng xuyến','Hiệu lệnh','regulatory--roundabout'),
+ ('R.304','Đường dành cho xe thô sơ','Hiệu lệnh','draw:r304'),
+ ('R.305','Đường dành cho người đi bộ','Hiệu lệnh','regulatory--pedestrians-only'),
+ ('R.306','Tốc độ tối thiểu cho phép','Hiệu lệnh','information--minimum-speed-60'),
+ ('R.307','Hết hạn chế tốc độ tối thiểu','Hiệu lệnh','information--end-of-minimum-speed-60'),
+ ('R.308a','Tuyến đường cầu vượt cắt qua','Hiệu lệnh','draw:r308a'),
+ ('R.308b','Tuyến đường cầu vượt cắt qua','Hiệu lệnh','draw:r308b'),
+ ('R.309','Ấn còi','Hiệu lệnh','regulatory--horn'),
+ ('R.310a','Hướng đi phải theo cho xe chở hàng nguy hiểm','Hiệu lệnh','draw:r310a'),
+ ('R.310b','Hướng đi phải theo cho xe chở hàng nguy hiểm','Hiệu lệnh','draw:r310b'),
+ ('R.403a','Đường dành cho ô tô','Hiệu lệnh','draw:r403a'),
+ ('R.403b','Đường dành cho ô tô, xe máy','Hiệu lệnh','draw:r403b'),
+ ('R.404a','Hết đoạn đường dành cho ô tô','Hiệu lệnh','draw:r404a'),
+ ('R.404b','Hết đoạn đường dành cho ô tô và xe máy','Hiệu lệnh','draw:r404b'),
+ ('R.411','Hướng đi trên mỗi làn đường phải theo','Hiệu lệnh','draw:r411'),
+ ('R.412a','Làn đường dành cho xe khách','Hiệu lệnh','draw:r412a'),
+ ('R.412b','Làn đường dành cho xe con','Hiệu lệnh','draw:r412b'),
+ ('R.412c','Làn đường dành cho xe tải','Hiệu lệnh','draw:r412c'),
+ ('R.412d','Làn đường dành cho xe mô tô','Hiệu lệnh','draw:r412d'),
+ ('R.413a','Kết thúc làn đường dành cho xe khách','Hiệu lệnh','draw:r413a'),
+ ('R.413b','Kết thúc làn đường dành cho xe con','Hiệu lệnh','draw:r413b'),
+ ('R.413c','Kết thúc làn đường dành cho xe tải','Hiệu lệnh','draw:r413c'),
+ ('R.415','Biển gộp làn đường theo phương tiện','Hiệu lệnh','draw:r415'),
+ ('R.420','Bắt đầu khu đông dân cư','Hiệu lệnh','information--built-up-area'),
+ ('R.421','Hết khu đông dân cư','Hiệu lệnh','information--end-of-built-up-area'),
+ ('R.E,9a','Cấm đỗ xe trong khu vực','Hiệu lệnh','draw:re9a'),
+ ('R.E,9b','Cấm đỗ xe theo giờ trong khu vực','Hiệu lệnh','draw:re9b'),
+ ('R.E,9c','Khu vực đỗ xe','Hiệu lệnh','draw:re9c'),
+ ('R.E,9d','Hạn chế tốc độ tối đa trong khu vực','Hiệu lệnh','draw:re9d'),
+ ('R.E,10a','Hết cấm đỗ xe trong khu vực','Hiệu lệnh','draw:re10a'),
+ ('R.E,10b','Hết cấm đỗ xe theo giờ trong khu vực','Hiệu lệnh','draw:re10b'),
+ ('R.E,10c','Hết khu vực đỗ xe','Hiệu lệnh','draw:re10c'),
+ ('R.E,10d','Hết hạn chế tốc độ tối đa trong khu vực','Hiệu lệnh','draw:re10d'),
+ ('R.E,11a','Báo hiệu có hầm chui','Hiệu lệnh','draw:re11a'),
+ ('R.E,11b','Kết thúc hầm chui','Hiệu lệnh','draw:re11b'),
+ # Chỉ dẫn I.401-I.449
+ ('I.401','Bắt đầu đường ưu tiên','Chỉ dẫn','regulatory--priority-road'),
+ ('I.402','Hết đoạn đường ưu tiên','Chỉ dẫn','regulatory--end-of-priority-road'),
+ ('I.405a','Đường cụt','Chỉ dẫn','information--dead-end'),
+ ('I.405b','Đường cụt','Chỉ dẫn','information--dead-end-left'),
+ ('I.406','Được ưu tiên qua đường hẹp','Chỉ dẫn','regulatory--priority-over-oncoming-vehicles'),
+ ('I.407a','Đường một chiều','Chỉ dẫn','regulatory--one-way-straight'),
+ ('I.407b','Đường một chiều','Chỉ dẫn','regulatory--one-way-right'),
+ ('I.408','Nơi đỗ xe','Chỉ dẫn','information--parking'),
+ ('I.408a','Nơi đỗ xe một phần trên hè phố','Chỉ dẫn','draw:i408a'),
+ ('I.409','Chỗ quay xe','Chỉ dẫn','draw:i409'),
+ ('I.410','Khu vực quay xe','Chỉ dẫn','draw:i410'),
+ ('I.413a','Đường phía trước có làn đường dành cho ô tô khách','Chỉ dẫn','draw:i413a'),
+ ('I.413b','Rẽ ra đường có làn dành cho xe khách','Chỉ dẫn','draw:i413b'),
+ ('I.414','Chỉ hướng đường','Chỉ dẫn','draw:i414'),
+ ('I.415','Chỉ hướng đi','Chỉ dẫn','draw:i415'),
+ ('I.416','Lối đi vòng','Chỉ dẫn','draw:i416'),
+ ('I.417','Chỉ hướng đường cho từng loại xe','Chỉ dẫn','draw:i417'),
+ ('I.418','Lối đi ở những chỗ cấm rẽ','Chỉ dẫn','draw:i418'),
+ ('I.419','Chỉ dẫn địa giới','Chỉ dẫn','draw:i419'),
+ ('I.422','Di tích lịch sử','Chỉ dẫn','draw:i422'),
+ ('I.423a','Đường người đi bộ sang ngang','Chỉ dẫn','draw:i423a'),
+ ('I.423c','Điểm bắt đầu đường đi bộ','Chỉ dẫn','draw:i423c'),
+ ('I.424a','Cầu vượt qua đường cho người đi bộ','Chỉ dẫn','draw:i424a'),
+ ('I.424b','Cầu vượt qua đường cho người đi bộ','Chỉ dẫn','draw:i424b'),
+ ('I.424c','Hầm chui qua đường cho người đi bộ','Chỉ dẫn','draw:i424c'),
+ ('I.425','Bệnh viện','Chỉ dẫn','information--hospital'),
+ ('I.426','Trạm cấp cứu','Chỉ dẫn','draw:i426'),
+ ('I.427a','Trạm sửa chữa','Chỉ dẫn','draw:i427a'),
+ ('I.427b','Công trình kiểm soát tải trọng xe','Chỉ dẫn','draw:i427b'),
+ ('I.428','Cửa hàng xăng dầu','Chỉ dẫn','information--gas-station'),
+ ('I.429','Nơi rửa xe','Chỉ dẫn','draw:i429'),
+ ('I.430','Điện thoại','Chỉ dẫn','draw:i430'),
+ ('I.431','Trạm dừng nghỉ','Chỉ dẫn','draw:i431'),
+ ('I.432','Khách sạn','Chỉ dẫn','draw:i432'),
+ ('I.433a','Nơi nghỉ mát','Chỉ dẫn','draw:i433a'),
+ ('I.433b','Nơi cắm trại, nhà nghỉ lưu động','Chỉ dẫn','draw:i433b'),
+ ('I.433e','Nhà trọ','Chỉ dẫn','draw:i433e'),
+ ('I.434a','Bến xe buýt','Chỉ dẫn','information--bus-stop'),
+ ('I.434b','Bến xe tải','Chỉ dẫn','draw:i434b'),
+ ('I.435','Bến xe điện','Chỉ dẫn','draw:i435'),
+ ('I.436','Trạm cảnh sát giao thông','Chỉ dẫn','draw:i436'),
+ ('I.437','Đường cao tốc','Chỉ dẫn','draw:i437'),
+ ('I.438','Hết đường cao tốc','Chỉ dẫn','draw:i438'),
+ ('I.439','Tên cầu','Chỉ dẫn','draw:i439'),
+ ('I.440','Đoạn đường thi công','Chỉ dẫn','draw:i440'),
+ ('I.441a','Báo hiệu phía trước có công trường thi công','Chỉ dẫn','draw:i441a'),
+ ('I.442','Chợ','Chỉ dẫn','draw:i442'),
+ ('I.443','Xe kéo rơ-moóc','Chỉ dẫn','draw:i443'),
+ ('I.444','Biển chỉ dẫn địa điểm','Chỉ dẫn','draw:i444'),
+ ('I.445','Biển mô tả tình trạng đường','Chỉ dẫn','draw:i445'),
+ ('I.446','Nơi đỗ xe dành cho người khuyết tật','Chỉ dẫn','draw:i446'),
+ ('I.447a','Cầu vượt liên thông','Chỉ dẫn','draw:i447a'),
+ ('I.448','Làn đường cứu nạn','Chỉ dẫn','draw:i448'),
+ ('I.449','Biển tên đường','Chỉ dẫn','draw:i449'),
+ # Biển phụ S.501-S.510
+ ('S.501','Phạm vi tác dụng của biển','Biển phụ','draw:s501'),
+ ('S.502','Khoảng cách đến đối tượng báo hiệu','Biển phụ','draw:s502'),
+ ('S.503a','Hướng tác dụng của biển','Biển phụ','draw:s503a'),
+ ('S.503b','Hướng tác dụng của biển','Biển phụ','draw:s503b'),
+ ('S.503c','Hướng tác dụng của biển','Biển phụ','draw:s503c'),
+ ('S.503d','Hướng tác dụng của biển','Biển phụ','draw:s503d'),
+ ('S.503e','Hướng tác dụng của biển','Biển phụ','draw:s503e'),
+ ('S.503f','Hướng tác dụng của biển','Biển phụ','draw:s503f'),
+ ('S.504','Làn đường','Biển phụ','draw:s504'),
+ ('S.505a','Loại xe','Biển phụ','draw:s505a'),
+ ('S.505b','Loại xe hạn chế qua cầu','Biển phụ','draw:s505b'),
+ ('S.505c','Tải trọng trục hạn chế qua cầu','Biển phụ','draw:s505c'),
+ ('S.506a','Hướng đường ưu tiên','Biển phụ','draw:s506a'),
+ ('S.506b','Hướng đường ưu tiên','Biển phụ','draw:s506b'),
+ ('S.507','Hướng rẽ','Biển phụ','draw:s507'),
+ ('S.508a','Biển cấm theo giờ','Biển phụ','draw:s508a'),
+ ('S.508b','Biển cấm theo giờ','Biển phụ','draw:s508b'),
+ ('S.509a','Thuyết minh biển chính','Biển phụ','draw:s509a'),
+ ('S.509b','Thuyết minh biển chính','Biển phụ','draw:s509b'),
+ ('S.510','Chú ý đường trơn có băng tuyết','Biển phụ','draw:s510'),
+ # Cao tốc IE.450-IE.474
+ ('IE.450a','Khoảng cách đến nút giao với đường dẫn vào cao tốc','Cao tốc','draw:ie450a'),
+ ('IE.450b','Nút giao với đường dẫn vào cao tốc','Cao tốc','draw:ie450b'),
+ ('IE.451a','Khoảng cách đến lối vào cao tốc','Cao tốc','draw:ie451a'),
+ ('IE.451b','Lối vào cao tốc','Cao tốc','draw:ie451b'),
+ ('IE.452','Bắt đầu đường cao tốc','Cao tốc','draw:ie452'),
+ ('IE.453a','Khoảng cách đến điểm kết thúc cao tốc','Cao tốc','draw:ie453a'),
+ ('IE.453b','Kết thúc đường cao tốc','Cao tốc','draw:ie453b'),
+ ('IE.454','Khoảng cách đến lối ra phía trước','Cao tốc','draw:ie454'),
+ ('IE.455a','Khoảng cách đến các lối ra tiếp theo','Cao tốc','draw:ie455a'),
+ ('IE.456a','Khoảng cách đến trạm dừng nghỉ','Cao tốc','draw:ie456a'),
+ ('IE.456b','Hướng rẽ vào trạm dừng nghỉ','Cao tốc','draw:ie456b'),
+ ('IE.457a','Nơi đỗ xe trong trạm dừng nghỉ','Cao tốc','draw:ie457a'),
+ ('IE.458','Khoảng cách đến trạm dừng nghỉ tiếp theo','Cao tốc','draw:ie458'),
+ ('IE.459a','Khoảng cách đến khu tham quan, du lịch','Cao tốc','draw:ie459a'),
+ ('IE.460','Cột lý trình kilômét','Cao tốc','draw:ie460'),
+ ('IE.461a','Khoảng cách đến khu dịch vụ công cộng, giải trí','Cao tốc','draw:ie461a'),
+ ('IE.461d','Hướng rẽ vào khu giải trí','Cao tốc','draw:ie461d'),
+ ('IE.462','Tần số trên sóng radio','Cao tốc','draw:ie462'),
+ ('IE.463a','Khoảng cách đến trạm kiểm tra tải trọng xe','Cao tốc','draw:ie463a'),
+ ('IE.464a','Địa điểm và phương hướng','Cao tốc','draw:ie464a'),
+ ('IE.464b','Địa điểm và phương hướng','Cao tốc','draw:ie464b'),
+ ('IE.465a','Địa điểm và khoảng cách','Cao tốc','draw:ie465a'),
+ ('IE.466','Sơ đồ lối ra một chiều','Cao tốc','draw:ie466'),
+ ('IE.467a','Khoảng cách đến vị trí nhập làn','Cao tốc','draw:ie467a'),
+ ('IE.467b','Vị trí nhập làn','Cao tốc','draw:ie467b'),
+ ('IE.468a','Chướng ngại vật phía trước','Cao tốc','draw:ie468a'),
+ ('IE.468b','Chướng ngại vật phía trước','Cao tốc','draw:ie468b'),
+ ('IE.468c','Chướng ngại vật phía trước','Cao tốc','draw:ie468c'),
+ ('IE.469a','Hướng rẽ','Cao tốc','draw:ie469a'),
+ ('IE.469b','Hướng rẽ','Cao tốc','draw:ie469b'),
+ ('IE.470','Số điện thoại khẩn cấp','Cao tốc','draw:ie470'),
+ ('IE.471','Giữ khoảng cách lái xe an toàn','Cao tốc','draw:ie471'),
+ ('IE.472a','Khoảng cách đến trạm thu phí','Cao tốc','draw:ie472a'),
+ ('IE.472b','Trạm thu phí','Cao tốc','draw:ie472b'),
+ ('IE.472c','Thu phí không dừng','Cao tốc','draw:ie472c'),
+ ('IE.472e','Thu phí','Cao tốc','draw:ie472e'),
+ ('IE.473','Giảm tốc độ','Cao tốc','draw:ie473'),
+ ('IE.474','Lối ra','Cao tốc','draw:ie474'),
+]
+
+def vn_icon_code(vn_code, icon):
+    if icon.startswith('draw:'):
+        return 'vn--' + vn_code.lower().replace('.', '').replace(',', '')
+    return icon
+
+def write_vn_icons():
+    n = 0
+    for vn_code, name, group, icon in VN_CATALOG:
+        if icon.startswith('draw:'):
+            body = VN_DRAW[icon[5:]]()
+            fn = vn_icon_code(vn_code, icon) + '--g1.svg'
+            with open(os.path.join(SIGN_DIR, fn), 'w', encoding='utf-8') as fh:
+                fh.write(svg_wrap(body))
+            n += 1
+    print(f'wrote {n} VN-only icons, catalog {len(VN_CATALOG)} signs')
+
 # ---------------------------------------------------------------- main
 def main():
-    files = sorted(f for f in os.listdir(SIGN_DIR) if f.endswith('.svg'))
+    files = sorted(f for f in os.listdir(SIGN_DIR) if f.endswith('.svg') and not f.startswith('vn--'))
     cache = {}
     for fn in files:
         code = re.sub(r'--g\d+\.svg$', '', fn)
@@ -1782,6 +2530,7 @@ def main():
         with open(os.path.join(SIGN_DIR, fn), 'w', encoding='utf-8') as fh:
             fh.write(cache[code])
     print(f'overwritten {len(files)} files, {len(cache)} codes')
+    write_vn_icons()
     print(f'generic fallbacks: {len(FALLBACKS)}')
     for c in FALLBACKS:
         print('  fallback:', c)
