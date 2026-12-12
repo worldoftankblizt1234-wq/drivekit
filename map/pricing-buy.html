@@ -72,8 +72,19 @@
   .notice{display:none;background:rgba(245,158,11,.15);border:1px solid var(--warning);color:var(--warning);border-radius:12px;padding:14px 18px;margin-top:16px;font-size:14.5px}
   .notice.show{display:block}
   .more{text-align:center;margin-top:20px;font-size:14.5px}
-  .pay-panel{display:none;border:2px solid var(--primary);border-radius:20px;padding:18px;margin-top:18px;background:var(--card);text-align:center}
-  .pay-panel.show{display:block}
+  .pay-overlay{display:none;position:fixed;inset:0;background:rgba(2,6,23,.62);z-index:60;align-items:flex-end;justify-content:center}
+  .pay-overlay.show{display:flex}
+  .pay-panel{position:relative;width:min(520px,100%);max-height:92dvh;overflow-y:auto;border:1px solid var(--border);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);text-align:center;animation:payUp .32s var(--spring)}
+  @media(min-width:640px){.pay-overlay{align-items:center;padding:18px}.pay-panel{border-radius:22px}}
+  @keyframes payUp{from{transform:translateY(36px);opacity:.4}to{transform:none;opacity:1}}
+  .pay-x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:19px;line-height:1;cursor:pointer}
+  .bank-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0 4px}
+  .bank-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px 9px;border:1px solid var(--border);border-radius:14px;background:var(--bg-2);color:var(--text);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .bank-btn img{width:34px;height:34px;border-radius:9px;background:#fff;object-fit:contain}
+  .bank-btn small{font-size:10px;font-weight:700;color:var(--success)}
+  .bank-btn.last{border:2px solid var(--primary)}
+  .pay-qr-wrap{display:none}
+  .pay-qr-wrap.show{display:block}
   .pay-panel h2{margin:0 0 4px;font-size:19px}
   .pay-amount{font-size:28px;font-weight:850;margin:2px 0}
   .pay-qr{width:min(260px,80vw);height:auto;border-radius:14px;background:#fff;padding:8px;margin:10px auto;display:block}
@@ -167,19 +178,27 @@
     </div>
   </div>
 
-  <div class="pay-panel" id="payPanel" aria-live="polite">
+  <div class="pay-overlay" id="payOverlay">
+   <div class="pay-panel" id="payPanel" role="dialog" aria-modal="true" aria-live="polite">
+    <button class="pay-x" type="button" id="payClose" aria-label="Đóng">✕</button>
     <h2 id="payTitle">Thanh toán</h2>
     <div class="pay-amount" id="payAmount"></div>
-    <img class="pay-qr" id="payQr" alt="Mã QR chuyển khoản VietQR">
-    <p class="pay-row">Quét QR bằng app ngân hàng, hoặc chuyển khoản tới <b id="payBank"></b> · <b id="payAccount"></b></p>
+    <p class="pay-row">Bấm ngân hàng của bạn, app ngân hàng tự mở và điền sẵn:</p>
+    <div class="bank-grid" id="bankGrid"></div>
+    <div class="pay-qr-wrap" id="payQrWrap">
+      <img class="pay-qr" id="payQr" alt="Mã QR chuyển khoản VietQR">
+      <p class="pay-row">Quét QR bằng app ngân hàng, hoặc chuyển khoản tới <b id="payBank"></b> · <b id="payAccount"></b></p>
+    </div>
     <p class="pay-row">Nội dung chuyển khoản (bắt buộc): <b id="payCode"></b></p>
-    <p class="pay-row">Mã QR hết hạn sau <b id="payCountdown">30:00</b></p>
+    <p class="pay-row">Mã hết hạn sau <b id="payCountdown">30:00</b></p>
     <p class="pay-status" id="payStatus">Đang chờ thanh toán…</p>
     <div class="pay-btns">
+      <button class="btn ghost" type="button" id="payQrToggle">Quét mã QR</button>
+      <button class="btn ghost" type="button" id="payDownload">Tải QR</button>
       <button class="btn ghost" type="button" id="payCopy">Sao chép mã đơn</button>
       <button class="btn" type="button" id="payRetry" style="display:none">Tạo mã mới</button>
-      <button class="btn ghost" type="button" id="payCancel">Huỷ</button>
     </div>
+   </div>
   </div>
   <div class="notice" id="payNote"></div>
   <p class="more"><a href="../pricing/" target="_blank" rel="noopener">So sánh chi tiết đầy đủ →</a></p>
@@ -298,7 +317,51 @@
 
   // Thanh toán qua Worker pay (SePay): tạo đơn -> QR -> chờ webhook kích hoạt
   var PAY_BASE = 'https://pay.minhadof1.workers.dev';
-  var pay = { planKey: null, tier: null, code: null, poll: null, tick: null, busy: false };
+  var pay = { planKey: null, tier: null, code: null, amount: 0, account: '', qr: '', expiresAt: 0, poll: null, tick: null, busy: false, paid: false };
+  // Ma app theo api.vietqr.io/v2/android-app-deeplinks (autofill=1: dien san giao dich)
+  var BANKS = [
+    { app: 'mb', name: 'MB Bank', fill: 1 }, { app: 'vcb', name: 'Vietcombank' },
+    { app: 'tcb', name: 'Techcombank' }, { app: 'bidv', name: 'BIDV', fill: 1 },
+    { app: 'icb', name: 'VietinBank', fill: 1 }, { app: 'vba', name: 'Agribank' },
+    { app: 'acb', name: 'ACB', fill: 1 }, { app: 'tpb', name: 'TPBank' },
+    { app: 'vpb', name: 'VPBank' }, { app: 'ocb', name: 'OCB', fill: 1 },
+    { app: 'cake', name: 'CAKE' }, { app: 'hdb', name: 'HDBank' },
+    { app: 'lpb', name: 'LPBank' }, { app: 'shb', name: 'SHB' }
+  ];
+  function renderBanks() {
+    var last = null;
+    try { last = localStorage.getItem('drivekit_pay_bank'); } catch (e) {}
+    var list = BANKS.slice().sort(function (a, b) { return (b.app === last) - (a.app === last); });
+    var grid = document.getElementById('bankGrid');
+    grid.innerHTML = '';
+    list.forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bank-btn' + (b.app === last ? ' last' : '');
+      btn.innerHTML = '<img alt="" loading="lazy" src="https://cdn.vietqr.io/bank-app-icon/' + b.app + '-android.webp" onerror="this.style.display=\'none\'">' +
+        '<span>' + b.name + '</span>' + (b.fill ? '<small>Điền sẵn</small>' : '');
+      btn.addEventListener('click', function () { openBank(b.app); });
+      grid.appendChild(btn);
+    });
+  }
+  function openBank(app) {
+    if (!pay.code || !pay.account) return;
+    try { localStorage.setItem('drivekit_pay_bank', app); } catch (e) {}
+    renderBanks();
+    var url = 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(app) +
+      '&ba=' + encodeURIComponent(pay.account + '@mb') +
+      '&am=' + encodeURIComponent(pay.amount) +
+      '&tn=' + encodeURIComponent(pay.code) +
+      '&bn=' + encodeURIComponent('NGUYEN ANH MINH') +
+      '&url=' + encodeURIComponent('https://drive-kit.pages.dev/map/');
+    if (window.parent !== window) postParent({ type: 'dk-open-url', url: url });
+    else window.location.href = url;
+  }
+  function openPanel() { document.getElementById('payOverlay').classList.add('show'); }
+  function closePanel() {
+    stopTimers();
+    document.getElementById('payOverlay').classList.remove('show');
+  }
   var panel = document.getElementById('payPanel');
   var payNote = document.getElementById('payNote');
   function showError(msg) {
@@ -339,21 +402,26 @@
     tick();
     pay.tick = setInterval(tick, 1000);
   }
-  function pollStatus() {
-    pay.poll = setInterval(function () {
+  function checkStatus() {
       payFetch('/api/pay/order-status?code=' + encodeURIComponent(pay.code)).then(function (r) {
         return r.json().catch(function () { return null; });
       }).then(function (j) {
         if (!j || !j.ok) return;
         if (j.status === 'paid') {
           stopTimers();
-          setStatus('Đã kích hoạt gói ' + pay.tier + '. Cảm ơn bạn!', 'ok');
+          pay.paid = true; setStatus('Đã kích hoạt gói ' + pay.tier + '. Cảm ơn bạn!', 'ok');
           document.getElementById('payRetry').style.display = 'none';
           postParent({ type: 'dk-paid', plan: pay.tier, code: pay.code });
         }
       }).catch(function () {});
-    }, 5000);
   }
+  function pollStatus() {
+    checkStatus();
+    pay.poll = setInterval(checkStatus, 5000);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && pay.code && !pay.paid && document.getElementById('payOverlay').classList.contains('show')) checkStatus();
+  });
   function createOrder(planKey, tierLabel) {
     if (pay.busy) return;
     pay.busy = true;
@@ -374,7 +442,7 @@
         return j;
       });
     }).then(function (j) {
-      pay.code = j.code;
+      pay.code = j.code; pay.amount = j.amount; pay.account = j.account || ''; pay.qr = j.qr; pay.expiresAt = j.expires_at; pay.paid = false;
       document.getElementById('payTitle').textContent = 'Thanh toán gói ' + j.plan;
       document.getElementById('payAmount').textContent = fmt(j.amount);
       document.getElementById('payQr').src = j.qr;
@@ -382,9 +450,11 @@
       document.getElementById('payAccount').textContent = j.account || '';
       document.getElementById('payCode').textContent = j.code;
       document.getElementById('payRetry').style.display = 'none';
-      panel.classList.add('show');
+      document.getElementById('payQrWrap').classList.remove('show');
+      document.getElementById('payQrToggle').textContent = 'Quét mã QR';
+      renderBanks();
+      openPanel();
       setStatus('Đang chờ thanh toán… chuyển khoản xong gói tự kích hoạt.');
-      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
       stopTimers();
       startCountdown(j.expires_at);
       pollStatus();
@@ -408,9 +478,26 @@
   document.getElementById('payRetry').addEventListener('click', function () {
     if (pay.planKey) createOrder(pay.planKey, pay.tier);
   });
-  document.getElementById('payCancel').addEventListener('click', function () {
-    stopTimers();
-    panel.classList.remove('show');
+  document.getElementById('payClose').addEventListener('click', closePanel);
+  document.getElementById('payOverlay').addEventListener('click', function (e) { if (e.target === this) closePanel(); });
+  document.getElementById('payQrToggle').addEventListener('click', function () {
+    var wrap = document.getElementById('payQrWrap');
+    var on = wrap.classList.toggle('show');
+    this.textContent = on ? 'Ẩn mã QR' : 'Quét mã QR';
+  });
+  document.getElementById('payDownload').addEventListener('click', function () {
+    if (!pay.qr) return;
+    var name = 'duongviet-qr-' + (pay.code || 'thanh-toan') + '.png';
+    fetch(pay.qr).then(function (r) { return r.blob(); }).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    }).catch(function () {
+      if (window.parent !== window) postParent({ type: 'dk-open-url', url: pay.qr });
+      else window.open(pay.qr, '_blank');
+    });
   });
   document.getElementById('payCopy').addEventListener('click', function () {
     if (!pay.code) return;

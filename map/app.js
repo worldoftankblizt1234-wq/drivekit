@@ -9168,7 +9168,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121211';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121213';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -9222,6 +9222,18 @@ window.addEventListener('message', async function(ev) {
   }
   if (d.type === 'dk-buy' && d.plan) {
     try { localStorage.setItem('drivekit_buy_intent', JSON.stringify({ plan: d.plan, billing: d.billing || 'month', uid: d.uid || (currentUser ? currentUser.uid : null), ts: Date.now() })); } catch (e) {}
+    return;
+  }
+  if (d.type === 'dk-open-url' && d.url) {
+    // Mo deeplink ngan hang (dl.vietqr.io) / anh QR ra ngoai WebView; chi cho phep host tin cay
+    try {
+      const u = new URL(d.url);
+      if (u.protocol === 'https:' && (u.hostname === 'dl.vietqr.io' || u.hostname === 'qr.sepay.vn')) {
+        const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+        if (B && B.open) B.open({ url: u.href });
+        else window.open(u.href, '_blank');
+      }
+    } catch (e) {}
     return;
   }
   if (d.type === 'dk-paid') {
