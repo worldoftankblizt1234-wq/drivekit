@@ -2187,6 +2187,7 @@ window.fetchAndShowRouteOptions = async function() {
   }
   await dkRefreshStartFromLiveGps();
   const mode = currentVehicleMode || 'driving';
+  if (mode === 'truck' && window.dkUsageGate && !(await window.dkUsageGate('truck_route'))) return;
   const bodyEl = document.getElementById('routeOptionsBody');
   bodyEl.innerHTML = `<div style="text-align:center; padding:40px;"><svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; color:var(--primary);"><path d="M12 3 a9 9 0 1 0 9 9"/></svg><p style="margin-top:10px; color:var(--text-muted);">Đang tìm tuyến (${VEHICLE_LABELS[mode] || mode})...</p></div>`;
   document.getElementById('routeOptionsModal').classList.add('open');
@@ -3089,6 +3090,7 @@ onAuthStateChanged(auth, (user) => {
     if (pe) pe.textContent = user.email;
     if (pa) pa.innerHTML = user.photoURL ? `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" onerror="this.outerHTML=window.DK_DEFAULT_AVATAR_SVG||''">` : DK_DEFAULT_AVATAR_SVG;
     dkRefreshPlanChip();
+    try { dkRefreshPayPlan(); } catch (e) {}
     if (isAppReadyToShow && !wasLoggedIn) { applyScreenState(); return; }
     const params = new URLSearchParams(window.location.search);
     if (params.get('fromLat')) {
@@ -3459,7 +3461,10 @@ async function dkLoadQuota() {
     if (d && d.tc) { tc = d.tc; try { localStorage.setItem('drivekit_tc_cache', JSON.stringify(tc)); } catch (e) {} }
   } catch (e) {}
   if (!tc) { try { tc = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null'); } catch (e) {} }
-  const planKey = (tc && DK_PLAN_LIMITS[tc.plan]) ? tc.plan : 'free';
+  let payView = null;
+  try { payView = await dkRefreshPayPlan(); } catch (e) {}
+  const payKey = payView && payView.tier ? payView.tier.toLowerCase() : null;
+  const planKey = (payKey && DK_PLAN_LIMITS[payKey]) ? payKey : ((tc && DK_PLAN_LIMITS[tc.plan]) ? tc.plan : 'free');
   const lim = DK_PLAN_LIMITS[planKey];
   if (planEl) planEl.textContent = dkPlanLabel(tc);
   dkRefreshPlanChip();
@@ -3485,8 +3490,8 @@ async function dkLoadQuota() {
   } catch (e) {}
   const chatCapMB = (tc && tc.ai_plan) ? 50 : lim.chatMB;
   html += dkQuotaRow('Lưu trữ trò chuyện AI', 100 - (chatBytes / (chatCapMB * 1024 * 1024)) * 100, `Đã dùng khoảng ${(chatBytes / 1024).toFixed(0)} KB / ${chatCapMB} MB`);
-  html += dkQuotaRow('Thời tiết dọc tuyến', 100, `${lim.weather} lượt/chu kỳ · bộ đếm bật khi mở bán gói`);
-  html += dkQuotaRow('Chỉ đường xe tải', 100, `${lim.truck} lượt/chu kỳ · bộ đếm bật khi mở bán gói`);
+  html += dkQuotaRow('Thời tiết dọc tuyến', 100, `${lim.weather} lượt/tháng · bộ đếm đang bật`);
+  html += dkQuotaRow('Chỉ đường xe tải', 100, `${lim.truck} lượt/tháng · bộ đếm đang bật`);
   html += dkQuotaTextRow('Live Room', lim.lr);
   html += dkQuotaTextRow('Ưu tiên xử lý', lim.prio);
   list.innerHTML = html;
@@ -9098,16 +9103,72 @@ window.addEventListener('message', function(ev) {
 });
 window.toggleLiveRoom = window.openLiveRoomFrame;
 /* [Pricing 2026-12-12] Bang gia pricing-buy.html mo trong iframe giong Live Room.
-   Trang gia bao {type:'dk-pricing-ready'} -> app gui {type:'dk-user', uid, theme}
-   de trang tu biet tai khoan. User chon goi -> {type:'dk-buy', plan, billing, uid}
-   ve day; cong thanh toan chua mo nen chi luu lua chon + thong bao. */
+   Trang gia bao {type:'dk-pricing-ready'} -> app gui {type:'dk-user', uid, theme, token}
+   (token = Firebase ID token de trang goi Worker thanh toan pay.minhadof1.workers.dev).
+   Token het han -> trang xin {type:'dk-token-request'}, app gui lai {type:'dk-token', token}.
+   Thanh toan xong trang bao {type:'dk-paid', plan} -> app doc lai goi hien tai + cap nhat Profile.
+   Chi nhan message tu dung iframe bang gia (ev.source), tra loi dung ev.origin. */
+const DK_PAY_BASE = 'https://pay.minhadof1.workers.dev';
+/* [Han muc that 2026-12-12] Goi tu Worker pay (/api/pay/plan, D1) la nguon su that;
+   client cache drivekit_pay_plan. FREE khi chua mua/het han. Admin khong bi chan.
+   Dem luot thoi tiet + truck routing o server (POST /api/pay/usage, check-then-bump);
+   Worker khong toi duoc thi FAIL OPEN (khong chan ban do/dan duong co ban). */
+const DK_ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
+const DK_FREE_LIMITS = { weather_month: 30, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 30, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
+function dkIsAdmin() {
+  try {
+    if (currentUser && currentUser.uid === DK_ADMIN_UID) return true;
+    const tc = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null');
+    return !!(tc && tc.unlimited);
+  } catch (e) { return false; }
+}
+function dkPlanView() {
+  try {
+    const v = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null');
+    if (v && v.tier && v.tier !== 'FREE' && v.expires_at && v.expires_at > Date.now()) return v;
+    if (v && v.tier === 'FREE') return v;
+  } catch (e) {}
+  return { tier: 'FREE', plan_key: 'free', expires_at: null, limits: DK_FREE_LIMITS };
+}
+function dkLimits() {
+  const v = dkPlanView();
+  return Object.assign({}, DK_FREE_LIMITS, v.limits || {});
+}
+function dkTier() { return dkPlanView().tier || 'FREE'; }
+function dkUpsell(msg) {
+  try { showCustomToast(msg, 'warning'); } catch (e) {}
+  setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 600);
+}
+async function dkUsageGate(kind) {
+  if (dkIsAdmin() || !currentUser) return true;
+  try {
+    const token = await currentUser.getIdToken();
+    const r = await fetch(DK_PAY_BASE + '/api/pay/usage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ kind })
+    });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j && j.ok) return true;
+    if (j && j.error === 'quota_exceeded') {
+      const label = kind === 'weather' ? 'thời tiết' : 'chỉ đường xe tải';
+      dkUpsell('Đã hết lượt ' + label + ' tháng này của gói ' + dkTier() + ' (' + j.limit + ' lượt). Nâng cấp gói để dùng tiếp nhé.');
+      return false;
+    }
+    return true; // loi khac: fail open
+  } catch (e) { return true; } // Worker khong toi duoc: fail open
+}
+window.dkUsageGate = dkUsageGate;
+window.dkLimits = dkLimits;
+window.dkTier = dkTier;
+window.dkIsAdmin = dkIsAdmin;
 window.openPricingBuy = function() {
   if (!currentUser) return alert('Vui lòng đăng nhập!');
   const wrap = document.getElementById('pricingFrameWrap');
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121210';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121211';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -9116,19 +9177,57 @@ window.closePricingBuy = function() {
   if (wrap) wrap.style.display = 'none';
   if (frame) frame.src = 'about:blank';
 };
-window.addEventListener('message', function(ev) {
+async function dkRefreshPayPlan() {
+  const el = document.getElementById('profilePlan');
+  if (!currentUser) return null;
+  try {
+    const token = await currentUser.getIdToken();
+    const r = await fetch(DK_PAY_BASE + '/api/pay/plan', { headers: { Authorization: 'Bearer ' + token } });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.ok) return null;
+    const view = j.plan || j;
+    try { localStorage.setItem('drivekit_pay_plan', JSON.stringify(view)); } catch (e) {}
+    if (el && view.tier) {
+      let txt = 'Gói hiện tại: ' + view.tier;
+      if (view.expires_at) {
+        const d = new Date(view.expires_at);
+        txt += ' · hết hạn ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+      }
+      el.textContent = txt;
+    }
+    return view;
+  } catch (e) { return null; }
+}
+window.dkRefreshPayPlan = dkRefreshPayPlan;
+window.addEventListener('message', async function(ev) {
   const d = ev && ev.data;
   if (!d || typeof d !== 'object') return;
   const frame = document.getElementById('pricingFrame');
-  if (d.type === 'dk-pricing-ready' && frame && frame.contentWindow) {
+  if (!frame || !frame.contentWindow || ev.source !== frame.contentWindow) return;
+  const reply = (msg) => { try { frame.contentWindow.postMessage(msg, ev.origin || '*'); } catch (e) {} };
+  if (d.type === 'dk-pricing-ready') {
     let theme = 'dark';
     try { theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
-    frame.contentWindow.postMessage({ type: 'dk-user', uid: currentUser ? currentUser.uid : null, theme: theme }, '*');
+    let token = null;
+    try { if (currentUser) token = await currentUser.getIdToken(); } catch (e) {}
+    reply({ type: 'dk-user', uid: currentUser ? currentUser.uid : null, theme: theme, token: token });
+    dkRefreshPayPlan();
+    return;
+  }
+  if (d.type === 'dk-token-request') {
+    let token = null;
+    try { if (currentUser) token = await currentUser.getIdToken(true); } catch (e) {}
+    reply({ type: 'dk-token', token: token });
     return;
   }
   if (d.type === 'dk-buy' && d.plan) {
     try { localStorage.setItem('drivekit_buy_intent', JSON.stringify({ plan: d.plan, billing: d.billing || 'month', uid: d.uid || (currentUser ? currentUser.uid : null), ts: Date.now() })); } catch (e) {}
-    try { showCustomToast('Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Bạn vẫn dùng FREE đầy đủ tính năng cơ bản.', 'warning'); } catch (e) {}
+    return;
+  }
+  if (d.type === 'dk-paid') {
+    const view = await dkRefreshPayPlan();
+    const tier = (view && view.tier) || d.plan || '';
+    try { showCustomToast('Đã kích hoạt gói ' + tier + '. Cảm ơn bạn!', 'success'); } catch (e) {}
   }
 });
 
@@ -16780,6 +16879,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     var key=kind+'|'+lat.toFixed(2)+'|'+lon.toFixed(2);
     var hit=wxCacheGet(key, 30*60*1000);
     if(hit) return hit;
+    if(window.dkUsageGate && !(await window.dkUsageGate('weather'))) return null;
     try{
       var ctl=null; try{ ctl=new AbortController(); setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 10000); }catch(e){}
       var r=await fetch(WORKER+'/api/weather/'+kind+'?lat='+lat+'&lon='+lon, ctl?{signal:ctl.signal}:undefined);
@@ -17288,6 +17388,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   const AI_LOCAL_MSG_KEY = c => 'drivekit_ai_local_' + c;
   function aiLocalSave(){
     try{
+      // [Han muc that] Luu tru chat theo goi: tong ban sao local vuot tran thi dung luu them.
+      if (!(typeof window.dkIsAdmin === 'function' && window.dkIsAdmin())){
+        const capMB = (typeof window.dkLimits === 'function' ? window.dkLimits().chat_mb : 10);
+        let total = 0;
+        for (let i = 0; i < localStorage.length; i++){
+          const k = localStorage.key(i);
+          if (k && k.indexOf('drivekit_ai_local_') === 0) total += (localStorage.getItem(k) || '').length;
+        }
+        if (total > capMB * 1024 * 1024){
+          if (!window._dkChatCapWarned){ window._dkChatCapWarned = true; try{ showCustomToast('Lưu trữ trò chuyện AI đã đầy (' + capMB + ' MB của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + '). Xoá lịch sử cũ hoặc nâng cấp gói.', 'warning'); }catch(e){} }
+          return;
+        }
+      }
       const conv = aiConvId();
       const msgs = aiChatLog.slice(-50);
       if (!msgs.length) return;
@@ -17586,9 +17699,16 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* --- TC hook (xem ghi chu TC o dau khoi nay) --- */
   function aiCheckTc(action){
-    // TODO(TC): khi chot he thong TC, kiem tra so du o day.
-    // Tra ve false neu het TC (aiAsk se hien loi, khong goi Worker).
-    return true;
+    // [Han muc that 2026-12-12] Chan AI server khi het TC (so du tu AI Worker,
+    // cache drivekit_tc_cache). Lenh cuc bo khong qua aiAsk nen van chay 0 TC.
+    // Chua co cache so du -> cho qua (fail open) + lam moi so du ngam.
+    try{
+      if (typeof window.dkIsAdmin === 'function' && window.dkIsAdmin()) return true;
+      const tc = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null');
+      if (!tc || tc.unlimited) return true;
+      if (typeof tc.monthly_left !== 'number') return true;
+      return (Math.max(0, tc.monthly_left) + (tc.payg_left || 0)) > 0;
+    }catch(e){ return true; }
   }
   function aiTcCost(action){
     return { qa: 1, place: 1, plan: 2, route: 3, advanced: 5 }[action] || 1;
@@ -18222,6 +18342,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         gcalEventIds: (aiTripData && Array.isArray(aiTripData.gcalEventIds) && aiTripData.gcalEventIds.length) ? aiTripData.gcalEventIds : null,
         timestamp: Date.now()
       };
+      // [Han muc that] Journey Storage theo goi: day thi khong luu them.
+      if (!(typeof window.dkIsAdmin === 'function' && window.dkIsAdmin())){
+        const capMB = (typeof window.dkLimits === 'function' ? window.dkLimits().journey_mb : 1);
+        let usedBytes = 0;
+        try{ usedBytes = (typeof _fsSavedTrips !== 'undefined' ? _fsSavedTrips : []).reduce((sum, t) => sum + JSON.stringify(t).length, 0); }catch(e){}
+        if (!usedBytes){ try{ usedBytes = (localStorage.getItem('drivekit_saved_trips') || '').length; }catch(e){} }
+        if (usedBytes + JSON.stringify(trip).length > capMB * 1024 * 1024){
+          showCustomToast('Lưu trữ hành trình đã đầy (' + capMB + ' MB của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + '). Xoá chuyến cũ hoặc nâng cấp gói để lưu thêm.', 'warning');
+          setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 600);
+          return;
+        }
+      }
       if (typeof currentUser !== 'undefined' && currentUser && typeof addDoc === 'function' && typeof collection === 'function' && typeof fsdb !== 'undefined' && fsdb){
         await addDoc(collection(fsdb, `users/${currentUser.uid}/savedTrips`), trip);
         showCustomToast('Đã lưu lịch trình "' + name + '" vào tài khoản.', 'success');
@@ -19081,7 +19213,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (aiBusy) return;
     opts = opts || {};
     if (!aiCheckTc(action || 'qa')){
-      aiShowError('Bạn đã hết lượt AI (TC) cho hôm nay, vui lòng thử lại sau.');
+      aiShowError('Bạn đã hết TC của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + ' trong chu kỳ này. Nâng cấp gói hoặc nạp thêm TC để dùng tiếp AI; lệnh trên máy như phóng to, về nhà, tìm cây xăn vẫn dùng miễn phí.');
+      setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 800);
       return;
     }
     // Luong chi duong dang doi tra loi (chon xe / tham so / dia diem cu the):

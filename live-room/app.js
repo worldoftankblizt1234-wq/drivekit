@@ -107,6 +107,59 @@ async function lrPoiWrite(op, payload) {
   return j;
 }
 
+/* [Han muc Live Room that 2026-12-12] Goi tu Worker pay (/api/pay/plan).
+   Suc chua phong theo goi cua CHU PHONG (host ghi hostLimits vao phong khi tao).
+   Phien/ngay + cuoc goi/ngay dem tren may (localStorage theo ngay). Admin khong chan.
+   Worker khong toi duoc -> dung cache/FREE, khong chan cung viec vao phong. */
+const LR_PAY_BASE = 'https://pay.minhadof1.workers.dev';
+const LR_ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
+const LR_FREE_LIMITS = { live_members: 5, live_rooms: 1, live_session_min: 30, live_sessions_day: 3, live_calls_day: 15 };
+let lrPlanCache = null;
+async function lrPlan() {
+  if (lrPlanCache) return lrPlanCache;
+  let view = null;
+  try { view = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null'); } catch (e) {}
+  try {
+    if (currentUser && currentUser.getIdToken) {
+      const token = await currentUser.getIdToken();
+      const r = await fetch(LR_PAY_BASE + '/api/pay/plan', { headers: { Authorization: 'Bearer ' + token } });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok && j.plan) {
+        view = j.plan;
+        try { localStorage.setItem('drivekit_pay_plan', JSON.stringify(view)); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  if (!view || !view.tier || (view.tier !== 'FREE' && view.expires_at && view.expires_at <= Date.now())) {
+    view = { tier: 'FREE', limits: LR_FREE_LIMITS };
+  }
+  lrPlanCache = { tier: view.tier, limits: Object.assign({}, LR_FREE_LIMITS, view.limits || {}) };
+  return lrPlanCache;
+}
+function lrIsAdmin() { return !!(currentUser && currentUser.uid === LR_ADMIN_UID); }
+function lrDayCount(key) {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const d = JSON.parse(localStorage.getItem(key) || 'null');
+    return (d && d.day === today) ? (d.n || 0) : 0;
+  } catch (e) { return 0; }
+}
+function lrDayBump(key) {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    localStorage.setItem(key, JSON.stringify({ day: today, n: lrDayCount(key) + 1 }));
+  } catch (e) {}
+}
+let lrSessionTimer = null;
+function lrStartSessionCap(minutes, tier) {
+  if (lrSessionTimer) { clearTimeout(lrSessionTimer); lrSessionTimer = null; }
+  if (lrIsAdmin() || !minutes) return;
+  lrSessionTimer = setTimeout(async () => {
+    toast('Đã hết ' + minutes + ' phút/phiên của gói ' + tier + '. Nâng cấp gói để ở lại lâu hơn nhé.', 6000);
+    try { await leaveRoomLocal(true); } catch (e) {}
+  }, minutes * 60 * 1000);
+}
+
 const VEHICLES = [
   { mode: 'driving', label: 'Ô tô', icon: 'fa-car' },
   { mode: 'driving-traffic', label: 'Ô tô (kẹt xe)', icon: 'fa-car' },
@@ -322,9 +375,15 @@ function genCode() {
 }
 $('btnCreateRoom').addEventListener('click', async () => {
   if (!currentUser) { $('homeMsg').textContent = NO_ACCOUNT_MSG; return; }
+  const plan = await lrPlan();
+  if (!lrIsAdmin() && lrDayCount('drivekit_lr_sessions') >= plan.limits.live_sessions_day) {
+    $('homeMsg').textContent = 'Đã hết ' + plan.limits.live_sessions_day + ' phiên Live Room hôm nay của gói ' + plan.tier + '. Nâng cấp gói để tạo thêm phòng nhé.';
+    return;
+  }
   const code = genCode();
   try {
-    await lrSetRoom(`live_rooms/${code}`, { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false });
+    await lrSetRoom(`live_rooms/${code}`, { code, host: currentUser.uid, hostName: myName(), createdAt: Date.now(), public: false, hostTier: plan.tier, hostLimits: { members: plan.limits.live_members, sessionMin: plan.limits.live_session_min } });
+    lrDayBump('drivekit_lr_sessions');
     await joinRoomInner(code, true);
   } catch (e) { $('homeMsg').textContent = 'Lỗi tạo phòng: ' + (e.message || e); }
 });
@@ -373,6 +432,21 @@ $('btnRoomShare')?.addEventListener('click', async () => {
 });
 
 async function joinRoomInner(code, asHost) {
+  if (!asHost && !lrIsAdmin()) {
+    try {
+      const snap = await get(lrDbRef(`live_rooms/${code}`));
+      const room = snap.exists() ? snap.val() : null;
+      const cap = room && room.hostLimits && room.hostLimits.members;
+      const members = room && room.members ? Object.keys(room.members).length : 0;
+      const alreadyIn = !!(room && room.members && room.members[currentUser.uid]);
+      if (cap && !alreadyIn && members >= cap) {
+        $('homeMsg').textContent = 'Phòng đã đủ ' + cap + ' người theo gói ' + (room.hostTier || 'FREE') + ' của chủ phòng. Chủ phòng nâng cấp CONNECT để chứa tới 20 người nhé.';
+        return;
+      }
+      if (room && room.hostLimits && room.hostLimits.sessionMin) lrStartSessionCap(room.hostLimits.sessionMin, room.hostTier || 'FREE');
+    } catch (e) {}
+  }
+  if (asHost) { const plan = await lrPlan(); lrStartSessionCap(plan.limits.live_session_min, plan.tier); }
   roomCode = code; isHost = asHost;
   $('homeMsg').textContent = '';
   $('roomCodeText').textContent = code;
@@ -1983,8 +2057,19 @@ function renderCallPanel() {
     list.appendChild(row);
   }
 }
+async function lrCallGate() {
+  if (lrIsAdmin()) return true;
+  const plan = await lrPlan();
+  if (lrDayCount('drivekit_lr_calls') >= plan.limits.live_calls_day) {
+    toast('Đã hết ' + plan.limits.live_calls_day + ' cuộc gọi hôm nay của gói ' + plan.tier + '. Nâng cấp CONNECT để gọi 90 cuộc/ngày nhé.', 5000);
+    return false;
+  }
+  lrDayBump('drivekit_lr_calls');
+  return true;
+}
 async function startGroupCall() {
   if (!roomCode || !currentUser) return;
+  if (!(await lrCallGate())) return;
   try {
     await lrSetRoom(`live_rooms/${roomCode}/calls/group`,
       { by: currentUser.uid, byName: myName(), ts: Date.now() });
@@ -1993,6 +2078,7 @@ async function startGroupCall() {
 }
 async function startDirectCall(member) {
   if (!roomCode || !currentUser) return;
+  if (!(await lrCallGate())) return;
   const channel = pairChannel(currentUser.uid, member.uid);
   try {
     await lrSetRoom(`live_rooms/${roomCode}/calls/invites/${member.uid}`,

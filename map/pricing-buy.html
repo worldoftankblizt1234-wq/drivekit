@@ -7,8 +7,9 @@
 <title>Bảng giá — Đường Việt</title>
 <!-- Lucian UX/UI Prompt #423 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#423
      Mẫu gạt tháng/năm + số giá lăn, đã nối vào màu Đường Việt và giá thật của PLUS/PREMIUM/CONNECT.
-     Trang này chạy trong iframe của app chính: app gửi uid qua postMessage {type:'dk-user', uid, theme},
-     trang gửi lại {type:'dk-pricing-ready'} khi mở và {type:'dk-buy', plan, billing, uid} khi bấm chọn gói. -->
+     Trang này chạy trong iframe của app chính: app gửi uid + token qua postMessage {type:'dk-user', uid, theme, token}; trang báo {type:'dk-pricing-ready'} khi mở,
+     xin token mới {type:'dk-token-request'} khi hết hạn, báo {type:'dk-paid', plan} khi thanh toán xong.
+     Thanh toán: POST pay.minhadof1.workers.dev/api/pay/create-order -> QR VietQR -> poll order-status. -->
 <style>
   :root{
     --bg:#0f172a; --bg-2:#1e293b; --card:#1e293b; --border:#334155;
@@ -71,6 +72,20 @@
   .notice{display:none;background:rgba(245,158,11,.15);border:1px solid var(--warning);color:var(--warning);border-radius:12px;padding:14px 18px;margin-top:16px;font-size:14.5px}
   .notice.show{display:block}
   .more{text-align:center;margin-top:20px;font-size:14.5px}
+  .pay-panel{display:none;border:2px solid var(--primary);border-radius:20px;padding:18px;margin-top:18px;background:var(--card);text-align:center}
+  .pay-panel.show{display:block}
+  .pay-panel h2{margin:0 0 4px;font-size:19px}
+  .pay-amount{font-size:28px;font-weight:850;margin:2px 0}
+  .pay-qr{width:min(260px,80vw);height:auto;border-radius:14px;background:#fff;padding:8px;margin:10px auto;display:block}
+  .pay-row{font-size:14.5px;color:var(--muted);margin:3px 0}
+  .pay-row b{color:var(--text);font-family:ui-monospace,monospace}
+  .pay-status{font-size:14.5px;font-weight:700;margin:10px 0 4px}
+  .pay-status.ok{color:var(--success)}
+  .pay-status.err{color:var(--warning)}
+  .pay-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .pay-btns .btn{width:auto;padding:10px 20px}
+  .btn.ghost{background:var(--bg-2);color:var(--text);border:1px solid var(--border)}
+  .btn[disabled]{opacity:.55;pointer-events:none}
   .more a{color:var(--primary)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   @media (max-width:640px){.plans{grid-template-columns:1fr}}
@@ -152,7 +167,21 @@
     </div>
   </div>
 
-  <div class="notice" id="payNote">Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Hiện tại bạn vẫn dùng được gói FREE đầy đủ tính năng cơ bản.</div>
+  <div class="pay-panel" id="payPanel" aria-live="polite">
+    <h2 id="payTitle">Thanh toán</h2>
+    <div class="pay-amount" id="payAmount"></div>
+    <img class="pay-qr" id="payQr" alt="Mã QR chuyển khoản VietQR">
+    <p class="pay-row">Quét QR bằng app ngân hàng, hoặc chuyển khoản tới <b id="payBank"></b> · <b id="payAccount"></b></p>
+    <p class="pay-row">Nội dung chuyển khoản (bắt buộc): <b id="payCode"></b></p>
+    <p class="pay-row">Mã QR hết hạn sau <b id="payCountdown">30:00</b></p>
+    <p class="pay-status" id="payStatus">Đang chờ thanh toán…</p>
+    <div class="pay-btns">
+      <button class="btn ghost" type="button" id="payCopy">Sao chép mã đơn</button>
+      <button class="btn" type="button" id="payRetry" style="display:none">Tạo mã mới</button>
+      <button class="btn ghost" type="button" id="payCancel">Huỷ</button>
+    </div>
+  </div>
+  <div class="notice" id="payNote"></div>
   <p class="more"><a href="../pricing/" target="_blank" rel="noopener">So sánh chi tiết đầy đủ →</a></p>
 </main>
 <script>
@@ -231,30 +260,164 @@
   // Giao diện theo theme app chính (localStorage cùng nguồn, hoặc app gửi qua postMessage)
   try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode'); } catch (e) {}
 
-  // Nhận uid + theme từ app chính; báo app khi trang sẵn sàng
+  // Nhận uid + theme + token từ app chính; báo app khi trang sẵn sàng
+  var dkToken = null;
+  var parentOrigin = null;
+  var tokenWaiters = [];
   window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) return;
     var d = e.data || {};
-    if (d.type !== 'dk-user') return;
-    if (d.uid) {
-      dkUid = String(d.uid);
-      document.getElementById('uidText').textContent = dkUid.slice(0, 8) + '…';
-      document.getElementById('uidChip').style.display = 'inline-flex';
+    if (d.type === 'dk-user') {
+      parentOrigin = e.origin;
+      if (d.uid) {
+        dkUid = String(d.uid);
+        document.getElementById('uidText').textContent = dkUid.slice(0, 8) + '…';
+        document.getElementById('uidChip').style.display = 'inline-flex';
+      }
+      if (d.token) dkToken = d.token;
+      if (d.theme === 'light') document.body.classList.add('light-mode');
+      if (d.theme === 'dark') document.body.classList.remove('light-mode');
     }
-    if (d.theme === 'light') document.body.classList.add('light-mode');
-    if (d.theme === 'dark') document.body.classList.remove('light-mode');
+    if (d.type === 'dk-token') {
+      if (d.token) dkToken = d.token;
+      tokenWaiters.splice(0).forEach(function (fn) { fn(dkToken); });
+    }
   });
-  try { window.parent.postMessage({ type: 'dk-pricing-ready' }, '*'); } catch (e) {}
+  function postParent(msg) {
+    try { window.parent.postMessage(msg, parentOrigin || '*'); } catch (e) {}
+  }
+  function requestToken() {
+    return new Promise(function (resolve) {
+      var done = false;
+      tokenWaiters.push(function (t) { if (!done) { done = true; resolve(t); } });
+      postParent({ type: 'dk-token-request' });
+      setTimeout(function () { if (!done) { done = true; resolve(dkToken); } }, 5000);
+    });
+  }
+  postParent({ type: 'dk-pricing-ready' });
 
-  // Bấm chọn gói: gửi lựa chọn + uid về app chính xử lý thanh toán
+  // Thanh toán qua Worker pay (SePay): tạo đơn -> QR -> chờ webhook kích hoạt
+  var PAY_BASE = 'https://pay.minhadof1.workers.dev';
+  var pay = { planKey: null, tier: null, code: null, poll: null, tick: null, busy: false };
+  var panel = document.getElementById('payPanel');
+  var payNote = document.getElementById('payNote');
+  function showError(msg) {
+    payNote.textContent = msg;
+    payNote.classList.add('show');
+    payNote.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function payFetch(path, opts, retried) {
+    opts = opts || {};
+    opts.headers = Object.assign({}, opts.headers || {}, { Authorization: 'Bearer ' + (dkToken || '') });
+    return fetch(PAY_BASE + path, opts).then(function (r) {
+      if (r.status === 401 && !retried) {
+        return requestToken().then(function () { return payFetch(path, opts, true); });
+      }
+      return r;
+    });
+  }
+  function stopTimers() {
+    if (pay.poll) { clearInterval(pay.poll); pay.poll = null; }
+    if (pay.tick) { clearInterval(pay.tick); pay.tick = null; }
+  }
+  function setStatus(txt, cls) {
+    var el = document.getElementById('payStatus');
+    el.textContent = txt;
+    el.className = 'pay-status' + (cls ? ' ' + cls : '');
+  }
+  function startCountdown(expiresAt) {
+    var el = document.getElementById('payCountdown');
+    function tick() {
+      var left = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+      el.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+      if (left <= 0) {
+        stopTimers();
+        setStatus('Mã QR đã hết hạn. Bấm Tạo mã mới để thanh toán lại.', 'err');
+        document.getElementById('payRetry').style.display = '';
+      }
+    }
+    tick();
+    pay.tick = setInterval(tick, 1000);
+  }
+  function pollStatus() {
+    pay.poll = setInterval(function () {
+      payFetch('/api/pay/order-status?code=' + encodeURIComponent(pay.code)).then(function (r) {
+        return r.json().catch(function () { return null; });
+      }).then(function (j) {
+        if (!j || !j.ok) return;
+        if (j.status === 'paid') {
+          stopTimers();
+          setStatus('Đã kích hoạt gói ' + pay.tier + '. Cảm ơn bạn!', 'ok');
+          document.getElementById('payRetry').style.display = 'none';
+          postParent({ type: 'dk-paid', plan: pay.tier, code: pay.code });
+        }
+      }).catch(function () {});
+    }, 5000);
+  }
+  function createOrder(planKey, tierLabel) {
+    if (pay.busy) return;
+    pay.busy = true;
+    pay.planKey = planKey; pay.tier = tierLabel;
+    payNote.classList.remove('show');
+    document.querySelectorAll('[data-buy]').forEach(function (b) { b.disabled = true; });
+    var ensure = dkToken ? Promise.resolve(dkToken) : requestToken();
+    ensure.then(function (token) {
+      if (!token) throw new Error('login');
+      return payFetch('/api/pay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: planKey })
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok || !j || !j.ok) throw new Error(r.status === 401 ? 'login' : 'server');
+        return j;
+      });
+    }).then(function (j) {
+      pay.code = j.code;
+      document.getElementById('payTitle').textContent = 'Thanh toán gói ' + j.plan;
+      document.getElementById('payAmount').textContent = fmt(j.amount);
+      document.getElementById('payQr').src = j.qr;
+      document.getElementById('payBank').textContent = j.bank || '';
+      document.getElementById('payAccount').textContent = j.account || '';
+      document.getElementById('payCode').textContent = j.code;
+      document.getElementById('payRetry').style.display = 'none';
+      panel.classList.add('show');
+      setStatus('Đang chờ thanh toán… chuyển khoản xong gói tự kích hoạt.');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      stopTimers();
+      startCountdown(j.expires_at);
+      pollStatus();
+    }).catch(function (err) {
+      showError(err && err.message === 'login'
+        ? 'Phiên đăng nhập đã hết hạn. Đóng bảng giá, đăng nhập lại rồi chọn gói nhé.'
+        : 'Không tạo được đơn thanh toán. Kiểm tra mạng rồi bấm chọn gói lại nhé.');
+    }).then(function () {
+      pay.busy = false;
+      document.querySelectorAll('[data-buy]').forEach(function (b) { b.disabled = false; });
+    });
+  }
   document.querySelectorAll('[data-buy]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var plan = btn.getAttribute('data-buy');
       var billing = yearly ? 'year' : 'month';
-      try { window.parent.postMessage({ type: 'dk-buy', plan: plan, billing: billing, uid: dkUid }, '*'); } catch (e) {}
-      var payNote = document.getElementById('payNote');
-      payNote.classList.add('show');
-      payNote.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      postParent({ type: 'dk-buy', plan: plan, billing: billing, uid: dkUid });
+      createOrder(yearly ? plan + '_year' : plan, plan.toUpperCase());
     });
+  });
+  document.getElementById('payRetry').addEventListener('click', function () {
+    if (pay.planKey) createOrder(pay.planKey, pay.tier);
+  });
+  document.getElementById('payCancel').addEventListener('click', function () {
+    stopTimers();
+    panel.classList.remove('show');
+  });
+  document.getElementById('payCopy').addEventListener('click', function () {
+    if (!pay.code) return;
+    var btn = this;
+    function done() { btn.textContent = 'Đã sao chép'; setTimeout(function () { btn.textContent = 'Sao chép mã đơn'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pay.code).then(done).catch(done);
+    else done();
   });
 })();
 </script>
