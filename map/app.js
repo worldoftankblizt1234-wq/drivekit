@@ -1007,12 +1007,13 @@ function initMapillarySignsLayer() {
     var _signRetryN = 0;
     var _signRetry = setInterval(function(){
       try{
-        if (!map || map.getLayer(TRAFFIC_SIGN_LAYER_ID)) { clearInterval(_signRetry); return; }
-        addMapillarySignsLayer();
+        if (!map) { clearInterval(_signRetry); return; }
+        if (!map.getSource(TRAFFIC_SIGN_SOURCE_ID) || !map.getLayer(TRAFFIC_SIGN_LAYER_ID)) { initMapillarySignsLayer(); }
+        else if (signDisplaySettings.show && map.getLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility') === 'none') { map.setLayoutProperty(TRAFFIC_SIGN_LAYER_ID, 'visibility', 'visible'); try { if (map.getLayer(DK_USER_SIGN_LAYER)) map.setLayoutProperty(DK_USER_SIGN_LAYER, 'visibility', 'visible'); } catch (e) {} }
         _signRetryN++;
-        if (_signRetryN >= 3) clearInterval(_signRetry);
+        if (_signRetryN >= 8) clearInterval(_signRetry);
       }catch(_){ clearInterval(_signRetry); }
-    }, 3000);
+    }, 4000);
   }catch(_){}
   setTimeout(preloadVisibleSignIcons, 2000);
 }
@@ -16987,8 +16988,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){ return null; }
   }
   function wxSheetUrl(pos){
-    try{ var _nb=document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating')); if(!_nb) return '../weather.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5); }catch(e){}
-    var u='../weather-map.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5);
+    var _wxBase=(typeof location!=='undefined'&&location.hostname==='localhost')?'https://drive-kit.pages.dev/':'../';
+    try{ var _nb=document.body&&(document.body.classList.contains('google-nav')||document.body.classList.contains('navigating')); if(!_nb) return _wxBase+'weather.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5); }catch(e){}
+    var u=_wxBase+'weather-map.html?lat='+pos.lat.toFixed(5)+'&lon='+pos.lng.toFixed(5);
     try{
       if(typeof endPoint!=='undefined'&&endPoint&&endPoint.lat){
         u+='&dlat='+endPoint.lat.toFixed(5)+'&dlon='+endPoint.lng.toFixed(5);
