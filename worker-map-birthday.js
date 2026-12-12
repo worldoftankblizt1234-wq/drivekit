@@ -326,9 +326,22 @@ function vnTruckWeightKg(axles){
   if (a === 4) return 30000;
   return 34000;
 }
+// [2026-12-12] Xoay vong 8 key TomTom (TOMTOM_KEY + KEY2..KEY8, user them
+// 2026-12-12): key nao het quota/loi thi nhay key ke, giong Geoapify.
+function tomtomKeys(env){
+  return [env.TOMTOM_KEY, env.TOMTOM_KEY2, env.TOMTOM_KEY3, env.TOMTOM_KEY4, env.TOMTOM_KEY5, env.TOMTOM_KEY6, env.TOMTOM_KEY7, env.TOMTOM_KEY8].filter(Boolean);
+}
 async function fetchTomTomRoute(from, to, mode, env, specs=null){
-  const key=env.TOMTOM_KEY;
-  if(!key) throw new Error('Missing TOMTOM_KEY secret');
+  const keys=tomtomKeys(env);
+  if(!keys.length) throw new Error('Missing TOMTOM_KEY secret');
+  let lastErr=null;
+  for(const key of keys){
+    try{ return await fetchTomTomRouteWithKey(from, to, mode, key, specs); }
+    catch(e){ lastErr=e; }
+  }
+  throw lastErr||new Error('TomTom all keys failed');
+}
+async function fetchTomTomRouteWithKey(from, to, mode, key, specs=null){
   // TomTom dung thu tu lat,lon trong URL (nguoc voi GeoJSON).
   const loc=`${from.lat},${from.lng}:${to.lat},${to.lng}`;
   const u=new URL(`https://api.tomtom.com/routing/1/calculateRoute/${loc}/json`);
@@ -562,15 +575,23 @@ async function fetchLocationIQRoute(from, to, profile, env, mode){
   }
   return null;
 }
-async function fetchTomTomSearch(q, key, lat, lng, radius){
-  let url=`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${key}&countrySet=VN&language=vi-VN&limit=50&idxSet=POI&typeahead=true`;
-  if(lat&&lng) url+=`&lat=${lat}&lon=${lng}&radius=${radius||15000}`;
-  const res=await fetch(url);
-  if(!res.ok) throw new Error(`TomTom ${res.status}`);
-  const data=await res.json();
-  return (data.results||[]).map(r=>({
-    name:(r.poi?.name||r.address?.freeformAddress||''), lat:r.position.lat, lng:r.position.lon, type:(r.type||'').toLowerCase()
-  }));
+function fetchTimeout(url, ms){ const c=new AbortController(); const t=setTimeout(()=>c.abort(), ms||3500); return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t)); }
+async function fetchTomTomSearch(q, keys, lat, lng, radius){
+  const list=Array.isArray(keys)?keys:[keys].filter(Boolean);
+  let lastErr=null;
+  for(const key of list){
+    try{
+      let url=`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${key}&countrySet=VN&language=vi-VN&limit=50&idxSet=POI&typeahead=true`;
+      if(lat&&lng) url+=`&lat=${lat}&lon=${lng}&radius=${radius||15000}`;
+      const res=await fetchTimeout(url, 3500);
+      if(!res.ok) throw new Error(`TomTom ${res.status}`);
+      const data=await res.json();
+      return (data.results||[]).map(r=>({
+        name:(r.poi?.name||r.address?.freeformAddress||''), lat:r.position.lat, lng:r.position.lon, type:(r.type||'').toLowerCase()
+      }));
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr||new Error('TomTom search all keys failed');
 }
 async function fetchDuckDBSearch(q, lat, lng, radius, env){
   const baseUrl=env?.DUCKDB_SEARCH_URL;
@@ -603,7 +624,7 @@ async function fetchPhotonSearch(q, lat, lng, radius){
     url+=`&lat=${lat}&lon=${lng}&location_bias_scale=0.3`;
     if(radius) url+=`&radius=${radius/1000}`;
   }
-  const res=await fetch(url);
+  const res=await fetchTimeout(url, 3500);
   if(!res.ok) throw new Error(`Photon ${res.status}`);
   const data=await res.json();
   return (data.features||[]).filter(f=>{
@@ -626,7 +647,7 @@ async function fetchPhotonSearch(q, lat, lng, radius){
 async function fetchMapTilerSearch(q, key, lat, lng){
   let url=`https://api.maptiler.com/geocoding/${encodeURIComponent(q)}.json?key=${key}&language=vi&limit=50&autocomplete=true&boundary.country=vn&types=poi,address,place`;
   if(lat&&lng) url+=`&proximity=${lng},${lat}`;
-  const res=await fetch(url);
+  const res=await fetchTimeout(url, 3500);
   if(!res.ok) throw new Error(`MapTiler ${res.status}`);
   const data=await res.json();
   return (data.features||[]).map(f=>({
@@ -714,40 +735,47 @@ async function handleMapillaryTile(z, x, y, env){
 // Tile traffic thay doi nhanh nen chi cache 120s; loi tra 204 + header X-Tile-Empty
 // (giong Mapillary) de MapLibre bo qua chu khong vo anh.
 async function handleTrafficTile(z, x, y, env){
-  const key = env.TOMTOM_KEY;
-  if(!key) return emptyTile('no-tomtom-key');
+  const keys = tomtomKeys(env);
+  if(!keys.length) return emptyTile('no-tomtom-key');
   if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return emptyTile('bad-xyz');
   if(z < 0 || z > 22) return emptyTile('z-range');
-  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}&thickness=6`; // [2026-12-08] vet giao thong day hon de phu giua duong, bot cam giac lech mep duong o zoom cao
-  try{
-    const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
-    if(!res.ok) return emptyTile('tomtom-' + res.status);
-    const buf = await res.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    if(bytes.length === 0) return emptyTile('empty-tile');
-    if(bytes[0] === 0x3C || bytes[0] === 0x7B) return emptyTile('html-or-json-not-png');
-    return new Response(buf, { headers:{ ...CORS, 'Content-Type':'image/png', 'Cache-Control':'public, max-age=120' } });
-  }catch(err){
-    return emptyTile('fetch-error');
+  // [2026-12-12] Chia tile cho 5 key theo hash toa do de chia quota, key loi thi thu key ke.
+  const start = Math.abs(x*31 + y*17 + z*7) % keys.length;
+  for(let i=0;i<keys.length;i++){
+    const key = keys[(start+i)%keys.length];
+    const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}&thickness=6`; // [2026-12-08] vet giao thong day hon de phu giua duong, bot cam giac lech mep duong o zoom cao
+    try{
+      const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
+      if(!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      if(bytes.length === 0) return emptyTile('empty-tile');
+      if(bytes[0] === 0x3C || bytes[0] === 0x7B) return emptyTile('html-or-json-not-png');
+      return new Response(buf, { headers:{ ...CORS, 'Content-Type':'image/png', 'Cache-Control':'public, max-age=120' } });
+    }catch(err){ continue; }
   }
+  return emptyTile('tomtom-all-keys-failed');
 }
 // GET /api/traffic-vec/{z}/{x}/{y}.pbf -> TomTom Traffic Flow VECTOR tile (absolute).
 // Frontend tu ve vet giua duong bang MapLibre line layer (2026-12-08).
 async function handleTrafficVectorTile(z, x, y, env){
-  const key = env.TOMTOM_KEY;
-  if(!key) return new Response(null, { status: 204, headers: CORS });
+  const keys = tomtomKeys(env);
+  if(!keys.length) return new Response(null, { status: 204, headers: CORS });
   if(!Number.isFinite(z)||!Number.isFinite(x)||!Number.isFinite(y)) return new Response(null, { status: 204, headers: CORS });
   if(z < 0 || z > 22) return new Response(null, { status: 204, headers: CORS });
-  const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.pbf?key=${encodeURIComponent(key)}`;
-  try{
-    const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
-    if(!res.ok) return new Response(null, { status: 204, headers: CORS });
-    const buf = await res.arrayBuffer();
-    if(buf.byteLength === 0) return new Response(null, { status: 204, headers: CORS });
-    return new Response(buf, { headers:{ ...CORS, 'Content-Type':'application/x-protobuf', 'Cache-Control':'public, max-age=120' } });
-  }catch(err){
-    return new Response(null, { status: 204, headers: CORS });
+  const start = Math.abs(x*31 + y*17 + z*7) % keys.length;
+  for(let i=0;i<keys.length;i++){
+    const key = keys[(start+i)%keys.length];
+    const url = `https://api.tomtom.com/traffic/map/4/tile/flow/absolute/${z}/${x}/${y}.pbf?key=${encodeURIComponent(key)}`;
+    try{
+      const res = await fetch(url, { headers:{ 'User-Agent':'DriveKit/1.0' } });
+      if(!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if(buf.byteLength === 0) return new Response(null, { status: 204, headers: CORS });
+      return new Response(buf, { headers:{ ...CORS, 'Content-Type':'application/x-protobuf', 'Cache-Control':'public, max-age=120' } });
+    }catch(err){ continue; }
   }
+  return new Response(null, { status: 204, headers: CORS });
 }
 async function handleMapillaryGraph(path, url, env){
   const token=getMapillaryToken(env);
@@ -852,7 +880,7 @@ async function handleSearch(q, env, lat, lng, radius){
       results:JSON.parse(cached).results, source:'cache'
     });
   }
-  const [tomtom, duckdb, photon, maptiler]=await Promise.all([fetchTomTomSearch(q, env.TOMTOM_KEY, lat, lng, radius).catch(()=>[]), fetchDuckDBSearch(q, lat, lng, radius, env).catch(()=>[]), fetchPhotonSearch(q, lat, lng, radius).catch(()=>[]), fetchMapTilerSearch(q, env.MAPTILER_KEY, lat, lng).catch(()=>[])]);
+  const [tomtom, duckdb, photon, maptiler]=await Promise.all([fetchTomTomSearch(q, tomtomKeys(env), lat, lng, radius).catch(()=>[]), fetchDuckDBSearch(q, lat, lng, radius, env).catch(()=>[]), fetchPhotonSearch(q, lat, lng, radius).catch(()=>[]), fetchMapTilerSearch(q, env.MAPTILER_KEY, lat, lng).catch(()=>[])]);
   const combined=mergeSearchResults(tomtom, duckdb, photon, maptiler);
   if(combined.length>0&&!isNearby&&env.DRIVEKIT_KV) env.DRIVEKIT_KV.put(key, JSON.stringify({
     results:combined
@@ -1331,6 +1359,76 @@ function nearbyIsChain(name){
 // NEARBY ME (D1 places) — GET /api/nearby-me?lat=&lon=&radius_km=5&kinds=gas,coffee
 // kinds: loai cach nhau dau phay; de trong = tat ca loai trong D1 nay.
 // Tra ve {ok:true, results:[{id,name,lat,lon,kind,dist_km}]} sap theo khoang cach, toi da 50.
+/* ===== PLACES PACKS: tim dia diem tu goi tinh, thay truy van D1 =====
+   Goi nam tren Tigris qua Worker birthday-maps /api/places/.
+   Tra ve null khi goi chua san sang hoac chua co loai duoc hoi (de duong lui D1 chay). */
+const PLACES_PACK_BASE = 'https://birthday-maps.worldoftankblizt1234.workers.dev/api/places/';
+let _placesManifest = null, _placesManifestAt = 0;
+const _placesTileCache = new Map();
+async function placesPackManifest() {
+  if (_placesManifest && Date.now() - _placesManifestAt < 10 * 60 * 1000) return _placesManifest;
+  const res = await fetch(PLACES_PACK_BASE + 'manifest.json');
+  if (!res.ok) throw new Error('manifest ' + res.status);
+  _placesManifest = await res.json();
+  _placesManifestAt = Date.now();
+  return _placesManifest;
+}
+async function placesPackTile(key) {
+  if (_placesTileCache.has(key)) return _placesTileCache.get(key);
+  const p = (async () => {
+    const cacheKey = new Request(PLACES_PACK_BASE + key + '.gz');
+    try { const hit = await caches.default.match(cacheKey); if (hit) return await hit.json(); } catch (e) {}
+    const res = await fetch(PLACES_PACK_BASE + key + '.gz');
+    if (!res.ok) return [];
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    const rows = [];
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      const f = line.split('\t');
+      if (f.length < 4) continue;
+      rows.push({ name: f[0], lat: (+f[1]) / 1e5, lon: (+f[2]) / 1e5, kind: f[3] });
+    }
+    try { await caches.default.put(cacheKey, new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } })); } catch (e) {}
+    return rows;
+  })().catch(() => []);
+  _placesTileCache.set(key, p);
+  return p;
+}
+async function placesPackNearby(lat, lon, radiusKm, kinds) {
+  try {
+    const man = await placesPackManifest();
+    if (!man || !man.tiles) return null;
+    if (kinds.length && man.kinds) { for (const k of kinds) { if (!man.kinds[k]) return null; } }
+    const cell = man.cell || 0.25;
+    const dLat = radiusKm / 111.0;
+    const dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
+    const keys = [];
+    for (let a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+      for (let b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
+        const k = a + '_' + b;
+        if (man.tiles[k]) keys.push(k);
+      }
+    }
+    if (!keys.length) return null;
+    const kindSet = kinds.length ? new Set(kinds) : null;
+    const lists = await Promise.all(keys.map(placesPackTile));
+    const R = 6371, toRad = d => d * Math.PI / 180;
+    const out = [];
+    for (const rows of lists) {
+      for (const r of rows) {
+        if (kindSet && !kindSet.has(r.kind)) continue;
+        const a = Math.sin(toRad(r.lat - lat) / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(r.lat)) * Math.sin(toRad(r.lon - lon) / 2) ** 2;
+        const d = 2 * R * Math.asin(Math.sqrt(a));
+        if (d <= radiusKm) out.push({ id: null, name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100 });
+      }
+    }
+    out.sort((x, y) => ((nearbyIsChain(y.name) ? 1 : 0) - (nearbyIsChain(x.name) ? 1 : 0)) || (x.dist_km - y.dist_km));
+    return out.slice(0, 50);
+  } catch (e) {
+    return null;
+  }
+}
+
 async function handleNearbyMe(p, env){
   const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
   let radiusKm=parseFloat(p.get('radius_km')||p.get('radius')||'5');
@@ -1342,6 +1440,8 @@ async function handleNearbyMe(p, env){
   const dLon=radiusKm/(111.0*Math.cos(lat*Math.PI/180));
   const minLat=lat-dLat, maxLat=lat+dLat, minLon=lon-dLon, maxLon=lon+dLon;
   const kinds=(p.get('kinds')||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const packRes = await placesPackNearby(lat, lon, radiusKm, kinds);
+  if (packRes) return json({ok:true, results:packRes});
   let rows;
   if(kinds.length){
     const ph=kinds.map(()=>'?').join(',');
