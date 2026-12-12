@@ -144,7 +144,7 @@ const NEARBY_API_URL = 'https://map-birthday.anhminhadof123.workers.dev/api/near
 
 /* ========== MAPILLARY SIGNS ========== */
 const MAPILLARY_VTP_URL = (z, x, y) => `${WORKER_URL}/api/mapillary-tiles/${z}/${x}/${y}`;
-const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@1e48b3e8d16922c6f4becefe8597ee5a6042ba4c/map/mapillary_signs';
+const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@3d2dd29870b4d4bb4e8ef805b85b74896ca3b258/map/mapillary_signs';
 /* File icon bien tren kho co hau to bien the --g1..--g5 (code catalog khong co hau to).
    Dung --g1 truoc, thieu thi thu tiep cac bien the sau. */
 function signIconUrl(code, g){ return MAPILLARY_SIGN_BASE + '/' + String(code || '').replace(/--g\d+$/, '') + '--g' + (g || 1) + '.svg'; }
