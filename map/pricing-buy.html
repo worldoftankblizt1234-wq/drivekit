@@ -72,6 +72,9 @@
   .notice{display:none;background:rgba(245,158,11,.15);border:1px solid var(--warning);color:var(--warning);border-radius:12px;padding:14px 18px;margin-top:16px;font-size:14.5px}
   .notice.show{display:block}
   .more{text-align:center;margin-top:20px;font-size:14.5px}
+  .pay-warn{background:rgba(245,158,11,.16);border:1.5px solid var(--warning);border-radius:12px;padding:10px 12px;margin:10px 0 4px;font-size:13.5px;line-height:1.45;text-align:left;color:var(--text)}
+  .pay-warn b{color:var(--warning)}
+  .pay-warn .pay-warn-code{font-family:ui-monospace,monospace;font-weight:800;color:var(--text);background:rgba(245,158,11,.25);border-radius:6px;padding:1px 6px;white-space:nowrap}
   .pay-overlay{display:none;position:fixed;inset:0;background:rgba(2,6,23,.62);z-index:60;align-items:flex-end;justify-content:center}
   .pay-overlay.show{display:flex}
   .pay-panel{position:relative;width:min(520px,100%);max-height:92dvh;overflow-y:auto;border:1px solid var(--border);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);text-align:center;animation:payUp .32s var(--spring)}
@@ -198,6 +201,7 @@
     <button class="pay-x" type="button" id="payClose" aria-label="Đóng">✕</button>
     <h2 id="payTitle">Thanh toán</h2>
     <div class="pay-amount" id="payAmount"></div>
+    <div class="pay-warn" role="alert"><b>⚠ Lưu ý:</b> giữ nguyên nội dung chuyển khoản <span class="pay-warn-code" id="payWarnCode"></span> và đúng số tiền <b id="payWarnAmount"></b>. Chuyển sai nội dung hoặc sai số tiền, gói sẽ <b>không tự kích hoạt</b>.</div>
     <p class="pay-row">Bấm ngân hàng của bạn để thanh toán:</p>
     <input class="bank-search" id="bankSearch" type="search" placeholder="Tìm ngân hàng…" autocomplete="off">
     <div class="bank-grid" id="bankGrid"></div>
@@ -667,6 +671,8 @@
       document.getElementById('payBank').textContent = j.bank || '';
       document.getElementById('payAccount').textContent = j.account || '';
       document.getElementById('payCode').textContent = j.code;
+      document.getElementById('payWarnCode').textContent = j.code;
+      document.getElementById('payWarnAmount').textContent = fmt(j.amount);
       document.getElementById('payRetry').style.display = 'none';
       document.getElementById('payQrWrap').classList.remove('show');
       document.getElementById('payQrToggle').textContent = 'Quét mã QR';
