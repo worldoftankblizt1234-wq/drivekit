@@ -9097,6 +9097,40 @@ window.addEventListener('message', function(ev) {
   }
 });
 window.toggleLiveRoom = window.openLiveRoomFrame;
+/* [Pricing 2026-12-12] Bang gia pricing-buy.html mo trong iframe giong Live Room.
+   Trang gia bao {type:'dk-pricing-ready'} -> app gui {type:'dk-user', uid, theme}
+   de trang tu biet tai khoan. User chon goi -> {type:'dk-buy', plan, billing, uid}
+   ve day; cong thanh toan chua mo nen chi luu lua chon + thong bao. */
+window.openPricingBuy = function() {
+  if (!currentUser) return alert('Vui lòng đăng nhập!');
+  const wrap = document.getElementById('pricingFrameWrap');
+  const frame = document.getElementById('pricingFrame');
+  if (!wrap || !frame) return;
+  try { closeMenu(); } catch (e) {}
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121210';
+  wrap.style.display = 'block';
+};
+window.closePricingBuy = function() {
+  const wrap = document.getElementById('pricingFrameWrap');
+  const frame = document.getElementById('pricingFrame');
+  if (wrap) wrap.style.display = 'none';
+  if (frame) frame.src = 'about:blank';
+};
+window.addEventListener('message', function(ev) {
+  const d = ev && ev.data;
+  if (!d || typeof d !== 'object') return;
+  const frame = document.getElementById('pricingFrame');
+  if (d.type === 'dk-pricing-ready' && frame && frame.contentWindow) {
+    let theme = 'dark';
+    try { theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+    frame.contentWindow.postMessage({ type: 'dk-user', uid: currentUser ? currentUser.uid : null, theme: theme }, '*');
+    return;
+  }
+  if (d.type === 'dk-buy' && d.plan) {
+    try { localStorage.setItem('drivekit_buy_intent', JSON.stringify({ plan: d.plan, billing: d.billing || 'month', uid: d.uid || (currentUser ? currentUser.uid : null), ts: Date.now() })); } catch (e) {}
+    try { showCustomToast('Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Bạn vẫn dùng FREE đầy đủ tính năng cơ bản.', 'warning'); } catch (e) {}
+  }
+});
 
 async function startLiveSession() {
   liveEnabled = true;

@@ -362,6 +362,7 @@
       <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Chia sẻ vị trí theo thời gian thực với cả phòng.</div>
       <button class="profile-btn" onclick="openLiveRoomFrame()" style="background:var(--primary); color:white; border:none; justify-content:center; width:100%;"><span><i class="fas fa-users" style="font-size:1.1em;"></i> Mở Live Room</span></button>
     </div>
+    <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <div class="profile-btn" style="cursor: default;"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5 A8.5 8.5 0 0 1 9.5 4 A8.5 8.5 0 1 0 20 14.5 Z"/></svg> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openSettings()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19"/></svg> Cài đặt</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
@@ -760,6 +761,18 @@
   </div>
 </div>
 
+<!-- Bang gia (pricing-buy.html trong iframe): app chinh gui uid + theme qua postMessage,
+     trang gia gui lai {type:'dk-buy', plan, billing, uid} khi user chon goi -->
+<div id="pricingFrameWrap" style="display:none; position:fixed; inset:0; z-index:2000; background:rgba(2,6,23,.6);">
+  <div style="position:absolute; inset:0; display:flex; flex-direction:column; background:#0f172a;">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:#1e293b; border-bottom:1px solid #334155;">
+      <b style="color:#f1f5f9;"><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá</b>
+      <button onclick="closePricingBuy()" style="border:none; background:#ef4444; color:#fff; width:40px; height:40px; border-radius:10px; font-size:1rem; font-weight:900; cursor:pointer;" title="Đóng bảng giá">✕</button>
+    </div>
+    <iframe id="pricingFrame" src="" title="Bảng giá Đường Việt" style="flex:1; width:100%; border:0; background:#0f172a;"></iframe>
+  </div>
+</div>
+
 <!-- Popup xem noi dung chuyen di da luu (noidung.html trong iframe) -->
 <div class="noidung-modal" id="noidungModal">
   <div class="noidung-modal-box">
@@ -825,7 +838,7 @@
 <script src="prompt.js?v=2026121209"></script>
 <script src="places-pack.js?v=2026121209"></script>
 <script src="dictionary-signs.js?v=2026121209"></script>
-<script type="module" src="app.js?v=2026121209"></script>
+<script type="module" src="app.js?v=2026121210"></script>
 <script type="module" src="tutorial.js?v=2026121209"></script>
 </body>
 </html>

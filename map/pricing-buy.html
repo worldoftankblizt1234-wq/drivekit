@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bảng giá — Đường Việt</title>
+<!-- Lucian UX/UI Prompt #423 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#423
+     Mẫu gạt tháng/năm + số giá lăn, đã nối vào màu Đường Việt và giá thật của PLUS/PREMIUM/CONNECT.
+     Trang này chạy trong iframe của app chính: app gửi uid qua postMessage {type:'dk-user', uid, theme},
+     trang gửi lại {type:'dk-pricing-ready'} khi mở và {type:'dk-buy', plan, billing, uid} khi bấm chọn gói. -->
+<style>
+  :root{
+    --bg:#0f172a; --bg-2:#1e293b; --card:#1e293b; --border:#334155;
+    --text:#f1f5f9; --muted:#94a3b8; --primary:#3b82f6; --success:#10b981; --warning:#f59e0b;
+    --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.45,.64,1);
+  }
+  body.light-mode{
+    --bg:#f8fafc; --bg-2:#e2e8f0; --card:#ffffff; --border:#cbd5e1;
+    --text:#0f172a; --muted:#64748b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:960px;margin:0 auto;padding:18px 16px 40px}
+  .free-note{display:inline-block;background:rgba(16,185,129,.15);color:var(--success);font-weight:700;font-size:14px;border-radius:999px;padding:4px 14px}
+  h1{font-size:22px;margin:12px 0 4px}
+  .lead{color:var(--muted);margin:0 0 6px;font-size:15px}
+  .uid-chip{display:none;align-items:center;gap:6px;background:var(--bg-2);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--muted);margin:8px 0 2px}
+  .uid-chip b{color:var(--text);font-family:ui-monospace,monospace;font-size:12px}
+  /* Nút gạt tháng/năm: tay nắm trượt lò xo (mẫu 423) */
+  .seg-wrap{display:flex;align-items:center;gap:10px;margin:16px 0 4px;flex-wrap:wrap}
+  .seg{position:relative;display:flex;padding:3px;border-radius:99px;background:var(--bg-2);box-shadow:inset 0 0 0 1px var(--border)}
+  .seg-th{position:absolute;left:3px;top:3px;bottom:3px;width:calc(50% - 3px);border-radius:99px;background:var(--card);box-shadow:0 0 0 1px var(--border),0 4px 10px -4px rgba(0,0,0,.35);transition:transform .55s cubic-bezier(.3,1.5,.5,1)}
+  body.is-y .seg-th{transform:translateX(100%)}
+  .seg-opt{position:relative;z-index:1;width:96px;height:32px;border:0;border-radius:99px;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;transition:color .25s}
+  .seg-opt[aria-checked="true"]{color:var(--text)}
+  .seg-opt:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .seg-badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:99px;background:rgba(16,185,129,.16);color:var(--success);font-size:11.5px;font-weight:800;white-space:nowrap;opacity:0;transform:scale(.4) translateY(4px);transition:opacity .15s,transform .25s var(--ease)}
+  body.is-y .seg-badge{opacity:1;transform:none;transition:opacity .2s .12s,transform .55s cubic-bezier(.3,1.8,.5,1) .12s}
+  .billing-note{color:var(--muted);font-size:14px;margin:8px 0 18px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .plan{border:1px solid var(--border);border-radius:20px;padding:18px;display:flex;flex-direction:column;background:var(--card);transition:transform .5s var(--spring),box-shadow .4s var(--ease)}
+  .plan:hover{transform:translateY(-4px);box-shadow:0 26px 44px -22px rgba(0,0,0,.45)}
+  .plan.top{border:2px solid var(--text)}
+  .plan-hd{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+  .plan-hd h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em}
+  .plan-badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;background:rgba(16,185,129,.16);color:var(--success);font-size:10.5px;font-weight:800;white-space:nowrap;opacity:0;transform:scale(.4) translateY(4px);transition:opacity .15s,transform .25s var(--ease)}
+  body.is-y .plan-badge{opacity:1;transform:none;transition:opacity .2s .12s,transform .55s cubic-bezier(.3,1.8,.5,1) .12s}
+  /* Giá: từng chữ số lăn như đồng hồ cây số (mẫu 423) */
+  .pr{display:flex;align-items:flex-end;gap:6px;margin-top:8px}
+  .num{display:flex;font-size:30px;line-height:36px;height:36px;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow:hidden}
+  .num i{font-style:normal}
+  .col{display:block;height:36px;overflow:hidden}
+  .col span{display:flex;flex-direction:column;transform:translateY(calc(var(--d,0) * -36px));transition:transform .7s cubic-bezier(.3,1.25,.45,1);transition-delay:calc(var(--k,0) * 45ms)}
+  .col span b{display:block;height:36px;padding:0 .5px;font-weight:inherit;letter-spacing:0;text-align:center}
+  .per{margin-bottom:5px;font-size:12.5px;font-weight:650;color:var(--muted)}
+  .sub{position:relative;height:18px;margin-top:2px;font-size:12px;color:var(--muted)}
+  .sub span{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .3s var(--ease),transform .45s var(--ease),filter .3s}
+  .sub span:last-child,body.is-y .sub span:first-child{opacity:0;transform:translateY(6px);filter:blur(2px)}
+  body.is-y .sub span:first-child{transform:translateY(-6px)}
+  body.is-y .sub span:last-child{opacity:1;transform:none;filter:none}
+  .cycle{font-size:14px;color:var(--muted);margin:6px 0 0}
+  .plan ul{list-style:none;margin:12px 0 18px;padding:12px 0 0;border-top:1px solid var(--border);flex:1}
+  .plan li{margin-bottom:8px;font-size:14.5px;padding-left:24px;position:relative;color:var(--text)}
+  .plan li::before{content:"✓";position:absolute;left:0;color:var(--success);font-weight:700}
+  .live-highlight{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:12px;padding:10px 12px;font-size:13.5px;margin:12px 0 0}
+  .btn{display:block;text-align:center;background:var(--primary);color:#fff;font:inherit;font-weight:750;padding:12px 24px;border-radius:11px;font-size:15px;border:none;cursor:pointer;width:100%;transition:transform .35s var(--spring),opacity .15s}
+  .btn:hover{opacity:.92}
+  .btn:active{transform:scale(.96)}
+  .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .notice{display:none;background:rgba(245,158,11,.15);border:1px solid var(--warning);color:var(--warning);border-radius:12px;padding:14px 18px;margin-top:16px;font-size:14.5px}
+  .notice.show{display:block}
+  .more{text-align:center;margin-top:20px;font-size:14.5px}
+  .more a{color:var(--primary)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media (max-width:640px){.plans{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){
+    .seg-th,.seg-badge,.plan-badge,.col span,.sub span,.plan{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <span class="free-note">Bản đồ và dẫn đường cơ bản mãi miễn phí</span>
+  <h1>Bảng giá Đường Việt</h1>
+  <p class="lead">Dùng miễn phí đủ tính năng cơ bản. PREMIUM mạnh về AI, xe tải và lưu trữ; CONNECT mạnh về kết nối Live Room và ưu tiên xử lý.</p>
+  <div class="uid-chip" id="uidChip">Tài khoản của bạn: <b id="uidText"></b></div>
+
+  <div class="seg-wrap">
+    <div class="seg" role="radiogroup" aria-label="Chu kỳ thanh toán">
+      <span class="seg-th" aria-hidden="true"></span>
+      <button class="seg-opt" type="button" role="radio" aria-checked="true" data-billing="month">Gói tháng</button>
+      <button class="seg-opt" type="button" role="radio" aria-checked="false" tabindex="-1" data-billing="year">Gói năm</button>
+    </div>
+    <span class="seg-badge">Tiết kiệm 2 tháng</span>
+  </div>
+  <p class="billing-note" id="billingNote">Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.</p>
+
+  <div class="plans">
+    <div class="plan" data-plan="plus" data-price-month="39000" data-price-year="390000">
+      <div class="plan-hd"><h3>PLUS</h3><span class="plan-badge">Tiết kiệm 78.000đ</span></div>
+      <div class="pr"><span class="num" aria-hidden="true"></span><span class="per">/ 30 ngày</span><span class="sr" aria-live="polite"></span></div>
+      <div class="sub"><span>Thanh toán mỗi 30 ngày</span><span>12 kỳ 30 ngày, giá bằng 10 kỳ tháng</span></div>
+      <p class="cycle">Cho tài xế chạy thường xuyên</p>
+      <ul>
+        <li>Lưu hành trình 5&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 15&nbsp;MB</li>
+        <li>Trợ lý AI: 500&nbsp;TC/tháng</li>
+        <li>Thời tiết 100&nbsp;lượt/tháng</li>
+        <li>Mưa + cảnh báo: Cơ bản</li>
+        <li>Truck routing 100&nbsp;lượt/tháng</li>
+        <li>Live Room: 10&nbsp;người/phòng</li>
+      </ul>
+      <button class="btn" type="button" data-buy="plus">Chọn PLUS</button>
+    </div>
+
+    <div class="plan" data-plan="premium" data-price-month="69000" data-price-year="690000">
+      <div class="plan-hd"><h3>PREMIUM</h3><span class="plan-badge">Tiết kiệm 138.000đ</span></div>
+      <div class="pr"><span class="num" aria-hidden="true"></span><span class="per">/ 30 ngày</span><span class="sr" aria-live="polite"></span></div>
+      <div class="sub"><span>Thanh toán mỗi 30 ngày</span><span>12 kỳ 30 ngày, giá bằng 10 kỳ tháng</span></div>
+      <p class="cycle">Mạnh AI, xe tải và lưu trữ</p>
+      <ul>
+        <li>Lưu hành trình 20&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 25&nbsp;MB</li>
+        <li>Trợ lý AI: 1.500&nbsp;TC/tháng</li>
+        <li>Thời tiết 250&nbsp;lượt/tháng</li>
+        <li>Mưa + cảnh báo: Nâng cao</li>
+        <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 2</li>
+        <li>Truck routing 300&nbsp;lượt/tháng</li>
+        <li>Live Room: 15&nbsp;người/phòng</li>
+      </ul>
+      <button class="btn" type="button" data-buy="premium">Chọn PREMIUM</button>
+    </div>
+
+    <div class="plan top" data-plan="connect" data-price-month="80000" data-price-year="800000">
+      <div class="plan-hd"><h3>CONNECT</h3><span class="plan-badge">Tiết kiệm 160.000đ</span></div>
+      <div class="pr"><span class="num" aria-hidden="true"></span><span class="per">/ 30 ngày</span><span class="sr" aria-live="polite"></span></div>
+      <div class="sub"><span>Thanh toán mỗi 30 ngày</span><span>12 kỳ 30 ngày, giá bằng 10 kỳ tháng</span></div>
+      <p class="cycle">Kết nối và ưu tiên xử lý cao nhất</p>
+      <div class="live-highlight">Live Room tối đa đã gồm trong CONNECT: <b>20 người/phòng · 5 phòng cùng lúc · 240 phút/phiên · 90 gọi/ngày</b> — phiên dài gấp đôi PREMIUM</div>
+      <ul>
+        <li>Lưu hành trình 20&nbsp;MB</li>
+        <li>Lưu trữ đoạn chat 20&nbsp;MB</li>
+        <li>Trợ lý AI: 1.300&nbsp;TC/tháng</li>
+        <li>Thời tiết 200&nbsp;lượt/tháng</li>
+        <li>Mưa + cảnh báo: Nâng cao</li>
+        <li>Lịch sử thời tiết · Ưu tiên xử lý hạng 1</li>
+        <li>Truck routing 250&nbsp;lượt/tháng</li>
+        <li>Live Room: 20&nbsp;người/phòng, 5 phòng</li>
+      </ul>
+      <button class="btn" type="button" data-buy="connect">Chọn CONNECT</button>
+    </div>
+  </div>
+
+  <div class="notice" id="payNote">Gói trả phí sẽ mở bán sau khi hoàn tất cổng thanh toán. Hiện tại bạn vẫn dùng được gói FREE đầy đủ tính năng cơ bản.</div>
+  <p class="more"><a href="../pricing/" target="_blank" rel="noopener">So sánh chi tiết đầy đủ →</a></p>
+</main>
+<script>
+(function () {
+  var yearly = false;
+  var dkUid = null;
+  var opts = Array.prototype.slice.call(document.querySelectorAll('.seg-opt'));
+  var note = document.getElementById('billingNote');
+  var notes = {
+    month: 'Gói tháng tính theo chu kỳ 30 ngày. Hạn mức TC, thời tiết và truck routing làm mới mỗi 30 ngày.',
+    year: 'Gói năm gồm 12 kỳ 30 ngày liên tiếp, giá bằng 10 kỳ tháng. Hạn mức vẫn làm mới mỗi 30 ngày, không cộng dồn.'
+  };
+  function fmt(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ'; }
+  // Dựng cột chữ số 0-9 cho từng vị trí, dấu chấm và chữ đ đứng yên
+  function build(numEl, txt) {
+    numEl.innerHTML = '';
+    var cols = [], k = 0;
+    txt.split('').forEach(function (ch) {
+      if (!/\d/.test(ch)) { var i = document.createElement('i'); i.textContent = ch; numEl.appendChild(i); return; }
+      var c = document.createElement('span');
+      c.className = 'col';
+      c.innerHTML = '<span>' + '0123456789'.split('').map(function (d) { return '<b>' + d + '</b>'; }).join('') + '</span>';
+      c.firstChild.style.setProperty('--k', k++);
+      numEl.appendChild(c);
+      cols.push(c.firstChild);
+    });
+    return cols;
+  }
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.plan')).map(function (el) {
+    return {
+      el: el,
+      num: el.querySelector('.num'),
+      per: el.querySelector('.per'),
+      sr: el.querySelector('.sr'),
+      month: Number(el.getAttribute('data-price-month')),
+      year: Number(el.getAttribute('data-price-year')),
+      cols: []
+    };
+  });
+  function show(card, value, instant) {
+    var txt = fmt(value);
+    // Số chữ số thay đổi giữa tháng/năm (39.000đ -> 390.000đ): dựng lại cột rồi mới lăn
+    if (card.cols.length !== txt.replace(/\D/g, '').length) card.cols = build(card.num, txt);
+    var digits = String(value).split('');
+    if (instant) card.cols.forEach(function (c) { c.style.transition = 'none'; });
+    card.cols.forEach(function (c, i) { c.style.setProperty('--d', digits[i]); });
+    if (instant) { void card.num.offsetWidth; card.cols.forEach(function (c) { c.style.transition = ''; }); }
+    card.sr.textContent = fmt(value) + (yearly ? ' mỗi năm' : ' mỗi 30 ngày');
+  }
+  function setBilling(y, focus) {
+    if (y === yearly) return;
+    yearly = y;
+    document.body.classList.toggle('is-y', y);
+    opts.forEach(function (b, i) {
+      var on = (i === 1) === y;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    note.textContent = notes[y ? 'year' : 'month'];
+    cards.forEach(function (card) {
+      card.per.textContent = y ? '/ năm' : '/ 30 ngày';
+      show(card, y ? card.year : card.month, false);
+    });
+    if (focus) opts[y ? 1 : 0].focus({ preventScroll: true });
+  }
+  opts.forEach(function (b, i) {
+    b.addEventListener('click', function () { setBilling(i === 1); });
+    b.addEventListener('keydown', function (e) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0) return;
+      e.preventDefault(); setBilling(!yearly, true);
+    });
+  });
+  cards.forEach(function (card) { card.cols = build(card.num, fmt(card.month)); show(card, card.month, true); });
+  try { if (new URLSearchParams(window.location.search).get('billing') === 'year') setBilling(true); } catch (e) {}
+
+  // Giao diện theo theme app chính (localStorage cùng nguồn, hoặc app gửi qua postMessage)
+  try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode'); } catch (e) {}
+
+  // Nhận uid + theme từ app chính; báo app khi trang sẵn sàng
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type !== 'dk-user') return;
+    if (d.uid) {
+      dkUid = String(d.uid);
+      document.getElementById('uidText').textContent = dkUid.slice(0, 8) + '…';
+      document.getElementById('uidChip').style.display = 'inline-flex';
+    }
+    if (d.theme === 'light') document.body.classList.add('light-mode');
+    if (d.theme === 'dark') document.body.classList.remove('light-mode');
+  });
+  try { window.parent.postMessage({ type: 'dk-pricing-ready' }, '*'); } catch (e) {}
+
+  // Bấm chọn gói: gửi lựa chọn + uid về app chính xử lý thanh toán
+  document.querySelectorAll('[data-buy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var plan = btn.getAttribute('data-buy');
+      var billing = yearly ? 'year' : 'month';
+      try { window.parent.postMessage({ type: 'dk-buy', plan: plan, billing: billing, uid: dkUid }, '*'); } catch (e) {}
+      var payNote = document.getElementById('payNote');
+      payNote.classList.add('show');
+      payNote.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+})();
+</script>
+</body>
+</html>
