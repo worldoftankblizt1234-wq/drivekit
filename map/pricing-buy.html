@@ -90,6 +90,14 @@
   .bank-caption{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.45}
   .pay-toast{display:none;background:rgba(16,185,129,.15);border:1px solid var(--success);color:var(--text);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:13.5px;font-weight:650}
   .pay-toast.show{display:block}
+  .bank-pop{display:none;position:fixed;inset:0;background:rgba(2,6,23,.62);z-index:70;align-items:center;justify-content:center;padding:18px}
+  .bank-pop.show{display:flex}
+  .bank-pop-card{width:min(420px,100%);border:1px solid var(--border);border-radius:20px;padding:20px 18px;background:var(--card);color:var(--text);text-align:center;animation:payUp .32s var(--spring)}
+  .bank-pop-card h3{margin:0 0 8px;font-size:17.5px;line-height:1.35}
+  .bank-pop-card p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
+  .bank-pop-card p b{color:var(--text)}
+  .bank-pop-btns{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .bank-pop-btns .btn{width:100%}
   .pay-qr-wrap{display:none}
   .pay-qr-wrap.show{display:block}
   .pay-panel h2{margin:0 0 4px;font-size:19px}
@@ -194,7 +202,7 @@
     <input class="bank-search" id="bankSearch" type="search" placeholder="Tìm ngân hàng…" autocomplete="off">
     <div class="bank-grid" id="bankGrid"></div>
     <button class="btn ghost bank-more" type="button" id="bankMore">Xem thêm ngân hàng</button>
-    <p class="bank-caption">Ngân hàng gắn nhãn <b>Điền sẵn</b> sẽ tự điền số tiền và nội dung. Ngân hàng khác: mã QR được lưu sẵn, bạn mở app ngân hàng chọn quét QR từ thư viện ảnh là điền đủ.</p>
+    <p class="bank-caption">Ngân hàng gắn nhãn <b>Điền sẵn</b> sẽ tự điền số tiền và nội dung. Ngân hàng khác không hỗ trợ deeplink: bấm vào rồi ấn nút Chuyển khoản để lấy ảnh QR, quét QR từ thư viện ảnh trong app ngân hàng là điền đủ.</p>
     <div class="pay-toast" id="payToast" role="status"></div>
     <div class="pay-qr-wrap" id="payQrWrap">
       <img class="pay-qr" id="payQr" alt="Mã QR chuyển khoản VietQR">
@@ -208,6 +216,16 @@
       <button class="btn ghost" type="button" id="payDownload">Tải QR</button>
       <button class="btn ghost" type="button" id="payCopy">Sao chép mã đơn</button>
       <button class="btn" type="button" id="payRetry" style="display:none">Tạo mã mới</button>
+    </div>
+    <div class="bank-pop" id="bankPop">
+      <div class="bank-pop-card" role="dialog" aria-modal="true" aria-labelledby="bankPopTitle">
+        <h3 id="bankPopTitle">Ngân hàng này không hỗ trợ deeplink</h3>
+        <p id="bankPopBody"></p>
+        <div class="bank-pop-btns">
+          <button class="btn" type="button" id="bankPopOpen">Chuyển khoản</button>
+          <button class="btn ghost" type="button" id="bankPopClose">Đóng</button>
+        </div>
+      </div>
     </div>
    </div>
   </div>
@@ -449,32 +467,116 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 8000);
   }
-  function openBank(bank) {
-    if (!pay.code || !pay.account) return;
-    try { localStorage.setItem('drivekit_pay_bank', bank.app); } catch (e) {}
-    renderBanks();
-    var url = 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(bank.app) +
+  function bankUrl(bank) {
+    return 'https://dl.vietqr.io/pay?app=' + encodeURIComponent(bank.app) +
       '&ba=' + encodeURIComponent(pay.account + '@mb') +
       '&am=' + encodeURIComponent(pay.amount) +
       '&tn=' + encodeURIComponent(pay.code) +
       '&bn=' + encodeURIComponent('NGUYEN ANH MINH') +
       '&url=' + encodeURIComponent('https://drive-kit.pages.dev/map/');
-    function go() {
-      if (window.parent !== window) postParent({ type: 'dk-open-url', url: url });
-      else window.location.href = url;
-    }
-    if (bank.fill) { go(); return; }
-    // Ngan hang khong dien san: luu QR + sao chep ma don truoc, roi mo app de quet QR tu thu vien
-    saveQr().catch(function () {});
+  }
+  function goBank(bank) {
+    var url = bankUrl(bank);
+    if (window.parent !== window) postParent({ type: 'dk-open-url', url: url });
+    else window.location.href = url;
+  }
+  function rememberBank(bank) {
+    try { localStorage.setItem('drivekit_pay_bank', bank.app); } catch (e) {}
+    renderBanks();
+  }
+  // Ngan hang khong ho tro deeplink dien san: hien popup, bam "Chuyen khoan"
+  // thi mo app ngan hang TRUOC. Chi khi app mo duoc (trang bi an trong 3s)
+  // moi tai anh QR luc quay lai panel; khong mo duoc (chua cai app) thi
+  // khong tai gi het, popup bao loi.
+  var pendingBank = null;
+  var bankRedirect = null; // {bank, code, opened, timer}
+  function resetBankPopBtn() {
+    var btn = document.getElementById('bankPopOpen');
+    btn.disabled = false;
+    btn.textContent = 'Chuyển khoản';
+  }
+  function clearBankRedirect() {
+    if (bankRedirect && bankRedirect.timer) clearTimeout(bankRedirect.timer);
+    bankRedirect = null;
+  }
+  function showBankPop(bank) {
+    pendingBank = bank;
+    document.getElementById('bankPopBody').innerHTML =
+      '<b>' + bank.name + '</b> — Ngân hàng này không hỗ trợ deeplink, ' +
+      'bạn có thể ấn vô nút chuyển khoản để lấy ảnh QR và chuyển khoản.';
+    resetBankPopBtn();
+    document.getElementById('bankPop').classList.add('show');
+  }
+  function hideBankPop() {
+    pendingBank = null;
+    clearBankRedirect();
+    resetBankPopBtn();
+    document.getElementById('bankPop').classList.remove('show');
+  }
+  document.getElementById('bankPopClose').addEventListener('click', hideBankPop);
+  document.getElementById('bankPop').addEventListener('click', function (e) { if (e.target === this) hideBankPop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideBankPop(); });
+  function bankRedirectOpened() {
+    if (!bankRedirect || bankRedirect.opened) return;
+    bankRedirect.opened = true;
+    if (bankRedirect.timer) { clearTimeout(bankRedirect.timer); bankRedirect.timer = null; }
+    rememberBank(bankRedirect.bank);
+  }
+  function bankRedirectReturned() {
+    if (!bankRedirect || !bankRedirect.opened) return;
+    var bank = bankRedirect.bank;
+    var code = bankRedirect.code;
+    clearBankRedirect();
+    hideBankPop();
+    if (pay.code !== code || pay.paid) return;
+    // App da mo duoc va nguoi dung quay lai: gio moi tai anh QR
+    saveQr().then(function () {
+      showToast('Đã lưu mã QR, quét QR từ thư viện ảnh trong app ngân hàng');
+    }).catch(function () {
+      showToast('Không lưu được ảnh QR tự động. Bấm nút Tải QR trong panel rồi quét QR từ thư viện ảnh trong app ' + bank.name + ' nhé.');
+    });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) bankRedirectOpened();
+    else bankRedirectReturned();
+  });
+  window.addEventListener('pagehide', bankRedirectOpened);
+  window.addEventListener('pageshow', bankRedirectReturned);
+  window.addEventListener('blur', function () { if (document.hidden) bankRedirectOpened(); });
+  document.getElementById('bankPopOpen').addEventListener('click', function () {
+    var bank = pendingBank;
+    if (!bank || !pay.code || !pay.account || bankRedirect) return;
     copyText(pay.code);
-    showToast('Đã lưu mã QR và sao chép mã đơn. Mở app ' + bank.name + ', chọn quét QR từ thư viện ảnh để điền sẵn số tiền và nội dung.');
-    setTimeout(go, 600);
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = 'Đang mở app…';
+    bankRedirect = {
+      bank: bank,
+      code: pay.code,
+      opened: false,
+      timer: setTimeout(function () {
+        // 3s ma trang van hien = khong mo duoc app (chua cai): khong tai QR
+        if (!bankRedirect || bankRedirect.opened) return;
+        clearBankRedirect();
+        resetBankPopBtn();
+        document.getElementById('bankPopBody').innerHTML =
+          'Không mở được app <b>' + bank.name + '</b>. Máy chưa cài app này, ' +
+          'hãy quét mã QR trong panel hoặc chọn ngân hàng khác.';
+      }, 3000)
+    };
+    goBank(bank);
+  });
+  function openBank(bank) {
+    if (!pay.code || !pay.account) return;
+    if (bank.fill) { rememberBank(bank); goBank(bank); return; }
+    showBankPop(bank);
   }
   function openPanel() { document.getElementById('payOverlay').classList.add('show'); }
   function closePanel() {
     bankExpanded = false;
     var bs = document.getElementById('bankSearch'); if (bs) bs.value = '';
     document.getElementById('payToast').classList.remove('show');
+    hideBankPop();
     stopTimers();
     document.getElementById('payOverlay').classList.remove('show');
   }
@@ -525,7 +627,7 @@
         if (!j || !j.ok) return;
         if (j.status === 'paid') {
           stopTimers();
-          pay.paid = true; setStatus('Đã kích hoạt gói ' + pay.tier + '. Cảm ơn bạn!', 'ok');
+          pay.paid = true; hideBankPop(); setStatus('Đã kích hoạt gói ' + pay.tier + '. Cảm ơn bạn!', 'ok');
           document.getElementById('payRetry').style.display = 'none';
           postParent({ type: 'dk-paid', plan: pay.tier, code: pay.code });
         }
@@ -569,6 +671,7 @@
       document.getElementById('payQrWrap').classList.remove('show');
       document.getElementById('payQrToggle').textContent = 'Quét mã QR';
       document.getElementById('payToast').classList.remove('show');
+      hideBankPop();
       renderBanks();
       openPanel();
       setStatus('Đang chờ thanh toán… chuyển khoản xong gói tự kích hoạt.');
