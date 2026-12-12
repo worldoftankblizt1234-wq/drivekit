@@ -952,9 +952,15 @@ def choose(code):
         names = [SIDE.get(n, n) for n in names]
         return frame_prohibit(combo(names, BLK, WHT, layout))
     def prohib_slash(name):
-        # P.123/P.124/P.128/P.136-139: black pictogram + red diagonal slash.
+        # QCVN 41:2024 prohibition slash: thick red diagonal upper-left ->
+        # lower-right over the pictogram (P.103-P.114 vehicles/road users,
+        # P.123/P.124/P.128/P.136-139 actions).
         return frame_prohibit(pic(SIDE.get(name, name), BLK, WHT)
-                              + line(14, 86, 86, 14, RED, 11))
+                              + line(14, 14, 86, 86, RED, 11))
+    def prohib_combo_slash(names, layout='stack'):
+        names = [SIDE.get(n, n) for n in names]
+        return frame_prohibit(combo(names, BLK, WHT, layout)
+                              + line(14, 14, 86, 86, RED, 11))
     def blue(name):
         return frame_blue_circle(pic(name, WHT, BLUE))
     def blue_combo(names, layout='side'):
@@ -1523,7 +1529,7 @@ def choose(code):
                 if 'bus-stop' in rest:
                     return frame_no_park(G(pic('bus', WHT, BLUE), 0, 0, 0.9))
                 return frame_no_park(x=('stopping' in rest and 'parking' in rest))
-            slash = line(14, 86, 86, 14, RED, 11)
+            slash = line(14, 14, 86, 86, RED, 11)
             if 'go-straight-or-turn-left' in rest:
                 return frame_prohibit(combo(['turn:left', 'arrow:up'], BLK, WHT) + slash)
             if 'go-straight-or-turn-right' in rest:
@@ -1560,37 +1566,38 @@ def choose(code):
             if 'horizontal-turn' in rest:
                 return prohib_slash('turn:right')
             if 'through-trucks' in rest:
-                return prohib('truck')
+                return prohib_slash('truck')
             if 'learner' in rest:
-                return prohib('text:L:56')
+                return prohib_slash('text:L:56')
             if 'two-stage' in rest:
                 return prohib_slash('moto')
             if 'hawkers' in rest:
-                return prohib('ped')
+                return prohib_slash('ped')
             if 'skiing' in rest:
-                return prohib('ped')
+                return prohib_slash('ped')
             if 'studded-snow-chains' in rest:
-                return prohib('tire:chains')
+                return prohib_slash('tire:chains')
             if 'dangerous' in rest or 'explosives' in rest or 'pollutant' in rest:
                 kind = 'explosive' if 'explosives' in rest else (
                     'drop' if 'water' in rest else 'flame')
                 return frame_prohibit(pic('truck', BLK, WHT)
-                                      + G(pic('danger:' + kind, BLK, WHT), -14, -16, 0.42))
+                                      + G(pic('danger:' + kind, BLK, WHT), -14, -16, 0.42)
+                                      + slash)
             if 'cargo-loading' in rest:
                 return prohib_slash('truck')
             if 'passenger-loading' in rest:
                 return prohib_slash('ped')
             if 'block-intersection' in rest:
-                return prohib('junction:cross')
+                return prohib_slash('junction:cross')
             if 'stop-on-tracks' in rest:
-                return prohib('train')
+                return prohib_slash('train')
             if 'abnormal-vehicles' in rest:
-                return prohib('truck')
+                return prohib_slash('truck')
             v = vehicles_in(rest)
             if v:
-                return prohib_combo(v[:3]) if len(v) > 1 else prohib(v[0])
+                return prohib_combo_slash(v[:3]) if len(v) > 1 else prohib_slash(v[0])
             FALLBACKS.append(code)
-            return prohib('excl')
+            return prohib_slash('excl')
         if 'light-rail-do-not-pass' in s:
             return frame_prohibit(G(pic('tram', RED, WHT), -19, 6, 0.60)
                                   + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
@@ -1658,11 +1665,11 @@ def choose(code):
         if 'speed-limit-zone' in s:
             return frame_info(G(frame_speed('30', 'max'), 0, 0, 0.78), square=True)
         if 'speeding-fines' in s:
-            return prohib('camera')
+            return prohib_slash('camera')
         if 'radar-enforced' in s or 'photo-enforced' in s:
             return comp('camera')
         if 'fine-for-littering' in s:
-            return prohib('bin')
+            return prohib_slash('bin')
         if s == 'text':
             return frame_comp(pic('lines', BLK, WHT))
         if 'state-route' in s:
@@ -1716,7 +1723,7 @@ def choose(code):
             return blue_combo(['traffic-light', 'turn:left' if 'left-turn' in s else 'bike'
                                if 'bicycle' in s else 'car'])
         if 'bicycles-wrong-way' in s:
-            return prohib('bike')
+            return prohib_slash('bike')
         if 'except-railroad-crossing' in s:
             return comp('rail')
         if 'building-direction' in s:
@@ -1737,7 +1744,7 @@ def choose(code):
         if 'pedestrians-priority-zone' in s:
             return blue('ped')
         if 'sidewalk-closed' in s:
-            return prohib('ped')
+            return prohib_slash('ped')
         if 'dangerous-goods' in s or 'explosives' in s or 'hazardous' in s:
             kind = 'explosive' if 'explosives' in s else 'flame'
             return blue_combo(['truck', 'danger:' + kind])
