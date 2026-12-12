@@ -3,7 +3,7 @@
    Màn hình chính: Xin chào (tên), nút + tạo phòng, ô nhập mã.
    Trong phòng: bản đồ nền, thời tiết, chỉ đường (host mở bảng
    chọn xe, hiện 1/X, đủ X mới sang chế độ chỉ đường như app
-   chính), tìm kiếm, gọi (tạm khóa), 2 nút <-> chuyển góc nhìn
+   chính), tìm kiếm, gọi cả phòng + một một (Agora, LiveKit dự phòng), 2 nút <-> chuyển góc nhìn
    người khác (hàng cuối sát mép đáy), nút locate me, thêm POI,
    thêm cảnh báo, kết thúc phiên (host).
    Dùng chung Firebase drivekit-c88ef + Worker với app chính,
@@ -203,7 +203,7 @@ function showScreen(which) {
   if (which === 'room' && map) setTimeout(() => map.resize(), 50);
 }
 function closeSheets() {
-  ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel', 'aiPanel', 'itineraryPanel', 'mandPanel', 'tollPricePanel'].forEach((id) => $(id)?.classList.add('hidden'));
+  ['searchPanel', 'vehiclePanel', 'poiPanel', 'warnPanel', 'aiPanel', 'itineraryPanel', 'mandPanel', 'tollPricePanel', 'callPanel'].forEach((id) => $(id)?.classList.add('hidden'));
 }
 
 /* ========== [v6] Firebase failover: cu -> moi khi het han muc ========== */
@@ -1096,6 +1096,7 @@ function subscribeRoom(code) {
     renderItineraryBtn(); renderSuggestChip();
     members = Object.values(data.members || {});
     renderMembers();
+    handleCallSignals(data.calls || null);
     // Luồng chỉ đường: nav node do host ghi
     const nav = data.nav || { state: 'idle' };
     if (nav.state !== navState) {
@@ -1457,6 +1458,7 @@ function cycleView(dir) {
 
 /* ========== Rời / kết thúc phiên ========== */
 async function leaveRoomLocal(removeMe = true) {
+  hangupCall(false).catch(() => {});
   if (gpsInterval) { clearInterval(gpsInterval); gpsInterval = null; }
   if (geoWatchId != null) { try { navigator.geolocation.clearWatch(geoWatchId); } catch (e) {} geoWatchId = null; }
   if (animRafId != null) { cancelAnimationFrame(animRafId); animRafId = null; }
@@ -1835,8 +1837,220 @@ $('btnEndNav').addEventListener('click', async () => {
   toast('Đã kết thúc dẫn đường');
 });
 
-/* ========== Gọi (tạm khóa) ========== */
-$('btnCall').addEventListener('click', () => toast('Tính năng gọi tạm khóa'));
+/* ========== Gọi thoại Live Room (2026-12-12) ==========
+   Cả phòng + một một. Agora là đường chính, LiveKit dự phòng khi
+   Agora lỗi/hết hạn mức. Vé do Worker calltool ký (kiểm tra đăng
+   nhập Firebase), khóa bí mật không nằm ở frontend.
+   Tín hiệu mời gọi qua RTDB live_rooms/<mã>/calls. */
+const CALL_WORKER_URL = 'https://calltool.minhadof1.workers.dev';
+const AGORA_SDK_URL = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.0.js';
+const LIVEKIT_SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';
+let callState = null; // {provider, client, room, localTrack, channel, label, muted, peers:Set}
+let pendingInvite = null, seenInviteTs = 0, seenGroupTs = 0, groupCallInfo = null;
+const _loadedScripts = {};
+function loadScriptOnce(url) {
+  if (_loadedScripts[url]) return _loadedScripts[url];
+  _loadedScripts[url] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = url; s.onload = resolve; s.onerror = () => reject(new Error('Không tải được thư viện gọi'));
+    document.head.appendChild(s);
+  });
+  return _loadedScripts[url];
+}
+async function callApi(path, body) {
+  if (!currentUser) throw new Error('Chưa đăng nhập!');
+  const idToken = await currentUser.getIdToken();
+  const r = await fetch(CALL_WORKER_URL + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+    body: JSON.stringify(body || {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Lỗi máy chủ gọi ' + r.status));
+  return j;
+}
+function pairChannel(uidA, uidB) {
+  const s = [uidA, uidB].sort().join('|');
+  let h1 = 0, h2 = 0;
+  for (let i = 0; i < s.length; i++) { h1 = (h1 * 31 + s.charCodeAt(i)) >>> 0; h2 = (h2 * 17 + s.charCodeAt(i)) >>> 0; }
+  return 'lr1-' + h1.toString(36) + h2.toString(36);
+}
+function callUiUpdate() {
+  const bar = $('callBar');
+  if (!callState) { bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  $('callLabel').textContent = callState.label;
+  const n = callState.peers.size;
+  $('callStatus').textContent = callState.connecting
+    ? 'Đang kết nối…'
+    : (n > 0 ? `Đang nói chuyện • ${n + 1} người` : 'Đang chờ người kia vào…');
+  $('btnMute').classList.toggle('muted', !!callState.muted);
+  $('btnMute').innerHTML = callState.muted
+    ? '<i class="fas fa-microphone-slash"></i>' : '<i class="fas fa-microphone"></i>';
+}
+async function joinAgora(channel) {
+  const t = await callApi('/agora-token', { channel, uid: currentUser.uid });
+  await loadScriptOnce(AGORA_SDK_URL);
+  const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+  callState.client = client;
+  client.on('user-published', async (user, mediaType) => {
+    await client.subscribe(user, mediaType);
+    if (mediaType === 'audio') { user.audioTrack?.play(); callState.peers.add(String(user.uid)); callUiUpdate(); }
+  });
+  client.on('user-unpublished', (user) => { callState.peers.delete(String(user.uid)); callUiUpdate(); });
+  client.on('user-left', (user) => { callState.peers.delete(String(user.uid)); callUiUpdate(); });
+  await client.join(t.appId, channel, t.token, currentUser.uid);
+  const track = await AgoraRTC.createMicrophoneAudioTrack();
+  callState.localTrack = track;
+  await client.publish([track]);
+}
+async function joinLiveKit(channel) {
+  const t = await callApi('/livekit-token', { room: channel, identity: currentUser.uid, name: myName() });
+  await loadScriptOnce(LIVEKIT_SDK_URL);
+  const room = new LivekitClient.Room();
+  callState.room = room;
+  room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, participant) => {
+    if (track.kind === 'audio') {
+      const el = track.attach(); el.style.display = 'none'; document.body.appendChild(el);
+      callState.peers.add(participant.identity); callUiUpdate();
+    }
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, (p) => {
+    callState.peers.delete(p.identity); callUiUpdate();
+  });
+  await room.connect(t.url, t.token);
+  await room.localParticipant.setMicrophoneEnabled(true);
+}
+async function joinCall(channel, label) {
+  if (!currentUser || !roomCode) return toast('Chưa vào phòng!');
+  if (callState) await hangupCall(false);
+  callState = { provider: null, client: null, room: null, localTrack: null,
+    channel, label, muted: false, peers: new Set(), connecting: true };
+  callUiUpdate();
+  $('callPanel').classList.add('hidden');
+  try {
+    await joinAgora(channel);
+    callState.provider = 'agora';
+  } catch (e1) {
+    console.warn('[Call] Agora fail, fallback LiveKit:', e1);
+    try {
+      await joinLiveKit(channel);
+      callState.provider = 'livekit';
+    } catch (e2) {
+      callState = null; callUiUpdate();
+      toast('Không gọi được: ' + (e2.message || e2));
+      return;
+    }
+  }
+  callState.connecting = false;
+  callUiUpdate();
+  try {
+    const pRef = lrDbRef(`live_rooms/${roomCode}/calls/presence/${currentUser.uid}`);
+    onDisconnect(pRef).remove();
+    await set(pRef, { channel, label, name: myName(), ts: Date.now() });
+  } catch (e) {}
+}
+async function hangupCall(notify = true) {
+  if (!callState) return;
+  const st = callState; callState = null;
+  try { st.localTrack?.stop(); st.localTrack?.close(); } catch (e) {}
+  try { await st.client?.leave(); } catch (e) {}
+  try { await st.room?.disconnect(); } catch (e) {}
+  if (currentUser && roomCode) {
+    lrRemoveRoom(`live_rooms/${roomCode}/calls/presence/${currentUser.uid}`).catch(() => {});
+  }
+  callUiUpdate();
+  if (notify) toast('Đã kết thúc cuộc gọi');
+}
+function renderCallPanel() {
+  const btn = $('btnGroupCall');
+  btn.innerHTML = groupCallInfo && groupCallInfo.by !== currentUser?.uid
+    ? `<i class="fas fa-users"></i> Tham gia gọi cả phòng (${esc(groupCallInfo.byName || '')} đang gọi)`
+    : '<i class="fas fa-users"></i> Gọi cả phòng';
+  const list = $('callMemberList');
+  const others = activeMembers().filter((m) => m.uid !== currentUser?.uid);
+  list.innerHTML = others.length ? '' :
+    '<p style="color:var(--muted);font-size:.85rem;padding:8px 0;">Chưa có ai khác trong phòng.</p>';
+  for (const m of others) {
+    const row = document.createElement('div');
+    row.className = 'call-member';
+    row.innerHTML = `<div class="nm">${esc(m.name || 'Tài xế')}<div class="st">${m.vehicle ? esc(m.vehicle) : 'Đang trong phòng'}</div></div>`;
+    const b = document.createElement('button');
+    b.innerHTML = '<i class="fas fa-phone"></i>';
+    b.title = 'Gọi ' + (m.name || '');
+    b.addEventListener('click', () => startDirectCall(m));
+    row.appendChild(b);
+    list.appendChild(row);
+  }
+}
+async function startGroupCall() {
+  if (!roomCode || !currentUser) return;
+  try {
+    await lrSetRoom(`live_rooms/${roomCode}/calls/group`,
+      { by: currentUser.uid, byName: myName(), ts: Date.now() });
+  } catch (e) {}
+  joinCall('lr-' + roomCode, 'Gọi cả phòng');
+}
+async function startDirectCall(member) {
+  if (!roomCode || !currentUser) return;
+  const channel = pairChannel(currentUser.uid, member.uid);
+  try {
+    await lrSetRoom(`live_rooms/${roomCode}/calls/invites/${member.uid}`,
+      { from: currentUser.uid, fromName: myName(), channel, ts: Date.now() });
+  } catch (e) {}
+  toast('Đang gọi ' + (member.name || 'tài xế') + '…');
+  joinCall(channel, 'Gọi ' + (member.name || 'tài xế'));
+}
+function handleCallSignals(calls) {
+  if (!currentUser || !roomCode) return;
+  groupCallInfo = calls?.group && Date.now() - calls.group.ts < 4 * 3600_000 ? calls.group : null;
+  if (groupCallInfo && groupCallInfo.by !== currentUser.uid &&
+      groupCallInfo.ts > seenGroupTs && !callState) {
+    seenGroupTs = groupCallInfo.ts;
+    toast((groupCallInfo.byName || 'Một tài xế') + ' đang gọi cả phòng — bấm Gọi để tham gia', 5000);
+  }
+  const inv = calls?.invites?.[currentUser.uid];
+  if (inv && inv.ts > seenInviteTs && Date.now() - inv.ts < 60000 && !callState) {
+    seenInviteTs = inv.ts;
+    pendingInvite = inv;
+    $('incomingText').textContent = (inv.fromName || 'Một tài xế') + ' đang gọi cho bạn';
+    $('incomingCall').classList.remove('hidden');
+    setTimeout(() => {
+      if (pendingInvite === inv) { pendingInvite = null; $('incomingCall').classList.add('hidden'); }
+    }, 45000);
+  }
+}
+$('btnCall').addEventListener('click', () => {
+  closeSheets(); renderCallPanel(); $('callPanel').classList.remove('hidden');
+});
+$('btnCloseCall').addEventListener('click', () => $('callPanel').classList.add('hidden'));
+$('btnGroupCall').addEventListener('click', startGroupCall);
+$('btnHangup').addEventListener('click', () => hangupCall(true));
+$('btnMute').addEventListener('click', async () => {
+  if (!callState) return;
+  callState.muted = !callState.muted;
+  try {
+    if (callState.provider === 'agora') await callState.localTrack?.setMuted(callState.muted);
+    else if (callState.provider === 'livekit') {
+      await callState.room?.localParticipant.setMicrophoneEnabled(!callState.muted);
+    }
+  } catch (e) {}
+  callUiUpdate();
+});
+$('btnAcceptCall').addEventListener('click', () => {
+  const inv = pendingInvite; pendingInvite = null;
+  $('incomingCall').classList.add('hidden');
+  if (!inv) return;
+  lrRemoveRoom(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`).catch(() => {});
+  joinCall(inv.channel, 'Gọi ' + (inv.fromName || 'tài xế'));
+});
+$('btnDeclineCall').addEventListener('click', () => {
+  pendingInvite = null;
+  $('incomingCall').classList.add('hidden');
+  if (roomCode && currentUser) {
+    lrRemoveRoom(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`).catch(() => {});
+  }
+});
 
 /* ========== Thời tiết (vẫn có trong phòng) ========== */
 $('weatherChip').addEventListener('click', () => $('weatherCard').classList.toggle('hidden'));
