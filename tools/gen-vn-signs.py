@@ -4,7 +4,7 @@
 
 Overwrites every SVG in map/mapillary_signs/ in place, KEEPING FILENAMES
 EXACTLY (code--gN.svg). Only the image content changes.
-  warning       -> yellow diamond, black border, black pictogram
+  warning       -> yellow TRIANGLE, red border, black pictogram (QCVN 41:2024 W)
   prohibition   -> white circle, red ring, black pictogram
                    (cam do = blue disc + red ring + 1 red slash;
                     cam dung va do = blue disc + red ring + red X)
@@ -551,16 +551,65 @@ def p_measure(c, b, kind='height'):
                 + poly('36,38 20,50 36,62', c) + poly('64,38 80,50 64,62', c)
                 + txt('m', 50, 36, 24, c))
     if kind == 'weight':
-        return (path('M38 34 A14 14 0 0 1 62 34', c, 9)
-                + circ(50, 60, 24, c) + txt('t', 50, 60, 34, b))
+        return (path('M50 14 V40 M36 28 L50 44 L64 28', c, 9)
+                + txt('t', 50, 70, 52, c))
     if kind == 'length':
         return G(p_truck_side(c, b), 0, -14, 0.85) + line(14, 84, 86, 84, c, 6) \
             + poly('26,76 12,84 26,92', c) + poly('74,76 88,84 74,92', c)
     if kind == 'axle':
-        return (circ(36, 62, 18, c) + circ(36, 62, 8, b)
-                + path('M36 44 V26 M24 34 L36 22 L48 34', c, 8)
-                + txt('t', 72, 58, 40, c))
+        return (path('M36 12 V34 M24 22 L36 38 L48 22', c, 8)
+                + circ(36, 66, 19, c) + circ(36, 66, 8, b)
+                + txt('t', 74, 62, 44, c))
     return txt('!', 50, 50, 64, c)
+
+def p_narrow_bridge(c, b):
+    return (path('M22 12 L40 46 L22 88 M78 12 L60 46 L78 88', c, 8)
+            + line(14, 46, 86, 46, c, 6) + p_waves(c, b, 62))
+
+def p_hump_bridge(c, b):
+    return (path('M8 66 Q50 26 92 66', c, 10) + line(8, 78, 92, 78, c, 6)
+            + path('M28 54 V78 M72 54 V78', c, 6))
+
+def p_swing_bridge(c, b):
+    return (path('M10 70 H44 M62 70 H92', c, 9)
+            + path('M44 70 L78 34', c, 10) + line(50, 84, 50, 70, c, 7)
+            + p_waves(c, b, 80))
+
+def p_ped_crossing(c, b):
+    s = G(p_ped(c, b), 0, -10, 0.82)
+    for i in range(4):
+        s += rect(16 + i * 18, 80, 11, 9, c)
+    return s
+
+def p_queue(c, b):
+    return (G(p_car_front(c, b), -20, 8, 0.62) + G(p_car_front(c, b), 16, -14, 0.62))
+
+def p_crash(c, b):
+    return (G(p_car_side(c, b), -18, 10, 0.58)
+            + f'<g transform="translate(100 0) scale(-1 1)">' + G(p_car_side(c, b), -18, 10, 0.58) + '</g>'
+            + poly('50,18 56,34 72,28 60,42 74,50 58,54 64,70 50,58 38,70 42,54 26,50 40,42 28,28 44,34', RED))
+
+def p_cables(c, b):
+    return (path('M8 22 Q50 40 92 22 M8 38 Q50 56 92 38', c, 6)
+            + line(20, 14, 20, 86, c, 7) + line(80, 14, 80, 86, c, 7)
+            + G(p_bolt(c, b), 0, 18, 0.55))
+
+def p_ford(c, b):
+    return (path('M8 40 L36 62 H64 L92 40', c, 9) + p_waves(c, b, 66))
+
+def p_quay(c, b):
+    return (poly('8,88 8,30 44,30 44,88', c) + p_waves(c, b, 62)
+            + circ(66, 44, 6, c))
+
+def p_soft_shoulder(c, b):
+    return (path('M36 12 V88', c, 9)
+            + poly('36,20 62,34 48,48 70,62 44,76 60,88 36,88', c))
+
+def p_gravel(c, b):
+    s = G(p_car_side(c, b), -8, -14, 0.8)
+    for (x, y, r) in [(70, 66, 6), (84, 78, 5), (60, 82, 5), (88, 60, 4)]:
+        s += circ(x, y, r, c)
+    return s
 
 def p_lines(c, b, n=3):
     s = ''
@@ -701,6 +750,11 @@ def pic(name, c, b):
         'seatbelt': p_seatbelt, 'bin': p_bin, 'recycle': p_recycle,
         'toll': p_toll, 'charging': p_charging, 'cross-med': p_cross_med,
         'lines': lambda c, b: p_lines(c, b), 'shield': p_shield,
+        'narrow-bridge': p_narrow_bridge, 'hump-bridge': p_hump_bridge,
+        'swing-bridge': p_swing_bridge, 'ped-crossing': p_ped_crossing,
+        'queue': p_queue, 'crash': p_crash, 'cables': p_cables,
+        'ford': p_ford, 'quay': p_quay, 'soft-shoulder': p_soft_shoulder,
+        'gravel': p_gravel,
         'star': p_star, 'slide': p_slide, 'roundabout': p_roundabout,
         'excl': lambda c, b: txt('!', 50, 50, 72, c),
         'mark-x': lambda c, b: path('M28 28 L72 72 M72 28 L28 72', c, 13),
@@ -716,9 +770,10 @@ def pic(name, c, b):
 
 # ---------------------------------------------------------------- frames
 def frame_warn(inner):
-    return (poly('50,3 97,50 50,97 3,50', YEL)
-            + f'<polygon points="50,3 97,50 50,97 3,50" fill="none" stroke="{BLK}" stroke-width="5" stroke-linejoin="round"/>'
-            + G(inner, 0, 0, 0.80))
+    # QCVN 41:2024 W: equilateral triangle, red border, yellow ground.
+    return (f'<polygon points="50,5 95,86 5,86" fill="{YEL}" stroke="{RED}" '
+            f'stroke-width="9" stroke-linejoin="round"/>'
+            + G(inner, 0, 16, 0.55))
 
 def frame_prohibit(inner):
     return circ(50, 50, 46, WHT, RED, 11) + G(inner, 0, 0, 0.78)
@@ -744,9 +799,24 @@ def frame_comp(inner):
     return (rect(5, 16, 90, 68, WHT, rx=6, stroke=BLK, sw=5)
             + G(inner, 0, 0, 0.80))
 
-def frame_end(inner):
-    return (circ(50, 50, 46, WHT, BLK, 6) + G(inner, 0, 0, 0.76)
-            + line(20, 80, 80, 20, BLK, 9))
+def dp_stripes(n=3):
+    # DP end-of-prohibition: black diagonal stripes clipped to the disc.
+    out = '<clipPath id="dpc"><circle cx="50" cy="50" r="44"/></clipPath><g clip-path="url(#dpc)">'
+    for i in range(n):
+        off = (i - (n - 1) / 2) * 26
+        out += line(14 + off, 88, 88 + off, 14, BLK, 8)
+    return out + '</g>'
+
+def frame_end(inner=None, stripes=3):
+    # DP.133/134/135: white disc, BLUE border, black pictogram + black stripes.
+    out = circ(50, 50, 46, WHT, BLUE, 7)
+    if inner:
+        out += G(inner, 0, 0, 0.76)
+    return out + dp_stripes(stripes)
+
+def frame_end_mandatory(inner):
+    # R.307/R.404 end of mandatory: blue sign + red diagonal slash.
+    return inner + line(18, 82, 82, 18, RED, 10)
 
 def frame_speed(num, kind='max'):
     size = 52 if len(num) < 3 else 42
@@ -754,9 +824,14 @@ def frame_speed(num, kind='max'):
         return circ(50, 50, 46, WHT, RED, 11) + txt(num, 50, 50, size, BLK)
     if kind == 'min':
         return circ(50, 50, 47, BLUE) + txt(num, 50, 50, size, WHT)
-    if kind == 'end':
-        return (circ(50, 50, 46, WHT, BLK, 6) + txt(num, 50, 50, size, BLK)
-                + line(20, 80, 80, 20, BLK, 9))
+    if kind == 'end':  # DP.134
+        return circ(50, 50, 46, WHT, BLUE, 7) + txt(num, 50, 50, size, BLK) + dp_stripes(3)
+    if kind == 'endmin':  # R.307
+        return circ(50, 50, 47, BLUE) + txt(num, 50, 50, size, WHT) \
+            + line(20, 80, 80, 20, RED, 10)
+    if kind == 'night':  # P.127a
+        return (circ(50, 50, 46, BLK, RED, 11) + txt(num, 50, 42, size, WHT)
+                + txt('ĐÊM', 50, 72, 17, WHT))
     if kind == 'advisory':
         return rect(8, 14, 84, 72, YEL, rx=7, stroke=BLK, sw=5) + txt(num, 50, 50, size, BLK)
     if kind == 'led':
@@ -765,7 +840,8 @@ def frame_speed(num, kind='max'):
     return circ(50, 50, 46, WHT, RED, 11) + txt(num, 50, 50, size, BLK)
 
 def frame_yield(inner=None):
-    s = (f'<polygon points="6,16 94,16 50,94" fill="{WHT}" stroke="{RED}" '
+    # W.208: inverted triangle, red border, YELLOW ground.
+    s = (f'<polygon points="6,16 94,16 50,94" fill="{YEL}" stroke="{RED}" '
          f'stroke-width="11" stroke-linejoin="round"/>')
     if inner:
         s += G(inner, 0, -8, 0.52)
@@ -784,7 +860,7 @@ def frame_stop():
 
 def frame_priority(end=False):
     s = (poly('50,2 98,50 50,98 2,50', WHT)
-         + f'<polygon points="50,2 98,50 50,98 2,50" fill="none" stroke="#999" stroke-width="2"/>'
+         + f'<polygon points="50,2 98,50 50,98 2,50" fill="none" stroke="#111111" stroke-width="2.5"/>'
          + poly('50,14 86,50 50,86 14,50', YEL))
     if end:
         s += line(24, 76, 76, 24, BLK, 9)
@@ -817,6 +893,15 @@ VEHICLES = [
 def vehicles_in(s):
     found = []
     rest = s
+    for phrase, repl in (('heavy-goods-vehicles', 'truck'), ('heavy-good-vehicles', 'truck'),
+                         ('goods-vehicles', 'truck'), ('goods-vehicle', 'truck'),
+                         ('motor-vehicles', 'car'), ('motor-vehicle', 'car'),
+                         ('commercial-vehicles', 'truck'),
+                         ('construction-vehicles', 'tractor'),
+                         ('abnormal-vehicles', 'truck'),
+                         ('low-speed-vehicles', 'tractor'),
+                         ('low-speed-vehicle', 'tractor')):
+        rest = rest.replace(phrase, repl)
     for kw, name in VEHICLES:
         if kw in rest:
             if name not in found:
@@ -860,10 +945,16 @@ def choose(code):
         return frame_warn(pic(name, BLK, YEL))
     def warn_combo(names, layout='side'):
         return frame_warn(combo(names, BLK, YEL, layout))
+    SIDE = {'car': 'car-side', 'bus': 'bus-side'}
     def prohib(name):
-        return frame_prohibit(pic(name, BLK, WHT))
-    def prohib_combo(names, layout='side'):
+        return frame_prohibit(pic(SIDE.get(name, name), BLK, WHT))
+    def prohib_combo(names, layout='stack'):
+        names = [SIDE.get(n, n) for n in names]
         return frame_prohibit(combo(names, BLK, WHT, layout))
+    def prohib_slash(name):
+        # P.123/P.124/P.128/P.136-139: black pictogram + red diagonal slash.
+        return frame_prohibit(pic(SIDE.get(name, name), BLK, WHT)
+                              + line(14, 86, 86, 14, RED, 11))
     def blue(name):
         return frame_blue_circle(pic(name, WHT, BLUE))
     def blue_combo(names, layout='side'):
@@ -924,6 +1015,10 @@ def choose(code):
         return info('charging', square=True)
     if 'speed-limit' in s or 'speed' in s and num:
         if num:
+            if s.startswith('end-of-minimum-speed'):
+                return frame_speed(num, 'endmin')
+            if 'night' in s:
+                return frame_speed(num, 'night')
             if s.startswith('end-of'):
                 return frame_speed(num, 'end')
             if 'minimum' in s:
@@ -937,14 +1032,11 @@ def choose(code):
             if 'truck' in s:
                 return frame_prohibit(G(pic('truck', BLK, WHT), 0, -20, 0.6)
                                       + txt(num, 50, 72, 34, BLK))
-            if 'night' in s:
-                return frame_prohibit(txt(num, 42, 50, 40, BLK)
-                                      + G(pic('moon', BLK, WHT), 26, -20, 0.55))
             return frame_speed(num, 'max')
     if 'minimum-speed' in s and num:
         return frame_speed(num, 'min')
     if s.startswith('end-of-minimum-speed') and num:
-        return frame_speed(num, 'end')
+        return frame_speed(num, 'endmin')
 
     # ---- warning
     if cat == 'warning':
@@ -990,19 +1082,19 @@ def choose(code):
             ('crosswinds', 'wind'), ('wind', 'wind'),
             ('falling-rocks-or-debris-left', 'rocks:left'),
             ('falling-rocks-or-debris-right', 'rocks:right'),
-            ('cliff', 'cliff'), ('quay-or-river-bank', 'waves'),
-            ('ford', 'waves'), ('arch-bridge', 'bridge'),
-            ('narrow-bridge', 'bridge'), ('opening-or-swing-bridge', 'bridge'),
+            ('cliff', 'cliff'), ('quay-or-river-bank', 'quay'),
+            ('ford', 'ford'), ('arch-bridge', 'hump-bridge'),
+            ('narrow-bridge', 'narrow-bridge'), ('opening-or-swing-bridge', 'swing-bridge'),
             ('bridge', 'bridge'), ('tunnel', 'tunnel'),
-            ('railroad-crossing-with-barriers', 'rail:barriers'),
-            ('railroad-crossing-without-barriers', 'rail'),
+            ('railroad-crossing-with-barriers', 'barrier'),
+            ('railroad-crossing-without-barriers', 'train'),
             ('railroad-crossing', 'rail'), ('railroad-intersection', 'rail'),
             ('trams-crossing', 'tram'), ('light-rail', 'tram'),
             ('bicycles-caution-on-rail-tracks', 'bike'),
             ('bicycles-crossing', 'bike'), ('bicycles-and-others', 'bike'),
             ('motorcycles-crossing', 'moto'), ('trucks-crossing', 'truck'),
             ('trucks-rollover', 'truck'), ('vehicles-crossing', 'car'),
-            ('vehicles-and-others', 'car'), ('pedestrians-crossing', 'ped'),
+            ('vehicles-and-others', 'car'), ('pedestrians-crossing', 'ped-crossing'),
             ('disabled-persons-crossing', 'disabled'),
             ('equestrians-crossing', 'horse:rider'),
             ('horse-crossing', 'horse'), ('domestic-animals', 'animal:horns'),
@@ -1020,8 +1112,8 @@ def choose(code):
             ('road-closed', 'barrier'),
             ('road-bump-with-speed-limit', 'bump'), ('road-bump', 'bump'),
             ('uneven', 'uneven'), ('dip', 'uneven'), ('ruts', 'uneven'),
-            ('gravel', 'uneven'), ('loose-road', 'uneven'),
-            ('soft-road', 'uneven'), ('soft-shoulder', 'uneven'),
+            ('gravel', 'gravel'), ('loose-road', 'uneven'),
+            ('soft-road', 'uneven'), ('soft-shoulder', 'soft-shoulder'),
             ('sand', 'uneven'), ('fresh-oil', 'uneven'),
             ('pavement-ends', 'uneven'), ('pavement-ahead', 'uneven'),
             ('low-ground-clearance', 'uneven'),
@@ -1070,14 +1162,14 @@ def choose(code):
             ('weight-limit', 'measure:weight'),
             ('axle-restriction', 'measure:axle'),
             ('camera', 'camera'), ('speed-camera', 'camera'),
-            ('electricity', 'bolt'), ('low-flying-aircraft', 'plane'),
+            ('electricity', 'cables'), ('low-flying-aircraft', 'plane'),
             ('ferry', 'boat:ferry'), ('forest', 'tree'),
             ('limited-lighting-under-trees', 'tree'),
             ('village', 'skyline'), ('expressway', 'divided:starts'),
             ('reserved-lane', 'arrow:up'), ('reversible-lanes', 'two-way'),
-            ('keep-distance', 'car'), ('occupied-lanes', 'car'),
-            ('traffic-queues', 'car'), ('traffic-slow', 'car'),
-            ('no-passing-zone', 'car'), ('accident-area', 'excl'),
+            ('keep-distance', 'queue'), ('occupied-lanes', 'queue'),
+            ('traffic-queues', 'queue'), ('traffic-slow', 'queue'),
+            ('no-passing-zone', 'queue'), ('accident-area', 'crash'),
             ('restricted-zone', 'excl'), ('other-danger', 'excl'),
             ('texts', 'lines'), ('towing', 'car-side'),
             ('trail-crossing', 'ped'), ('bus-stop-ahead', 'bus'),
@@ -1107,7 +1199,14 @@ def choose(code):
         if 'yield-ahead' in s:
             return frame_warn(G(frame_yield(), 0, 0, 0.82))
         if s == 'slow':
-            return frame_warn(txt('CHẬM', 50, 50, 30, BLK))
+            return frame_warn(txt('ĐI CHẬM', 50, 50, 21, BLK))
+        if 'reduced-maximum-speed-limit' in s:
+            return frame_warn(G(frame_speed('40', 'max'), 0, 0, 0.85))
+        if 'dual-path' in s:
+            return warn_combo(['bike', 'ped'])
+        if 'curve' in s and 'junction' in s:
+            return warn_combo(['curve:' + ('left' if 'left' in s else 'right'),
+                               'junction:side-' + ('left' if 'left' in s else 'right')])
         if 'shared-lane' in s:
             return warn_combo(['moto', 'bike'])
         if 'turn-left-or-right' in s:
@@ -1128,6 +1227,11 @@ def choose(code):
     if cat == 'complementary':
         if s.startswith('except-') or s.startswith('including-'):
             v = vehicles_in(s)
+            if s.startswith('except-') and 'polluting' not in s:
+                name = v[0] if v else 'car'
+                name = {'car': 'car-side', 'bus': 'bus-side'}.get(name, name)
+                return frame_comp(pic(name, BLK, WHT)
+                                  + line(18, 82, 82, 18, RED, 10))
             mark = 'mark-x' if s.startswith('except-') else 'mark-plus'
             if 'polluting' in s:
                 dots = circ(34, 50, 13, '#1FA84A')
@@ -1138,8 +1242,9 @@ def choose(code):
                 return frame_comp(dots + G(pic(mark, BLK, WHT), -26, -22, 0.6))
             return comp_combo([v[0] if v else 'car', mark])
         if 'chevron' in s:
-            return frame_comp(G(pic('chevron:' + ('left' if 'left' in s else 'right'),
-                                    BLK, WHT), 0, 0, 1.0))
+            return (rect(5, 16, 90, 68, YEL, rx=6, stroke=BLK, sw=5)
+                    + G(pic('chevron:' + ('left' if 'left' in s else 'right'),
+                            BLK, YEL), 0, 0, 0.95))
         if 'obstacle-delineator' in s:
             post = ''
             for i in range(4):
@@ -1206,7 +1311,9 @@ def choose(code):
         if 'disabled' in s:
             return comp('disabled')
         if 'priority-route' in s:
-            return frame_comp(G(frame_priority(False), 0, 0, 0.8))
+            # S.506: thick line = priority road direction.
+            return frame_comp(path('M50 12 V88', BLK, 16)
+                              + path('M50 50 H84 M50 50 H16', BLK, 7))
         if 'end-of-road-works' in s:
             return end('roadworks')
         if 'two-way-traffic' in s:
@@ -1229,6 +1336,7 @@ def choose(code):
                                   else [v[0], 'arrow:' + dirs[0]])
             if 'detour' in s:
                 return comp_combo([v[0], 'arrow:up-right'])
+            v = [{'car': 'car-side', 'bus': 'bus-side'}.get(x, x) for x in v]
             return comp_combo(v[:2]) if len(v) > 1 else comp(v[0])
         if 'pedestrian' in s:
             return comp('ped')
@@ -1247,17 +1355,20 @@ def choose(code):
                 return frame_end(txt(num, 50, 50, 42, BLK))
             v = vehicles_in(rest)
             if 'bicycle-lane' in rest or 'car-pool' in rest:
-                return end('bike' if 'bicycle' in rest else 'car')
+                return frame_end_mandatory(blue('bike' if 'bicycle' in rest else 'car'))
             if 'motorway' in rest or 'limited-access' in rest:
-                return end('divided:starts')
+                return frame_end_mandatory(
+                    rect(4, 12, 92, 76, '#009444', rx=7)
+                    + G(pic('divided:starts', WHT, '#009444'), 0, 0, 0.84))
             if 'tunnel' in rest:
-                return end('tunnel')
+                return frame_end_mandatory(info('tunnel'))
+            if 'overtaking' in rest:
+                return frame_end(G(pic('truck', BLK, WHT), -19, 6, 0.60)
+                                 + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
             if 'road-works' in rest:
                 return end('roadworks')
             if 'two-way' in rest:
                 return end('two-way')
-            if 'overtaking' in rest:
-                return end_combo(['car', 'truck'])
             return end(v[0] if v else 'excl')
         I = [
             ('airport', 'plane'), ('flight-port', 'plane'),
@@ -1302,6 +1413,23 @@ def choose(code):
             ('pass-on-either-side', 'arrow:down-left'),
             ('shared-path', None),
         ]
+        if 'dead-end' in s:
+            # I.405: blue square, white T, red top bar.
+            body = path('M50 84 V42 M20 42 H80', WHT, 13) + rect(16, 26, 68, 13, RED)
+            if 'right' in s:
+                body = path('M24 84 V42 H78', WHT, 13) + rect(66, 26, 13, 32, RED)
+            elif 'left' in s:
+                body = path('M76 84 V42 H22', WHT, 13) + rect(21, 26, 13, 32, RED)
+            return frame_info(body, square=True)
+        if s in ('pedestrians-crossing', 'children-crossing'):
+            return frame_info(pic('ped-crossing' if 'pedestrians' in s else 'children',
+                                  WHT, BLUE), square=True)
+        if s in ('motorway', 'limited-access-road'):
+            return (rect(4, 12, 92, 76, '#009444', rx=7)
+                    + G(pic('divided:starts', WHT, '#009444'), 0, 0, 0.84))
+        if 'general-speed-limit-at-city-border' in s:
+            return frame_info(G(pic('skyline', WHT, BLUE), -16, 0, 0.72)
+                              + G(frame_speed('50', 'max'), 26, 0, 0.55))
         if 'lane-control' in s or 'truck-lane' in s or 'truck-trailer-lane' in s \
                 or 'bus-lane' in s or 'bicycle-lane' in s or 'highway-preferential-lane' in s:
             dirs = arrow_dirs(s) or ['up']
@@ -1331,7 +1459,7 @@ def choose(code):
             return info_combo(['car', 'truck'])
         for kw, name in I:
             if kw in s and name:
-                return info(name, square=s in ('bus-stop', 'hospital'))
+                return info(name, square=s in ('bus-stop', 'hospital', 'tram-bus-stop', 'emergency-facility'))
         v = vehicles_in(s)
         if v:
             return info_combo(v[:2]) if len(v) > 1 else info(v[0])
@@ -1343,7 +1471,7 @@ def choose(code):
         if s.startswith('end-of-'):
             rest = s[7:]
             if 'maximum-speed-limit' in rest:
-                return frame_speed(num, 'end') if num else end('excl')
+                return frame_speed(num, 'end') if num else frame_end(None, stripes=5)
             if 'priority-road' in rest:
                 return frame_priority(True)
             if 'no-parking' in rest:
@@ -1351,24 +1479,42 @@ def choose(code):
             if 'no-horn' in rest:
                 return end('horn')
             if 'no-overtaking' in rest:
+                # DP.133: blue border, two black cars, black stripes.
                 v = vehicles_in(rest)
-                return end_combo(['car', v[0]] if v and v[0] != 'car' else ['car', 'car'])
+                left = v[0] if v and v[0] != 'car' else 'car-side'
+                left = {'bus': 'bus-side'}.get(left, left)
+                return frame_end(G(pic(left, BLK, WHT), -19, 6, 0.60)
+                                 + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
             if 'one-way' in rest:
-                return end('arrow:up')
+                return frame_end_mandatory(frame_info(pic('arrow:up', WHT, BLUE)))
             if 'school-zone' in rest:
                 return end('children')
             if 'prohibition' in rest:
-                return end('excl')
+                return frame_end(None, stripes=5)  # DP.135
+            if 'speed-limit-zone' in rest:
+                return frame_end(None, stripes=5)
             if 'low-beam' in rest:
-                return end('headlight:low')
+                return frame_end_mandatory(blue('headlight:low'))
             if 'snow-chains' in rest:
-                return end('tire:chains')
+                return frame_end_mandatory(blue('tire:chains'))
+            if 'parking-zone' in rest:
+                return frame_end_mandatory(info('text:P:64', square=True))
+            if 'shared-path' in rest or 'dual-path' in rest:
+                return frame_end_mandatory(blue_combo(['bike', 'ped']))
             v = vehicles_in(rest)
             if v:
-                return end_combo(v[:2]) if len(v) > 1 else end(v[0])
-            if 'shared-path' in rest or 'dual-path' in rest:
-                return end_combo(['bike', 'ped'])
-            return end('excl')
+                # R.404: blue mandatory sign + red slash.
+                names = v[:2]
+                if set(names) <= {'ped'}:
+                    body = blue('ped')
+                elif set(names) <= {'bike'}:
+                    body = blue('bike')
+                elif len(names) > 1:
+                    body = frame_info(combo(names, WHT, BLUE))
+                else:
+                    body = frame_info(pic(names[0], WHT, BLUE))
+                return frame_end_mandatory(body)
+            return frame_end(None, stripes=5)
         if s.startswith('no-') or s.startswith('do-not-'):
             rest = s[3:] if s.startswith('no-') else s[7:]
             if 'parking' in rest or 'stopping' in rest:
@@ -1377,42 +1523,48 @@ def choose(code):
                 if 'bus-stop' in rest:
                     return frame_no_park(G(pic('bus', WHT, BLUE), 0, 0, 0.9))
                 return frame_no_park(x=('stopping' in rest and 'parking' in rest))
-            if 'u-turn' in rest and 'left' not in rest:
-                return prohib('uturn')
-            if 'left-or-u-turn' in rest:
-                return frame_prohibit(p_lane_arrows(BLK, WHT, ['uturn', 'left']))
-            if 'turn-on-red' in rest or 'right-turn-on-red' in rest:
-                return prohib_combo(['turn:right', 'traffic-light'])
-            if 'turns' in rest:
-                return frame_prohibit(p_lane_arrows(BLK, WHT, ['left', 'right']))
-            if 'left-turn' in rest:
-                return prohib('turn:left')
-            if 'right-turn' in rest:
-                return prohib('turn:right')
-            if 'straight' in rest:
-                return prohib('arrow:up')
+            slash = line(14, 86, 86, 14, RED, 11)
             if 'go-straight-or-turn-left' in rest:
-                return frame_prohibit(p_lane_arrows(BLK, WHT, ['left', 'up']))
+                return frame_prohibit(combo(['turn:left', 'arrow:up'], BLK, WHT) + slash)
             if 'go-straight-or-turn-right' in rest:
-                return frame_prohibit(p_lane_arrows(BLK, WHT, ['up', 'right']))
+                return frame_prohibit(combo(['arrow:up', 'turn:right'], BLK, WHT) + slash)
+            if 'left-or-u-turn' in rest:
+                return frame_prohibit(combo(['uturn', 'turn:left'], BLK, WHT) + slash)
+            if 'u-turn' in rest:
+                return prohib_slash('uturn')
+            if 'turn-on-red' in rest or 'right-turn-on-red' in rest:
+                return frame_prohibit(combo(['turn:right', 'traffic-light'], BLK, WHT) + slash)
+            if 'turns' in rest:
+                return frame_prohibit(combo(['turn:left', 'turn:right'], BLK, WHT) + slash)
+            if 'left-turn' in rest:
+                return prohib_slash('turn:left')
+            if 'right-turn' in rest:
+                return prohib_slash('turn:right')
+            if 'straight' in rest:
+                return prohib_slash('arrow:up')
             if 'overtaking' in rest or rest == 'pass' or 'passing' in rest:
+                # P.125: RED car on the LEFT, black car on the right.
+                # P.126: RED truck on the left, black car on the right.
                 v = vehicles_in(rest)
-                other = v[0] if v and v[0] not in ('car',) else 'car-side'
+                left = v[0] if v and v[0] != 'car' else 'car-side'
+                left = {'bus': 'bus-side'}.get(left, left)
                 return frame_prohibit(
-                    G(pic('car-side', BLK, WHT), -16, 10, 0.62)
-                    + G(pic(other, RED, WHT), 16, -12, 0.62))
+                    G(pic(left, RED, WHT), -19, 6, 0.60)
+                    + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
             if 'horn' in rest:
-                return prohib('horn')
+                return prohib_slash('horn')
             if 'lane-change-to-left' in rest:
-                return prohib('arrow:up-left')
+                return prohib_slash('arrow:up-left')
             if 'lane-change-to-right' in rest:
-                return prohib('arrow:up-right')
+                return prohib_slash('arrow:up-right')
             if 'horizontal-turn' in rest:
-                return prohib('turn:right')
+                return prohib_slash('turn:right')
             if 'through-trucks' in rest:
                 return prohib('truck')
             if 'learner' in rest:
                 return prohib('text:L:56')
+            if 'two-stage' in rest:
+                return prohib_slash('moto')
             if 'hawkers' in rest:
                 return prohib('ped')
             if 'skiing' in rest:
@@ -1422,11 +1574,12 @@ def choose(code):
             if 'dangerous' in rest or 'explosives' in rest or 'pollutant' in rest:
                 kind = 'explosive' if 'explosives' in rest else (
                     'drop' if 'water' in rest else 'flame')
-                return prohib_combo(['truck', 'danger:' + kind])
+                return frame_prohibit(pic('truck', BLK, WHT)
+                                      + G(pic('danger:' + kind, BLK, WHT), -14, -16, 0.42))
             if 'cargo-loading' in rest:
-                return prohib('truck')
+                return prohib_slash('truck')
             if 'passenger-loading' in rest:
-                return prohib('ped')
+                return prohib_slash('ped')
             if 'block-intersection' in rest:
                 return prohib('junction:cross')
             if 'stop-on-tracks' in rest:
@@ -1438,17 +1591,24 @@ def choose(code):
                 return prohib_combo(v[:3]) if len(v) > 1 else prohib(v[0])
             FALLBACKS.append(code)
             return prohib('excl')
+        if 'light-rail-do-not-pass' in s:
+            return frame_prohibit(G(pic('tram', RED, WHT), -19, 6, 0.60)
+                                  + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
         if 'one-way' in s:
             d = 'left' if 'left' in s else ('right' if 'right' in s else 'up')
             return frame_info(pic('arrow:' + d, WHT, BLUE))
         if s in ('yield-or-stop-for-pedestrians', 'give-way-to-bicycles',
                  'bicycles-yield-or-use-signal', 'turning-vehicles-yield-to-pedestrians'):
             v = vehicles_in(s)
-            return frame_yield(pic(v[0] if v else 'ped', BLK, WHT))
+            return warn(v[0] if v else 'ped')
         if 'give-way-to-oncoming' in s:
-            return frame_yield(pic('car', BLK, WHT))
+            # P.132: red ring, RED arrow up (own direction), black arrow down.
+            return frame_prohibit(G(pic('arrow:up', RED, WHT), -17, 0, 0.8)
+                                  + G(pic('arrow:down', BLK, WHT), 17, 0, 0.8))
         if 'priority-over-oncoming' in s:
-            return blue_combo(['arrow:up', 'arrow:down'])
+            # I.406: blue square, WHITE arrow up, red arrow down.
+            return frame_info(G(pic('arrow:up', WHT, BLUE), -17, 0, 0.8)
+                              + G(pic('arrow:down', RED, BLUE), 17, 0, 0.8), square=True)
         if 'dual-lanes' in s or 'triple-lanes' in s or 'lane-control' in s \
                 or 'reversible-lanes' in s or 'stay-in-lane' in s:
             if 'bicyclists-and-pedestrians' in s:
@@ -1483,7 +1643,11 @@ def choose(code):
                 return prohib_combo(['truck', 'measure:weight'])
             return prohib('measure:axle' if 'axle' in s else 'measure:weight')
         if 'minimum-safe-distance' in s:
-            return blue_combo(['car', 'car'])
+            # P.121: red ring, two cars, distance value.
+            return frame_prohibit(
+                G(pic('car-side', BLK, WHT), -20, -8, 0.55)
+                + G(pic('car-side', BLK, WHT), 20, -8, 0.55)
+                + txt('50m', 50, 76, 26, BLK))
         if 'advisory-maximum-speed-limit' in s:
             return frame_comp(G(frame_speed('40', 'advisory'), 0, 0, 0.82))
         if 'dual-speed-limits' in s:
@@ -1492,7 +1656,7 @@ def choose(code):
         if 'your-speed' in s:
             return frame_comp(txt('KM/H', 50, 50, 30, BLK))
         if 'speed-limit-zone' in s:
-            return frame_prohibit(txt('ZONE', 50, 50, 26, BLK))
+            return frame_info(G(frame_speed('30', 'max'), 0, 0, 0.78), square=True)
         if 'speeding-fines' in s:
             return prohib('camera')
         if 'radar-enforced' in s or 'photo-enforced' in s:
@@ -1506,12 +1670,12 @@ def choose(code):
         if 'toll-pass' in s:
             return info('toll')
         if 'road-closed' in s:
-            return circ(50, 50, 47, RED) + rect(18, 42, 64, 16, WHT, rx=3)
+            return circ(50, 50, 46, WHT, RED, 11)  # P.101 duong cam: plain ring
         if 'wrong-way' in s:
             return rect(4, 22, 92, 56, RED, rx=7) + txt('NGƯỢC', 50, 50, 28, WHT)
         if 'divided-highway' in s:
             kind = 'ends' if 'ends' in s else 'starts'
-            return blue('divided:' + kind)
+            return warn('divided:' + kind)
         if 'circular-intersection' in s or 'roundabout' in s:
             return blue('roundabout')
         if 'keep-left' in s:
@@ -1562,9 +1726,10 @@ def choose(code):
         if 'passing-lane-ahead' in s:
             return blue_combo(['car', 'arrow:up'])
         if 'pass-with-care' in s:
-            return blue_combo(['car', 'car'])
+            return frame_end(G(pic('car-side', BLK, WHT), -19, 6, 0.60)
+                             + G(pic('car-side', BLK, WHT), 19, 6, 0.60))
         if 'two-way' in s:
-            return blue('two-way')
+            return warn('two-way')
         if 'two-stage-right-turn' in s:
             return blue_combo(['moto', 'turn:right'])
         if 'pedestrians-keep-left' in s:
@@ -1580,10 +1745,16 @@ def choose(code):
                 or 'restriction' in s:
             v = vehicles_in(s)
             if 'bicycle-lane-left' in s:
-                return blue_combo(['bike', 'arrow:up'])
+                return frame_info(combo(['bike', 'arrow:up'], WHT, BLUE))
             if v:
-                return blue_combo(v[:3]) if len(v) > 1 else blue(v[0])
-            return blue('car')
+                if set(v) <= {'ped'}:
+                    return blue('ped')
+                if set(v) <= {'bike'}:
+                    return blue('bike')
+                if len(v) > 1:
+                    return frame_info(combo(v[:3], WHT, BLUE))
+                return frame_info(pic(v[0], WHT, BLUE))
+            return frame_info(pic('car', WHT, BLUE))
         v = vehicles_in(s)
         if v:
             return blue_combo(v[:2]) if len(v) > 1 else blue(v[0])
@@ -1647,6 +1818,41 @@ if __name__ == '__main__':
             pool = [c for c in all_codes if c.startswith(cat + '--')]
             sample += random.sample(pool, 15)
         contact_sheet(sample, os.path.join(ROOT, 'signs-vn-contact-sample.png'), cols=6)
+        prohib_codes = [
+            'regulatory--road-closed', 'regulatory--no-entry',
+            'regulatory--no-motor-vehicles', 'regulatory--no-motorcycles',
+            'regulatory--no-heavy-goods-vehicles', 'regulatory--no-buses',
+            'regulatory--no-tour-buses', 'regulatory--no-tractors',
+            'regulatory--no-bicycles', 'regulatory--no-mopeds-or-bicycles',
+            'regulatory--no-pedestrians', 'regulatory--no-hand-carts',
+            'regulatory--no-carts', 'regulatory--weight-limit',
+            'regulatory--axle-limit', 'regulatory--height-limit',
+            'regulatory--width-limit', 'regulatory--length-limit',
+            'regulatory--minimum-safe-distance', 'regulatory--no-left-turn',
+            'regulatory--no-right-turn', 'regulatory--no-u-turn',
+            'regulatory--no-overtaking',
+            'regulatory--no-overtaking-by-heavy-goods-vehicles',
+            'regulatory--maximum-speed-limit-50', 'regulatory--night-speed-limit-50',
+            'regulatory--no-horn', 'regulatory--no-parking-or-no-stopping',
+            'regulatory--no-parking', 'regulatory--give-way-to-oncoming-traffic',
+            'regulatory--end-of-no-overtaking',
+            'regulatory--end-of-maximum-speed-limit-50',
+            'regulatory--end-of-prohibition', 'regulatory--no-straight-through',
+            'regulatory--no-turns', 'regulatory--no-go-straight-or-turn-left',
+            'regulatory--no-go-straight-or-turn-right',
+            'regulatory--no-low-speed-vehicles', 'regulatory--stop',
+            'regulatory--yield', 'regulatory--priority-road',
+            'regulatory--end-of-priority-road',
+            'regulatory--priority-over-oncoming-vehicles',
+            'regulatory--one-way-straight', 'information--parking',
+            'information--hospital', 'information--gas-station',
+            'information--minimum-speed-60', 'information--end-of-minimum-speed-60',
+            'regulatory--roundabout', 'regulatory--keep-right',
+            'regulatory--horn', 'regulatory--bicycles-only',
+            'regulatory--pedestrians-only', 'regulatory--trucks-only',
+            'regulatory--end-of-trucks-only', 'information--built-up-area',
+            'information--end-of-built-up-area']
+        contact_sheet(prohib_codes, os.path.join(ROOT, 'signs-vn-contact-prohib.png'), cols=6)
         print('fallbacks during contact:', len(FALLBACKS), FALLBACKS[:10])
     else:
         main()
