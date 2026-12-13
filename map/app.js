@@ -7688,7 +7688,7 @@ function dkOffTileList(bbox, zMin, zMax) {
 function dkOffZoomOptions(styleMaxz) {
   const cap = (typeof styleMaxz === 'number' && isFinite(styleMaxz)) ? Math.floor(styleMaxz) : 15;
   const out = [];
-  [13, 14, 15, 16, 17].forEach(function (z) { if (z <= cap) out.push(z); });
+  [13, 14, 15, 16, 17, 18, 19].forEach(function (z) { if (z <= cap) out.push(z); });
   return out.length ? out : [cap];
 }
 function dkOffDefaultName() { return 'Gói ' + new Date().toLocaleDateString('vi-VN'); }
@@ -7774,7 +7774,7 @@ function dkOffStyleInfo() {
   let provider = 'maptiler';
   if (/trackasia/i.test(name)) provider = 'trackasia';
   else if (/satellite/i.test(name)) provider = 'satellite';
-  return { name: name, provider: provider, styleUrl: WORKER_URL + '/api/style?provider=' + provider, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
+  return { name: name, provider: provider, styleUrl: provider === 'satellite' ? null : WORKER_URL + '/api/style?provider=' + provider, glyphs: st ? st.glyphs : null, sprite: st ? st.sprite : null, style: st };
 }
 function dkOffAssetUrls(info) {
   const urls = [];
@@ -7854,7 +7854,7 @@ function dkOffRenderZoomOpts(templates) {
   if (dkOffLastZoomKey !== key) {
     dkOffLastZoomKey = key;
     if (opts.indexOf(dkOffSelZoom) < 0) dkOffSelZoom = opts.indexOf(14) >= 0 ? 14 : opts[opts.length - 1];
-    const labels = { 13: '13 · nhẹ', 14: '14 · cân bằng', 15: '15 · chi tiết', 16: '16 · rất chi tiết', 17: '17 · tối đa' };
+    const labels = { 13: '13 · nhẹ', 14: '14 · cân bằng', 15: '15 · chi tiết', 16: '16 · rất chi tiết', 17: '17 · tối đa', 18: '18 · vệ tinh nét', 19: '19 · vệ tinh tối đa' };
     wrap.innerHTML = opts.map(function (z) {
       return '<button data-dkzoom="' + z + '" onclick="dkOffPickZoom(' + z + ')" style="padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-size:0.85rem;">' + labels[z] + '</button>';
     }).join('');
@@ -7995,10 +7995,6 @@ window.dkCloseOffline = function () {
 async function dkOffDownloadPack(opts) {
   if (dkOffDownloading) return;
   const info = dkOffStyleInfo();
-  if (info.provider === 'satellite') {
-    try { showCustomToast('Chưa tải được bản đồ vệ tinh, hãy chuyển sang bản đồ đường.', 'warning'); } catch (e) {}
-    return;
-  }
   const templates = await dkOffResolveTemplates(info.style, true);
   if (!templates.length) {
     try { showCustomToast('Chưa lấy được đường tải gạch, hãy đợi bản đồ tải xong rồi thử lại.', 'warning'); } catch (e) {}
@@ -8830,13 +8826,41 @@ function dkFaIcon(name, style) {
   return '<i class="fas fa-' + key + '"' + (style ? ' style="' + style + '"' : '') + '></i>';
 }
 
+/* Ve tinh Esri World Imagery: anh that net toi z19 o VN (MapTiler Hybrid mo o zoom sau).
+   Kem 2 lop tham chieu Esri de co ten duong + ten dia danh tren anh. Giu glyphs/sprite
+   cua style hien tai de cac lop chu/icon app them sau van ve duoc. */
+function dkSatelliteStyle() {
+  var cur = null;
+  try { cur = map.getStyle(); } catch (e) {}
+  var attr = 'Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+  var style = {
+    version: 8,
+    name: 'Satellite Esri',
+    sources: {
+      'dk-sat-imagery': { type: 'raster', tileSize: 256, maxzoom: 19, attribution: attr,
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+      'dk-sat-transport': { type: 'raster', tileSize: 256, maxzoom: 19, attribution: attr,
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
+      'dk-sat-places': { type: 'raster', tileSize: 256, maxzoom: 19, attribution: attr,
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] }
+    },
+    layers: [
+      { id: 'dk-sat-imagery', type: 'raster', source: 'dk-sat-imagery' },
+      { id: 'dk-sat-transport', type: 'raster', source: 'dk-sat-transport' },
+      { id: 'dk-sat-places', type: 'raster', source: 'dk-sat-places' }
+    ]
+  };
+  if (cur && cur.glyphs) style.glyphs = cur.glyphs;
+  if (cur && cur.sprite) style.sprite = cur.sprite;
+  return style;
+}
 function changeLayer(type, btn) {
   document.querySelectorAll('.layer-option').forEach(el => el.classList.remove('active'));
   if (btn) btn.classList.add('active');
   document.getElementById('layerMenu').classList.remove('show');
   let styleUrl = MAPTILER_STYLE;
   if (type === 'trackasia-maplibre' || type === 'trackasia') styleUrl = TRACKASIA_STYLE;
-  else if (type === 'satellite') styleUrl = `${WORKER_URL}/api/style?provider=satellite`;
+  else if (type === 'satellite') styleUrl = dkSatelliteStyle();
   map.setStyle(styleUrl);
   map.once('styledata', () => {
     setTimeout(() => {
@@ -10154,7 +10178,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121323';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121324';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
