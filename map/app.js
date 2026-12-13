@@ -144,7 +144,7 @@ const NEARBY_API_URL = 'https://map-birthday.anhminhadof123.workers.dev/api/near
 
 /* ========== MAPILLARY SIGNS ========== */
 const MAPILLARY_VTP_URL = (z, x, y) => `${WORKER_URL}/api/mapillary-tiles/${z}/${x}/${y}`;
-const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@bef6ad1cb685747121e898e2dd594d479d64ae73/map/mapillary_signs';
+const MAPILLARY_SIGN_BASE = 'https://cdn.jsdelivr.net/gh/worldoftankblizt1234-wq/drivekit@8a830c0/map/mapillary_signs';
 /* File icon bien tren kho co hau to bien the --g1..--g5 (code catalog khong co hau to).
    Dung --g1 truoc, thieu thi thu tiep cac bien the sau. */
 function signIconUrl(code, g){ return MAPILLARY_SIGN_BASE + '/' + String(code || '').replace(/--g\d+$/, '') + '--g' + (g || 1) + '.svg'; }
@@ -10151,7 +10151,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121320';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121321';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
