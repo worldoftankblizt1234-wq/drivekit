@@ -1652,3 +1652,110 @@ body:not(.light-mode) .poi-detail-btn.share{ background:#1e3a5f; color:#93c5fd; 
 .dk-statcell{ background:var(--bg-2); border:1px solid var(--border); border-radius:14px; padding:11px 13px; }
 .dk-statcell .k{ font-size:.72rem; color:var(--text-muted); font-weight:700; text-transform:uppercase; }
 .dk-statcell .v{ font-weight:700; font-size:.88rem; margin-top:3px; line-height:1.35; }
+
+/* [Layout fidelity 2026-12-13] App phai NHIN GIONG anh prototype da duyet:
+   be mat sang trang o ca hai giao dien, thanh duoi den 5 nut, the trang
+   dau mau, nut tim. Lop truoc qua nhat nen user thay nhu cu. */
+/* Thanh duoi den 5 nut */
+.dk-bottom-nav{ position:fixed; left:0; right:0; bottom:0; z-index:1500;
+  background:#0a0a0c; display:flex; padding:6px 4px calc(8px + var(--safe-bottom,0px));
+  box-shadow:0 -4px 18px rgba(0,0,0,.35); }
+.dk-bnav-item{ flex:1; background:none; border:none; color:#d4d4d8; display:flex;
+  flex-direction:column; align-items:center; gap:3px; font-size:.68rem; font-weight:600;
+  padding:4px 0 2px; cursor:pointer; }
+.dk-bnav-item .dk-ic{ width:22px; height:22px; }
+.dk-bnav-item.active{ color:#ffffff; }
+body.navigating .dk-bottom-nav, body.google-nav .dk-bottom-nav{ display:none; }
+/* FAB nhac len tren thanh duoi */
+.fab-locate{ bottom:calc(84px + var(--safe-bottom,0px)) !important; background:#fff !important; color:#0f172a !important; border:none !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+.fab-layers{ bottom:calc(144px + var(--safe-bottom,0px)) !important; background:#fff !important; color:#0f172a !important; border:none !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+.fab-compass{ bottom:calc(204px + var(--safe-bottom,0px)) !important; background:#fff !important; }
+.fab-directions{ bottom:calc(84px + var(--safe-bottom,0px)) !important; }
+#btnQuickPin{ bottom:calc(204px + var(--safe-bottom,0px)) !important; }
+#btnNearbySearch{ bottom:calc(324px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) #btnAiFab{ bottom:calc(414px + var(--safe-bottom,0px)) !important; }
+.floating-search{ top:calc(14px + var(--safe-top,0px)); left:14px; right:74px; }
+.floating-search .dk-ic{ color:#2563eb; }
+.fab-menu{ top:calc(14px + var(--safe-top,0px)); right:14px; border-radius:50%; }
+.wx-chip{ top:calc(74px + var(--safe-top,0px)) !important; right:14px !important; left:auto !important; }
+.wx-chip #wxChipIcon{ color:#f97316; }
+/* Sheet sang trang nhu prototype, ca giao dien toi */
+#nearbyResultsSheet, .poi-detail-sheet, #dkProfileSheet{
+  background:#f4f6f8 !important; color:#111827 !important; bottom:64px !important;
+  border-top-left-radius:24px !important; border-top-right-radius:24px !important; }
+#nearbyResultsSheet .sheet-swipe-hint, .poi-detail-sheet .sheet-swipe-hint,
+#dkProfileSheet .sheet-swipe-hint{ background:#f4f6f8 !important; }
+.sheet-swipe-bar{ background:#cbd5e1 !important; }
+.sheet-swipe-text{ color:#64748b !important; }
+#nearbyResultsTitle{ color:#111827 !important; font-size:1.35rem !important; }
+#nearbyResultsCount{ color:#64748b !important; }
+#nearbyResultsHead{ border-bottom:none !important; }
+#nearbyResultsList{ background:#f4f6f8; }
+.nearby-result-item{ background:#ffffff !important; border:none !important; border-radius:20px;
+  padding:0 0 14px !important; overflow:hidden; box-shadow:0 3px 14px rgba(15,23,42,.10); }
+.nearby-result-icon{ width:100% !important; height:86px !important; border-radius:0 !important;
+  display:flex; align-items:center; justify-content:center; color:#fff !important; font-size:2rem !important; }
+.nearby-result-info{ padding:12px 14px 0; }
+.nearby-result-name{ color:#111827 !important; font-weight:800; font-size:.98rem; }
+.nearby-result-rating{ color:#f59e0b; font-weight:700; font-size:.82rem; margin-top:4px; }
+.nearby-result-distance{ color:#64748b !important; font-size:.82rem; margin-top:3px; }
+.nearby-result-btn{ margin:10px 14px 0; width:calc(100% - 28px) !important;
+  background:#4f46e5 !important; color:#fff !important; border:none !important;
+  border-radius:999px; padding:10px 12px; font-weight:700; display:flex; gap:6px;
+  align-items:center; justify-content:center; }
+/* Chi tiet dia diem: hero xanh ngoc + hang 4 nut + luoi o sang */
+.poi-detail-sheet{ padding:0 14px 18px !important; }
+.poi-detail-header{ background:linear-gradient(160deg,#0e7490,#155e75) !important;
+  border:none !important; border-radius:20px; padding:22px 18px !important;
+  margin:6px 0 14px !important; align-items:flex-end; min-height:118px; }
+.poi-detail-icon{ background:rgba(255,255,255,.18) !important; color:#fff !important;
+  border-radius:16px; }
+.poi-detail-name{ color:#ffffff !important; font-size:1.45rem !important; font-weight:800; }
+.poi-detail-tag-badge{ background:rgba(255,255,255,.22) !important; color:#fff !important; }
+.poi-detail-coords{ background:#ffffff; border-radius:14px; padding:11px 12px;
+  color:#334155; margin-bottom:10px; }
+.poi-detail-actions{ display:flex; gap:10px; margin:4px 0 14px; }
+.poi-detail-btn{ border:none !important; border-radius:16px !important; padding:13px 6px !important;
+  background:#eef2ff !important; color:#1d4ed8 !important; font-weight:700;
+  display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; font-size:.85rem; }
+.poi-detail-btn.primary{ background:#2563eb !important; color:#fff !important; flex:1.5;
+  flex-direction:row !important; justify-content:center; font-size:.98rem; }
+#poiDetailExtra .poi-detail-coords{ background:#ffffff !important; color:#1f2937;
+  border-radius:16px; box-shadow:0 2px 8px rgba(15,23,42,.06); }
+/* Ho so sang + thanh xanh + nut tim */
+#dkProfileSheet h3{ color:#111827 !important; }
+#dkProfileSheet [style*="color:var(--text-muted)"]{ color:#64748b !important; }
+#dkProfPlan{ color:#2563eb !important; }
+#dkProfileSheet input{ background:#ffffff !important; color:#111827 !important;
+  border:1px solid #e2e8f0 !important; }
+.dk-qrow .dk-qtop{ color:#111827; }
+.dk-qbar{ background:#d1fae5 !important; height:10px !important; }
+.dk-qbar > div{ background:#10b981 !important; }
+.dk-qsub{ color:#64748b !important; }
+.dk-statcell{ background:#ffffff !important; border:none !important; border-radius:16px;
+  box-shadow:0 2px 8px rgba(15,23,42,.06); }
+.dk-statcell .k{ color:#64748b !important; }
+.dk-statcell .v{ color:#111827 !important; }
+.dk-profile-cta{ width:100%; margin-top:16px; padding:15px; border:none; border-radius:999px;
+  background:#4f46e5; color:#fff; font-weight:800; font-size:.98rem; cursor:pointer;
+  box-shadow:0 6px 18px rgba(79,70,229,.35); }
+/* Fidelity fix: icon den tren nut trang, sheet dong khong lo tay cam */
+html body .fab-menu svg *{ stroke:#0f172a !important; }
+html body .fab-compass, html body .fab-locate, html body .fab-layers{
+  background:#ffffff !important; color:#0f172a !important; border:none !important; }
+html body .fab-locate svg *, html body .fab-layers svg *{ stroke:#0f172a !important; }
+.poi-detail-sheet:not(.open){ transform:translateY(calc(100% + 70px)) !important; }
+html body:not(.navigating):not(.google-nav) #btnCompass.fab-compass,
+html body:not(.navigating):not(.google-nav) .fab-compass#btnCompass{
+  background:#ffffff !important; border:none !important; color:#0f172a !important;
+  bottom:calc(204px + var(--safe-bottom,0px)) !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+html body:not(.navigating):not(.google-nav) #mainLocateBtn.fab-locate{
+  background:#ffffff !important; border:none !important; color:#0f172a !important;
+  bottom:calc(84px + var(--safe-bottom,0px)) !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+html body:not(.navigating):not(.google-nav) #btnLayerMenu.fab-layers{
+  background:#ffffff !important; border:none !important; color:#0f172a !important;
+  bottom:calc(144px + var(--safe-bottom,0px)) !important; }
+.poi-detail-coords, .poi-detail-coords-text{ color:#1f2937 !important; }
+.poi-detail-coords .dk-ic{ color:#64748b !important; }

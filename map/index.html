@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121308" />
+<link rel="stylesheet" href="styles.css?v=2026121309" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -145,6 +145,13 @@
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Trạm thu phí</span><label class="switch"><input type="checkbox" id="lyToll" checked onchange="dvToggleLayer('toll', this.checked)"><span class="slider"></span></label></div>
     </div>
   </div>
+  <nav class="dk-bottom-nav" id="dkBottomNav">
+    <button type="button" class="dk-bnav-item active" onclick="dkBnavGo(this,'map')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg><span>Bản đồ</span></button>
+    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'nearby')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 L13 13 L8.5 15.5 L11 11 Z"/></svg><span>Quanh đây</span></button>
+    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'dir')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg><span>Dẫn đường</span></button>
+    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'live')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"/><path d="M16 5 a3.5 3.5 0 0 1 0 6.5"/><path d="M17.5 14.5 a6.5 6.5 0 0 1 4 5.5"/></svg><span>Live Room</span></button>
+    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'profile')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg><span>Hồ sơ</span></button>
+  </nav>
   <button class="fab-directions" id="mainDirBtn" onclick="openDirections()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>
   <div class="dir-sheet" id="dirSheet">
     <div class="dir-handle" id="dirSheetHandle"></div>
@@ -300,7 +307,7 @@
   </div>
 </div>
 <div id="nearbyResultsOverlay" onclick="clearNearbyResults()" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2700; display:none; opacity:0; transition:opacity 0.3s;"></div>
-<div id="nearbyResultsSheet" style="position:fixed; bottom:0; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(100%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1), height 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; height:26dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
+<div id="nearbyResultsSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(100% + 70px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1), height 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; height:26dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="nearbyResultsSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Kéo lên để xem thêm</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></div></div>
   <div id="nearbyResultsHead" style="padding:0 20px 10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
     <h3 style="font-size:1.1rem; font-weight:800; color:var(--text); margin:0;" id="nearbyResultsTitle">Kết quả</h3>
@@ -376,7 +383,7 @@
   </div>
 </div>
 <div id="dkProfileBackdrop" onclick="dkCloseProfile()" style="display:none; position:fixed; inset:0; z-index:2890; background:rgba(0,0,0,0.35);"></div>
-<div id="dkProfileSheet" style="position:fixed; bottom:0; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(105%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
+<div id="dkProfileSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(105% + 70px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="dkProfileSwipeHandle" onclick="dkCloseProfile()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span></div></div>
   <div style="padding:4px 16px 20px; overflow-y:auto;">
     <h3 style="margin:4px 0 12px; font-size:1.1rem;">Hồ sơ</h3>
@@ -398,6 +405,7 @@
     <h3 style="margin:8px 0 4px; font-size:1.05rem;">Hạn mức của bạn</h3>
     <div id="dkQuotaReset" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;"></div>
     <div id="dkQuotaList"><div style="font-size:0.85rem; color:var(--text-muted);">Đang tải hạn mức...</div></div>
+    <button onclick="dkCloseProfile(); openPricingBuy();" class="dk-profile-cta">Xem bảng giá, nâng cấp gói</button>
     <button onclick="dkCloseProfile()" style="width:100%; margin-top:16px; padding:12px; border-radius:12px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-weight:600;">Đóng</button>
   </div>
 </div>
@@ -826,7 +834,7 @@
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
 <!-- [v150] dictionary.js: ban dich chi dan tieng Anh -> tieng Viet (file rieng), load TRUOC app.js. app.js dung DRIVEKIT_DICT.translate -->
-<script src="dictionary.js?v=2026121308"></script>
+<script src="dictionary.js?v=2026121309"></script>
 <!-- [v160] market.js: du lieu tinh cho/sieu thi (1741 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <!-- [v209] convenience.js: du lieu tinh cua hang tien loi (709 diem, window.DRIVEKIT_CONVENIENCE), tach tu market.js, load SAU market.js, TRUOC app.js -->
 <!-- [v230] hospital.js: du lieu tinh benh vien/phong kham/tram y te (6954 diem, window.DRIVEKIT_HOSPITALS), load TRUOC app.js -->
@@ -835,10 +843,10 @@
 <!-- [v219] camera-icons.js: 3 icon camera (base64, window.DRIVEKIT_CAMERA_ICONS), load TRUOC app.js -->
 <!-- [v236] vaccine.js: du lieu tinh diem tiem chung (937 diem, window.DRIVEKIT_VACCINES), load TRUOC app.js -->
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script src="prompt.js?v=2026121308"></script>
-<script src="places-pack.js?v=2026121308"></script>
-<script src="dictionary-signs.js?v=2026121308"></script>
-<script type="module" src="app.js?v=2026121308"></script>
-<script type="module" src="tutorial.js?v=2026121308"></script>
+<script src="prompt.js?v=2026121309"></script>
+<script src="places-pack.js?v=2026121309"></script>
+<script src="dictionary-signs.js?v=2026121309"></script>
+<script type="module" src="app.js?v=2026121309"></script>
+<script type="module" src="tutorial.js?v=2026121309"></script>
 </body>
 </html>

@@ -2796,7 +2796,9 @@ function renderNearbyResultsSheet(results, category) {
     const div = document.createElement('div');
     div.className = 'nearby-result-item';
     div.dataset.nbIdx = String(nbIdx);
-    div.innerHTML = `<div class="nearby-result-icon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div><div class="nearby-result-distance"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Cách đây ${place.distance_km} km</div>${place.address ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.address) + '</div>' : ''}${place.phone ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.phone) + '</div>' : ''}</div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    const _nbKind = place.kind || (typeof DK_TAG_TO_KIND !== 'undefined' && DK_TAG_TO_KIND[place.tag]) || 'other';
+    const _nbConf = (typeof DK_PLACES_KIND_CONFIG !== 'undefined' && DK_PLACES_KIND_CONFIG[_nbKind]) || (typeof DK_EXTRA_KIND_CONF !== 'undefined' && DK_EXTRA_KIND_CONF[_nbKind]) || { color: '#0e7490', icon: 'fa-location-dot', label: 'Địa điểm' };
+    div.innerHTML = `<div class="nearby-result-icon" style="background:linear-gradient(135deg, ${_nbConf.color}, ${_nbConf.color}cc)"><i class="fas ${_nbConf.icon}"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div>${place.rating ? '<div class="nearby-result-rating">★ ' + escapeHtml(String(place.rating).replace('.', ',')) + ' · ' + escapeHtml(_nbConf.label || '') + '</div>' : ''}<div class="nearby-result-distance">Cách đây ${place.distance_km} km</div>${place.address ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.address) + '</div>' : ''}${place.phone ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.phone) + '</div>' : ''}</div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -2815,7 +2817,7 @@ function renderNearbyResultsSheet(results, category) {
 window.closeNearbyResultsSheet = function() {
   const sheet = document.getElementById('nearbyResultsSheet');
   const overlay = document.getElementById('nearbyResultsOverlay');
-  sheet.style.transform = 'translateY(100%)';
+  sheet.style.transform = 'translateY(calc(100% + 70px))';
   if (overlay) { overlay.style.opacity = '0'; overlay.style.display = 'none'; }
   setTimeout(() => { dkNbSetState('peek', false); }, 320);
 };
@@ -3409,7 +3411,7 @@ window.dkOpenProfile = function() {
 };
 window.dkCloseProfile = function() {
   const sheet = document.getElementById('dkProfileSheet');
-  if (sheet) sheet.style.transform = 'translateY(105%)';
+  if (sheet) sheet.style.transform = 'translateY(calc(105% + 70px))';
   const bd = document.getElementById('dkProfileBackdrop');
   if (bd) bd.style.display = 'none';
 };
@@ -5092,7 +5094,7 @@ function dkFillPlaceDetailExtra(name, lat, lng){
 }
 window.openPharmacyDetail = function(props, coords) {
   const lng = coords[0], lat = coords[1];
-  currentDetailPoi = { lat, lng, name: props.name || '' };
+  currentDetailPoi = { lat, lng, name: props.name || '', phone: props.phone || '' };
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
@@ -5111,6 +5113,8 @@ window.openPharmacyDetail = function(props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5181,7 +5185,7 @@ function addMarketsLayer() {
 window.openMarketDetail = function(props, coords) {
   const conf = MARKET_KIND_CONFIG[props.kind] || MARKET_KIND_CONFIG.supermarket;
   const lng = coords[0], lat = coords[1];
-  currentDetailPoi = { lat, lng, name: props.name || '' };
+  currentDetailPoi = { lat, lng, name: props.name || '', phone: props.phone || '' };
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
@@ -5200,6 +5204,8 @@ window.openMarketDetail = function(props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5276,7 +5282,7 @@ function addVaccinesLayer() {
 window.openVaccineDetail = function(props, coords) {
   const conf = VACCINE_KIND_CONFIG.vaccine;
   const lng = coords[0], lat = coords[1];
-  currentDetailPoi = { lat, lng, name: props.name || '' };
+  currentDetailPoi = { lat, lng, name: props.name || '', phone: props.phone || '' };
   const chainLabel = VACCINE_CHAIN_LABEL[props.chain] || '';
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
@@ -5296,6 +5302,8 @@ window.openVaccineDetail = function(props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -5557,7 +5565,7 @@ function addDriverServicesLayer() {
 window.openDriverDetail = function(props, coords) {
   const conf = DRIVER_KIND_CONFIG[props.kind] || DRIVER_KIND_CONFIG.gas;
   const lng = coords[0], lat = coords[1];
-  currentDetailPoi = { lat, lng, name: props.name || '' };
+  currentDetailPoi = { lat, lng, name: props.name || '', phone: props.phone || '' };
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
@@ -5576,6 +5584,8 @@ window.openDriverDetail = function(props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -5704,7 +5714,7 @@ function initDkPlacesIconLayer() {
 window.openDkPlaceDetail = function(props, coords) {
   const conf = DK_PLACES_KIND_CONFIG[props.kind] || (typeof DK_EXTRA_KIND_CONF !== 'undefined' && DK_EXTRA_KIND_CONF[props.kind]) || DK_PLACES_KIND_CONFIG.restaurant;
   const lng = coords[0], lat = coords[1];
-  currentDetailPoi = { lat, lng, name: props.name || '' };
+  currentDetailPoi = { lat, lng, name: props.name || '', phone: props.phone || '' };
   const content = document.getElementById('poiDetailContent');
   content.innerHTML = `
     <div class="poi-detail-header">
@@ -5723,6 +5733,8 @@ window.openDkPlaceDetail = function(props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
@@ -8920,6 +8932,8 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -8955,9 +8969,30 @@ window.openPoiDetail = function(source, id) {
     <div class="poi-detail-actions">
       <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Tới chỗ này</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
+      <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
+      <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (touchMarker) touchMarker.remove();
+};
+window.dkCallPoiFromDetail = function() {
+  const phone = currentDetailPoi && currentDetailPoi.phone;
+  if (phone) { window.location.href = 'tel:' + String(phone).replace(/[^0-9+]/g, ''); }
+  else { try { showCustomToast('Địa điểm này chưa có số điện thoại.', 'warning'); } catch (e) {} }
+};
+window.dkSavePoiFromDetail = function() {
+  if (!currentDetailPoi) return;
+  openSavePlaceModal(currentDetailPoi.lat, currentDetailPoi.lng, currentDetailPoi.name || 'Địa điểm');
+};
+window.dkBnavGo = function(el, tab) {
+  document.querySelectorAll('.dk-bnav-item').forEach(b => b.classList.toggle('active', b === el));
+  try {
+    if (tab === 'map') { closeNearbyResultsSheet(); dkCloseProfile(); }
+    else if (tab === 'nearby') openNearbySearchPanel();
+    else if (tab === 'dir') openDirections();
+    else if (tab === 'live') openLiveRoomFrame();
+    else if (tab === 'profile') dkOpenProfile();
+  } catch (e) {}
 };
 window.closePoiDetail = function() { document.getElementById('poiDetailSheet').classList.remove('open'); currentDetailPoi = null; };
 window.goToPoiFromDetail = function() {
@@ -9199,7 +9234,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121308';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121309';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
