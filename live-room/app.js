@@ -2183,6 +2183,20 @@ function handleCallSignals(calls) {
 $('btnCall').addEventListener('click', () => {
   closeSheets(); renderCallPanel(); $('callPanel').classList.remove('hidden');
 });
+/* [Nav 2026-12-13] Nut Goi o thanh den app chinh mo Live Room kem &call=1:
+   vao phong xong tu mo panel goi (giong bam nut Goi trong phong). */
+try {
+  if (new URLSearchParams(location.search).get('call') === '1') {
+    let _callTries = 0;
+    const _callIv = setInterval(() => {
+      _callTries++;
+      if (roomCode && currentUser) {
+        clearInterval(_callIv);
+        closeSheets(); renderCallPanel(); $('callPanel').classList.remove('hidden');
+      } else if (_callTries > 120) clearInterval(_callIv);
+    }, 500);
+  }
+} catch (e) {}
 $('btnCloseCall').addEventListener('click', () => $('callPanel').classList.add('hidden'));
 $('btnGroupCall').addEventListener('click', startGroupCall);
 $('btnHangup').addEventListener('click', () => hangupCall(true));

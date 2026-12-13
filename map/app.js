@@ -8988,8 +8988,13 @@ window.dkBnavGo = function(el, tab) {
   document.querySelectorAll('.dk-bnav-item').forEach(b => b.classList.toggle('active', b === el));
   try {
     if (tab === 'map') { closeNearbyResultsSheet(); dkCloseProfile(); }
-    else if (tab === 'nearby') openNearbySearchPanel();
-    else if (tab === 'dir') openDirections();
+    else if (tab === 'call') openLiveRoomFrame('call');
+    else if (tab === 'street') {
+      dk360Toggle();
+      var on = (typeof dk360Mode !== 'undefined' && dk360Mode);
+      el.classList.toggle('active', !!on);
+      if (!on) { var m = document.querySelector('.dk-bnav-item'); if (m) m.classList.add('active'); }
+    }
     else if (tab === 'live') openLiveRoomFrame();
     else if (tab === 'profile') dkOpenProfile();
   } catch (e) {}
@@ -9105,13 +9110,13 @@ function animateLiveTo(animState, newLat, newLng, duration = LIVE_ANIM_DURATION)
 /* [Live Room 2026-11-29] Thanh gat Live cu da bo: mo Live Room bang nut
    "Mo Live Room" o the Live Room, hien file live-room trong iframe ngay
    trong app chinh. Dau X dong khung = tat toan bo Live Room. */
-window.openLiveRoomFrame = function() {
+window.openLiveRoomFrame = function(intent) {
   if (!currentUser) return alert('Vui lòng đăng nhập!');
   const wrap = document.getElementById('liveRoomFrameWrap');
   const frame = document.getElementById('liveRoomFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = '../live-room/index.html?v=20261213lr2'; // [Fix 2026-12-13] chi ro index.html + cache-bust: Capacitor khong dam bao tra index cho duong dan thu muc, WebView con cache ban cu
+  frame.src = '../live-room/index.html?v=20261213lr2' + (intent === 'call' ? '&call=1' : ''); // [Fix 2026-12-13] chi ro index.html + cache-bust: Capacitor khong dam bao tra index cho duong dan thu muc, WebView con cache ban cu
   wrap.style.display = 'block';
 };
 window.closeLiveRoomFrame = async function() {
@@ -9234,7 +9239,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121311';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121312';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -15952,6 +15957,7 @@ function dk360Toggle(){
 
 function dk360SetMode(on){
   dk360Mode = !!on;
+  try{ var _sb = document.getElementById('dkBnavStreet'); if (_sb) _sb.classList.toggle('active', dk360Mode); }catch(_){}
   dk360SetRowState();
   try{ document.body.classList.toggle('dk360-mode-on', dk360Mode); }catch(_){}
   try{ dk360HideChrome(dk360Mode); }catch(_){}

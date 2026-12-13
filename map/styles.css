@@ -1950,3 +1950,23 @@ html body #poiDetailExtra .poi-detail-coords{ border:none !important; }
 html body #dkProfAvatar, html body .dk-prof-avatar{ background:#2563eb !important; color:#fff !important; }
 html body #dkProfEmail{ font-size:17px !important; font-weight:800 !important; color:#111827 !important; }
 html body #dkProfPlan{ font-size:14px !important; font-weight:700 !important; }
+
+/* [Nav 2026-12-13] Thanh den: Ban do/Goi/Street View/Live Room/Ho so; sheet trang xep xuong mot chut */
+html body .dk-bnav-item span{ white-space:nowrap !important; }
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet{ padding:6px 14px 8px !important; border-radius:20px 20px 0 0 !important; }
+html body div#homeBottomSheet .hb-handle{ margin:0 auto 6px !important; }
+html body div#homeBottomSheet .hb-head{ padding:0 2px 6px !important; }
+html body div#homeBottomSheet .hb-title{ font-size:15px !important; }
+html body div#homeBottomSheet .hb-subtitle{ font-size:11px !important; }
+html body div#homeBottomSheet .hb-icon{ width:44px !important; height:44px !important; border-radius:14px !important; }
+html body div#homeBottomSheet .hb-icon svg{ width:22px !important; height:22px !important; }
+html body div#homeBottomSheet .hb-label{ font-size:11px !important; }
+html body div#homeBottomSheet .hb-action{ gap:4px !important; padding:4px 0 2px !important; }
+html body div#homeBottomSheet .hb-grid{ gap:4px !important; }
+/* Sheet thap hon ~30px -> cum nut ha theo, khong lo lung */
+html body:not(.navigating):not(.google-nav) button#mainLocateBtn.fab-locate{ bottom:calc(212px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnCompass.fab-compass{ bottom:calc(268px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnLayerMenu.fab-layers{ bottom:calc(324px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnAiFab.fab-ai{ bottom:calc(212px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnReport{ bottom:calc(268px + var(--safe-bottom,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnRestStopFilter{ bottom:calc(324px + var(--safe-bottom,0px)) !important; }
