@@ -178,3 +178,79 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+
+/* [Web Push cuoc goi 2026-12-13] Worker calltool gui push (VAPID) khi co
+   cuoc goi truc tiep, ke ca khi app da dong. Payload JSON ky vong:
+   { type:'call', callerName|fromName, fromUid, channel, url? }.
+   Cham thong bao -> mo/focus app voi ?call=1, man hinh cuoc goi den tu
+   hien qua listener call_invites trong app.js. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) {
+    try { data = { callerName: event.data ? event.data.text() : '' }; } catch (e2) { data = {}; }
+  }
+  const callerName = String(data.callerName || data.fromName || data.title || 'Tài xế');
+  const title = data.type === 'call' || !data.type ? 'Cuộc gọi đến' : String(data.title || 'Đường Việt');
+  const target = new URL(data.url || './?call=1', self.location.href);
+  if (data.fromUid) target.searchParams.set('fromUid', String(data.fromUid));
+  if (data.channel) target.searchParams.set('channel', String(data.channel));
+  const opts = {
+    body: callerName + ' đang gọi cho bạn',
+    icon: new URL('../assets/icons/icon-192.png', self.location.href).href,
+    badge: new URL('../assets/icons/icon-192.png', self.location.href).href,
+    vibrate: [400, 200, 400, 200, 400],
+    tag: 'dk-call',
+    renotify: true,
+    requireInteraction: true,
+    timestamp: Date.now(),
+    data: { url: target.href, callerName: callerName, fromUid: data.fromUid || null, channel: data.channel || null }
+  };
+  event.waitUntil((async () => {
+    try {
+      await self.registration.showNotification(title, Object.assign({}, opts, {
+        actions: [
+          { action: 'accept', title: 'Nghe máy' },
+          { action: 'decline', title: 'Từ chối' }
+        ]
+      }));
+    } catch (e) {
+      /* Trinh duyet khong ho tro nut bam tren thong bao: hien ban thuong. */
+      await self.registration.showNotification(title, opts);
+    }
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  if (event.action === 'decline') return; /* Chi dong thong bao; tu choi that su van o man hinh cuoc goi den trong app. */
+  const d = (event.notification && event.notification.data) || {};
+  const targetUrl = d.url || new URL('./?call=1', self.location.href).href;
+  event.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of list) {
+      try {
+        const u = new URL(client.url);
+        if (u.origin === self.location.origin && u.pathname.includes('/map/')) {
+          await client.focus();
+          try { client.postMessage({ type: 'dk-call-push-click', callerName: d.callerName || '', fromUid: d.fromUid || null }); } catch (e) {}
+          return;
+        }
+      } catch (e) {}
+    }
+    await clients.openWindow(targetUrl);
+  })());
+});
+
+/* Trinh duyet cap lai subscription: dang ky lai bang cung khoa cu (neu co)
+   de push khong dut; ban ghi RTDB push_subs/<uid> duoc app lam moi o lan
+   mo app ke tiep (SW khong co phien dang nhap de tu ghi). */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const old = event.oldSubscription;
+      const key = old && old.options ? old.options.applicationServerKey : null;
+      if (key) await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    } catch (e) {}
+  })());
+});
