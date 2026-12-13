@@ -2190,3 +2190,7 @@ html body #nearbyResultsHead{border-bottom:0!important;background:#18181b!import
 #dkSosSheet button{padding-top:9px !important;padding-bottom:9px !important}
 #dkSosSheet>div{margin-bottom:8px !important}
 #dkSosComingList{max-height:148px;overflow-y:auto;scrollbar-width:none}
+
+/* [v291] Sheet trang xep tren thanh den, khong de len nhau */
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet{bottom:calc(98px + var(--safe-bottom, 0px)) !important;border-radius:20px !important}
+html body div#nearbyResultsSheet,html body div#dkProfileSheet{bottom:calc(98px + var(--safe-bottom, 0px)) !important}
