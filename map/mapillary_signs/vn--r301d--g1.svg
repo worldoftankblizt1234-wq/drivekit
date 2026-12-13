@@ -1,1 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="#0072BC"/><g transform="translate(50.0 50.0) scale(0.82) translate(-50 -50)"><path d="M36 84 V46 Q36 32 50 32 H66" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><polygon points="58,18 84,32 58,46" fill="#FFFFFF"/></g></svg>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   sodipodi:docname="Vietnam road sign R.301d (QCVN 41-2019-BGTVT).svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   id="svg8"
+   version="1.1"
+   viewBox="0 0 702 702"
+   height="702mm"
+   width="702mm"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <defs
+     id="defs2" />
+  <sodipodi:namedview
+     inkscape:document-rotation="0"
+     inkscape:window-maximized="1"
+     inkscape:window-y="-9"
+     inkscape:window-x="-9"
+     inkscape:window-height="991"
+     inkscape:window-width="1920"
+     showgrid="false"
+     inkscape:current-layer="layer1"
+     inkscape:document-units="mm"
+     inkscape:cy="1220"
+     inkscape:cx="757.14284"
+     inkscape:zoom="0.175"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0.0"
+     borderopacity="1.0"
+     bordercolor="#666666"
+     pagecolor="#ffffff"
+     id="base"
+     inkscape:showpageshadow="2"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <metadata
+     id="metadata5">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type
+           rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <g
+     transform="translate(-742.94006,405)"
+     id="layer1"
+     inkscape:groupmode="layer"
+     inkscape:label="Layer 1">
+    <circle
+       r="350.00003"
+       style="opacity:1;fill:#0046aa;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:315.814;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="circle817-0"
+       cx="1093.9401"
+       cy="-54" />
+    <circle
+       r="350.5"
+       style="opacity:1;fill:none;fill-opacity:1;fill-rule:nonzero;stroke:#ffffff;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="circle881-3"
+       cx="1093.9401"
+       cy="-54" />
+    <path
+       id="rect815"
+       style="display:inline;opacity:1;fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:0.0296098;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       d="M 1249.0673 -300.00021 L 1249.0673 -264.99976 L 958.8721 -264.99976 C 916.8093 -264.99976 882.9403 -231.13102 882.9403 -189.06641 L 882.9403 -111.00347 L 882.9403 155.00044 L 954.12717 155.00044 L 954.12717 -111.00347 L 954.12717 -158.5892 C 954.12717 -176.78807 967.84659 -191.9884 985.54799 -193.81134 L 1249.0451 -193.81134 L 1249.0399 -163.11141 L 1249.0399 -159.99997 L 1354.0402 -229.80501 L 1249.0673 -300.00021 z " />
+  </g>
+</svg>
