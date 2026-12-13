@@ -2852,7 +2852,7 @@ function dkNbSetState(state, animate){
   sheet.style.height = _dkNbHeights[state] + 'dvh';
   if (animate === false) requestAnimationFrame(() => { sheet.style.transition = ''; });
   const hint = sheet.querySelector('.sheet-swipe-text span');
-  if (hint) hint.textContent = 'Vuốt ngang để xem địa điểm';
+  if (hint) hint.textContent = 'Lướt xuống để xem địa điểm';
 }
 window.dkNbSelectPlace = function(idx, place){
   try{

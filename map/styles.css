@@ -2215,3 +2215,6 @@ html body div#homeBottomSheet .hb-label{font-size:10px !important}
 .dk-nb-chip.sel{background:#2563eb;border-color:#2563eb}
 html body div#nearbyResultsSheet{height:38dvh !important;background:#18181b !important}
 #nearbyResultsList{overflow-y:auto !important}
+html body div#nearbyResultsList{display:flex !important;flex-direction:column !important;columns:unset !important;gap:10px !important;padding:6px 14px 16px !important;overflow-y:auto !important;overflow-x:hidden !important}
+html body div#nearbyResultsList .nearby-result-item{width:100% !important;flex:0 0 auto !important;box-sizing:border-box !important}
+#nearbyResultsTitle{font-size:19px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
