@@ -2746,6 +2746,7 @@ window.fetchNearbyPlaces = async function(event) {
     // 2c) [v210] Du lieu tinh (market.js + convenience.js): nguon thu 4, chi muc
     // convenience_store/superstore moi co diem; muc khac tra [].
     let staticResults = [];
+    try { if ((category === 'hospital' || category === 'medical') && typeof loadHospitals === 'function') await loadHospitals(); } catch(e) {}
     try { staticResults = nearbyStaticPoints(currentNearbyCenter.lat, currentNearbyCenter.lon, radius, category); } catch(e) { console.warn('Nearby static:', e); }
     // 3) Gop 4 nguon, bo trung, xep theo khoang cach.
     let results = nearbyMergeResults(apiResults, fsResults, d1Results, currentNearbyCenter.lat, currentNearbyCenter.lon, staticResults);
@@ -3176,7 +3177,7 @@ window.toggleTheme = function() {
   else { document.body.classList.remove('light-mode'); localStorage.setItem('theme', 'dark'); }
   updateThemeColor();
 };
-setInterval(() => { const c = document.getElementById('profileTime'); if (c) c.textContent = new Date().toLocaleTimeString('vi-VN'); }, 1000);
+setInterval(() => { if (document.hidden) return; const c = document.getElementById('profileTime'); if (c) c.textContent = new Date().toLocaleTimeString('vi-VN'); }, 1000);
 
 /* ========== SEARCH INPUT WIRING ========== */
 function setupSearchInputs() {
@@ -3565,7 +3566,7 @@ function initDataSubscriptions() {
     recomputeSavedTrips();
   }, err => console.warn('FS savedTrips:', err));
 }
-function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); renderRestStopMarkers(); }
+function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); }
 function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
 function recomputeReports() { allReports = { ..._rtdbReports }; renderReportsOnMap(); }
 function recomputeSavedPlaces() { allSavedPlaces = { ..._fsSavedPlaces }; renderSavedPlacesOnMap(); }
@@ -4196,13 +4197,12 @@ function initMap() {
     try{ if(typeof startWatching === 'function') startWatching(); }catch(e){}
     if (lastUserPos) updateUserMarkerOnMap(lastUserPos, lastHeading);
     renderCommunityPoisOnMap();
-    renderRestStopMarkers();
     loadTollStations();
     loadCameras();
     dkInitCctvLayer(); // [v228b]
     loadMandatoryPlaces();
     loadMarkets();
-    loadHospitals(); // [v230]
+    // [perf] hospital.js 1.4MB/6954 diem chi can khi tim kiem/nearby -> lazy, khong nap boot
     loadPharmacies();
     initDkPlacesIconLayer();
     loadVaccines(); // [v236]
@@ -4211,7 +4211,7 @@ function initMap() {
     initMapillarySignsLayer();
     // [v175] Ap lai toggle lop da luu (sau khi cac lop async load xong).
     setTimeout(function(){ try{ if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); }catch(e){} }, 2000);
-    if (typeof dk360AddCoverage === 'function') dk360AddCoverage();
+    // [perf] 360 coverage chi nap khi bat che do 360 (dk360SetMode tu goi)
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     setTimeout(loadStaticWarnings, 1000);
   });
@@ -4439,7 +4439,6 @@ function scheduleMarkerRerender(){
   if (markerRerenderTimer) clearTimeout(markerRerenderTimer);
   markerRerenderTimer = setTimeout(() => {
     try{ renderCommunityPoisOnMap(); }catch(e){}
-    try{ renderRestStopMarkers(); }catch(e){}
     try{ renderSavedPlacesOnMap(); }catch(e){}
     try{ renderReportsOnMap(); }catch(e){}
   }, 200);
@@ -4931,7 +4930,14 @@ let marketLayerClickBound = false;
 /* Du lieu tinh nam tren Supabase (bucket places/data). Thu tu doc: bien
    toan cuc (ban APK dong goi san) -> file cuc bo -> Supabase, co luu dem. */
 const DK_SUPABASE_DATA = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/data/';
-async function dkFetchDataText(file) {
+const _dkFetchInflight = new Map();
+function dkFetchDataText(file) {
+  if (_dkFetchInflight.has(file)) return _dkFetchInflight.get(file);
+  const p = _dkFetchDataTextInner(file).finally(() => _dkFetchInflight.delete(file));
+  _dkFetchInflight.set(file, p);
+  return p;
+}
+async function _dkFetchDataTextInner(file) {
   const urls = [file, DK_SUPABASE_DATA + file];
   let cache = null;
   try { cache = await caches.open('dk-data-v2'); } catch (e) {}
@@ -4998,6 +5004,7 @@ async function loadHospitals() {
     const nn = (typeof normalizeVi === 'function') ? normalizeVi(p.name) : p.name.toLowerCase();
     return { id: p.id || '', name: p.name, lat: p.lat, lng: p.lon, kind: HOSP_KIND_CONFIG[p.kind] ? p.kind : 'hospital', province: p.province || '', address: p.address || '', _nn: nn, _nnNoSpace: nn.replace(/\s+/g, '') };
   });
+  try { delete window.DRIVEKIT_HOSPITALS; } catch(e) {}
 }
 /* ========== NHA THUOC (pharmacy.js, du lieu tinh OSM + Foursquare) ==========
    Du lieu tinh trong map/pharmacy.js (classic script, load TRUOC app.js nen
@@ -5623,9 +5630,14 @@ function dkPlacesLoadIcons() {
 }
 /* Icon tung loai nam trong thu muc assets/icons/place-<loai>.png (vong tron mau + hinh trang).
    Tai file anh roi ve len canvas de nap vao ban do; loi thi ve bang code du phong. */
+const _dkIconInflight = new Set();
 function dkPlaceIconFileToMap(kind, nameOverride) {
   const name = nameOverride || ('dk-place-icon-' + kind);
+  if (map && map.hasImage(name)) return Promise.resolve();
+  if (_dkIconInflight.has(name)) return Promise.resolve();
+  _dkIconInflight.add(name);
   return new Promise(resolve => {
+    const done = () => { _dkIconInflight.delete(name); resolve(); };
     const img = new Image();
     img.onload = () => {
       try {
@@ -5634,9 +5646,9 @@ function dkPlaceIconFileToMap(kind, nameOverride) {
         const data = c.getContext('2d').getImageData(0, 0, 96, 96);
         if (map && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
       } catch (e) { /* fall through */ }
-      resolve();
+      done();
     };
-    img.onerror = () => { const uri = DK_PLACES_KIND_CONFIG[kind] ? dkPlacesSvgDataUri(kind) : driverSvgDataUri(kind); dkSvgIconToMap(name, uri).then(resolve, resolve); };
+    img.onerror = () => { const uri = DK_PLACES_KIND_CONFIG[kind] ? dkPlacesSvgDataUri(kind) : driverSvgDataUri(kind); dkSvgIconToMap(name, uri).then(done, done); };
     img.src = '../assets/icons/place-' + kind + '.png';
   });
 }
@@ -6584,7 +6596,7 @@ async function doSearch(query) {
      + nhan loai (khong dau, khong khoang trang) — vd 'benh vien', 'phong kham',
      'tram y te'. Ten dung _nn/_nnNoSpace chuan hoa truoc o loadHospitals (6954 diem).
      Nhan loai xep gan nhat truoc khi co vi tri user; khong co vi tri thi giu thu tu file. */
-  try{ if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') loadHospitals(); }catch(e){}
+  try{ if(typeof allHospitals !== 'undefined' && !allHospitals.length && typeof loadHospitals === 'function') await loadHospitals(); }catch(e){}
   const hospNameHits = [];
   const hospKindHits = [];
   const _hospPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
@@ -8417,6 +8429,9 @@ function startWatching() {
     // Ghi nhan fix tho truoc bo loc: con fix tho ve thi GPS con song, chi la kem.
     // Fix cu (giu song bang vi tri luu tru) khong tinh la GPS con song.
     try{ const fixTs = pos.timestamp || now; if (now - fixTs < 20000) window._gpsLastRawAt = now; }catch(e){}
+    // [perf] APK co 2 nguon GPS do cung callback: fix cach <600ms va dich <15m thi bo phan nang
+    if (_gpsLastAcceptedAt && (now - _gpsLastAcceptedAt) < 600 && _gpsLastAcceptedPos &&
+        calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 15) return;
     const acc = pos.coords.accuracy || 999;
     // LOC GPS RAC: accuracy qua kem (>80m) ma da co fix tot truoc do thi bo
     if(acc > 80 && _gpsLastAcceptedPos && calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 200){
@@ -8751,7 +8766,6 @@ function dvApplyLayerToggles() {
     dvSetMapLayerVisible(MANDATORY_LABEL_LAYER, dvLayers.library);
     if (typeof setSignShowMapillary === 'function' && dvLayers.signs !== (signDisplaySettings && signDisplaySettings.show)) setSignShowMapillary(!!dvLayers.signs);
     if (typeof renderCommunityPoisOnMap === 'function') renderCommunityPoisOnMap();
-    if (typeof renderRestStopMarkers === 'function') renderRestStopMarkers();
     dvSyncLayerTogglesUI();
   } catch (e) { console.warn('[v175] apply layers:', e); }
 }
@@ -8809,7 +8823,6 @@ function changeLayer(type, btn) {
       if (currentRouteCoords.length > 0) drawCurrentRoute();
       initMapillarySignsLayer();
       renderCommunityPoisOnMap();
-      renderRestStopMarkers();
       renderSavedPlacesOnMap();
       renderReportsOnMap();
       if (typeof addTollStationLayer === 'function') addTollStationLayer();
@@ -9012,7 +9025,6 @@ window.toggleRestStopFilter = function() {
   restStopFilterActive = !restStopFilterActive;
   const btn = document.getElementById('btnRestStopFilter');
   if (btn) btn.classList.toggle('active', restStopFilterActive);
-  renderRestStopMarkers();
   renderCommunityPoisOnMap();
   showCustomToast(restStopFilterActive ? `Đang hiện ${restStopMarkers.length} trạm dừng nghỉ` : 'Đã hiện tất cả địa điểm', 'info');
 };
@@ -9188,7 +9200,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121303';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121306';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -10128,6 +10140,7 @@ function openNoidungPopup(t){
   const modal = document.getElementById('noidungModal');
   const frame = document.getElementById('noidungFrame');
   if (!modal || !frame) return;
+  if (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') frame.setAttribute('src', 'noidung.html');
   modal.classList.add('open');
   const send = () => { try{ if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'noidung-trip', trip: t, userName }, '*'); }catch(e){} };
   try{ frame.removeEventListener('load', frame._noidungLoad); }catch(e){}
@@ -10152,6 +10165,8 @@ function openNoidungPopup(t){
 function closeNoidungPopup(){
   const m = document.getElementById('noidungModal');
   if (m) m.classList.remove('open');
+  const f = document.getElementById('noidungFrame');
+  if (f) f.setAttribute('src', 'about:blank');
 }
 window.closeNoidungPopup = closeNoidungPopup;
 // Luong mo chuyen da luu trong bang AI (v133) — tach ra ham rieng de popup
@@ -11099,6 +11114,14 @@ try{
     const topR = document.getElementById('hudTopRemain');
     if(topR) topR.textContent = distTxt + ' - ' + timeTxt;
   }
+  // [perf] Tong chieu dai tuyen tinh 1 lan/mang coords, khong quet toan tuyen moi fix GPS
+  window.dkRouteTotalLenCached = function(coords){
+    if (window._dkRouteLenFor === coords) return window._dkRouteLenVal || 0;
+    let total = 0;
+    for (let i=0;i<coords.length-1;i++) total += calcDist(coords[i][0], coords[i][1], coords[i+1][0], coords[i+1][1]);
+    window._dkRouteLenFor = coords; window._dkRouteLenVal = total;
+    return total;
+  };
   setInterval(()=>{
     try{
       const hud = document.getElementById('hud');
@@ -11111,11 +11134,7 @@ try{
   try{
     updateRemainingHUD = function(){
       if(!lastUserPos || !endPoint || !currentRouteCoords || currentRouteCoords.length === 0) return;
-      let remainDist = 0;
-      remainDist += calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]);
-      for(let i=0;i<currentRouteCoords.length-1;i++){
-        remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
-      }
+      let remainDist = calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]) + dkRouteTotalLenCached(currentRouteCoords);
       let speed = (typeof smoothedSpeed !== 'undefined' ? smoothedSpeed * 3.6 : 0);
       if(speed < 10){
         const totalDist = (typeof currentRouteData !== 'undefined' && currentRouteData && currentRouteData.distance) || 1;
@@ -11881,8 +11900,7 @@ try{
       const r = _origRemain.apply(this, arguments);
       try{
         if(document.body.classList.contains('google-nav') && lastUserPos && currentRouteCoords && currentRouteCoords.length){
-          let remainDist = calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]);
-          for(let i=0;i<currentRouteCoords.length-1;i++) remainDist += calcDist(currentRouteCoords[i][0], currentRouteCoords[i][1], currentRouteCoords[i+1][0], currentRouteCoords[i+1][1]);
+          let remainDist = calcDist(lastUserPos.lat, lastUserPos.lng, currentRouteCoords[0][0], currentRouteCoords[0][1]) + dkRouteTotalLenCached(currentRouteCoords);
           let speed = (typeof smoothedSpeed !== 'undefined' ? smoothedSpeed*3.6 : 0);
           if(speed < 10){
             const td = (currentRouteData && currentRouteData.distance) || 1;
@@ -14941,7 +14959,7 @@ try{
       }
     }catch(e){}
     // Watchdog nhe: nut HTML cu co the duoc tao lai sau khi chuyen trang / render lai
-    try{ setInterval(hideEarlyStarts, 1500); }catch(e){}
+    try{ setInterval(function(){ if(!document.hidden) hideEarlyStarts(); }, 1500); }catch(e){}
     // Expose de test: window.hideEarlyStartV9()
     window.hideEarlyStartV9 = hideEarlyStarts;
     window.showEarlyStartV9 = function(){ // Hoan tac neu can test lai: hien lai nut Bat dau buoc dau
@@ -15246,7 +15264,7 @@ try{
   // An inline ngay khi load + khi dirSheet mo
   try{
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideInlineParams); else hideInlineParams();
-    setInterval(hideInlineParams, 1500);
+    setInterval(function(){ if(!document.hidden) hideInlineParams(); }, 1500);
   }catch(e){}
   window.openVehicleParamsSheet = openVehicleParams;
   window.closeVehicleParamsSheet = closeVehicleParams;
@@ -17211,7 +17229,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       sh.style.display='block'; try{ sh.classList.add('wx-open'); }catch(e){} wxSheetSnapBack(); wxSheetOpen=true;
     }catch(e){}
   }
-  function wxCloseSheet(){ try{ wxSheetOpen=false; var sh=document.getElementById('wxSheet'); if(sh){ sh.style.display='none'; sh.style.transform=''; try{ sh.classList.remove('wx-open'); }catch(e){} } }catch(e){} }
+  function wxCloseSheet(){ try{ wxSheetOpen=false; var _fr=document.getElementById('wxFrame'); if(_fr) _fr.setAttribute('src','about:blank'); var sh=document.getElementById('wxSheet'); if(sh){ sh.style.display='none'; sh.style.transform=''; try{ sh.classList.remove('wx-open'); }catch(e){} } }catch(e){} }
   function wxToggleSheet(){ try{ if(wxSheetOpen){ wxCloseSheet(); return; } wxCloseCard(); wxOpenSheet(); }catch(e){} }
   function wxCloseSheetOnMapTap(){ if(wxSheetOpen){ wxCloseSheet(); return true; } return false; }
   window.wxToggleCard=wxToggleCard; window.wxCloseCard=wxCloseCard; window.wxCloseCardOnMapTap=wxCloseCardOnMapTap; window.wxToggleSheet=wxToggleSheet; window.wxCloseSheet=wxCloseSheet; window.wxCloseSheetOnMapTap=wxCloseSheetOnMapTap;

@@ -73,6 +73,7 @@
       } catch (e) { return []; }
     })().catch(function () { return []; });
     tileMem.set(key, p);
+    while (tileMem.size > 4) { var _old = tileMem.keys().next().value; if (_old === key) break; tileMem.delete(_old); }
     return p;
   }
 
@@ -280,6 +281,7 @@
       } catch (e) { return []; }
     })().catch(function () { return []; });
     detailMem.set(key, p);
+    while (detailMem.size > 8) { var _od = detailMem.keys().next().value; if (_od === key) break; detailMem.delete(_od); }
     return p;
   }
 
