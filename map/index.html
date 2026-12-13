@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121322" />
+<link rel="stylesheet" href="styles.css?v=2026121323" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -121,9 +121,9 @@
   <button class="fab-layers" id="btnNearbySearch" onclick="openNearbySearchPanel()" style="bottom: calc(260px + var(--safe-bottom)); right: 16px; left: auto; background: var(--warning); color: white; border: none; box-shadow: 0 4px 15px rgba(245,158,11,0.4);" title="Tìm kiếm xung quanh"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M5 20 a7 7 0 0 1 14 0"/><path d="M12 8.5 V13"/><path d="M8.5 11.5 L12 13 L15.5 11.5"/></svg></button>
   <button class="fab-ai" id="btnAiFab" onclick="openAiSheet()" title="Trợ lý AI"><img src="../assets/ai-icon.png" alt="Trợ lý AI" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/ai-icon.png';"></button>
   <div class="layer-menu" id="layerMenu">
-    <button class="layer-option active" onclick="changeLayer('trackasia-maplibre', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg> 1. TrackAsia + MapLibre</div><div class="layer-desc">Vector TrackAsia</div></button>
-    <button class="layer-option" onclick="changeLayer('maptiler', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/><path d="M15 12 a2.5 2.5 0 1 0 0.01 0"/></svg> 2. MapTiler Streets V4 + MapLibre</div><div class="layer-desc">Key: aEzMCP0ANRz52vd1RvrW</div></button>
-    <button class="layer-option" onclick="changeLayer('satellite', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="7" height="7" rx="1.5" transform="rotate(45 12 12)"/><line x1="8" y1="8" x2="4" y2="4"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="17" y1="7" x2="20" y2="4"/></svg> 3. Vệ tinh</div><div class="layer-desc">MapTiler Hybrid</div></button>
+    <button class="layer-option active" onclick="changeLayer('trackasia-maplibre', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg> Đường phố</div><div class="layer-desc">Bản đồ đường phố</div></button>
+    <button class="layer-option" onclick="changeLayer('maptiler', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/><path d="M15 12 a2.5 2.5 0 1 0 0.01 0"/></svg> Chi tiết</div><div class="layer-desc">Nhiều chi tiết địa điểm</div></button>
+    <button class="layer-option" onclick="changeLayer('satellite', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="7" height="7" rx="1.5" transform="rotate(45 12 12)"/><line x1="8" y1="8" x2="4" y2="4"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="17" y1="7" x2="20" y2="4"/></svg> Vệ tinh</div><div class="layer-desc">Ảnh vệ tinh</div></button>
     <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;">
     <div style="display:flex; align-items:center; justify-content:space-between; padding: 8px 14px;">
       <div class="layer-title" style="font-size: 0.85rem; font-weight: 700; color: var(--text);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444;"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg> Giao thông</div>
@@ -836,7 +836,7 @@
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
 <!-- [v150] dictionary.js: ban dich chi dan tieng Anh -> tieng Viet (file rieng), load TRUOC app.js. app.js dung DRIVEKIT_DICT.translate -->
-<script src="dictionary.js?v=2026121322"></script>
+<script src="dictionary.js?v=2026121323"></script>
 <!-- [v160] market.js: du lieu tinh cho/sieu thi (1741 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <!-- [v209] convenience.js: du lieu tinh cua hang tien loi (709 diem, window.DRIVEKIT_CONVENIENCE), tach tu market.js, load SAU market.js, TRUOC app.js -->
 <!-- [v230] hospital.js: du lieu tinh benh vien/phong kham/tram y te (6954 diem, window.DRIVEKIT_HOSPITALS), load TRUOC app.js -->
@@ -845,11 +845,11 @@
 <!-- [v219] camera-icons.js: 3 icon camera (base64, window.DRIVEKIT_CAMERA_ICONS), load TRUOC app.js -->
 <!-- [v236] vaccine.js: du lieu tinh diem tiem chung (937 diem, window.DRIVEKIT_VACCINES), load TRUOC app.js -->
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script src="prompt.js?v=2026121322"></script>
-<script src="places-pack.js?v=2026121322"></script>
-<script src="dictionary-signs.js?v=2026121322"></script>
+<script src="prompt.js?v=2026121323"></script>
+<script src="places-pack.js?v=2026121323"></script>
+<script src="dictionary-signs.js?v=2026121323"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121322"></script>
-<script type="module" src="tutorial.js?v=2026121322"></script>
+<script type="module" src="app.js?v=2026121323"></script>
+<script type="module" src="tutorial.js?v=2026121323"></script>
 </body>
 </html>
