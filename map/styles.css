@@ -2184,3 +2184,9 @@ html body .nearby-result-btn{background:#fff!important;color:#111!important;bord
 html body div#nearbyResultsSheet#nearbyResultsSheet{background:#18181b!important;color:#eee!important}
 html body #nearbyResultsList{background:#18181b!important}
 html body #nearbyResultsHead{border-bottom:0!important;background:#18181b!important}
+
+/* [v289] SOS sheet giu gon trong nua man hinh, danh sach nguoi toi cuon trong khung */
+#dkSosSheet{padding:10px 14px 16px !important;border-radius:24px 24px 0 0 !important;max-height:54vh;overflow-y:auto}
+#dkSosSheet button{padding-top:9px !important;padding-bottom:9px !important}
+#dkSosSheet>div{margin-bottom:8px !important}
+#dkSosComingList{max-height:148px;overflow-y:auto;scrollbar-width:none}
