@@ -10124,7 +10124,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121316';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121318';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -23555,4 +23555,223 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     }
   } catch(e){}
+})();
+
+/* =====================================================
+   [Trung tam quyen 2026-12-13] Web/PWA/Android app deu hoi xin cac quyen
+   lien quan: Vi tri (GPS), Micro (goi/AI), Thong bao cuoc goi, rung/nhac
+   chuong. Lan dau mo sau dang nhap hien sheet giai thich tieng Viet, nho
+   trang thai da hoi (localStorage dk_perm_asked) khong lam phien; mo lai
+   tu Cai dat > "Quyen cua ung dung" kem trang thai tung quyen.
+   ===================================================== */
+(function(){
+  var ASKED_KEY = 'dk_perm_asked';
+  function isNative(){ try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e){ return false; } }
+  function isIOS(){ return /iPhone|iPad|iPod/i.test(navigator.userAgent || ''); }
+  function isStandalone(){ try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch(e){ return false; } }
+  function toast(msg, kind){ try { if (typeof showCustomToast === 'function') { showCustomToast(msg, kind || 'info'); return; } } catch(e){} }
+  function ringOn(){ try { return localStorage.getItem('drivekit_call_ringtone') !== '0'; } catch(e){ return true; } }
+
+  var ITEMS = [
+    { id:'location', icon:'📍', title:'Vị trí (GPS)', desc:'Hiện vị trí của bạn trên bản đồ, dẫn đường và radar tài xế trong 5 km.' },
+    { id:'microphone', icon:'🎙️', title:'Micro', desc:'Gọi điện trong app và ra lệnh cho trợ lý AI bằng giọng nói.' },
+    { id:'notifications', icon:'🔔', title:'Thông báo cuộc gọi', desc:'Máy báo chuông và rung khi có cuộc gọi đến, kể cả khi đóng app.' },
+    { id:'ringtone', icon:'📳', title:'Nhạc chuông và rung', desc:'Đổ chuông kèm rung khi có cuộc gọi đến. Tắt thì chỉ rung.' }
+  ];
+
+  function ensureStyles(){
+    if (document.getElementById('dkPermStyles')) return;
+    var st = document.createElement('style'); st.id = 'dkPermStyles';
+    st.textContent =
+      '#dkPermSheet{position:fixed;inset:0;z-index:4000;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}' +
+      '#dkPermSheet.open{display:flex}' +
+      '.dk-perm-card{background:var(--card,#fff);color:var(--text,#111);width:min(480px,100%);max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px 26px;box-shadow:0 -8px 32px rgba(0,0,0,.25)}' +
+      '.dk-perm-handle{width:44px;height:5px;border-radius:99px;background:#cbd5e1;margin:0 auto 14px}' +
+      '.dk-perm-card h2{font-size:1.15rem;font-weight:850;margin:0 0 4px}' +
+      '.dk-perm-sub{font-size:.85rem;color:var(--text-muted,#64748b);margin:0 0 16px}' +
+      '.dk-perm-row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--border,#e5e7eb)}' +
+      '.dk-perm-ic{width:44px;height:44px;flex:0 0 44px;border-radius:14px;background:rgba(16,185,129,.14);display:flex;align-items:center;justify-content:center;font-size:1.25rem}' +
+      '.dk-perm-tx{flex:1;min-width:0}.dk-perm-tx b{display:block;font-size:.95rem}.dk-perm-tx small{display:block;font-size:.78rem;color:var(--text-muted,#64748b);margin-top:2px}' +
+      '.dk-perm-state{font-size:.75rem;font-weight:800;margin-top:3px}' +
+      '.dk-perm-btn{flex:0 0 auto;border:0;border-radius:99px;padding:9px 16px;font-weight:800;font-size:.85rem;background:#0ea5a4;color:#fff;cursor:pointer}' +
+      '.dk-perm-btn[disabled]{background:#e2e8f0;color:#94a3b8;cursor:default}' +
+      '.dk-perm-done{width:100%;margin-top:18px;border:0;border-radius:99px;padding:14px;font-weight:850;font-size:.95rem;background:#111827;color:#fff;cursor:pointer}' +
+      '.dk-perm-note{font-size:.78rem;color:var(--text-muted,#64748b);margin-top:12px;line-height:1.5}';
+    document.head.appendChild(st);
+  }
+  function ensureSheet(){
+    ensureStyles();
+    var el = document.getElementById('dkPermSheet');
+    if (el) return el;
+    el = document.createElement('div'); el.id = 'dkPermSheet';
+    el.innerHTML = '<div class="dk-perm-card" role="dialog" aria-label="Quyền của ứng dụng">' +
+      '<div class="dk-perm-handle"></div>' +
+      '<h2>Quyền của ứng dụng</h2>' +
+      '<p class="dk-perm-sub">Đường Việt cần vài quyền để dẫn đường và gọi điện tốt nhất. Bạn cấp quyền nào cũng được, bỏ qua cũng không sao.</p>' +
+      ITEMS.map(function(it){
+        return '<div class="dk-perm-row" data-perm="' + it.id + '">' +
+          '<span class="dk-perm-ic">' + it.icon + '</span>' +
+          '<span class="dk-perm-tx"><b>' + it.title + '</b><small>' + it.desc + '</small>' +
+          '<span class="dk-perm-state" id="dkPermState-' + it.id + '">Đang kiểm tra…</span></span>' +
+          '<button type="button" class="dk-perm-btn" id="dkPermBtn-' + it.id + '">Cấp quyền</button></div>';
+      }).join('') +
+      '<div class="dk-perm-note" id="dkPermNote"></div>' +
+      '<button type="button" class="dk-perm-done" id="dkPermDone">Xong</button></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function(ev){ if (ev.target === el) closeSheet(); });
+    document.getElementById('dkPermDone').addEventListener('click', closeSheet);
+    ITEMS.forEach(function(it){
+      document.getElementById('dkPermBtn-' + it.id).addEventListener('click', function(){ requestPerm(it.id); });
+    });
+    return el;
+  }
+  function setState(id, text, color, btnText, btnDisabled){
+    var s = document.getElementById('dkPermState-' + id);
+    var b = document.getElementById('dkPermBtn-' + id);
+    if (s) { s.textContent = text; s.style.color = color || ''; }
+    if (b) { if (btnText) b.textContent = btnText; b.disabled = !!btnDisabled; }
+  }
+  async function queryState(name){
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return null;
+      var r = await navigator.permissions.query({ name: name });
+      return r.state; /* granted | denied | prompt */
+    } catch(e){ return null; }
+  }
+  async function refreshStates(){
+    var loc = await queryState('geolocation');
+    if (loc === 'granted') setState('location', '✓ Đã cấp quyền', '#059669', 'Đã cấp', true);
+    else if (loc === 'denied') setState('location', '✕ Đang bị chặn — mở cài đặt trình duyệt/máy để cho phép', '#dc2626', 'Thử lại', false);
+    else setState('location', 'Chưa cấp quyền', '#d97706', 'Cấp quyền', false);
+
+    var mic = await queryState('microphone');
+    if (mic === 'granted') setState('microphone', '✓ Đã cấp quyền', '#059669', 'Đã cấp', true);
+    else if (mic === 'denied') setState('microphone', '✕ Đang bị chặn — mở cài đặt trình duyệt/máy để cho phép', '#dc2626', 'Thử lại', false);
+    else setState('microphone', 'Chưa cấp quyền', '#d97706', 'Cấp quyền', false);
+
+    var note = document.getElementById('dkPermNote');
+    if (isIOS() && !isNative() && !isStandalone()) {
+      setState('notifications', 'iPhone/iPad: cài Đường Việt lên Màn hình chính rồi mở từ biểu tượng đó mới bật được thông báo', '#d97706', 'Đã hiểu', true);
+      if (note) note.textContent = 'Trên iPhone, thông báo cuộc gọi chỉ hoạt động khi bạn thêm Đường Việt vào Màn hình chính (Chia sẻ → Thêm vào MH chính). Nhạc chuông vẫn kêu khi app đang mở; iPhone không cho web rung.';
+    } else if (isNative()) {
+      var np = null;
+      try {
+        var PN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+        if (PN && PN.checkPermissions) np = (await PN.checkPermissions()).receive;
+      } catch(e){}
+      if (np === 'granted') setState('notifications', '✓ Đã cấp quyền', '#059669', 'Đã cấp', true);
+      else if (np === 'denied') setState('notifications', '✕ Đang bị chặn — mở Cài đặt máy → Ứng dụng → Đường Việt → Thông báo', '#dc2626', 'Thử lại', false);
+      else setState('notifications', 'Chưa cấp quyền', '#d97706', 'Cấp quyền', false);
+      if (note) note.textContent = '';
+    } else if ('Notification' in window) {
+      if (Notification.permission === 'granted') setState('notifications', '✓ Đã cấp quyền', '#059669', 'Đã cấp', true);
+      else if (Notification.permission === 'denied') setState('notifications', '✕ Đang bị chặn — mở cài đặt trình duyệt → Quyền → Thông báo → Cho phép', '#dc2626', 'Thử lại', false);
+      else setState('notifications', 'Chưa cấp quyền', '#d97706', 'Cấp quyền', false);
+      if (note) note.textContent = '';
+    } else {
+      setState('notifications', 'Trình duyệt này chưa hỗ trợ thông báo', '#94a3b8', 'Không hỗ trợ', true);
+    }
+
+    if (ringOn()) setState('ringtone', '✓ Đang bật nhạc chuông + rung', '#059669', 'Tắt chuông', false);
+    else setState('ringtone', 'Đang tắt nhạc chuông (chỉ rung)', '#d97706', 'Bật chuông', false);
+  }
+  async function requestPerm(id){
+    try {
+      if (id === 'location') {
+        var Geo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+        if (isNative() && Geo && Geo.requestPermissions) {
+          var r = await Geo.requestPermissions();
+          toast(r && r.location === 'granted' ? 'Đã cấp quyền vị trí.' : 'Chưa cấp quyền vị trí.', r && r.location === 'granted' ? 'success' : 'warning');
+        } else if (navigator.geolocation) {
+          await new Promise(function(res){
+            navigator.geolocation.getCurrentPosition(
+              function(){ toast('Đã cấp quyền vị trí.', 'success'); res(); },
+              function(){ toast('Chưa cấp quyền vị trí. Bạn có thể cho phép trong cài đặt trình duyệt.', 'warning'); res(); },
+              { timeout: 10000 });
+          });
+        }
+      } else if (id === 'microphone') {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach(function(t){ t.stop(); });
+          toast('Đã cấp quyền micro.', 'success');
+        } else toast('Máy này chưa hỗ trợ micro trên web.', 'warning');
+      } else if (id === 'notifications') {
+        if (isNative()) {
+          var PN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+          if (PN && PN.requestPermissions) {
+            var pr = await PN.requestPermissions();
+            if (pr && pr.receive === 'granted' && PN.register) { try { await PN.register(); } catch(e){} }
+            toast(pr && pr.receive === 'granted' ? 'Đã cấp quyền thông báo.' : 'Chưa cấp quyền thông báo.', pr && pr.receive === 'granted' ? 'success' : 'warning');
+          } else if ('Notification' in window) {
+            var p = await Notification.requestPermission();
+            toast(p === 'granted' ? 'Đã cấp quyền thông báo.' : 'Chưa cấp quyền thông báo.', p === 'granted' ? 'success' : 'warning');
+          }
+        } else if (typeof window.dkPushEnable === 'function') {
+          await window.dkPushEnable();
+        } else if ('Notification' in window) {
+          await Notification.requestPermission();
+        }
+      } else if (id === 'ringtone') {
+        var on = !ringOn();
+        try { localStorage.setItem('drivekit_call_ringtone', on ? '1' : '0'); } catch(e){}
+        if (on && navigator.vibrate) { try { navigator.vibrate(120); } catch(e){} }
+        toast(on ? 'Đã bật nhạc chuông và rung.' : 'Đã tắt nhạc chuông, vẫn rung.', 'success');
+        /* Dong bo cong tac nhac chuong o Ho so neu dang hien. */
+        document.querySelectorAll('.dkRingSwitch').forEach(function(sw){ sw.checked = on; });
+      }
+    } catch(e) {
+      console.warn('[dkPerm] request fail', id, e);
+      toast('Chưa cấp được quyền. Bạn có thể cho phép trong cài đặt của máy/trình duyệt.', 'warning');
+    }
+    refreshStates();
+  }
+  function openSheet(){
+    var el = ensureSheet();
+    el.classList.add('open');
+    refreshStates();
+  }
+  function closeSheet(){
+    var el = document.getElementById('dkPermSheet');
+    if (el) el.classList.remove('open');
+    try { localStorage.setItem(ASKED_KEY, String(Date.now())); } catch(e){}
+  }
+  window.dkOpenPermissions = openSheet;
+
+  /* Hang "Quyen cua ung dung" trong Cai dat. */
+  function injectSettingsRow(){
+    if (document.getElementById('dkPermSettingsBtn')) return;
+    var body = document.querySelector('#settingsModal .report-body');
+    if (!body) return;
+    var row = document.createElement('button');
+    row.type = 'button'; row.className = 'settings-row'; row.id = 'dkPermSettingsBtn';
+    row.innerHTML =
+      '<span class="settings-row-left"><span class="settings-row-icon" style="background:rgba(14,165,164,.15); color:#0ea5a4;">' +
+      '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 l7 3 v5 c0 4.5 -3 8.5 -7 10 c-4 -1.5 -7 -5.5 -7 -10 V6 Z"/><polyline points="9 12 11 14 15 10"/></svg></span>' +
+      '<span><b>Quyền của ứng dụng</b><small>Vị trí, micro, thông báo cuộc gọi, rung</small></span></span>' +
+      '<svg class="dk-ic settings-row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
+    row.addEventListener('click', openSheet);
+    body.insertBefore(row, body.firstChild);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectSettingsRow);
+  else injectSettingsRow();
+
+  /* Lan dau mo sau dang nhap: hien sheet 1 lan, khong lam phien lai.
+     Bo qua neu da hoi roi hoac cac quyen chinh da duoc cap het. */
+  var tries = 0;
+  var int = setInterval(async function(){
+    tries++;
+    if (tries > 90) { clearInterval(int); return; }
+    try { if (localStorage.getItem(ASKED_KEY)) { clearInterval(int); return; } } catch(e){}
+    if (typeof currentUser === 'undefined' || !currentUser) return;
+    clearInterval(int);
+    var loc = await queryState('geolocation');
+    var mic = await queryState('microphone');
+    var noti = ('Notification' in window) ? Notification.permission : 'granted';
+    if (loc === 'granted' && mic === 'granted' && noti === 'granted') {
+      try { localStorage.setItem(ASKED_KEY, String(Date.now())); } catch(e){}
+      return;
+    }
+    setTimeout(openSheet, 1200);
+  }, 1000);
 })();
