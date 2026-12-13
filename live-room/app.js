@@ -1966,6 +1966,62 @@ function callUiUpdate() {
   $('btnMute').innerHTML = callState.muted
     ? '<i class="fas fa-microphone-slash"></i>' : '<i class="fas fa-microphone"></i>';
 }
+const MIC_PERMISSION_MSG = 'Chưa cấp quyền micro. Hãy cho phép micro cho Đường Việt trong cài đặt ứng dụng/trình duyệt rồi gọi lại.';
+function isMicPermissionError(e) {
+  const name = String(e?.name || '');
+  const msg = String(e?.message || e || '').toLowerCase();
+  return name === 'NotAllowedError' || name === 'PermissionDeniedError' ||
+    msg.includes('permission denied') || msg.includes('notallowederror') ||
+    msg.includes('permission dismissed') || msg.includes('denied permission');
+}
+async function ensureMicPermission() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    const e = new Error('mic_unsupported'); e.name = 'NotSupportedError'; throw e;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach((track) => track.stop());
+}
+function friendlyCallError(e) {
+  if (isMicPermissionError(e)) return MIC_PERMISSION_MSG;
+  const name = String(e?.name || '');
+  const msg = String(e?.message || e || '');
+  const low = msg.toLowerCase();
+  if (name === 'NotFoundError' || low.includes('device not found') || low.includes('no microphone')) {
+    return 'Không tìm thấy micro trên máy. Hãy kiểm tra micro rồi gọi lại.';
+  }
+  if (name === 'NotReadableError' || low.includes('track start') || low.includes('could not start audio source')) {
+    return 'Micro đang bị ứng dụng khác dùng. Hãy đóng ứng dụng đó rồi gọi lại.';
+  }
+  if (name === 'NotSupportedError' || low.includes('mic_unsupported')) {
+    return 'Trình duyệt này không hỗ trợ gọi thoại. Hãy mở Đường Việt bằng ứng dụng hoặc trình duyệt khác.';
+  }
+  if (low.includes('không tải được thư viện gọi')) {
+    return 'Không tải được thư viện gọi. Hãy kiểm tra mạng rồi gọi lại.';
+  }
+  if (low.includes('chưa đăng nhập') || low.includes('401') || low.includes('403') ||
+      low.includes('unauthorized') || low.includes('invalid token') || low.includes('token')) {
+    return 'Máy chủ gọi chưa xác thực được tài khoản. Hãy đăng nhập lại rồi gọi lại.';
+  }
+  if (low.includes('quota') || low.includes('limit exceeded') || low.includes('hết hạn mức')) {
+    return 'Hạn mức gọi thoại đang hết. Hãy thử lại sau.';
+  }
+  if (low.includes('failed to fetch') || low.includes('network') || low.includes('offline') ||
+      low.includes('timeout') || low.includes('timed out') || low.includes('connection')) {
+    return 'Mạng yếu hoặc mất kết nối. Hãy kiểm tra mạng rồi gọi lại.';
+  }
+  if (low.includes('lỗi máy chủ gọi') || low.includes('server error') || low.includes('500') ||
+      low.includes('502') || low.includes('503') || low.includes('504')) {
+    return 'Máy chủ gọi đang lỗi. Hãy thử lại sau ít phút.';
+  }
+  return 'Không gọi được lúc này. Hãy thử lại sau.';
+}
+async function cleanupCallAttempt() {
+  if (!callState) return;
+  try { callState.localTrack?.stop(); callState.localTrack?.close(); } catch (e) {}
+  try { await callState.client?.leave(); } catch (e) {}
+  try { await callState.room?.disconnect(); } catch (e) {}
+  callState.client = null; callState.room = null; callState.localTrack = null;
+}
 async function joinAgora(channel) {
   const t = await callApi('/agora-token', { channel, uid: currentUser.uid });
   await loadScriptOnce(AGORA_SDK_URL);
@@ -2001,6 +2057,12 @@ async function joinLiveKit(channel) {
 }
 async function joinCall(channel, label) {
   if (!currentUser || !roomCode) return toast('Chưa vào phòng!');
+  try {
+    await ensureMicPermission();
+  } catch (e) {
+    toast(friendlyCallError(e), 6000);
+    return;
+  }
   if (callState) await hangupCall(false);
   callState = { provider: null, client: null, room: null, localTrack: null,
     channel, label, muted: false, peers: new Set(), connecting: true };
@@ -2010,13 +2072,21 @@ async function joinCall(channel, label) {
     await joinAgora(channel);
     callState.provider = 'agora';
   } catch (e1) {
+    if (isMicPermissionError(e1)) {
+      await cleanupCallAttempt();
+      callState = null; callUiUpdate();
+      toast(MIC_PERMISSION_MSG, 6000);
+      return;
+    }
     console.warn('[Call] Agora fail, fallback LiveKit:', e1);
+    await cleanupCallAttempt();
     try {
       await joinLiveKit(channel);
       callState.provider = 'livekit';
     } catch (e2) {
+      await cleanupCallAttempt();
       callState = null; callUiUpdate();
-      toast('Không gọi được: ' + (e2.message || e2));
+      toast(friendlyCallError(e2), 6000);
       return;
     }
   }
