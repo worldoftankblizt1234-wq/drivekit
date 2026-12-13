@@ -8988,7 +8988,7 @@ window.dkBnavGo = function(el, tab) {
   document.querySelectorAll('.dk-bnav-item').forEach(b => b.classList.toggle('active', b === el));
   try {
     if (tab === 'map') { closeNearbyResultsSheet(); dkCloseProfile(); }
-    else if (tab === 'call') openLiveRoomFrame('call');
+    else if (tab === 'call') dkRadarToggle(el);
     else if (tab === 'street') {
       dk360Toggle();
       var on = (typeof dk360Mode !== 'undefined' && dk360Mode);
@@ -8999,6 +8999,157 @@ window.dkBnavGo = function(el, tab) {
     else if (tab === 'profile') dkOpenProfile();
   } catch (e) {}
 };
+
+/* [Radar 2026-12-13] Nut Goi: vong radar ban kinh 5km quanh user, tia quet xoay,
+   bam theo GPS khi di chuyen, hien tai xe trong 5km (thanh vien Live Room +
+   public_users RTDB) bam de goi. An Goi lan nua / nut X de tat. */
+var dkRadarOn = false, dkRadarRaf = 0, dkRadarAngle = 0, dkRadarLastT = 0;
+var dkRadarMarkers = {}, dkRadarPublicUnsub = null, dkRadarPublic = [], dkRadarFollowInt = null;
+var DK_RADAR_R = 5000; var dkRadarStub = null; /* moc kiem thu chup man hinh local */
+window.dkRadarSetStub = function(center, drivers){ dkRadarStub = { center: center, drivers: drivers || [] }; };
+function dkRadarCenter() {
+  if (dkRadarStub && dkRadarStub.center) return dkRadarStub.center;
+  try { if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) return { lat: lastUserPos.lat, lng: lastUserPos.lng }; } catch (e) {}
+  try { if (userMarker) { var ll = userMarker.getLngLat(); return { lat: ll.lat, lng: ll.lng }; } } catch (e) {}
+  try { var c = map.getCenter(); return { lat: c.lat, lng: c.lng }; } catch (e) { return null; }
+}
+function dkRadarRing(lng, lat, rM, n) {
+  var pts = [], dx = (rM/1000) / (111.32 * Math.cos(lat * Math.PI/180)), dy = (rM/1000) / 110.574;
+  for (var i = 0; i <= n; i++) { var t = i/n * 2*Math.PI; pts.push([lng + dx*Math.cos(t), lat + dy*Math.sin(t)]); }
+  return pts;
+}
+function dkRadarWedge(lng, lat, rM, ang, span) {
+  var pts = [[lng, lat]], dx = (rM/1000) / (111.32 * Math.cos(lat * Math.PI/180)), dy = (rM/1000) / 110.574;
+  for (var i = 0; i <= 24; i++) { var t = ang - span + span*i/24; pts.push([lng + dx*Math.cos(t), lat + dy*Math.sin(t)]); }
+  pts.push([lng, lat]);
+  return pts;
+}
+function dkRadarData() {
+  var c = dkRadarCenter(); if (!c) return null;
+  var feats = [
+    { type:'Feature', properties:{kind:'fill'}, geometry:{type:'Polygon', coordinates:[dkRadarRing(c.lng, c.lat, DK_RADAR_R, 96)]} },
+    { type:'Feature', properties:{kind:'ring1'}, geometry:{type:'LineString', coordinates:dkRadarRing(c.lng, c.lat, DK_RADAR_R/3, 72)} },
+    { type:'Feature', properties:{kind:'ring2'}, geometry:{type:'LineString', coordinates:dkRadarRing(c.lng, c.lat, DK_RADAR_R*2/3, 72)} },
+    { type:'Feature', properties:{kind:'trail'}, geometry:{type:'Polygon', coordinates:[dkRadarWedge(c.lng, c.lat, DK_RADAR_R, dkRadarAngle, 1.1)]} },
+    { type:'Feature', properties:{kind:'sweep'}, geometry:{type:'Polygon', coordinates:[dkRadarWedge(c.lng, c.lat, DK_RADAR_R, dkRadarAngle, 0.12)]} },
+    { type:'Feature', properties:{kind:'center'}, geometry:{type:'Point', coordinates:[c.lng, c.lat]} }
+  ];
+  return { type:'FeatureCollection', features: feats };
+}
+function dkRadarEnsureLayers() {
+  if (!map || !map.getSource) return false;
+  if (!map.getSource('dk-radar-src')) {
+    map.addSource('dk-radar-src', { type:'geojson', data: dkRadarData() });
+    map.addLayer({ id:'dk-radar-fill', type:'fill', source:'dk-radar-src', filter:['==',['get','kind'],'fill'],
+      paint:{ 'fill-color':'#14b8a6', 'fill-opacity':0.10 } });
+    map.addLayer({ id:'dk-radar-trail', type:'fill', source:'dk-radar-src', filter:['==',['get','kind'],'trail'],
+      paint:{ 'fill-color':'#14b8a6', 'fill-opacity':0.16 } });
+    map.addLayer({ id:'dk-radar-sweep', type:'fill', source:'dk-radar-src', filter:['==',['get','kind'],'sweep'],
+      paint:{ 'fill-color':'#2dd4bf', 'fill-opacity':0.45 } });
+    map.addLayer({ id:'dk-radar-rings', type:'line', source:'dk-radar-src',
+      filter:['any',['==',['get','kind'],'ring1'],['==',['get','kind'],'ring2']],
+      paint:{ 'line-color':'#14b8a6', 'line-opacity':0.35, 'line-width':1 } });
+    map.addLayer({ id:'dk-radar-border', type:'line', source:'dk-radar-src', filter:['==',['get','kind'],'fill'],
+      paint:{ 'line-color':'#0d9488', 'line-opacity':0.9, 'line-width':2 } });
+    map.addLayer({ id:'dk-radar-center', type:'circle', source:'dk-radar-src', filter:['==',['get','kind'],'center'],
+      paint:{ 'circle-radius':6, 'circle-color':'#0d9488', 'circle-stroke-color':'#ffffff', 'circle-stroke-width':2 } });
+  }
+  return true;
+}
+function dkRadarDrivers() {
+  var c = dkRadarCenter(); if (!c) return [];
+  var now = Date.now(), seen = {}, out = [];
+  var lists = [];
+  try { lists.push(liveRoomMembers || []); } catch (e) {}
+  lists.push(dkRadarPublic || []);
+  if (dkRadarStub) lists.push(dkRadarStub.drivers);
+  lists.forEach(function(list){ list.forEach(function(m){
+    if (!m || !m.lat || !m.lng || seen[m.uid]) return;
+    if (currentUser && m.uid === currentUser.uid) return;
+    if (now - (m.timestamp || 0) > 180000) return;
+    var d = liveHaversine(c.lat, c.lng, m.lat, m.lng);
+    if (d > 5) return;
+    seen[m.uid] = 1; out.push({ uid:m.uid, name:m.name || 'Tài xế', photo:m.photo || null, lat:m.lat, lng:m.lng, dist:d });
+  }); });
+  return out;
+}
+function dkRadarRenderDrivers() {
+  if (!dkRadarOn || !map) return;
+  var drivers = dkRadarDrivers(), keep = {};
+  drivers.forEach(function(d){
+    keep[d.uid] = 1;
+    if (!dkRadarMarkers[d.uid]) {
+      var el = document.createElement('button');
+      el.className = 'dk-radar-driver'; el.type = 'button';
+      el.innerHTML = d.photo ? '<img src="' + d.photo + '" alt="">' : '<span>' + String(d.name).charAt(0).toUpperCase() + '</span>';
+      el.title = d.name;
+      el.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        try { showCustomToast('Gọi ' + d.name + ' (' + d.dist.toFixed(1) + ' km)', 'info'); } catch (e) {}
+        dkRadarOff();
+        openLiveRoomFrame('call');
+      });
+      dkRadarMarkers[d.uid] = new maplibregl.Marker({ element: el, anchor:'center' }).setLngLat([d.lng, d.lat]).addTo(map);
+    } else dkRadarMarkers[d.uid].setLngLat([d.lng, d.lat]);
+  });
+  Object.keys(dkRadarMarkers).forEach(function(uid){
+    if (!keep[uid]) { try { dkRadarMarkers[uid].remove(); } catch (e) {} delete dkRadarMarkers[uid]; }
+  });
+  var chip = document.getElementById('dkRadarChip');
+  if (chip) chip.querySelector('.dk-radar-count').textContent =
+    drivers.length ? drivers.length + ' tài xế trong 5 km — chạm để gọi' : 'Đang quét tài xế trong 5 km…';
+}
+function dkRadarFrame(t) {
+  if (!dkRadarOn) return;
+  if (dkRadarLastT) dkRadarAngle += (t - dkRadarLastT) / 4000 * 2 * Math.PI;
+  dkRadarLastT = t;
+  try { var s = map.getSource('dk-radar-src'); if (s) s.setData(dkRadarData()); } catch (e) {}
+  dkRadarRaf = requestAnimationFrame(dkRadarFrame);
+}
+window.dkRadarToggle = function(el) {
+  if (dkRadarOn) { dkRadarOff(); return; }
+  if (!currentUser && !dkRadarStub) return alert('Vui lòng đăng nhập!');
+  if (!map || !dkRadarEnsureLayers()) return;
+  dkRadarOn = true; dkRadarLastT = 0;
+  var c = dkRadarCenter();
+  if (c) {
+    var ring = dkRadarRing(c.lng, c.lat, DK_RADAR_R, 8);
+    var b = ring.reduce(function(acc,p){ return acc.extend(p); }, new maplibregl.LngLatBounds(ring[0], ring[0]));
+    try { map.fitBounds(b, { padding: 40, duration: 700 }); } catch (e) {}
+  }
+  var chip = document.getElementById('dkRadarChip');
+  if (!chip) {
+    chip = document.createElement('div'); chip.id = 'dkRadarChip';
+    chip.innerHTML = '<span class="dk-radar-dot"></span><span class="dk-radar-count">Đang quét tài xế trong 5 km…</span><button type="button" aria-label="Tắt radar">✕</button>';
+    chip.querySelector('button').addEventListener('click', function(){ dkRadarOff(); });
+    document.body.appendChild(chip);
+  }
+  chip.style.display = 'flex';
+  try {
+    dkRadarPublicUnsub = onValue(ref(db, 'public_users'), function(snap){
+      var data = snap.val() || {}; dkRadarPublic = [];
+      Object.entries(data).forEach(function(e){ dkRadarPublic.push(Object.assign({ uid: e[0] }, e[1])); });
+      dkRadarRenderDrivers();
+    }, function(){});
+  } catch (e) {}
+  dkRadarRenderDrivers();
+  dkRadarFollowInt = setInterval(dkRadarRenderDrivers, 3000);
+  dkRadarRaf = requestAnimationFrame(dkRadarFrame);
+};
+window.dkRadarOff = function() {
+  dkRadarOn = false;
+  if (dkRadarRaf) cancelAnimationFrame(dkRadarRaf);
+  if (dkRadarFollowInt) { clearInterval(dkRadarFollowInt); dkRadarFollowInt = null; }
+  if (dkRadarPublicUnsub) { try { dkRadarPublicUnsub(); } catch (e) {} dkRadarPublicUnsub = null; }
+  Object.values(dkRadarMarkers).forEach(function(m){ try { m.remove(); } catch (e) {} });
+  dkRadarMarkers = {};
+  try { ['dk-radar-fill','dk-radar-trail','dk-radar-sweep','dk-radar-rings','dk-radar-border','dk-radar-center']
+    .forEach(function(id){ if (map.getLayer(id)) map.removeLayer(id); });
+    if (map.getSource('dk-radar-src')) map.removeSource('dk-radar-src'); } catch (e) {}
+  var chip = document.getElementById('dkRadarChip'); if (chip) chip.style.display = 'none';
+  document.querySelectorAll('.dk-bnav-item').forEach(function(b,i){ b.classList.toggle('active', i === 0); });
+};
+
 window.closePoiDetail = function() { document.getElementById('poiDetailSheet').classList.remove('open'); currentDetailPoi = null; };
 window.goToPoiFromDetail = function() {
   if (!currentDetailPoi) return;
@@ -9239,7 +9390,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121312';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121313';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
