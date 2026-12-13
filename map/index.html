@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121333" />
+<link rel="stylesheet" href="styles.css?v=2026121334" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -294,19 +294,94 @@
       <button class="btn btn-primary" onclick="setNearbyCenterToGPS()" style="flex:1; padding:12px; border-radius:10px; font-weight:700; background:var(--primary); color:white;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Vị trí của tôi</button>
       <button class="btn btn-outline" id="btnPickOnMap" onclick="toggleNearbyPickMode()" style="flex:1; padding:12px; border-radius:10px; font-weight:700; border: 1px solid var(--border); color: var(--text); background:transparent;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg> Chọn điểm khác</button>
     </div>
-    <div class="form-group">
+    <div id="dkNbCatGrid"></div>
+    <div class="form-group" style="display:none">
       <label>Danh mục tìm kiếm</label>
       <select id="nearbyCategory" class="form-control" style="padding:12px; border-radius:10px; background:var(--bg-2); color:var(--text); border:1px solid var(--border); outline:none;">
         <option value="gas_station">Cây xăng</option><option value="ev_charging_station">Trạm sạc xe điện</option><option value="restaurant">Nhà hàng</option><option value="cafe">Quán cà phê</option><option value="fast_food_restaurant">Đồ ăn nhanh</option><option value="convenience_store">Cửa hàng tiện lợi</option><option value="superstore">Siêu thị</option><option value="atm">ATM</option><option value="parking">Bãi đỗ xe</option><option value="hotel">Khách sạn</option><option value="hospital">Bệnh viện</option><option value="medical">Y tế</option><option value="pharmacy_and_drug_store">Nhà thuốc</option><option value="public_restroom">Nhà vệ sinh công cộng</option><option value="police_station">Đồn cảnh sát</option><option value="school">Trường học</option><option value="shopping">Mua sắm</option><option value="beauty">Làm đẹp / Spa</option><option value="entertainment">Giải trí</option><option value="sport">Thể thao / Gym</option><option value="clinic">Phòng khám</option><option value="government">Cơ quan / Bưu điện</option><option value="car_dealer">Showroom xe</option><option value="travel">Du lịch / Sân bay</option><option value="realestate">Bất động sản</option><option value="services">Dịch vụ</option><option value="pet">Thú cưng</option><option value="worship">Chùa / Nhà thờ</option><option value="bus_station">Bến xe</option><option value="train_station">Ga tàu</option>
       </select>
     </div>
-    <div class="form-group" style="background:var(--bg-2); padding:16px; border-radius:10px; border:1px solid var(--border);">
+    <div id="dkNbRadiusChips"></div>
+    <div class="form-group" style="display:none">
       <label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>Bán kính tìm kiếm</span><span id="radiusLabel" style="color:var(--primary); font-weight:900;">2.0 km</span></label>
       <input type="range" id="nearbyRadius" min="0.5" max="10.0" step="0.5" value="2.0" oninput="document.getElementById('radiusLabel').textContent = this.value + ' km'" style="width:100%; accent-color:var(--primary);">
     </div>
     <button class="btn btn-primary" onclick="fetchNearbyPlaces()" style="padding:16px; border-radius:10px; font-size:1.1rem; font-weight:800; margin-top:10px; background:var(--primary); color:white;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg> TÌM KIẾM</button>
   </div>
 </div>
+<script>
+/* [v296] Luoi danh muc + nut ban kinh cho Quanh day, dong bo select/slider cu. */
+(function dkNbGridInit() {
+  var DK_NB_MAIN = ['gas_station','ev_charging_station','restaurant','cafe','convenience_store','superstore','atm','parking','hotel','hospital','pharmacy_and_drug_store','public_restroom','police_station','school','shopping','repair'];
+  var DK_NB_STYLE = {
+    gas_station: ['#f59e0b','fa-gas-pump'], ev_charging_station: ['#16a34a','fa-charging-station'],
+    restaurant: ['#ea580c','fa-utensils'], cafe: ['#92400e','fa-mug-hot'],
+    convenience_store: ['#0ea5e9','fa-store'], superstore: ['#2563eb','fa-cart-shopping'],
+    atm: ['#059669','fa-money-bill'], parking: ['#334155','fa-square-parking'],
+    hotel: ['#9333ea','fa-bed'], hospital: ['#dc2626','fa-hospital'],
+    pharmacy_and_drug_store: ['#16a34a','fa-pills'], public_restroom: ['#0284c7','fa-restroom'],
+    police_station: ['#1d4ed8','fa-shield-halved'], school: ['#7c3aed','fa-graduation-cap'],
+    shopping: ['#db2777','fa-bag-shopping'], repair: ['#475569','fa-screwdriver-wrench']
+  };
+  function build() {
+    var grid = document.getElementById('dkNbCatGrid');
+    var select = document.getElementById('nearbyCategory');
+    if (!grid || !select || grid.dataset.built) return;
+    grid.dataset.built = '1';
+    var opts = Array.prototype.slice.call(select.options);
+    function cell(opt, extra) {
+      var st = DK_NB_STYLE[opt.value] || ['#0e7490', 'fa-location-dot'];
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'dk-nb-cat' + (extra ? ' dk-nb-cat-extra' : '');
+      b.dataset.value = opt.value;
+      b.innerHTML = '<span class="dk-nb-cat-ic" style="background:' + st[0] + '"><i class="fas ' + st[1] + '"></i></span><span class="dk-nb-cat-lb">' + opt.text + '</span>';
+      b.onclick = function () { select.value = opt.value; sync(); };
+      return b;
+    }
+    DK_NB_MAIN.forEach(function (v) {
+      var o = opts.find(function (x) { return x.value === v; });
+      if (o) grid.appendChild(cell(o, false));
+    });
+    var more = document.createElement('button');
+    more.type = 'button'; more.className = 'dk-nb-more'; more.textContent = 'Xem thêm danh mục';
+    more.onclick = function () {
+      grid.querySelectorAll('.dk-nb-cat-extra').forEach(function (el) { el.style.display = 'flex'; });
+      more.style.display = 'none';
+    };
+    grid.appendChild(more);
+    opts.forEach(function (o) {
+      if (DK_NB_MAIN.indexOf(o.value) < 0) { var c = cell(o, true); c.style.display = 'none'; grid.appendChild(c); }
+    });
+    var chips = document.getElementById('dkNbRadiusChips');
+    var radius = document.getElementById('nearbyRadius');
+    if (chips && radius) {
+      [0.5, 1, 2, 5, 10].forEach(function (r) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'dk-nb-chip'; b.dataset.r = String(r);
+        b.textContent = String(r).replace('.', ',') + ' km';
+        b.onclick = function () {
+          radius.value = String(r);
+          var lb = document.getElementById('radiusLabel');
+          if (lb) lb.textContent = String(r).replace('.', ',') + ' km';
+          sync();
+        };
+        chips.appendChild(b);
+      });
+    }
+    function sync() {
+      grid.querySelectorAll('.dk-nb-cat').forEach(function (el) {
+        el.classList.toggle('sel', el.dataset.value === select.value);
+      });
+      if (chips && radius) chips.querySelectorAll('.dk-nb-chip').forEach(function (el) {
+        el.classList.toggle('sel', parseFloat(el.dataset.r) === parseFloat(radius.value));
+      });
+    }
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
+</script>
 <div id="nearbyResultsOverlay" onclick="clearNearbyResults()" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2700; display:none; opacity:0; transition:opacity 0.3s;"></div>
 <div id="nearbyResultsSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(100% + 110px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1), height 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; height:26dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="nearbyResultsSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Kéo lên để xem thêm</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></div></div>
@@ -850,7 +925,7 @@
 <script src="places-pack.js?v=2026121325"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121331"></script>
+<script type="module" src="app.js?v=2026121332"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
