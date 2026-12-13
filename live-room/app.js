@@ -478,6 +478,9 @@ function initialCenter() {
 }
 function initMap() {
   if (map) { map.resize(); return; }
+  if (typeof maplibregl === 'undefined') { // maplibre tai defer, chua xong thi doi roi thu lai
+    setTimeout(initMap, 400); return;
+  }
   map = new maplibregl.Map({ container: 'map', style: MAP_STYLE, center: initialCenter(), zoom: 16, attributionControl: true,
     // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04, như app chính):
     // thu xa nhất mức 4, chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.

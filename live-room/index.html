@@ -6,7 +6,7 @@
 <title>Live Room — Đường Việt</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
   :root{ --bg:#0f172a; --card:#1e293b; --card2:#334155; --text:#f1f5f9; --muted:#94a3b8;
     --primary:#0f766e; --green:#10b981; --danger:#ef4444; --warn:#f59e0b; --border:#334155; }
@@ -205,6 +205,14 @@
   <button id="lrLoadingRetry" class="hidden" style="padding:12px 22px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:800" onclick="location.reload()">Tải lại</button>
 </div>
 <script>
+window.addEventListener('error', function(e){
+  var el=document.getElementById('lrLoading');
+  if(el && !el.classList.contains('hidden')){
+    var s=document.getElementById('lrLoadingSub');
+    if(s) s.textContent='Lỗi tải Live Room: '+((e&&e.message)||'không rõ')+'. Bấm tải lại nhé.';
+    var b=document.getElementById('lrLoadingRetry'); if(b) b.classList.remove('hidden');
+  }
+}, true);
 setTimeout(function(){
   var el = document.getElementById('lrLoading');
   if (el && !el.classList.contains('hidden')) {
@@ -423,6 +431,6 @@ setTimeout(function(){
     <button id="btnCloseQR" style="margin-top:14px;border:0;background:#0f766e;color:#fff;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer">Đóng</button>
   </div>
 </div>
-<script type="module" src="app.js?v=20261212call1"></script>
+<script type="module" src="app.js?v=20261213lr2"></script>
 </body>
 </html>

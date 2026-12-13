@@ -9065,7 +9065,7 @@ window.openLiveRoomFrame = function() {
   const frame = document.getElementById('liveRoomFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = '../live-room/';
+  frame.src = '../live-room/index.html?v=20261213lr2'; // [Fix 2026-12-13] chi ro index.html + cache-bust: Capacitor khong dam bao tra index cho duong dan thu muc, WebView con cache ban cu
   wrap.style.display = 'block';
 };
 window.closeLiveRoomFrame = async function() {
@@ -9188,7 +9188,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121302';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121303';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
