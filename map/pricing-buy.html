@@ -121,6 +121,15 @@
   @media (prefers-reduced-motion:reduce){
     .seg-th,.seg-badge,.plan-badge,.col span,.sub span,.plan{transition:none!important}
   }
+
+  /* [Layout 2026-12-13] The goi theo prototype: PLUS noi vien xanh, nhan DANG DUNG */
+  .plan{position:relative;border-radius:20px}
+  .plan[data-plan="plus"]{border:2px solid #2563eb;box-shadow:0 10px 28px rgba(37,99,235,.18)}
+  .plan[data-plan="plus"] h3{color:#2563eb}
+  .plan.current{border:2px solid #2563eb;box-shadow:0 10px 28px rgba(37,99,235,.22)}
+  .plan-cur-tag{position:absolute;top:-11px;right:16px;background:#2563eb;color:#fff;font-size:11px;
+    font-weight:800;padding:3px 10px;border-radius:99px;letter-spacing:.4px;z-index:2}
+  .plan .btn{border-radius:14px}
 </style>
 </head>
 <body>
@@ -326,7 +335,7 @@
         document.getElementById('uidText').textContent = dkUid.slice(0, 8) + '…';
         document.getElementById('uidChip').style.display = 'inline-flex';
       }
-      if (d.token) dkToken = d.token;
+      if (d.token) { dkToken = d.token; markCurrentPlan(dkToken); }
       if (d.theme === 'light') document.body.classList.add('light-mode');
       if (d.theme === 'dark') document.body.classList.remove('light-mode');
     }
@@ -335,6 +344,26 @@
       tokenWaiters.splice(0).forEach(function (fn) { fn(dkToken); });
     }
   });
+
+  // Danh dau goi dang dung (nhan DANG DUNG) tu Worker pay
+  var _curMarked = false;
+  function markCurrentPlan(token) {
+    if (_curMarked || !token) return;
+    _curMarked = true;
+    fetch('https://pay.minhadof1.workers.dev/api/pay/plan', { headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var tier = j && j.plan && j.plan.tier ? String(j.plan.tier).toLowerCase() : '';
+        if (!tier || tier === 'free') return;
+        var el = document.querySelector('.plan[data-plan="' + tier + '"]');
+        if (!el) return;
+        el.classList.add('current');
+        var tag = document.createElement('span');
+        tag.className = 'plan-cur-tag';
+        tag.textContent = 'ĐANG DÙNG';
+        el.appendChild(tag);
+      }).catch(function () {});
+  }
   function postParent(msg) {
     try { window.parent.postMessage(msg, parentOrigin || '*'); } catch (e) {}
   }

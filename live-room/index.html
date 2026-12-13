@@ -192,6 +192,22 @@
   #hostOutModal .box{ background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px; text-align:center; max-width:340px; }
   #hostOutModal h2{ font-size:1.1rem; margin-bottom:8px; }
   #hostOutModal p{ color:var(--muted); font-size:.9rem; line-height:1.5; margin-bottom:16px; }
+
+  /* [Layout 2026-12-13] Dock hanh dong den + dai thanh vien theo prototype */
+  .chip{ background:rgba(11,18,32,.92); padding:9px 14px; font-size:.85rem; }
+  .chip .code{ color:#2dd4bf; }
+  #membersStrip{ top:60px; left:12px; gap:10px; }
+  .member-dot{ width:46px; height:46px; border:3px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  .member-dot.me{ border-color:#22c55e; }
+  .toolbar{ padding:0 12px calc(12px + env(safe-area-inset-bottom)); background:none; }
+  .tool-row{ background:#0b1220; border-radius:22px; padding:12px; display:grid;
+    grid-template-columns:repeat(4,1fr); gap:10px; overflow:visible; }
+  .tool-btn{ min-width:0; max-width:none; border:none; border-radius:16px; padding:13px 2px;
+    background:#1e293b; color:#fff; font-size:.8rem; }
+  .tool-btn.primary{ background:#0f766e; }
+  .view-row{ margin-top:10px; }
+  #viewName{ background:#0b1220; color:#fff; border:none; border-radius:14px; }
+  .view-nav{ background:#0b1220; color:#fff; border:none; border-radius:14px; }
 </style>
 </head>
 <body>

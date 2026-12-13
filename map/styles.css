@@ -1597,3 +1597,58 @@ html body #btnCompass #compassNeedle circle{ fill:#ffffff !important; stroke:#64
 /* 3 nut nay nen TRANG o ca hai giao dien nen icon luon den, ke ca giao dien toi */
 html body:not(.light-mode) #mainLocateBtn svg *, html body:not(.light-mode) #btnLayerMenu svg *{ stroke:#0f172a !important; }
 html body:not(.light-mode) #btnLayerMenu svg path{ fill:#0f172a !important; }
+
+/* [Layout 2026-12-13] Bo cuc da duyet tu prototype: sheet gon bo tron,
+   Quanh day the 2 cot, chi tiet dia diem hero + luoi thong tin,
+   ho so han muc thanh + o luoi. Chi CSS, khong doi hanh vi. */
+/* 1. Trang chu: tim kiem trang ca hai giao dien, chip thoi tiet trang */
+.floating-search{ background:#ffffff !important; color:#1f2937; border-radius:999px; padding:13px 16px;
+  box-shadow:0 4px 18px rgba(0,0,0,.22); border:none; }
+.floating-search input{ color:#1f2937 !important; font-size:.95rem; }
+.floating-search input::placeholder{ color:#6b7280; }
+.fab-menu{ background:#ffffff !important; color:#0f172a !important; width:46px; height:46px;
+  box-shadow:0 3px 12px rgba(0,0,0,.25); border:none; }
+.wx-chip{ background:#ffffff !important; color:#111827 !important; border-radius:999px !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.22); font-weight:800; padding:9px 14px !important; border:none !important; }
+/* Sheet gon: bo tron 22, tay cam mong 44x5 */
+.poi-detail-sheet, #nearbyResultsSheet, #dkProfileSheet{
+  border-top-left-radius:22px !important; border-top-right-radius:22px !important;
+  box-shadow:0 -8px 30px rgba(0,0,0,.18); }
+.sheet-swipe-bar{ width:44px !important; height:5px !important; border-radius:99px !important;
+  background:#cbd5e1 !important; }
+body:not(.light-mode) .sheet-swipe-bar{ background:#475569 !important; }
+/* 2. Quanh day: the xep 2 cot kieu Masonry (CSS columns) */
+#nearbyResultsList{ display:block !important; columns:2; column-gap:12px; padding:12px !important; }
+.nearby-result-item{ display:flex; flex-direction:column; align-items:stretch; gap:8px;
+  break-inside:avoid; margin:0 0 12px; padding:12px; border-radius:18px;
+  background:var(--card); box-shadow:0 2px 10px rgba(0,0,0,.07); }
+.nearby-result-icon{ width:100%; height:64px; border-radius:14px; font-size:1.5rem; }
+.nearby-result-name{ white-space:normal; line-height:1.3; font-size:.92rem; }
+.nearby-result-btn{ width:100%; justify-content:center; border-radius:999px; padding:9px 12px; }
+.nearby-result-btn::after{ content:"Chỉ đường"; font-size:.78rem; }
+/* 3. Chi tiet dia diem: hero, hang nut, luoi thong tin 2 cot */
+.poi-detail-header{ background:var(--bg-2); border:1px solid var(--border); border-radius:18px;
+  padding:16px; margin-bottom:12px; }
+.poi-detail-icon{ width:56px; height:56px; border-radius:16px; font-size:1.6rem; }
+.poi-detail-name{ font-size:1.25rem; }
+.poi-detail-actions{ gap:10px; }
+.poi-detail-btn{ border-radius:14px; padding:13px 8px; flex-direction:column; gap:4px; font-size:.85rem; }
+.poi-detail-btn.primary{ flex:1.6; flex-direction:row; font-size:.95rem; background:#2563eb; }
+.poi-detail-btn.share{ background:#eef2ff; color:#1d4ed8; }
+body:not(.light-mode) .poi-detail-btn.share{ background:#1e3a5f; color:#93c5fd; }
+#poiDetailExtra{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+#poiDetailExtra:empty{ display:none; }
+#poiDetailExtra .poi-detail-coords{ margin:0 !important; border-radius:14px; padding:11px 12px;
+  align-items:flex-start; }
+#poiDetailExtra .poi-detail-coords-text{ font-family:inherit; font-size:.82rem; word-break:break-word; }
+/* 5. Ho so han muc: thanh + o luoi */
+.dk-qrow{ margin-bottom:14px; }
+.dk-qrow .dk-qtop{ display:flex; justify-content:space-between; font-size:.85rem; margin-bottom:5px; }
+.dk-qrow .dk-qtop b{ font-size:.9rem; }
+.dk-qbar{ background:var(--bg-2); border-radius:99px; height:9px; overflow:hidden; }
+.dk-qbar > div{ height:100%; border-radius:99px; }
+.dk-qsub{ font-size:.78rem; color:var(--text-muted); margin-top:3px; }
+.dk-statgrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+.dk-statcell{ background:var(--bg-2); border:1px solid var(--border); border-radius:14px; padding:11px 13px; }
+.dk-statcell .k{ font-size:.72rem; color:var(--text-muted); font-weight:700; text-transform:uppercase; }
+.dk-statcell .v{ font-weight:700; font-size:.88rem; margin-top:3px; line-height:1.35; }

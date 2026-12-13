@@ -3463,10 +3463,10 @@ function dkResizeAvatar(file) {
 function dkQuotaRow(label, pctLeft, text) {
   const pct = Math.max(0, Math.min(100, Math.round(pctLeft)));
   const color = pct > 30 ? '#10b981' : (pct > 10 ? '#f59e0b' : '#ef4444');
-  return `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:4px;"><span style="font-weight:600;">${label}</span><span style="color:var(--text-muted);">còn ${pct}%</span></div><div style="background:var(--bg-2); border-radius:8px; height:9px; overflow:hidden;"><div style="background:${color}; height:100%; width:${pct}%;"></div></div><div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">${text}</div></div>`;
+  return `<div class="dk-qrow"><div class="dk-qtop"><b>${label}</b><span style="color:var(--text-muted);">còn ${pct}%</span></div><div class="dk-qbar"><div style="background:${color}; width:${pct}%;"></div></div><div class="dk-qsub">${text}</div></div>`;
 }
 function dkQuotaTextRow(label, text) {
-  return `<div style="margin-bottom:12px;"><div style="font-size:0.85rem; font-weight:600; margin-bottom:3px;">${label}</div><div style="font-size:0.8rem; color:var(--text-muted);">${text}</div></div>`;
+  return `<div class="dk-statcell"><div class="k">${label}</div><div class="v">${text}</div></div>`;
 }
 async function dkLoadQuota() {
   const list = document.getElementById('dkQuotaList');
@@ -3513,8 +3513,7 @@ async function dkLoadQuota() {
   html += dkQuotaRow('Lưu trữ trò chuyện AI', 100 - (chatBytes / (chatCapMB * 1024 * 1024)) * 100, `Đã dùng khoảng ${(chatBytes / 1024).toFixed(0)} KB / ${chatCapMB} MB`);
   html += dkQuotaRow('Thời tiết dọc tuyến', 100, `${lim.weather} lượt/tháng · bộ đếm đang bật`);
   html += dkQuotaRow('Chỉ đường xe tải', 100, `${lim.truck} lượt/tháng · bộ đếm đang bật`);
-  html += dkQuotaTextRow('Live Room', lim.lr);
-  html += dkQuotaTextRow('Ưu tiên xử lý', lim.prio);
+  html += '<div class="dk-statgrid">' + dkQuotaTextRow('Live Room', lim.lr) + dkQuotaTextRow('Ưu tiên xử lý', lim.prio) + '</div>';
   list.innerHTML = html;
 }
 
@@ -5110,7 +5109,7 @@ window.openPharmacyDetail = function(props, coords) {
     </div>
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -5199,7 +5198,7 @@ window.openMarketDetail = function(props, coords) {
     </div>
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -5295,7 +5294,7 @@ window.openVaccineDetail = function(props, coords) {
       <button onclick="copyPoiCoords()" style="background:transparent; color:var(--primary); font-size:1.1rem; padding:4px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15 H4 a2 2 0 0 1-2-2 V4 a2 2 0 0 1 2-2 h9 a2 2 0 0 1 2 2 v1"/></svg></button>
     </div>
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -5575,7 +5574,7 @@ window.openDriverDetail = function(props, coords) {
     </div>
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -5722,7 +5721,7 @@ window.openDkPlaceDetail = function(props, coords) {
     </div>
     <div id="poiDetailExtra"></div>
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -8919,7 +8918,7 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
     ${place.address ? `<div class="poi-detail-coords"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div class="poi-detail-coords-text">${escapeHtml(place.address)}</div></div>` : ''}
     ${place.desc ? `<div class="mand-place-desc">${escapeHtml(place.desc)}</div>` : ''}
     <div class="poi-detail-actions">
-      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Đi tới địa điểm này</button>
+      <button class="poi-detail-btn primary" onclick="goToPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Chỉ đường</button>
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
     </div>`;
   document.getElementById('poiDetailSheet').classList.add('open');
@@ -9200,7 +9199,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121307';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121308';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
