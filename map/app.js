@@ -3084,6 +3084,7 @@ onAuthStateChanged(auth, (user) => {
   // qua Worker roi luu cac su kien dang cho.
   try{ gcalProcessOAuthReturn(); }catch(e){}
   updateLoadingProgress(30, "Đã kiểm tra đăng nhập...");
+  try { dkRadarPresenceAuth(user); } catch (e) {}
   if (!user) cleanupDataSubscriptions();
   if (user) {
     const pn = document.getElementById('profileName');
@@ -3338,6 +3339,7 @@ if (btnGoogleAuth) {
   });
 }
 window.logout = function() {
+  try { dkRadarPresenceClear(); } catch(e){}
   try { const OP = dkOvPlugin(); if (OP && OP.googleSignOut) OP.googleSignOut().catch(function(){}); } catch(e){}
   if (liveEnabled) stopLiveSession();
   cleanupDataSubscriptions();
@@ -8609,6 +8611,7 @@ function startWatching() {
       }
     }catch(e){}
     lastUserPos = newPos;
+    try{ dkRadarPresencePush(); }catch(e){}
     try{ updateGpsAccuracyHUD(newPos.accuracy); }catch(e){}
     try{ _dkLastAcc=newPos.accuracy||null; }catch(e){}
     try{ dkInterpOnFix(displayPos); }catch(e){ try{ animateMarkerTo(displayPos); }catch(e2){} } // [v229] noi suy GPS thay cho dat thang
@@ -9065,8 +9068,9 @@ function dkRadarDrivers() {
   if (dkRadarStub) lists.push(dkRadarStub.drivers);
   lists.forEach(function(list){ list.forEach(function(m){
     if (!m || !m.lat || !m.lng || seen[m.uid]) return;
+    if (m.visible === false || m.public === false) return;
     if (currentUser && m.uid === currentUser.uid) return;
-    if (now - (m.timestamp || 0) > 180000) return;
+    if (now - (m.ts || m.timestamp || 0) > 60000) return;
     var d = liveHaversine(c.lat, c.lng, m.lat, m.lng);
     if (d > 5) return;
     seen[m.uid] = 1; out.push({ uid:m.uid, name:m.name || 'Tài xế', photo:m.photo || null, lat:m.lat, lng:m.lng, dist:d });
@@ -9149,6 +9153,99 @@ window.dkRadarOff = function() {
   var chip = document.getElementById('dkRadarChip'); if (chip) chip.style.display = 'none';
   document.querySelectorAll('.dk-bnav-item').forEach(function(b,i){ b.classList.toggle('active', i === 0); });
 };
+
+/* [Radar presence 2026-12-13] Cong tac "Hien toi tren radar" (opt-in, mac dinh TAT):
+   bat len moi ghi vi tri vao RTDB public_users/<uid> de radar 5km cua may khac
+   bat duoc. Tat / dang xuat / dong trang -> xoa. Khong bat thi khong ai thay. */
+var dkRadarPresLast = 0, dkRadarPresPos = null, dkRadarPresInt = null, dkRadarPresUid = null, dkRadarPresErrShown = false;
+function dkRadarVisiblePref() { try { return localStorage.getItem('dk_radar_visible') === '1'; } catch (e) { return false; } }
+function dkRadarPresenceSyncUI() {
+  var on = dkRadarVisiblePref();
+  document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){ s.checked = on; });
+}
+function dkRadarPresencePush(force) {
+  if (!dkRadarVisiblePref() || !currentUser || !lastUserPos) return;
+  var now = Date.now();
+  if (!force && dkRadarPresPos) {
+    var movedM = liveHaversine(dkRadarPresPos.lat, dkRadarPresPos.lng, lastUserPos.lat, lastUserPos.lng) * 1000;
+    if (now - dkRadarPresLast < 5000 && movedM < 10) return; /* throttle ~5s hoac 10m */
+  }
+  dkRadarPresLast = now;
+  dkRadarPresPos = { lat: lastUserPos.lat, lng: lastUserPos.lng };
+  var uid = currentUser.uid;
+  var data = {
+    uid: uid,
+    name: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Tài xế'),
+    photo: currentUser.photoURL || null,
+    lat: lastUserPos.lat, lng: lastUserPos.lng,
+    accuracy: lastUserPos.accuracy || null,
+    heading: lastUserPos.heading || 0,
+    visible: true, public: true,
+    timestamp: now, ts: now
+  };
+  try {
+    if (dkRadarPresUid !== uid) { dkRadarPresUid = uid; onDisconnect(ref(db, 'public_users/' + uid)).remove(); }
+    set(ref(db, 'public_users/' + uid), data).then(function(){ dkRadarPresErrShown = false; }).catch(function(e){
+      console.warn('dkRadarPresencePush:', e);
+      if (!dkRadarPresErrShown) {
+        dkRadarPresErrShown = true;
+        try { showCustomToast('Không hiện được trên radar: ' + (e && e.message ? e.message : e), 'danger'); } catch (e2) {}
+      }
+      if (e && /permission/i.test(String(e.code || e.message || ''))) {
+        try { localStorage.setItem('dk_radar_visible', '0'); } catch (e3) {}
+        dkRadarPresenceSyncUI(); dkRadarPresenceStop();
+      }
+    });
+  } catch (e) { console.warn('dkRadarPresencePush:', e); }
+}
+function dkRadarPresenceStart() {
+  dkRadarPresenceSyncUI();
+  if (!dkRadarVisiblePref() || !currentUser) return;
+  dkRadarPresencePush(true);
+  if (!dkRadarPresInt) dkRadarPresInt = setInterval(function(){ dkRadarPresencePush(true); }, 15000); /* heartbeat giu tuoi <60s khi dung yen */
+}
+function dkRadarPresenceStop() {
+  if (dkRadarPresInt) { clearInterval(dkRadarPresInt); dkRadarPresInt = null; }
+}
+function dkRadarPresenceClear() {
+  dkRadarPresenceStop();
+  var uid = (currentUser && currentUser.uid) || dkRadarPresUid;
+  dkRadarPresUid = null; dkRadarPresPos = null; dkRadarPresLast = 0;
+  if (!uid) return;
+  try { onDisconnect(ref(db, 'public_users/' + uid)).cancel(); } catch (e) {}
+  try { remove(ref(db, 'public_users/' + uid)).catch(function(){}); } catch (e) {}
+}
+function dkRadarPresenceAuth(user) {
+  dkRadarPresenceSyncUI();
+  if (user) dkRadarPresenceStart(); else dkRadarPresenceStop();
+}
+window.dkRadarVisibleToggle = function(el) {
+  var on = !!(el && el.checked);
+  try { localStorage.setItem('dk_radar_visible', on ? '1' : '0'); } catch (e) {}
+  dkRadarPresenceSyncUI();
+  if (!on) {
+    dkRadarPresenceClear();
+    try { showCustomToast('Đã tắt hiện trên radar', 'info'); } catch (e) {}
+    return;
+  }
+  if (!currentUser) { try { showCustomToast('Đăng nhập để hiện trên radar', 'warning'); } catch (e) {} return; }
+  dkRadarPresenceStart();
+  if (lastUserPos) {
+    try { showCustomToast('Đang hiện trên radar — tài xế trong 5 km sẽ thấy bạn', 'success'); } catch (e) {}
+  } else {
+    try { showCustomToast('Đang chờ GPS để hiện trên radar…', 'info'); } catch (e) {}
+    try {
+      navigator.geolocation.getCurrentPosition(function(pos){
+        lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
+        dkRadarPresencePush(true);
+      }, function(){ try { showCustomToast('Chưa lấy được GPS — bật định vị để hiện trên radar', 'warning'); } catch (e) {} },
+      { enableHighAccuracy: true, timeout: 15000 });
+    } catch (e) {}
+  }
+};
+window.addEventListener('pagehide', function(){ if (dkRadarVisiblePref()) dkRadarPresenceClear(); });
+window.addEventListener('pageshow', function(){ dkRadarPresenceStart(); });
+document.addEventListener('DOMContentLoaded', dkRadarPresenceSyncUI);
 
 window.closePoiDetail = function() { document.getElementById('poiDetailSheet').classList.remove('open'); currentDetailPoi = null; };
 window.goToPoiFromDetail = function() {
@@ -9390,7 +9487,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121313';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121314';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -9503,8 +9600,8 @@ async function pushLivePositionToRTDB() {
   };
   try {
     await set(ref(db, `live_rooms/${liveRoomCode}/members/${currentUser.uid}`), myData);
-    if (liveIsPublic) {
-      await set(ref(db, `public_users/${currentUser.uid}`), { ...myData, public: true });
+    if (liveIsPublic || dkRadarVisiblePref()) {
+      await set(ref(db, `public_users/${currentUser.uid}`), { ...myData, public: true, visible: true, ts: myData.timestamp });
     }
   } catch (e) { console.warn('pushLive:', e); }
 }
@@ -9585,7 +9682,7 @@ window.toggleLivePublic = async function() {
   liveIsPublic = on;
   await set(ref(db, `live_rooms/${liveRoomCode}/public`), on);
   if (on) await pushLivePositionToRTDB();
-  else await remove(ref(db, `public_users/${currentUser.uid}`)).catch(() => {});
+  else if (!dkRadarVisiblePref()) await remove(ref(db, `public_users/${currentUser.uid}`)).catch(() => {});
   showCustomToast(on ? 'Đã bật Public mode' : 'Đã tắt Public mode', 'info');
 };
 
@@ -9681,7 +9778,7 @@ async function stopLiveSession() {
   if (livePublicUnsub) { livePublicUnsub(); livePublicUnsub = null; }
   if (currentUser && liveRoomCode) {
     await remove(ref(db, `live_rooms/${liveRoomCode}/members/${currentUser.uid}`)).catch(()=>{});
-    await remove(ref(db, `public_users/${currentUser.uid}`)).catch(()=>{});
+    if (!dkRadarVisiblePref()) await remove(ref(db, `public_users/${currentUser.uid}`)).catch(()=>{});
   }
   Object.values(liveMemberAnimStates).forEach(a => { if (a.animId) cancelAnimationFrame(a.animId); });
   Object.values(liveMemberMarkers).forEach(m => { try { m.remove(); } catch(e){} });

@@ -1983,3 +1983,15 @@ html body:not(.navigating):not(.google-nav) button#btnRestStopFilter{ bottom:cal
   font-size:17px; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;
   box-shadow:0 4px 14px rgba(0,0,0,.4); overflow:hidden; }
 .dk-radar-driver img{ width:100%; height:100%; object-fit:cover; }
+
+/* [Radar presence 2026-12-13] cong tac "Hien toi tren radar" o Ho so + menu tai khoan */
+.dk-radar-vis-row{ align-items:center !important; gap:12px; }
+.dk-radar-vis-main{ display:flex; align-items:center; gap:10px; min-width:0; }
+.dk-radar-vis-main .dk-ic{ color:#14b8a6; flex:none; }
+.dk-radar-vis-text{ display:flex; flex-direction:column; gap:2px; text-align:left; }
+.dk-radar-vis-text b{ font-size:0.95rem; }
+.dk-radar-vis-text small{ font-size:0.78rem; font-weight:500; color:var(--text-muted); }
+.dk-radar-vis-row .switch{ flex:none; }
+.dk-radar-vis-sheet{ display:flex; justify-content:space-between; width:100%; box-sizing:border-box;
+  padding:14px; border-radius:12px; background:#f4f6f8; border:1px solid #e5e7eb; color:#111827; margin:0 0 16px; }
+.dk-radar-vis-sheet .dk-radar-vis-text small{ color:#6b7280; }

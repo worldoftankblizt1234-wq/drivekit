@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121313" />
+<link rel="stylesheet" href="styles.css?v=2026121314" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -369,6 +369,7 @@
       <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Chia sẻ vị trí theo thời gian thực với cả phòng.</div>
       <button class="profile-btn" onclick="openLiveRoomFrame()" style="background:var(--primary); color:white; border:none; justify-content:center; width:100%;"><span><i class="fas fa-users" style="font-size:1.1em;"></i> Mở Live Room</span></button>
     </div>
+    <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <div class="profile-btn" style="cursor: default;"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5 A8.5 8.5 0 0 1 9.5 4 A8.5 8.5 0 1 0 20 14.5 Z"/></svg> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
@@ -402,6 +403,7 @@
       <button onclick="dkSaveName()" style="padding:11px 16px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-weight:600;">Lưu</button>
     </div>
     <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:16px;">Tên này hiện trong Live Room và khi bạn đóng góp địa điểm, báo cáo.</div>
+    <div class="dk-radar-vis-row dk-radar-vis-sheet"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <h3 style="margin:8px 0 4px; font-size:1.05rem;">Hạn mức của bạn</h3>
     <div id="dkQuotaReset" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;"></div>
     <div id="dkQuotaList"><div style="font-size:0.85rem; color:var(--text-muted);">Đang tải hạn mức...</div></div>
@@ -834,7 +836,7 @@
 
 <!-- PHAI LA type="module" - app.js co 4 dong import firebase, doi sang script thuong la loi ngay. Moi onclick="..." trong HTML da duoc window.xxx = ... trong app.js nen van chay duoc -->
 <!-- [v150] dictionary.js: ban dich chi dan tieng Anh -> tieng Viet (file rieng), load TRUOC app.js. app.js dung DRIVEKIT_DICT.translate -->
-<script src="dictionary.js?v=2026121313"></script>
+<script src="dictionary.js?v=2026121314"></script>
 <!-- [v160] market.js: du lieu tinh cho/sieu thi (1741 diem, window.DRIVEKIT_MARKETS), load TRUOC app.js -->
 <!-- [v209] convenience.js: du lieu tinh cua hang tien loi (709 diem, window.DRIVEKIT_CONVENIENCE), tach tu market.js, load SAU market.js, TRUOC app.js -->
 <!-- [v230] hospital.js: du lieu tinh benh vien/phong kham/tram y te (6954 diem, window.DRIVEKIT_HOSPITALS), load TRUOC app.js -->
@@ -843,10 +845,11 @@
 <!-- [v219] camera-icons.js: 3 icon camera (base64, window.DRIVEKIT_CAMERA_ICONS), load TRUOC app.js -->
 <!-- [v236] vaccine.js: du lieu tinh diem tiem chung (937 diem, window.DRIVEKIT_VACCINES), load TRUOC app.js -->
 <!-- [v166] Ban nhung overture_driver_1..4.js (v164) DA XOA — dich vu lai xe gio lay tu D1 qua NEARBY ME (3 Worker /api/nearby-me). -->
-<script src="prompt.js?v=2026121313"></script>
-<script src="places-pack.js?v=2026121313"></script>
-<script src="dictionary-signs.js?v=2026121313"></script>
-<script type="module" src="app.js?v=2026121313"></script>
-<script type="module" src="tutorial.js?v=2026121313"></script>
+<script src="prompt.js?v=2026121314"></script>
+<script src="places-pack.js?v=2026121314"></script>
+<script src="dictionary-signs.js?v=2026121314"></script>
+<script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
+<script type="module" src="app.js?v=2026121314"></script>
+<script type="module" src="tutorial.js?v=2026121314"></script>
 </body>
 </html>
