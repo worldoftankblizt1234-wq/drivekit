@@ -9299,7 +9299,10 @@ function dkCallEsc(s) {
   });
 }
 function dkCallChannel(a, b) {
-  return 'dkdirect-' + [String(a), String(b)].sort().join('-').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  /* Kenh phai <=64 ky tu (Worker + Agora): bam cap uid thanh ma ngan, hai ben tu tinh ra cung mot kenh. */
+  var s = [String(a), String(b)].sort().join('|'), h1 = 5381, h2 = 52711;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = ((h1 * 33) ^ c) >>> 0; h2 = ((h2 * 31) + c) >>> 0; }
+  return 'dkc-' + h1.toString(36) + h2.toString(36);
 }
 function dkCallMyName() {
   if (!currentUser) return 'Tài xế';
@@ -10151,7 +10154,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121321';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121322';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
