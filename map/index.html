@@ -138,6 +138,7 @@
     <div id="layerDataSection" style="display:none">
       <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;">
       <div style="padding: 6px 14px 2px; font-size: 0.7rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Lớp dữ liệu</div>
+      <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#2563eb;"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Đầy đủ dữ liệu</span><label class="switch"><input type="checkbox" id="lyFullData" onchange="dvToggleLayer('fullData', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg> Thư viện địa điểm</span><label class="switch"><input type="checkbox" id="lyLibrary" checked onchange="dvToggleLayer('library', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"/><path d="M16 5 a3.5 3.5 0 0 1 0 6.5"/><path d="M17.5 14.5 a6.5 6.5 0 0 1 4 5.5"/></svg> Địa điểm cộng đồng</span><label class="switch"><input type="checkbox" id="lyCommunity" checked onchange="dvToggleLayer('community', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;"><path d="M3 18 V7"/><path d="M3 13 H21 V18"/><path d="M3 13 a3 3 0 0 1 3-3 h7 a3 3 0 0 1 3 3"/><circle cx="7" cy="11.5" r="1"/></svg> Trạm dừng nghỉ</span><label class="switch"><input type="checkbox" id="lyRest" checked onchange="dvToggleLayer('rest', this.checked)"><span class="slider"></span></label></div>
@@ -849,7 +850,7 @@
 <script src="places-pack.js?v=2026121325"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121330"></script>
+<script type="module" src="app.js?v=2026121331"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>

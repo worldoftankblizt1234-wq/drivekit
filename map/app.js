@@ -5622,7 +5622,7 @@ const DK_PLACES_KIND_CONFIG = {
   supermarket: { label: 'Siêu thị', color: '#059669', icon: 'fa-shopping-cart', glyph: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45C4.52 15.37 4 16.35 4 17.5c0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-1.68C4.09 2.15 3.72 2 3.33 2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z' },
   convenience: { label: 'Cửa hàng tiện lợi', color: '#0891b2', icon: 'fa-store', glyph: 'M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z' },
   bank: { label: 'Ngân hàng', color: '#0f766e', icon: 'fa-landmark', glyph: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' },
-  ev: { label: 'Trạm sạc ô tô', color: '#16a34a', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
+  ev: { label: 'Sạc xe điện', color: '#16a34a', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
   ev_bike: { label: 'Trạm sạc xe máy', color: '#65a30d', icon: 'fa-charging-station', glyph: 'M7 2v11h3v9l7-12h-4l4-8z' },
   battery_swap: { label: 'Tủ đổi pin', color: '#ca8a04', icon: 'fa-battery-full', glyph: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z' },
   school: { label: 'Trường học', color: '#7c3aed', icon: 'fa-school', glyph: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l4 2.18V17c0 1.66 3.13 3 7 3s7-1.34 7-3v-5.82l2 1.09V17h2V9L12 3z' },
@@ -6753,7 +6753,7 @@ async function doSearch(query) {
       const _pkPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
         : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
       if (_pkPos) {
-        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Trạm sạc ô tô','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'], shopping:['Mua sắm','#db2777','fa-bag-shopping'], beauty:['Làm đẹp','#e11d48','fa-scissors'], wellness:['Spa / Massage','#9333ea','fa-spa'], entertainment:['Giải trí','#7c2d12','fa-ticket'], sport:['Thể thao','#15803d','fa-dumbbell'], clinic:['Phòng khám','#0d9488','fa-stethoscope'], government:['Cơ quan nhà nước','#475569','fa-landmark'], car_dealer:['Showroom xe','#0369a1','fa-car'], travel:['Du lịch','#0284c7','fa-plane'], realestate:['Bất động sản','#b45309','fa-house'], services:['Dịch vụ','#64748b','fa-briefcase'], pet:['Thú cưng','#a16207','fa-paw'], farm:['Nông trại','#65a30d','fa-tractor'], airport:['Sân bay','#1e40af','fa-plane-departure'], other:['Địa điểm','#78716c','fa-location-dot'] };
+        const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Sạc xe điện','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'], shopping:['Mua sắm','#db2777','fa-bag-shopping'], beauty:['Làm đẹp','#e11d48','fa-scissors'], wellness:['Spa / Massage','#9333ea','fa-spa'], entertainment:['Giải trí','#7c2d12','fa-ticket'], sport:['Thể thao','#15803d','fa-dumbbell'], clinic:['Phòng khám','#0d9488','fa-stethoscope'], government:['Cơ quan nhà nước','#475569','fa-landmark'], car_dealer:['Showroom xe','#0369a1','fa-car'], travel:['Du lịch','#0284c7','fa-plane'], realestate:['Bất động sản','#b45309','fa-house'], services:['Dịch vụ','#64748b','fa-briefcase'], pet:['Thú cưng','#a16207','fa-paw'], farm:['Nông trại','#65a30d','fa-tractor'], airport:['Sân bay','#1e40af','fa-plane-departure'], other:['Địa điểm','#78716c','fa-location-dot'] };
         const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
         (packHits || []).forEach(place => mergedItems.push({ render: () => {
           const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
@@ -8780,7 +8780,7 @@ window.toggleLayerMenu = function() {
    Chi giu phan toggle lop du lieu; chip nhanh, cum nut phai, bottom nav cua
    v175 da bo o v176 (quay ve giao dien cu). Khong dong den logic tinh nang. */
 var DV_LS_LAYERS = 'drivekit_layer_toggles';
-var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true };
+var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true, fullData: false };
 try {
   var _dvLs = localStorage.getItem(DV_LS_LAYERS);
   // [v177] Lop cho/sieu thi LUON hien: bo qua gia tri markets:false cu trong localStorage.
@@ -8788,7 +8788,7 @@ try {
 } catch (e) {}
 function dvSaveLayers() { try { localStorage.setItem(DV_LS_LAYERS, JSON.stringify(dvLayers)); } catch (e) {} }
 function dvSyncLayerTogglesUI() {
-  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest' };
+  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest', fullData: 'lyFullData' };
   Object.keys(map2).forEach(function (k) { var el = document.getElementById(map2[k]); if (el) el.checked = !!dvLayers[k]; });
   var sw = document.getElementById('signShowSwitch'); if (sw && typeof dvLayers.signs === 'boolean') sw.checked = dvLayers.signs;
 }
@@ -8802,8 +8802,16 @@ function dvApplyLayerToggles() {
   try {
     dvSetMapLayerVisible(TOLL_ICON_LAYER, dvLayers.toll);
     dvSetMapLayerVisible(TOLL_LABEL_LAYER, dvLayers.toll);
-    dvSetMapLayerVisible(MARKET_ICON_LAYER, true); // [v177] Lop cho/sieu thi luon hien
-    dvSetMapLayerVisible(MARKET_LABEL_LAYER, true); // [v177] Lop cho/sieu thi luon hien
+    /* [v294] Tat day du du lieu: chi hien benh vien, nha thuoc, tram xang, sac xe dien. */
+    var dkEssential = ['hospital', 'pharmacy', 'gas', 'ev', 'ev_bike', 'battery_swap'];
+    var dkKindFilter = dvLayers.fullData ? null : ['in', ['get', 'kind'], ['literal', dkEssential]];
+    [DK_PLACES_ICON_LAYER, DK_COMMUNITY_LAYER].forEach(function (id) {
+      try { if (map && map.getLayer(id)) map.setFilter(id, dkKindFilter); } catch (e) {}
+    });
+    dvSetMapLayerVisible(MARKET_ICON_LAYER, !!dvLayers.fullData);
+    dvSetMapLayerVisible(MARKET_LABEL_LAYER, !!dvLayers.fullData);
+    dvSetMapLayerVisible('vaccines-icon', !!dvLayers.fullData);
+    dvSetMapLayerVisible('vaccines-label', !!dvLayers.fullData);
     dvSetMapLayerVisible(MANDATORY_ICON_LAYER, dvLayers.library);
     dvSetMapLayerVisible(MANDATORY_LABEL_LAYER, dvLayers.library);
     if (typeof setSignShowMapillary === 'function' && dvLayers.signs !== (signDisplaySettings && signDisplaySettings.show)) setSignShowMapillary(!!dvLayers.signs);
@@ -18402,7 +18410,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v290';
+  const AI_APP_VERSION = 'v294';
   // Khong hien nhan phien ban tren giao dien (user chot bo nhan vXXX)
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = ''; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
