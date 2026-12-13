@@ -9200,7 +9200,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121306';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121307';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -9572,6 +9572,18 @@ function renderHistoryList() {
     </div>
   `).join('');
 }
+/* [Fix luu lo trinh 2026-12-13] Firestore KHONG ho tro mang long nhau:
+   coords [[lng,lat],...] lam addDoc loi "Nested arrays are not supported",
+   loi bi nuot nen app bao da luu ma danh sach trong. Luu coords dang chuoi
+   JSON (rut gon toi da 800 diem) trong coordsJson. */
+function dkCoordsJson(coords){
+  try{
+    let c = Array.isArray(coords) ? coords : [];
+    if (c.length > 800){ const step = Math.ceil(c.length / 800); c = c.filter((_, i) => i % step === 0 || i === c.length - 1); }
+    return JSON.stringify(c.map(p => [Math.round(p[0]*1e5)/1e5, Math.round(p[1]*1e5)/1e5]));
+  }catch(e){ return '[]'; }
+}
+window.dkCoordsJson = dkCoordsJson;
 function renderSavedRoutesList() {
   const el = document.getElementById('savedRoutesList');
   if (!el) return;
@@ -10825,9 +10837,9 @@ window.endTrip = async function(save) {
       await addDoc(collection(fsdb, `users/${currentUser.uid}/savedRoutes`), {
         startName: startPoint.name, startLng: startPoint.lng, startLat: startPoint.lat,
         endName: endPoint.name, endLng: endPoint.lng, endLat: endPoint.lat,
-        coords: currentRouteCoords, timestamp: Date.now()
+        coordsJson: dkCoordsJson(currentRouteCoords), timestamp: Date.now()
       });
-    } catch (e) {}
+    } catch (e) { try{ showCustomToast('Lưu lộ trình không được: ' + (e.message || e), 'error'); }catch(_){} }
   }
   if (watchId) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   if (voiceCheckTimer) { clearInterval(voiceCheckTimer); voiceCheckTimer = null; }
@@ -12763,6 +12775,7 @@ try{
     try{ const m = document.getElementById('gNavEndTripModal'); if(m) m.classList.remove('open'); }catch(e){}
     try{ const old = document.getElementById('endTripModal'); if(old) old.classList.remove('open'); }catch(e){}
     // 1. Luu neu chon Luu
+    let _dkSavedOk = false;
     if(save && typeof currentRouteData !== 'undefined' && currentRouteData){
       const name = (tripName && String(tripName).trim()) || ('Chuyến đi đến ' + (typeof endPoint !== 'undefined' && endPoint && endPoint.name ? endPoint.name : 'Đích'));
       try{
@@ -12775,20 +12788,20 @@ try{
             endName: (typeof endPoint !== 'undefined' && endPoint) ? endPoint.name : '',
             endLng: (typeof endPoint !== 'undefined' && endPoint) ? endPoint.lng : null,
             endLat: (typeof endPoint !== 'undefined' && endPoint) ? endPoint.lat : null,
-            coords: (typeof currentRouteCoords !== 'undefined') ? currentRouteCoords : [],
+            coordsJson: dkCoordsJson((typeof currentRouteCoords !== 'undefined') ? currentRouteCoords : []),
             distance: currentRouteData.distance || 0,
             duration: currentRouteData.duration || 0,
             timestamp: Date.now()
-          }), new Promise(function(_res, _rej){ setTimeout(function(){ _rej(new Error('save timeout')); }, 5000); })]); // [v238] luu qua 5s thi bo, don dep van chay
+          }), new Promise(function(_res, _rej){ setTimeout(function(){ _rej(new Error('save timeout')); }, 5000); })]); _dkSavedOk = true; // [v238] luu qua 5s thi bo, don dep van chay
         } else {
           // Chua dang nhap: luu tam localStorage
           try{
             const arr = JSON.parse(localStorage.getItem('drivekit_saved_trips') || '[]');
             arr.push({ name, startName: (typeof startPoint !== 'undefined' && startPoint) ? startPoint.name : '', endName: (typeof endPoint !== 'undefined' && endPoint) ? endPoint.name : '', coords: (typeof currentRouteCoords !== 'undefined') ? currentRouteCoords : [], distance: currentRouteData.distance || 0, timestamp: Date.now() });
-            localStorage.setItem('drivekit_saved_trips', JSON.stringify(arr));
+            localStorage.setItem('drivekit_saved_trips', JSON.stringify(arr)); _dkSavedOk = true;
           }catch(e){}
         }
-      }catch(e){ console.warn('Luu chuyen loi', e); }
+      }catch(e){ console.warn('Luu chuyen loi', e); try{ showCustomToast('Lưu chuyến không được: ' + (e.message || e), 'error'); }catch(_){} }
     }
     // 2. Don dep - giong endTrip cu (khong goi lai ham cu de tranh luu 2 lan + alert 2 lan)
     try{ if(typeof watchId !== 'undefined' && watchId){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
@@ -12836,7 +12849,7 @@ try{
     try{ if(typeof lastUserPos !== 'undefined' && lastUserPos && map) map.flyTo({ center:[lastUserPos.lng, lastUserPos.lat], zoom:16, bearing:0, pitch:0 }); }catch(e){} // [v240] flyTo phai mang bearing:0 - easeTo(bearing:0) truoc do bi flyTo huy, map ket o goc xoay dan duong
     // 3. Thong bao
     try{
-      if(save) { if(typeof showCustomToast === 'function') showCustomToast('✅ Đã lưu chuyến đi: ' + (tripName || ''), 'success'); else alert('✅ Đã lưu chuyến đi.'); }
+      if(save && _dkSavedOk) { if(typeof showCustomToast === 'function') showCustomToast('✅ Đã lưu chuyến đi: ' + (tripName || ''), 'success'); else alert('✅ Đã lưu chuyến đi.'); }
       else { if(typeof showCustomToast === 'function') showCustomToast('🏁 Đã kết thúc chuyến đi.', 'info'); else alert('🏁 Đã kết thúc chuyến đi.'); }
     }catch(e){}
     // [v221] Ket thuc chuyen xong phai bat lai GPS, khong de tam giac dung yen
