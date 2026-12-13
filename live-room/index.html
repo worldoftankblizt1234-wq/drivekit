@@ -196,6 +196,26 @@
 </head>
 <body>
 
+<!-- [Fix 2026-12-13] Trang thai dang tai: truoc day neu app.js loi/treo thi
+     chi thay man hinh toi trong. Gio hien ro dang tai, qua 10s chua xong thi
+     bao loi + nut tai lai. -->
+<div id="lrLoading" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center">
+  <div style="font-size:1.05rem;font-weight:800">Đang mở Live Room...</div>
+  <div id="lrLoadingSub" style="color:var(--muted);font-size:.9rem">Đang kết nối tài khoản của bạn.</div>
+  <button id="lrLoadingRetry" class="hidden" style="padding:12px 22px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-weight:800" onclick="location.reload()">Tải lại</button>
+</div>
+<script>
+setTimeout(function(){
+  var el = document.getElementById('lrLoading');
+  if (el && !el.classList.contains('hidden')) {
+    var s = document.getElementById('lrLoadingSub');
+    if (s) s.textContent = 'Live Room tải lâu bất thường. Kiểm tra mạng rồi tải lại nhé.';
+    var b = document.getElementById('lrLoadingRetry');
+    if (b) b.classList.remove('hidden');
+  }
+}, 10000);
+</script>
+
 <!-- ============ MỞ TRỰC TIẾP NGOÀI WEB: CHƯA ĐƯỢC KẾT NỐI ============ -->
 <div id="standaloneError" class="hidden">
   <div class="err-icon"><i class="fas fa-plug-circle-xmark"></i></div>

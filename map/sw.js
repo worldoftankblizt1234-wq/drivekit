@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v11';
+const SHELL_CACHE = 'drivekit-shell-v12';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -131,8 +131,17 @@ self.addEventListener('fetch', (event) => {
     const isNav = event.request.mode === 'navigate';
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const isIndexNav = isNav && (url.pathname.endsWith('/map/') || url.pathname.endsWith('/map/index.html') || url.pathname.endsWith('/live-room/') || url.pathname.endsWith('/live-room/index.html'));
-        const cacheKey = isIndexNav ? new Request(new URL('./index.html', self.location.href).href) : event.request;
+        // [Fix 2026-12-13] Live Room/thoi tiet co khoa cache RIENG: truoc day
+        // dieu huong /live-room/ dung chung khoa ./index.html cua ban do nen
+        // iframe Live Room nhan trang ban do (trang toi) va cache trang chu bi
+        // ghi de bang HTML Live Room.
+        const isIndexNav = isNav && (url.pathname.endsWith('/map/') || url.pathname.endsWith('/map/index.html'));
+        const isLiveRoomNav = isNav && (url.pathname.endsWith('/live-room/') || url.pathname.endsWith('/live-room/index.html'));
+        const cacheKey = isIndexNav
+          ? new Request(new URL('./index.html', self.location.href).href)
+          : isLiveRoomNav
+            ? new Request(new URL('../live-room/index.html', self.location.href).href)
+            : event.request;
         let cached = await cache.match(cacheKey);
         if (!cached && !url.search) cached = await cache.match(cacheKey, { ignoreSearch: true });
         const revalidate = fetchShellFresh(url)
@@ -160,7 +169,8 @@ self.addEventListener('fetch', (event) => {
         const fresh = await revalidate;
         if (fresh) return fresh;
         if (isNav) {
-          const fallback = await cache.match(new URL('./index.html', self.location.href).href);
+          const fbUrl = isLiveRoomNav ? new URL('../live-room/index.html', self.location.href).href : new URL('./index.html', self.location.href).href;
+          const fallback = await cache.match(fbUrl);
           if (fallback) return fallback;
         }
         return fetch(event.request);

@@ -298,13 +298,28 @@ async function loadWeather(){
   }
 }
 document.getElementById('wxRefresh').addEventListener('click', loadWeather);
-onAuthStateChanged(auth, function(user){
-  if (!user) {
-    showState('Ko xác nhận được người dùng', 'Mở trang này từ chip thời tiết trong app Đường Việt khi đã đăng nhập.');
-    return;
-  }
-  loadWeather();
+/* [Fix 2026-12-13] Trong APK, trang nay tai tu drive-kit.pages.dev trong iframe
+   cua app chay o https://localhost: phien dang nhap Firebase luu theo origin
+   nen trang nay khong thay user du app da dang nhap. App chinh gui uid/token
+   qua postMessage (nhu pricing-buy); chi nhan tu origin tin cay. */
+var _wxStarted = false;
+function _wxStart(){ if (_wxStarted) return; _wxStarted = true; loadWeather(); }
+var _wxAllowedOrigins = ['https://localhost', 'https://drive-kit.pages.dev', 'https://worldoftankblizt1234-wq.github.io'];
+window.addEventListener('message', function(ev){
+  if (_wxAllowedOrigins.indexOf(ev.origin) === -1) return;
+  var d = ev.data;
+  if (d && d.type === 'dk-user' && (d.uid || d.token)) _wxStart();
 });
+function _wxAskParent(){
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'dk-weather-ready' }, '*'); } catch(e){}
+}
+_wxAskParent();
+var _wxAskTimer = setInterval(function(){ if (_wxStarted) { clearInterval(_wxAskTimer); return; } _wxAskParent(); }, 1000);
+setTimeout(function(){
+  clearInterval(_wxAskTimer);
+  if (!_wxStarted) showState('Ko xác nhận được người dùng', 'Mở trang này từ chip thời tiết trong app Đường Việt khi đã đăng nhập.');
+}, 8000);
+onAuthStateChanged(auth, function(user){ if (user) _wxStart(); });
 </script>
 </body>
 </html>

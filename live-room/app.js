@@ -323,6 +323,7 @@ async function lrRemoveRoom(path) {
 // không đọc được window.top) cũng coi như chưa kết nối.
 let inIframe = false;
 try { inIframe = window.self !== window.top; } catch (e) { inIframe = false; }
+try { document.getElementById('lrLoading')?.classList.add('hidden'); } catch (e) {}
 if (!inIframe) {
   $('homeScreen').classList.add('hidden');
   $('roomScreen').classList.add('hidden');

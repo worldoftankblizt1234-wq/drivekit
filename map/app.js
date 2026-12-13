@@ -9188,7 +9188,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121301';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121302';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -17189,6 +17189,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       h.addEventListener('pointercancel', end);
     }catch(e){}
   }
+  /* [Fix 2026-12-13] Trang thoi tiet trong APK tai tu pages.dev (khac origin
+     localhost) nen khong thay phien dang nhap; gui uid/token qua postMessage. */
+  window.addEventListener('message', async function(ev){
+    var d = ev && ev.data;
+    if (!d || d.type !== 'dk-weather-ready') return;
+    var fr = document.getElementById('wxFrame');
+    if (!fr || !fr.contentWindow || ev.source !== fr.contentWindow) return;
+    var token = null;
+    try { if (typeof currentUser !== 'undefined' && currentUser) token = await currentUser.getIdToken(); } catch(e){}
+    try { fr.contentWindow.postMessage({ type: 'dk-user', uid: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.uid : null, token: token }, ev.origin || '*'); } catch(e){}
+  });
   function wxOpenSheet(){
     try{
       var pos=wxChipPos(); if(!pos) return;
