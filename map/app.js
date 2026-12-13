@@ -54,7 +54,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getDatabase, ref, set, get, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, get, onValue, remove, onDisconnect, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -3351,10 +3351,10 @@ window.logout = function() {
 const DK_DEFAULT_AVATAR_SVG = window.DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
 const DK_AVATAR_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
 const DK_PLAN_LIMITS = {
-  free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 30 phút/phiên · 3 phiên · 15 cuộc gọi', prio: 'Thường' },
-  plus:    { label: 'PLUS',    weather: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 60 phút/phiên · 5 phiên · 30 cuộc gọi', prio: 'Thường' },
-  premium: { label: 'PREMIUM', weather: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 120 phút/phiên · 10 phiên · 60 cuộc gọi', prio: 'Ưu tiên #2' },
-  connect: { label: 'CONNECT', weather: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 240 phút/phiên · 15 phiên · 90 cuộc gọi', prio: 'Ưu tiên #1' },
+  free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 40 phút/phiên · 3 phiên · 15 cuộc gọi', prio: 'Thường' },
+  plus:    { label: 'PLUS',    weather: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 70 phút/phiên · 5 phiên · 30 cuộc gọi', prio: 'Thường' },
+  premium: { label: 'PREMIUM', weather: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 150 phút/phiên · 10 phiên · 60 cuộc gọi', prio: 'Ưu tiên #2' },
+  connect: { label: 'CONNECT', weather: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 290 phút/phiên · 15 phiên · 90 cuộc gọi', prio: 'Ưu tiên #1' },
 };
 function dkTcCache() {
   try { return JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null'); } catch (e) { return null; }
@@ -9061,27 +9061,36 @@ function dkRadarEnsureLayers() {
 }
 function dkRadarDrivers() {
   var c = dkRadarCenter(); if (!c) return [];
-  var now = Date.now(), seen = {}, out = [];
-  var lists = [];
-  try { lists.push(liveRoomMembers || []); } catch (e) {}
-  lists.push(dkRadarPublic || []);
-  if (dkRadarStub) lists.push(dkRadarStub.drivers);
-  lists.forEach(function(list){ list.forEach(function(m){
-    if (!m || !m.lat || !m.lng || seen[m.uid]) return;
+  var now = Date.now(), byUid = {}, out = [];
+  /* public_users truoc (co inCall/inLiveRoom), thanh vien Live Room sau:
+     nguoi dang trong phong thi inLiveRoom=true du presence chua kip cap nhat. */
+  var lists = [{ list: dkRadarPublic || [], live: false }];
+  try { lists.push({ list: liveRoomMembers || [], live: true }); } catch (e) {}
+  if (dkRadarStub) lists.push({ list: dkRadarStub.drivers, live: false });
+  lists.forEach(function(src){ src.list.forEach(function(m){
+    if (!m || !m.lat || !m.lng || !m.uid) return;
     if (m.visible === false || m.public === false) return;
     if (currentUser && m.uid === currentUser.uid) return;
     if (now - (m.ts || m.timestamp || 0) > 60000) return;
     var d = liveHaversine(c.lat, c.lng, m.lat, m.lng);
     if (d > 5) return;
-    seen[m.uid] = 1; out.push({ uid:m.uid, name:m.name || 'Tài xế', photo:m.photo || null, lat:m.lat, lng:m.lng, dist:d });
+    if (byUid[m.uid]) { if (src.live) byUid[m.uid].inLiveRoom = true; return; }
+    /* inCall chi tinh khi callSince con tuoi (phien dai nhat 290 phut):
+       node cu sot lai sau khi may tat dot ngot khong khoa nguoi ta mai. */
+    var inCall = !!m.inCall && (!m.callSince || now - m.callSince < 300 * 60000);
+    var drv = { uid:m.uid, name:m.name || 'Tài xế', photo:m.photo || null, lat:m.lat, lng:m.lng, dist:d,
+      inCall: inCall, inLiveRoom: !!m.inLiveRoom || src.live, callSince: m.callSince || null };
+    byUid[m.uid] = drv; out.push(drv);
   }); });
   return out;
 }
+var dkRadarDriverData = {};
 function dkRadarRenderDrivers() {
   if (!dkRadarOn || !map) return;
   var drivers = dkRadarDrivers(), keep = {};
   drivers.forEach(function(d){
     keep[d.uid] = 1;
+    dkRadarDriverData[d.uid] = d;
     if (!dkRadarMarkers[d.uid]) {
       var el = document.createElement('button');
       el.className = 'dk-radar-driver'; el.type = 'button';
@@ -9089,16 +9098,20 @@ function dkRadarRenderDrivers() {
       el.title = d.name;
       el.addEventListener('click', function(ev){
         ev.stopPropagation();
-        try { showCustomToast('Gọi ' + d.name + ' (' + d.dist.toFixed(1) + ' km)', 'info'); } catch (e) {}
-        dkRadarOff();
-        openLiveRoomFrame('call');
+        dkRadarPersonSheet(dkRadarDriverData[d.uid] || d);
       });
       dkRadarMarkers[d.uid] = new maplibregl.Marker({ element: el, anchor:'center' }).setLngLat([d.lng, d.lat]).addTo(map);
     } else dkRadarMarkers[d.uid].setLngLat([d.lng, d.lat]);
+    var mel = dkRadarMarkers[d.uid].getElement();
+    if (mel) mel.classList.toggle('busy', !!(d.inCall || d.inLiveRoom));
   });
   Object.keys(dkRadarMarkers).forEach(function(uid){
-    if (!keep[uid]) { try { dkRadarMarkers[uid].remove(); } catch (e) {} delete dkRadarMarkers[uid]; }
+    if (!keep[uid]) { try { dkRadarMarkers[uid].remove(); } catch (e) {} delete dkRadarMarkers[uid]; delete dkRadarDriverData[uid]; }
   });
+  if (dkRadarSheetUid) {
+    var cur = dkRadarDriverData[dkRadarSheetUid];
+    if (cur) dkRadarPersonSheet(cur, true); else dkRadarPersonSheetClose();
+  }
   var chip = document.getElementById('dkRadarChip');
   if (chip) chip.querySelector('.dk-radar-count').textContent =
     drivers.length ? drivers.length + ' tài xế trong 5 km — chạm để gọi' : 'Đang quét tài xế trong 5 km…';
@@ -9181,6 +9194,9 @@ function dkRadarPresencePush(force) {
     accuracy: lastUserPos.accuracy || null,
     heading: lastUserPos.heading || 0,
     visible: true, public: true,
+    inCall: !!(typeof dkCall !== 'undefined' && dkCall),
+    inLiveRoom: dkOwnInLiveRoom(),
+    callSince: (typeof dkCall !== 'undefined' && dkCall) ? (dkCall.startedAt || dkCall.ringingSince || now) : null,
     timestamp: now, ts: now
   };
   try {
@@ -9218,6 +9234,7 @@ function dkRadarPresenceClear() {
 function dkRadarPresenceAuth(user) {
   dkRadarPresenceSyncUI();
   if (user) dkRadarPresenceStart(); else dkRadarPresenceStop();
+  try { dkCallAuth(user); } catch (e) {}
 }
 window.dkRadarVisibleToggle = function(el) {
   var on = !!(el && el.checked);
@@ -9246,6 +9263,516 @@ window.dkRadarVisibleToggle = function(el) {
 window.addEventListener('pagehide', function(){ if (dkRadarVisiblePref()) dkRadarPresenceClear(); });
 window.addEventListener('pageshow', function(){ dkRadarPresenceStart(); });
 document.addEventListener('DOMContentLoaded', dkRadarPresenceSyncUI);
+
+/* [Goi truc tiep 2026-12-13] Cham marker radar -> sheet nguoi -> goi thoai 1-1
+   ngay trong app chinh (khong qua Live Room). Giao thuc dung chung voi Live Room:
+   - presence public_users/<uid>: inCall, inLiveRoom, callSince
+   - loi moi RTDB call_invites/<calleeUid> = {fromUid, fromName, fromPhoto,
+     channel, ts, state:'ringing'}; ben nhan set accepted/declined/busy,
+     ben goi xoa node sau khi xong. Channel dkdirect-<uidA>-<uidB> (sort).
+   - Am thanh: Agora truoc, LiveKit du phong, ve do Worker calltool ky
+     (cung endpoint voi live-room/app.js).
+   - Han muc phien theo goi FREE 40 / PLUS 70 / PREMIUM 150 / CONNECT 290 phut,
+     dem phia client: Worker pay /api/pay/usage hien chi co kind weather va
+     truck_route, chua co kind cho cuoc goi nen chua bao usage len server. */
+var DK_CALL_WORKER = 'https://calltool.minhadof1.workers.dev';
+var DK_AGORA_SDK = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.0.js';
+var DK_LIVEKIT_SDK = 'https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';
+var DK_CALL_SESSION_MIN = { FREE: 40, PLUS: 70, PREMIUM: 150, CONNECT: 290 };
+var dkCall = null; /* {role, peerUid, peerName, peerPhoto, channel, provider, client, room,
+                      localTrack, audioEls, peers:Set, muted, minimized, ringingSince,
+                      startedAt, sessionSec, timerInt, inviteUnsub, inviteTs, ended} */
+var dkCallInviteUnsub = null, dkCallInviteUid = null, dkIncoming = null;
+var dkCallRingInt = null, dkCallAudioCtx = null, dkRadarSheetUid = null;
+var dkCallScripts = {};
+function dkCallEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
+  });
+}
+function dkCallChannel(a, b) {
+  return 'dkdirect-' + [String(a), String(b)].sort().join('-').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+}
+function dkCallMyName() {
+  if (!currentUser) return 'Tài xế';
+  return currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Tài xế');
+}
+function dkOwnInLiveRoom() {
+  try {
+    var wrap = document.getElementById('liveRoomFrameWrap');
+    if (wrap && wrap.style.display && wrap.style.display !== 'none') return true;
+  } catch (e) {}
+  try { return !!liveEnabled; } catch (e) { return false; }
+}
+/* Ghi inCall/inLiveRoom/callSince len presence. Dung update() de khong xoa
+   vi tri; nguoi chua bat "Hien toi tren radar" chi co node thieu toa do
+   (radar loc bo vi khong co lat/lng) nhung ben goi van doc duoc trang thai ban. */
+function dkCallPresenceSync() {
+  if (!currentUser) return;
+  var now = Date.now();
+  try {
+    update(ref(db, 'public_users/' + currentUser.uid), {
+      inCall: !!dkCall,
+      inLiveRoom: dkOwnInLiveRoom(),
+      callSince: dkCall ? (dkCall.startedAt || dkCall.ringingSince || now) : null
+    }).catch(function(){});
+  } catch (e) {}
+}
+function dkCallFmtDist(km) {
+  if (km == null || !isFinite(km)) return '';
+  return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1).replace('.', ',') + ' km';
+}
+function dkCallFmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  var mm = (m < 10 ? '0' : '') + m, ss = (s < 10 ? '0' : '') + s;
+  return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+}
+function dkCallAvatarHtml(photo, name, cls) {
+  if (photo) return '<img class="' + cls + '" src="' + dkCallEsc(photo) + '" alt="" onerror="this.outerHTML=\'<span class=&quot;' + cls + ' dk-call-ava-fb&quot;>' + dkCallEsc(String(name || 'T').charAt(0).toUpperCase()) + '</span>\'">';
+  return '<span class="' + cls + ' dk-call-ava-fb">' + dkCallEsc(String(name || 'T').charAt(0).toUpperCase()) + '</span>';
+}
+/* --- Sheet nguoi tren radar --- */
+function dkRadarPersonSheet(d, keepOpen) {
+  if (!d || !d.uid) return;
+  dkRadarSheetUid = d.uid;
+  var el = document.getElementById('dkRadarPersonSheet');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'dkRadarPersonSheet';
+    document.body.appendChild(el);
+  }
+  var busyTxt = d.inCall ? 'Đang bận' : (d.inLiveRoom ? 'Đang trong Live Room' : '');
+  var status = d.inCall ? 'Đang trong cuộc gọi khác'
+    : d.inLiveRoom ? 'Đang trong Live Room'
+    : 'Cách bạn ' + dkCallFmtDist(d.dist) + ' · trong vòng 5 km';
+  el.innerHTML =
+    '<div class="dk-rps-handle"></div>' +
+    '<button type="button" class="dk-rps-x" aria-label="Đóng" onclick="dkRadarPersonSheetClose()">✕</button>' +
+    '<div class="dk-rps-main">' + dkCallAvatarHtml(d.photo, d.name, 'dk-rps-ava') +
+      '<div class="dk-rps-txt"><b>' + dkCallEsc(d.name || 'Tài xế') + '</b>' +
+      '<small>' + dkCallEsc(status) + '</small></div></div>' +
+    (busyTxt
+      ? '<button type="button" class="dk-rps-call" disabled>' + dkCallEsc(busyTxt) + '</button>'
+      : '<button type="button" class="dk-rps-call" onclick="dkDirectCallStart(\'' + dkCallEsc(d.uid) + '\')">' +
+        '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg><span>Gọi</span></button>');
+  el.style.display = 'block';
+}
+window.dkRadarPersonSheet = dkRadarPersonSheet;
+window.dkRadarPersonSheetClose = function() {
+  dkRadarSheetUid = null;
+  var el = document.getElementById('dkRadarPersonSheet');
+  if (el) el.style.display = 'none';
+};
+/* --- Chuong + rung khi co cuoc goi den --- */
+function dkCallRingStart() {
+  dkCallRingStop();
+  try { if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+  var beep = function() {
+    try {
+      if (!dkCallAudioCtx) dkCallAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var ctx = dkCallAudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      [0, 0.35].forEach(function(off){
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + off);
+        g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + off + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + off + 0.28);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.3);
+      });
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+  };
+  beep();
+  dkCallRingInt = setInterval(beep, 2000);
+}
+function dkCallRingStop() {
+  if (dkCallRingInt) { clearInterval(dkCallRingInt); dkCallRingInt = null; }
+  try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+}
+/* --- Ve goi tu Worker calltool (giong live-room) --- */
+function dkCallLoadScript(url) {
+  if (dkCallScripts[url]) return dkCallScripts[url];
+  dkCallScripts[url] = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = url; s.onload = resolve;
+    s.onerror = function(){ reject(new Error('Không tải được thư viện gọi')); };
+    document.head.appendChild(s);
+  });
+  return dkCallScripts[url];
+}
+async function dkCallApi(path, body) {
+  if (!currentUser) throw new Error('Chưa đăng nhập!');
+  var idToken = await currentUser.getIdToken();
+  var r = await fetch(DK_CALL_WORKER + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+    body: JSON.stringify(body || {})
+  });
+  var j = await r.json().catch(function(){ return {}; });
+  if (!r.ok) throw new Error(j.error || ('Lỗi máy chủ gọi ' + r.status));
+  return j;
+}
+async function dkCallJoinAgora(st) {
+  var t = await dkCallApi('/agora-token', { channel: st.channel, uid: currentUser.uid });
+  await dkCallLoadScript(DK_AGORA_SDK);
+  var client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+  st.client = client;
+  client.on('user-published', async function(user, mediaType){
+    try { await client.subscribe(user, mediaType); } catch (e) { return; }
+    if (mediaType === 'audio') {
+      try { user.audioTrack.play(); } catch (e) {}
+      st.peers.add(String(user.uid)); dkCallBubbleRender();
+    }
+  });
+  client.on('user-unpublished', function(user){ st.peers.delete(String(user.uid)); dkCallBubbleRender(); });
+  client.on('user-left', function(user){
+    st.peers.delete(String(user.uid));
+    if (dkCall === st && st.startedAt && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
+  });
+  await client.join(t.appId, st.channel, t.token, currentUser.uid);
+  var track = await AgoraRTC.createMicrophoneAudioTrack();
+  st.localTrack = track;
+  await client.publish([track]);
+  /* Ben goi tat mic trong luc cho chuong, ben kia bat may moi mo mic. */
+  if (st.role === 'caller' && !st.startedAt) { try { await track.setMuted(true); } catch (e) {} }
+}
+async function dkCallJoinLiveKit(st) {
+  var t = await dkCallApi('/livekit-token', { room: st.channel, identity: currentUser.uid, name: dkCallMyName() });
+  await dkCallLoadScript(DK_LIVEKIT_SDK);
+  var room = new LivekitClient.Room();
+  st.room = room;
+  room.on(LivekitClient.RoomEvent.TrackSubscribed, function(track, pub, participant){
+    if (track.kind === 'audio') {
+      var el = track.attach(); el.style.display = 'none';
+      document.body.appendChild(el); st.audioEls.push(el);
+      st.peers.add(participant.identity); dkCallBubbleRender();
+    }
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, function(p){
+    st.peers.delete(p.identity);
+    if (dkCall === st && st.startedAt && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
+  });
+  await room.connect(t.url, t.token);
+  await room.localParticipant.setMicrophoneEnabled(!(st.role === 'caller' && !st.startedAt));
+}
+async function dkCallJoin(st) {
+  try {
+    await dkCallJoinAgora(st);
+    st.provider = 'agora';
+  } catch (e1) {
+    console.warn('[dkCall] Agora fail, fallback LiveKit:', e1);
+    try { if (st.localTrack) { st.localTrack.stop(); st.localTrack.close(); } } catch (e) {}
+    try { if (st.client) await st.client.leave(); } catch (e) {}
+    st.client = null; st.localTrack = null;
+    await dkCallJoinLiveKit(st);
+    st.provider = 'livekit';
+  }
+  dkCallBubbleRender();
+}
+function dkCallMicError(e) {
+  var name = String((e && e.name) || ''), msg = String((e && e.message) || e || '').toLowerCase();
+  if (name === 'NotAllowedError' || msg.indexOf('permission') >= 0)
+    return 'Chưa cấp quyền micro. Hãy cho phép micro cho Đường Việt trong cài đặt ứng dụng/trình duyệt rồi gọi lại.';
+  if (name === 'NotFoundError' || msg.indexOf('device not found') >= 0)
+    return 'Không tìm thấy micro trên máy. Hãy kiểm tra micro rồi gọi lại.';
+  return 'Không gọi được lúc này. Hãy thử lại sau.';
+}
+async function dkCallEnsureMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    var e = new Error('mic_unsupported'); e.name = 'NotSupportedError'; throw e;
+  }
+  var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach(function(t){ t.stop(); });
+}
+async function dkCallSessionSec() {
+  try { await Promise.race([dkRefreshPayPlan(), new Promise(function(r){ setTimeout(r, 3000); })]); } catch (e) {}
+  if (typeof dkIsAdmin === 'function' && dkIsAdmin()) return 0; /* 0 = khong gioi han (admin) */
+  var tier = (typeof dkTier === 'function' ? dkTier() : 'FREE') || 'FREE';
+  return (DK_CALL_SESSION_MIN[String(tier).toUpperCase()] || DK_CALL_SESSION_MIN.FREE) * 60;
+}
+/* --- Bong bong cuoc goi --- */
+function dkCallBubbleEl() {
+  var el = document.getElementById('dkCallBubble');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'dkCallBubble';
+    document.body.appendChild(el);
+    dkCallBubbleDrag(el);
+  }
+  return el;
+}
+function dkCallBubbleDrag(el) {
+  var sx = 0, sy = 0, ox = 0, oy = 0, dragging = false, moved = false;
+  el.addEventListener('pointerdown', function(ev){
+    if (ev.target.closest('button')) return;
+    var r = el.getBoundingClientRect();
+    sx = ev.clientX; sy = ev.clientY; ox = r.left; oy = r.top;
+    dragging = true; moved = false;
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  el.addEventListener('pointermove', function(ev){
+    if (!dragging) return;
+    var dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+    if (!moved) return;
+    el.style.left = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, ox + dx)) + 'px';
+    el.style.top = Math.max(4, Math.min(window.innerHeight - el.offsetHeight - 4, oy + dy)) + 'px';
+    el.style.right = 'auto';
+  });
+  el.addEventListener('pointerup', function(){
+    var wasDrag = moved;
+    dragging = false; moved = false;
+    if (!wasDrag && dkCall && dkCall.minimized) { dkCall.minimized = false; dkCallBubbleRender(); }
+  });
+}
+function dkCallBubbleRender() {
+  var el = document.getElementById('dkCallBubble');
+  if (!dkCall) { if (el) el.style.display = 'none'; return; }
+  el = dkCallBubbleEl();
+  el.style.display = 'block';
+  var st = dkCall;
+  var elapsed = st.startedAt ? (Date.now() - st.startedAt) / 1000 : 0;
+  var remain = st.sessionSec ? Math.max(0, st.sessionSec - elapsed) : null;
+  if (st.minimized) {
+    el.className = 'dk-call-bubble min';
+    el.innerHTML =
+      '<span class="dk-cb-dot"></span>' +
+      '<span class="dk-cb-min-time">' + (st.startedAt ? dkCallFmtClock(elapsed) : 'Đang gọi…') + '</span>' +
+      '<button type="button" class="dk-cb-end" aria-label="Kết thúc cuộc gọi" onclick="event.stopPropagation();dkCallHangup()">✕</button>';
+    return;
+  }
+  el.className = 'dk-call-bubble';
+  var status = !st.startedAt
+    ? (st.role === 'caller' ? 'Đang gọi…' : 'Đang kết nối…')
+    : (st.peers.size ? 'Đang nói chuyện' : 'Đang chờ người kia vào…');
+  el.innerHTML =
+    '<div class="dk-cb-head">' + dkCallAvatarHtml(st.peerPhoto, st.peerName, 'dk-cb-ava') +
+      '<div class="dk-cb-txt"><b>' + dkCallEsc(st.peerName || 'Tài xế') + '</b>' +
+      '<small>' + dkCallEsc(status) + '</small></div>' +
+      '<button type="button" class="dk-cb-minbtn" aria-label="Thu nhỏ" onclick="dkCallMinimize()">−</button></div>' +
+    '<div class="dk-cb-times"><span>Đã gọi <b>' + dkCallFmtClock(elapsed) + '</b></span>' +
+      '<span>Còn lại <b>' + (remain == null ? 'Không giới hạn' : dkCallFmtClock(remain)) + '</b></span></div>' +
+    '<div class="dk-cb-btns">' +
+      '<button type="button" class="dk-cb-mute' + (st.muted ? ' on' : '') + '" onclick="dkCallToggleMute()">' +
+        (st.muted ? 'Bật mic' : 'Tắt mic') + '</button>' +
+      '<button type="button" class="dk-cb-hangup" onclick="dkCallHangup()">Kết thúc</button>' +
+    '</div>';
+}
+window.dkCallMinimize = function() {
+  if (!dkCall) return;
+  dkCall.minimized = true;
+  dkCallBubbleRender();
+};
+window.dkCallToggleMute = async function() {
+  if (!dkCall) return;
+  dkCall.muted = !dkCall.muted;
+  try {
+    if (dkCall.provider === 'agora' && dkCall.localTrack) await dkCall.localTrack.setMuted(dkCall.muted);
+    else if (dkCall.provider === 'livekit' && dkCall.room)
+      await dkCall.room.localParticipant.setMicrophoneEnabled(!dkCall.muted);
+  } catch (e) {}
+  dkCallBubbleRender();
+};
+function dkCallStartTimer(st) {
+  if (st.timerInt) return;
+  st.timerInt = setInterval(function(){
+    if (dkCall !== st) return;
+    if (st.startedAt && st.sessionSec && (Date.now() - st.startedAt) / 1000 >= st.sessionSec) {
+      dkCallHangup('Hết thời gian gọi của gói');
+      return;
+    }
+    dkCallBubbleRender();
+  }, 500);
+}
+async function dkCallUnmuteAfterAccept(st) {
+  if (st.muted) return;
+  try {
+    if (st.provider === 'agora' && st.localTrack) await st.localTrack.setMuted(false);
+    else if (st.provider === 'livekit' && st.room) await st.room.localParticipant.setMicrophoneEnabled(true);
+  } catch (e) {}
+}
+window.dkCallHangup = async function(toastMsg) {
+  var st = dkCall;
+  dkCallRingStop();
+  if (!st) { dkCallBubbleRender(); return; }
+  dkCall = null; st.ended = true;
+  if (st.timerInt) clearInterval(st.timerInt);
+  if (st.ringTimeout) clearTimeout(st.ringTimeout);
+  if (st.inviteUnsub) { try { st.inviteUnsub(); } catch (e) {} }
+  /* Ben goi xoa loi moi sau khi xong (ke ca khi ben kia da bat may). */
+  if (st.role === 'caller' && currentUser) {
+    try { remove(ref(db, 'call_invites/' + st.peerUid)).catch(function(){}); } catch (e) {}
+  }
+  try { if (st.localTrack) { st.localTrack.stop(); st.localTrack.close(); } } catch (e) {}
+  try { if (st.client) await st.client.leave(); } catch (e) {}
+  try { if (st.room) await st.room.disconnect(); } catch (e) {}
+  (st.audioEls || []).forEach(function(el){ try { el.remove(); } catch (e) {} });
+  dkCallPresenceSync();
+  dkCallBubbleRender();
+  if (toastMsg) { try { showCustomToast(toastMsg, 'info'); } catch (e) {} }
+};
+/* --- Bat dau goi tu sheet radar --- */
+window.dkDirectCallStart = async function(peerUid) {
+  if (!currentUser) return alert('Vui lòng đăng nhập!');
+  if (dkCall) { dkCall.minimized = false; dkCallBubbleRender(); return; }
+  var peer = dkRadarDriverData[peerUid] || { uid: peerUid, name: 'Tài xế' };
+  if (peer.inCall) { try { showCustomToast('Đang bận', 'warning'); } catch (e) {} return; }
+  if (peer.inLiveRoom) { try { showCustomToast('Đang trong Live Room', 'warning'); } catch (e) {} return; }
+  try { await dkCallEnsureMic(); }
+  catch (e) { try { showCustomToast(dkCallMicError(e), 'danger'); } catch (e2) {} return; }
+  var channel = dkCallChannel(currentUser.uid, peerUid);
+  var st = dkCall = {
+    role: 'caller', peerUid: peerUid, peerName: peer.name, peerPhoto: peer.photo || null,
+    channel: channel, provider: null, client: null, room: null, localTrack: null,
+    audioEls: [], peers: new Set(), muted: false, minimized: false,
+    ringingSince: Date.now(), startedAt: 0, sessionSec: DK_CALL_SESSION_MIN.FREE * 60,
+    timerInt: null, inviteUnsub: null, inviteTs: Date.now(), ringTimeout: null, ended: false
+  };
+  window.dkRadarPersonSheetClose();
+  dkCallPresenceSync();
+  dkCallBubbleRender();
+  dkCallStartTimer(st);
+  st.sessionSec = await dkCallSessionSec();
+  if (dkCall !== st) return;
+  try {
+    await set(ref(db, 'call_invites/' + peerUid), {
+      fromUid: currentUser.uid, fromName: dkCallMyName(),
+      fromPhoto: currentUser.photoURL || null,
+      channel: channel, ts: st.inviteTs, state: 'ringing'
+    });
+  } catch (e) {
+    dkCallHangup('Không gửi được lời mời gọi. Hãy thử lại sau.');
+    return;
+  }
+  st.inviteUnsub = onValue(ref(db, 'call_invites/' + peerUid), function(snap){
+    var inv = snap.val();
+    if (!inv || inv.fromUid !== currentUser.uid || inv.ts !== st.inviteTs || dkCall !== st) return;
+    if (inv.state === 'accepted' && !st.startedAt) {
+      st.startedAt = Date.now();
+      if (st.ringTimeout) clearTimeout(st.ringTimeout);
+      dkCallPresenceSync();
+      dkCallUnmuteAfterAccept(st);
+      dkCallBubbleRender();
+      setTimeout(function(){
+        if (currentUser) { try { remove(ref(db, 'call_invites/' + peerUid)).catch(function(){}); } catch (e) {} }
+      }, 1000);
+    } else if (inv.state === 'declined') {
+      dkCallHangup('Người kia đã từ chối cuộc gọi');
+    } else if (inv.state === 'busy') {
+      dkCallHangup('Đang bận');
+    }
+  }, function(){});
+  st.ringTimeout = setTimeout(function(){
+    if (dkCall === st && !st.startedAt) dkCallHangup('Người kia không bắt máy');
+  }, 45000);
+  try { await dkCallJoin(st); }
+  catch (e) {
+    if (dkCall === st) dkCallHangup(dkCallMicError(e));
+  }
+};
+/* --- Cuoc goi den --- */
+function dkIncomingRender() {
+  var el = document.getElementById('dkIncomingCall');
+  if (!dkIncoming) { if (el) el.style.display = 'none'; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'dkIncomingCall';
+    document.body.appendChild(el);
+  }
+  var inv = dkIncoming;
+  el.innerHTML =
+    dkCallAvatarHtml(inv.fromPhoto, inv.fromName, 'dk-inc-ava') +
+    '<div class="dk-inc-txt"><b>' + dkCallEsc(inv.fromName || 'Tài xế') + '</b>' +
+    '<small>Đang gọi cho bạn…</small></div>' +
+    '<div class="dk-inc-btns">' +
+      '<button type="button" class="dk-inc-decline" aria-label="Từ chối" onclick="dkIncomingDecline()">✕</button>' +
+      '<button type="button" class="dk-inc-accept" aria-label="Nghe máy" onclick="dkIncomingAccept()">' +
+        '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg></button>' +
+    '</div>';
+  el.style.display = 'flex';
+}
+window.dkIncomingDecline = function() {
+  var inv = dkIncoming;
+  dkIncoming = null;
+  dkCallRingStop();
+  dkIncomingRender();
+  if (inv && currentUser) {
+    try { update(ref(db, 'call_invites/' + currentUser.uid), { state: 'declined' }).catch(function(){}); } catch (e) {}
+  }
+};
+window.dkIncomingAccept = async function() {
+  var inv = dkIncoming;
+  if (!inv || !currentUser) return;
+  dkIncoming = null;
+  dkCallRingStop();
+  dkIncomingRender();
+  try { await dkCallEnsureMic(); }
+  catch (e) {
+    try { update(ref(db, 'call_invites/' + currentUser.uid), { state: 'declined' }).catch(function(){}); } catch (e2) {}
+    try { showCustomToast(dkCallMicError(e), 'danger'); } catch (e3) {}
+    return;
+  }
+  var st = dkCall = {
+    role: 'callee', peerUid: inv.fromUid, peerName: inv.fromName, peerPhoto: inv.fromPhoto || null,
+    channel: inv.channel, provider: null, client: null, room: null, localTrack: null,
+    audioEls: [], peers: new Set(), muted: false, minimized: false,
+    ringingSince: inv.ts || Date.now(), startedAt: Date.now(),
+    sessionSec: DK_CALL_SESSION_MIN.FREE * 60,
+    timerInt: null, inviteUnsub: null, inviteTs: inv.ts, ringTimeout: null, ended: false
+  };
+  dkCallPresenceSync();
+  dkCallBubbleRender();
+  dkCallStartTimer(st);
+  try { await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'accepted' }); } catch (e) {}
+  st.sessionSec = await dkCallSessionSec();
+  if (dkCall !== st) return;
+  try { await dkCallJoin(st); }
+  catch (e) { if (dkCall === st) dkCallHangup(dkCallMicError(e)); }
+};
+function dkCallAuth(user) {
+  if (dkCallInviteUnsub) { try { dkCallInviteUnsub(); } catch (e) {} dkCallInviteUnsub = null; }
+  dkCallInviteUid = null;
+  if (!user) {
+    if (dkCall) dkCallHangup();
+    dkIncoming = null; dkCallRingStop(); dkIncomingRender();
+    return;
+  }
+  dkCallInviteUid = user.uid;
+  dkCallInviteUnsub = onValue(ref(db, 'call_invites/' + user.uid), function(snap){
+    var inv = snap.val();
+    if (!inv || inv.state !== 'ringing' || !inv.fromUid || inv.fromUid === user.uid) {
+      if (dkIncoming && (!inv || inv.state !== 'ringing')) {
+        dkIncoming = null; dkCallRingStop(); dkIncomingRender();
+      }
+      return;
+    }
+    if (Date.now() - (inv.ts || 0) > 60000) return; /* loi moi cu */
+    if (dkIncoming && dkIncoming.ts === inv.ts && dkIncoming.fromUid === inv.fromUid) return;
+    /* Dang goi truc tiep hoac dang trong Live Room -> tu tra loi ban. */
+    if (dkCall || dkOwnInLiveRoom()) {
+      try { update(ref(db, 'call_invites/' + user.uid), { state: 'busy' }).catch(function(){}); } catch (e) {}
+      return;
+    }
+    dkIncoming = inv;
+    dkIncomingRender();
+    dkCallRingStart();
+    setTimeout(function(){
+      if (dkIncoming && dkIncoming.ts === inv.ts) {
+        dkIncoming = null; dkCallRingStop(); dkIncomingRender();
+      }
+    }, 45000);
+  }, function(){});
+}
+/* Nut dien thoai o man hinh dan duong: mo radar de chon nguoi goi,
+   dang co cuoc goi thi mo lai bong bong. */
+window.dkNavCallOpen = function() {
+  if (dkCall) { dkCall.minimized = false; dkCallBubbleRender(); return; }
+  if (!dkRadarOn) dkRadarToggle();
+  try { showCustomToast('Chạm vào tài xế trên radar để gọi', 'info'); } catch (e) {}
+};
 
 window.closePoiDetail = function() { document.getElementById('poiDetailSheet').classList.remove('open'); currentDetailPoi = null; };
 window.goToPoiFromDetail = function() {
@@ -9366,6 +9893,7 @@ window.openLiveRoomFrame = function(intent) {
   try { closeMenu(); } catch (e) {}
   frame.src = '../live-room/index.html?v=20261213lr2' + (intent === 'call' ? '&call=1' : ''); // [Fix 2026-12-13] chi ro index.html + cache-bust: Capacitor khong dam bao tra index cho duong dan thu muc, WebView con cache ban cu
   wrap.style.display = 'block';
+  try { dkCallPresenceSync(); } catch (e) {}
 };
 window.closeLiveRoomFrame = async function() {
   const wrap = document.getElementById('liveRoomFrameWrap');
@@ -9373,6 +9901,7 @@ window.closeLiveRoomFrame = async function() {
   if (wrap) wrap.style.display = 'none';
   if (frame) frame.src = 'about:blank'; // unload iframe -> dung session Live Room trong iframe
   try { await stopLiveSession(); } catch (e) {} // tat ca session Live Room o app chinh
+  try { dkCallPresenceSync(); } catch (e) {}
 };
 
 /* [Hotel AI 2026-12-01] Mo hotelAI.html de len giong Live Room.
@@ -9433,7 +9962,7 @@ const DK_PAY_BASE = 'https://pay.minhadof1.workers.dev';
    Dem luot thoi tiet + truck routing o server (POST /api/pay/usage, check-then-bump);
    Worker khong toi duoc thi FAIL OPEN (khong chan ban do/dan duong co ban). */
 const DK_ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
-const DK_FREE_LIMITS = { weather_month: 30, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 30, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
+const DK_FREE_LIMITS = { weather_month: 30, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
 function dkIsAdmin() {
   try {
     if (currentUser && currentUser.uid === DK_ADMIN_UID) return true;
@@ -9487,7 +10016,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121314';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121315';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {

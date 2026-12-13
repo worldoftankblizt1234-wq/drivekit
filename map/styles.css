@@ -1995,3 +1995,73 @@ html body:not(.navigating):not(.google-nav) button#btnRestStopFilter{ bottom:cal
 .dk-radar-vis-sheet{ display:flex; justify-content:space-between; width:100%; box-sizing:border-box;
   padding:14px; border-radius:12px; background:#f4f6f8; border:1px solid #e5e7eb; color:#111827; margin:0 0 16px; }
 .dk-radar-vis-sheet .dk-radar-vis-text small{ color:#6b7280; }
+.dk-radar-driver.busy{ border-color:#9ca3af; background:#4b5563; filter:grayscale(.7); }
+
+/* [Goi truc tiep 2026-12-13] sheet nguoi tren radar: the trang gon, map van thay */
+#dkRadarPersonSheet{ position:fixed; left:12px; right:12px; bottom:calc(150px + var(--safe-bottom,0px));
+  z-index:1250; display:none; background:#fff; color:#111827; border-radius:18px;
+  box-shadow:0 10px 34px rgba(0,0,0,.35); padding:8px 16px 16px; max-width:440px; margin:0 auto; }
+.dk-rps-handle{ width:36px; height:4px; border-radius:2px; background:#d1d5db; margin:2px auto 10px; }
+.dk-rps-x{ position:absolute; top:10px; right:10px; width:30px; height:30px; border-radius:50%;
+  border:0; background:#f3f4f6; color:#111827; font-size:13px; cursor:pointer; }
+.dk-rps-main{ display:flex; align-items:center; gap:12px; min-width:0; padding-right:34px; }
+.dk-rps-ava{ width:54px; height:54px; border-radius:50%; object-fit:cover; flex:none; }
+.dk-call-ava-fb{ display:flex; align-items:center; justify-content:center; background:#0f766e;
+  color:#fff; font-weight:800; }
+.dk-rps-ava.dk-call-ava-fb{ font-size:22px; }
+.dk-rps-txt{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.dk-rps-txt b{ font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dk-rps-txt small{ font-size:13px; color:#6b7280; }
+.dk-rps-call{ width:100%; margin-top:14px; height:48px; border:0; border-radius:14px;
+  background:#16a34a; color:#fff; font-size:16px; font-weight:800; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:8px; }
+.dk-rps-call .dk-ic{ width:20px; height:20px; }
+.dk-rps-call:disabled{ background:#e5e7eb; color:#6b7280; cursor:default; }
+
+/* Bong bong cuoc goi: the chu nhat keo duoc, thu nho thanh thanh gon */
+#dkCallBubble{ position:fixed; top:calc(12px + var(--safe-top,0px)); right:12px; z-index:1400;
+  display:none; width:300px; max-width:calc(100vw - 24px); background:rgba(10,18,24,.96); color:#fff;
+  border:1px solid rgba(45,212,191,.45); border-radius:16px; box-shadow:0 10px 34px rgba(0,0,0,.45);
+  padding:12px; touch-action:none; user-select:none; -webkit-user-select:none; }
+.dk-cb-head{ display:flex; align-items:center; gap:10px; min-width:0; }
+.dk-cb-ava{ width:42px; height:42px; border-radius:50%; object-fit:cover; flex:none; }
+.dk-cb-ava.dk-call-ava-fb{ font-size:17px; }
+.dk-cb-txt{ display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
+.dk-cb-txt b{ font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dk-cb-txt small{ font-size:12px; color:#5eead4; }
+.dk-cb-minbtn{ width:30px; height:30px; border-radius:50%; border:0; flex:none;
+  background:rgba(255,255,255,.14); color:#fff; font-size:17px; cursor:pointer; }
+.dk-cb-times{ display:flex; justify-content:space-between; gap:10px; margin-top:10px;
+  font-size:13px; color:#cbd5e1; }
+.dk-cb-times b{ color:#fff; font-variant-numeric:tabular-nums; }
+.dk-cb-btns{ display:flex; gap:10px; margin-top:12px; }
+.dk-cb-mute,.dk-cb-hangup{ flex:1; height:42px; border:0; border-radius:12px;
+  font-size:14px; font-weight:800; cursor:pointer; }
+.dk-cb-mute{ background:rgba(255,255,255,.14); color:#fff; }
+.dk-cb-mute.on{ background:#f59e0b; color:#111827; }
+.dk-cb-hangup{ background:#dc2626; color:#fff; }
+#dkCallBubble.min{ width:auto; border-radius:999px; padding:6px 6px 6px 14px;
+  display:none; align-items:center; gap:9px; cursor:pointer; }
+#dkCallBubble.min[style*="block"]{ display:flex !important; }
+.dk-cb-dot{ width:9px; height:9px; border-radius:50%; background:#22c55e; flex:none;
+  box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:dkRadarPulse 1.6s infinite; }
+.dk-cb-min-time{ font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+.dk-cb-end{ width:30px; height:30px; border-radius:50%; border:0; flex:none;
+  background:#dc2626; color:#fff; font-size:13px; cursor:pointer; }
+
+/* Cuoc goi den */
+#dkIncomingCall{ position:fixed; top:calc(12px + var(--safe-top,0px)); left:50%; transform:translateX(-50%);
+  z-index:1450; display:none; align-items:center; gap:12px; width:340px; max-width:calc(100vw - 24px);
+  background:rgba(10,18,24,.97); color:#fff; border:1px solid rgba(45,212,191,.5);
+  border-radius:18px; box-shadow:0 12px 38px rgba(0,0,0,.5); padding:14px; }
+.dk-inc-ava{ width:50px; height:50px; border-radius:50%; object-fit:cover; flex:none; }
+.dk-inc-ava.dk-call-ava-fb{ font-size:20px; }
+.dk-inc-txt{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.dk-inc-txt b{ font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dk-inc-txt small{ font-size:13px; color:#5eead4; }
+.dk-inc-btns{ display:flex; gap:10px; flex:none; }
+.dk-inc-decline,.dk-inc-accept{ width:48px; height:48px; border-radius:50%; border:0;
+  color:#fff; font-size:17px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.dk-inc-decline{ background:#dc2626; }
+.dk-inc-accept{ background:#16a34a; }
+.dk-inc-accept .dk-ic{ width:22px; height:22px; }

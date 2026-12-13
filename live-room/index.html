@@ -193,32 +193,37 @@
   #hostOutModal h2{ font-size:1.1rem; margin-bottom:8px; }
   #hostOutModal p{ color:var(--muted); font-size:.9rem; line-height:1.5; margin-bottom:16px; }
 
-  /* [Layout 2026-12-13] Dock hanh dong den + dai thanh vien theo prototype */
-  .chip{ background:rgba(11,18,32,.92); padding:9px 14px; font-size:.85rem; }
-  .chip .code{ color:#2dd4bf; }
-  #membersStrip{ top:60px; left:12px; gap:10px; }
-  .member-dot{ width:46px; height:46px; border:3px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.3); }
-  .member-dot.me{ border-color:#22c55e; }
-  .toolbar{ padding:0 12px calc(12px + env(safe-area-inset-bottom)); background:none; }
-  .tool-row{ background:#0b1220; border-radius:22px; padding:12px; display:grid;
-    grid-template-columns:repeat(4,1fr); gap:10px; overflow:visible; }
-  .tool-btn{ min-width:0; max-width:none; border:none; border-radius:16px; padding:13px 2px;
-    background:#1e293b; color:#fff; font-size:.8rem; }
-  .tool-btn.primary{ background:#0f766e; }
-  .view-row{ margin-top:10px; }
-  #viewName{ background:#0b1220; color:#fff; border:none; border-radius:14px; }
-  .view-nav{ background:#0b1220; color:#fff; border:none; border-radius:14px; }
+  /* [Revert 2026-12-13] Bo cuc Live Room KIEU CU theo y user ("toi thich
+     bo cuc live room kieu cu hon"): da go 2 khoi override redesign
+     (dock den bo 24 + dai avatar 48 + pill ma phong teal). Toolbar
+     gradient, nut hanh dong co vien, avatar thanh vien 38, chip ma
+     phong xanh la o phan CSS goc phia tren la bo cuc cu. */
 
-  /* [Fidelity v2 2026-12-13] Dock/pill/avatar theo prototype */
-  .chip{border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700}
-  .chip .code{color:#2dd4bf;font-weight:800;letter-spacing:.5px}
-  #membersStrip{top:64px;left:14px;gap:12px}
-  .member-dot{width:48px;height:48px;font-size:17px;font-weight:800}
-  .toolbar{padding:0 12px calc(14px + env(safe-area-inset-bottom))}
-  .tool-row{border-radius:24px;padding:12px;gap:10px}
-  .tool-btn{border-radius:18px;padding:16px 2px;font-size:13.5px;font-weight:700}
-  .tool-btn i{font-size:20px}
-  #viewName,.view-nav{border-radius:999px;padding:13px 16px;font-size:14.5px;font-weight:700}
+  /* Bong bong cuoc goi trong Live Room: the chu nhat toi, vien teal,
+     mo rong/thu gon. Thu gon = thanh nho chi con thoi gian + ket thuc
+     (+ nut mo rong). Cung tong mau bong bong app chinh. */
+  #callBar{ border-radius:18px; border-color:#14b8a6; background:rgba(11,18,32,.97);
+    box-shadow:0 10px 28px rgba(0,0,0,.45); flex-wrap:wrap; row-gap:8px; }
+  #callBar .call-ava{ order:1; flex:0 0 auto; width:42px; height:42px; border-radius:50%;
+    background:#0f766e; color:#fff; display:flex; align-items:center; justify-content:center; font-size:1rem; }
+  #callBar .info{ order:2; flex:1 1 150px; }
+  #btnCallMin{ order:3; }
+  #callElapsed{ order:4; flex:0 0 auto; font-family:ui-monospace,monospace; font-weight:900;
+    font-size:1.05rem; color:#2dd4bf; min-width:56px; margin-left:52px; }
+  #btnMute{ order:5; margin-left:auto; }
+  #btnHangup{ order:6; }
+  #callRemaining{ color:#2dd4bf; font-weight:700; }
+  #callBar.minimized{ left:auto; width:auto; max-width:calc(100vw - 20px); padding:8px 10px; flex-wrap:nowrap; }
+  #callBar.minimized #callElapsed{ order:1; margin-left:0; }
+  #callBar.minimized #btnCallMin{ order:2; }
+  #callBar.minimized #btnHangup{ order:3; }
+  #callBar.minimized .info, #callBar.minimized .call-ava, #callBar.minimized #btnMute{ display:none; }
+  .call-member button:disabled{ background:var(--card2); color:var(--muted); cursor:not-allowed; opacity:.7; }
+  .call-member .st.busy{ color:var(--warn); font-weight:800; }
+  #callBoundaryNote{ display:flex; gap:8px; align-items:flex-start; background:rgba(245,158,11,.12);
+    border:1px solid rgba(245,158,11,.45); border-radius:12px; padding:10px 12px;
+    font-size:.82rem; line-height:1.45; color:var(--text); margin-bottom:12px; }
+  #callBoundaryNote i{ color:var(--warn); margin-top:2px; }
 </style>
 </head>
 <body>
@@ -418,14 +423,18 @@ setTimeout(function(){
   <!-- Gọi thoại: cả phòng + một một -->
   <div id="callPanel" class="sheet hidden">
     <h3><i class="fas fa-phone" style="color:var(--green);"></i> Gọi thoại <button id="btnCloseCall">✕</button></h3>
+    <div id="callBoundaryNote"><i class="fas fa-lock"></i><span>Bạn đang trong Live Room nên <b>chỉ gọi được người trong phòng này</b>. Muốn gọi người ngoài phòng, hãy rời phòng trước nhé.</span></div>
     <button class="cta" id="btnGroupCall"><i class="fas fa-users"></i> Gọi cả phòng</button>
     <p style="color:var(--muted);font-size:.82rem;margin:12px 0 4px;">Gọi riêng một người:</p>
     <div id="callMemberList"></div>
   </div>
 
   <div id="callBar" class="hidden">
-    <div class="info"><b id="callLabel">Đang gọi…</b><span id="callStatus">Đang kết nối…</span></div>
+    <div class="call-ava"><i class="fas fa-phone"></i></div>
+    <div class="info"><b id="callLabel">Đang gọi…</b><span id="callStatus">Đang kết nối…</span> <span id="callRemaining"></span></div>
+    <div id="callElapsed">00:00</div>
     <button id="btnMute" title="Tắt/bật mic"><i class="fas fa-microphone"></i></button>
+    <button id="btnCallMin" title="Thu gọn" aria-label="Thu gọn bong bóng cuộc gọi"><i class="fas fa-chevron-down"></i></button>
     <button id="btnHangup" title="Kết thúc cuộc gọi"><i class="fas fa-phone-slash"></i></button>
   </div>
 
@@ -458,6 +467,6 @@ setTimeout(function(){
     <button id="btnCloseQR" style="margin-top:14px;border:0;background:#0f766e;color:#fff;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer">Đóng</button>
   </div>
 </div>
-<script type="module" src="app.js?v=20261213lr2"></script>
+<script type="module" src="app.js?v=20261213lr3"></script>
 </body>
 </html>

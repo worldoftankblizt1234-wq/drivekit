@@ -113,7 +113,7 @@ async function lrPoiWrite(op, payload) {
    Worker khong toi duoc -> dung cache/FREE, khong chan cung viec vao phong. */
 const LR_PAY_BASE = 'https://pay.minhadof1.workers.dev';
 const LR_ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
-const LR_FREE_LIMITS = { live_members: 5, live_rooms: 1, live_session_min: 30, live_sessions_day: 3, live_calls_day: 15 };
+const LR_FREE_LIMITS = { live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15 };
 let lrPlanCache = null;
 async function lrPlan() {
   if (lrPlanCache) return lrPlanCache;
@@ -149,6 +149,34 @@ function lrDayBump(key) {
     const today = new Date().toISOString().slice(0, 10);
     localStorage.setItem(key, JSON.stringify({ day: today, n: lrDayCount(key) + 1 }));
   } catch (e) {}
+}
+/* [Presence + goi 2026-12-13] Giao thuc chung voi app chinh:
+   public_users/<uid> co inLiveRoom / inCall de app chinh chan goi
+   cheo ranh gioi (trong Live Room khong goi ra ngoai va nguoc lai)
+   + biet ai dang ban. Node presence co the khong ton tai (tat radar)
+   -> van update() toi thieu {inLiveRoom,inCall,ts} de app chinh doc
+   duoc; roi phong/ket thuc goi thi ghi false (khong xoa ca node vi
+   radar co the dang dung). Ghi ca 2 Firebase (cu + moi) vi app chinh
+   doc presence o mot trong hai; ben con lai chi la node toi thieu
+   khong co toa do nen khong hien tren radar. */
+let lrLeaving = false;
+let lrPresenceDiscBoundFor = null;
+function lrPresence(inLiveRoom, inCall) {
+  if (!currentUser) return;
+  const val = { inLiveRoom: !!inLiveRoom, inCall: !!inCall, ts: Date.now() };
+  [db, poiDb].forEach((inst) => {
+    if (!inst) return;
+    try {
+      const r = ref(inst, `public_users/${currentUser.uid}`);
+      update(r, val).catch(() => {});
+      if (lrPresenceDiscBoundFor !== currentUser.uid) {
+        // Tat app/mat mang giua chung: tu xoa 2 co nay (khong dung
+        // node radar). Dang ky 1 lan cho moi uid.
+        try { onDisconnect(r).update({ inLiveRoom: null, inCall: null }); } catch (e) {}
+      }
+    } catch (e) {}
+  });
+  lrPresenceDiscBoundFor = currentUser.uid;
 }
 let lrSessionTimer = null;
 function lrStartSessionCap(minutes, tier) {
@@ -284,7 +312,7 @@ async function lrFailoverToNew(reason) {
     if (currentUser) {
       const myRef = lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`);
       onDisconnect(myRef).remove();
-      await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: myVehicle() || null, timestamp: Date.now() });
+      await set(myRef, { uid: currentUser.uid, name: myName(), lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: myVehicle() || null, inLiveRoom: true, inCall: false, timestamp: Date.now() });
     }
   } catch (e) {}
   toast('Firebase cũ hết hạn mức — đã chuyển phòng sang Firebase mới');
@@ -448,7 +476,8 @@ async function joinRoomInner(code, asHost) {
     } catch (e) {}
   }
   if (asHost) { const plan = await lrPlan(); lrStartSessionCap(plan.limits.live_session_min, plan.tier); }
-  roomCode = code; isHost = asHost;
+  roomCode = code; isHost = asHost; lrLeaving = false;
+  lrPresence(true, false);
   $('homeMsg').textContent = '';
   $('roomCodeText').textContent = code;
   $('btnEndSession').classList.toggle('hidden', !asHost);
@@ -460,7 +489,7 @@ async function joinRoomInner(code, asHost) {
   initDataSubscriptions();
   await locateMe(true);
   const myRef = lrDbRef(`live_rooms/${code}/members/${currentUser.uid}`);
-  await lrSetRoom(`live_rooms/${code}/members/${currentUser.uid}`, { uid: currentUser.uid, name: myName(), photo: currentUser.photoURL || null, lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, timestamp: Date.now() });
+  await lrSetRoom(`live_rooms/${code}/members/${currentUser.uid}`, { uid: currentUser.uid, name: myName(), photo: currentUser.photoURL || null, lat: myPos?.lat ?? null, lng: myPos?.lng ?? null, heading: 0, vehicle: null, inLiveRoom: true, inCall: false, timestamp: Date.now() });
   onDisconnect(myRef).remove();
   startGpsLoop();
   subscribeRoom(code);
@@ -625,8 +654,11 @@ async function pushMyPosition() {
   try {
     await set(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), {
       uid: currentUser.uid, name: myName(), photo: currentUser.photoURL || null, lat: myPos.lat, lng: myPos.lng,
-      heading: myHeading || 0, vehicle: myVehicle() || null, timestamp: Date.now(),
+      heading: myHeading || 0, vehicle: myVehicle() || null,
+      inLiveRoom: true, inCall: !!callState, timestamp: Date.now(),
     });
+    // Lam tuoi ts presence cung nhip 7s de app chinh khong coi la cu.
+    lrPresence(true, !!callState);
   } catch (e) { lrMaybeFailover(e); /* mất mạng: lần sau đẩy lại */ }
 }
 function myVehicle() {
@@ -1536,7 +1568,9 @@ function cycleView(dir) {
 
 /* ========== Rời / kết thúc phiên ========== */
 async function leaveRoomLocal(removeMe = true) {
+  lrLeaving = true;
   hangupCall(false).catch(() => {});
+  lrPresence(false, false);
   if (gpsInterval) { clearInterval(gpsInterval); gpsInterval = null; }
   if (geoWatchId != null) { try { navigator.geolocation.clearWatch(geoWatchId); } catch (e) {} geoWatchId = null; }
   if (animRafId != null) { cancelAnimationFrame(animRafId); animRafId = null; }
@@ -1923,8 +1957,53 @@ $('btnEndNav').addEventListener('click', async () => {
 const CALL_WORKER_URL = 'https://calltool.minhadof1.workers.dev';
 const AGORA_SDK_URL = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.0.js';
 const LIVEKIT_SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js';
-let callState = null; // {provider, client, room, localTrack, channel, label, muted, peers:Set}
+let callState = null; // {provider, client, room, localTrack, channel, label, muted, peers:Set, startedAt, quotaMin, tier, warned}
 let pendingInvite = null, seenInviteTs = 0, seenGroupTs = 0, groupCallInfo = null;
+let callPresence = {}; // uid -> {channel,label,ts} tu live_rooms/<ma>/calls/presence
+let callTickTimer = null;
+/* Phut goi moi phien theo goi (user chot 2026-12-13). Goi lay tu
+   lrPlan() (Worker pay /api/pay/plan, cache drivekit_pay_plan);
+   khong doc duoc thi FREE. Admin khong gioi han (nhu han muc phien). */
+const LR_CALL_MINUTES = { FREE: 40, PLUS: 70, PREMIUM: 150, CONNECT: 290 };
+function lrFmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+function lrMemberBusy(m) {
+  if (!m || m.uid === currentUser?.uid) return false;
+  if (m.inCall) return true;
+  const p = callPresence[m.uid];
+  return !!(p && Date.now() - (p.ts || 0) < 2 * 3600_000);
+}
+function lrCallTick() {
+  if (!callState) return;
+  const elapsed = (Date.now() - callState.startedAt) / 1000;
+  const el = $('callElapsed'); if (el) el.textContent = lrFmtClock(elapsed);
+  const rem = $('callRemaining');
+  if (callState.quotaMin) {
+    const left = callState.quotaMin * 60 - elapsed;
+    if (rem) rem.textContent = left > 0 ? `• còn ${lrFmtClock(left)} (gói ${callState.tier})` : '';
+    if (left <= 60 && left > 0 && !callState.warned) {
+      callState.warned = true;
+      toast('Cuộc gọi còn 1 phút theo hạn mức gói ' + callState.tier + ' nhé.', 5000);
+    }
+    if (left <= 0) {
+      const q = callState.quotaMin, tier = callState.tier;
+      hangupCall(false).catch(() => {});
+      toast('Đã hết ' + q + ' phút gọi của gói ' + tier + ' — cuộc gọi đã tự kết thúc. Nâng cấp gói để gọi lâu hơn nhé.', 7000);
+    }
+  } else if (rem) rem.textContent = '• không giới hạn';
+}
+function lrStartCallTick() {
+  if (callTickTimer) clearInterval(callTickTimer);
+  lrCallTick();
+  callTickTimer = setInterval(lrCallTick, 1000);
+}
+function lrStopCallTick() {
+  if (callTickTimer) { clearInterval(callTickTimer); callTickTimer = null; }
+}
 const _loadedScripts = {};
 function loadScriptOnce(url) {
   if (_loadedScripts[url]) return _loadedScripts[url];
@@ -1955,7 +2034,7 @@ function pairChannel(uidA, uidB) {
 }
 function callUiUpdate() {
   const bar = $('callBar');
-  if (!callState) { bar.classList.add('hidden'); return; }
+  if (!callState) { bar.classList.add('hidden'); bar.classList.remove('minimized'); return; }
   bar.classList.remove('hidden');
   $('callLabel').textContent = callState.label;
   const n = callState.peers.size;
@@ -1965,6 +2044,7 @@ function callUiUpdate() {
   $('btnMute').classList.toggle('muted', !!callState.muted);
   $('btnMute').innerHTML = callState.muted
     ? '<i class="fas fa-microphone-slash"></i>' : '<i class="fas fa-microphone"></i>';
+  lrCallTick();
 }
 const MIC_PERMISSION_MSG = 'Chưa cấp quyền micro. Hãy cho phép micro cho Đường Việt trong cài đặt ứng dụng/trình duyệt rồi gọi lại.';
 function isMicPermissionError(e) {
@@ -2064,9 +2144,16 @@ async function joinCall(channel, label) {
     return;
   }
   if (callState) await hangupCall(false);
+  const plan = await lrPlan().catch(() => ({ tier: 'FREE' }));
   callState = { provider: null, client: null, room: null, localTrack: null,
-    channel, label, muted: false, peers: new Set(), connecting: true };
+    channel, label, muted: false, peers: new Set(), connecting: true,
+    startedAt: Date.now(), tier: plan.tier || 'FREE', warned: false,
+    quotaMin: lrIsAdmin() ? null : (LR_CALL_MINUTES[plan.tier] ?? LR_CALL_MINUTES.FREE) };
+  lrPresence(true, true);
+  try { update(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), { inCall: true }).catch(() => {}); } catch (e) {}
+  $('callBar')?.classList.remove('minimized');
   callUiUpdate();
+  lrStartCallTick();
   $('callPanel').classList.add('hidden');
   try {
     await joinAgora(channel);
@@ -2074,7 +2161,7 @@ async function joinCall(channel, label) {
   } catch (e1) {
     if (isMicPermissionError(e1)) {
       await cleanupCallAttempt();
-      callState = null; callUiUpdate();
+      callState = null; lrStopCallTick(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
       toast(MIC_PERMISSION_MSG, 6000);
       return;
     }
@@ -2085,7 +2172,7 @@ async function joinCall(channel, label) {
       callState.provider = 'livekit';
     } catch (e2) {
       await cleanupCallAttempt();
-      callState = null; callUiUpdate();
+      callState = null; lrStopCallTick(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
       toast(friendlyCallError(e2), 6000);
       return;
     }
@@ -2101,6 +2188,11 @@ async function joinCall(channel, label) {
 async function hangupCall(notify = true) {
   if (!callState) return;
   const st = callState; callState = null;
+  lrStopCallTick();
+  lrPresence(!!roomCode && !lrLeaving, false);
+  if (currentUser && roomCode && !lrLeaving) {
+    try { update(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), { inCall: false }).catch(() => {}); } catch (e) {}
+  }
   try { st.localTrack?.stop(); st.localTrack?.close(); } catch (e) {}
   try { await st.client?.leave(); } catch (e) {}
   try { await st.room?.disconnect(); } catch (e) {}
@@ -2115,17 +2207,22 @@ function renderCallPanel() {
   btn.innerHTML = groupCallInfo && groupCallInfo.by !== currentUser?.uid
     ? `<i class="fas fa-users"></i> Tham gia gọi cả phòng (${esc(groupCallInfo.byName || '')} đang gọi)`
     : '<i class="fas fa-users"></i> Gọi cả phòng';
+  btn.disabled = !!callState;
+  btn.style.opacity = callState ? '.55' : '';
   const list = $('callMemberList');
   const others = activeMembers().filter((m) => m.uid !== currentUser?.uid);
   list.innerHTML = others.length ? '' :
     '<p style="color:var(--muted);font-size:.85rem;padding:8px 0;">Chưa có ai khác trong phòng.</p>';
   for (const m of others) {
+    const busy = lrMemberBusy(m);
     const row = document.createElement('div');
     row.className = 'call-member';
-    row.innerHTML = `<div class="nm">${esc(m.name || 'Tài xế')}<div class="st">${m.vehicle ? esc(m.vehicle) : 'Đang trong phòng'}</div></div>`;
+    row.innerHTML = `<div class="nm">${esc(m.name || 'Tài xế')}<div class="st${busy ? ' busy' : ''}">${busy ? 'Đang bận' : (m.vehicle ? esc(m.vehicle) : 'Đang trong phòng')}</div></div>`;
     const b = document.createElement('button');
     b.innerHTML = '<i class="fas fa-phone"></i>';
-    b.title = 'Gọi ' + (m.name || '');
+    b.title = busy ? (m.name || 'Tài xế') + ' đang bận' : 'Gọi ' + (m.name || '');
+    b.disabled = busy || !!callState;
+    if (callState && !busy) b.title = 'Bạn đang trong cuộc gọi khác';
     b.addEventListener('click', () => startDirectCall(m));
     row.appendChild(b);
     list.appendChild(row);
@@ -2143,6 +2240,7 @@ async function lrCallGate() {
 }
 async function startGroupCall() {
   if (!roomCode || !currentUser) return;
+  if (callState) { toast('Bạn đang trong cuộc gọi khác. Kết thúc cuộc gọi hiện tại trước nhé.'); return; }
   if (!(await lrCallGate())) return;
   try {
     await lrSetRoom(`live_rooms/${roomCode}/calls/group`,
@@ -2152,6 +2250,12 @@ async function startGroupCall() {
 }
 async function startDirectCall(member) {
   if (!roomCode || !currentUser) return;
+  // Chi goi nguoi trong phong nay (danh sach da chi co thanh vien phong);
+  // nguoi dang trong cuoc goi khac thi ban, khong goi duoc.
+  const fresh = members.find((m) => m.uid === member.uid);
+  if (!fresh) { toast('Người này không còn trong phòng. Đang trong Live Room thì chỉ gọi được người trong phòng thôi nhé.', 5000); return; }
+  if (callState) { toast('Bạn đang trong cuộc gọi khác. Kết thúc cuộc gọi hiện tại trước nhé.'); return; }
+  if (lrMemberBusy(fresh)) { toast((fresh.name || 'Tài xế') + ' đang bận trong cuộc gọi khác.', 5000); renderCallPanel(); return; }
   if (!(await lrCallGate())) return;
   const channel = pairChannel(currentUser.uid, member.uid);
   try {
@@ -2163,6 +2267,8 @@ async function startDirectCall(member) {
 }
 function handleCallSignals(calls) {
   if (!currentUser || !roomCode) return;
+  callPresence = calls?.presence || {};
+  if (!$('callPanel')?.classList.contains('hidden')) renderCallPanel();
   groupCallInfo = calls?.group && Date.now() - calls.group.ts < 4 * 3600_000 ? calls.group : null;
   if (groupCallInfo && groupCallInfo.by !== currentUser.uid &&
       groupCallInfo.ts > seenGroupTs && !callState) {
@@ -2200,6 +2306,13 @@ try {
 $('btnCloseCall').addEventListener('click', () => $('callPanel').classList.add('hidden'));
 $('btnGroupCall').addEventListener('click', startGroupCall);
 $('btnHangup').addEventListener('click', () => hangupCall(true));
+$('btnCallMin')?.addEventListener('click', () => {
+  const bar = $('callBar'); if (!bar) return;
+  const min = bar.classList.toggle('minimized');
+  $('btnCallMin').innerHTML = min ? '<i class="fas fa-chevron-up"></i>' : '<i class="fas fa-chevron-down"></i>';
+  $('btnCallMin').title = min ? 'Mở rộng' : 'Thu gọn';
+  $('btnCallMin').setAttribute('aria-label', min ? 'Mở rộng bong bóng cuộc gọi' : 'Thu gọn bong bóng cuộc gọi');
+});
 $('btnMute').addEventListener('click', async () => {
   if (!callState) return;
   callState.muted = !callState.muted;
