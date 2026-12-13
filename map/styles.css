@@ -1759,3 +1759,79 @@ html body:not(.navigating):not(.google-nav) #btnLayerMenu.fab-layers{
   bottom:calc(144px + var(--safe-bottom,0px)) !important; }
 .poi-detail-coords, .poi-detail-coords-text{ color:#1f2937 !important; }
 .poi-detail-coords .dk-ic{ color:#64748b !important; }
+
+/* [Fidelity dark fix 2026-12-13] Anh REDMI giao dien toi khac prototype:
+   CSS chen trong app.js (v4/V11) de len styles.css lam search/menu/sheet
+   toi va nut ban do vien mau. Da sua thang cac doan chen do; khoi nay la
+   lop chot specificity cao de khong bi de lai. Prototype: search pill
+   trang, menu tron trang, nut ban do tron trang icon den, sheet trang,
+   thanh duoi den 5 nut — ca hai giao dien. */
+html body div#topBarSplit div#searchBar.floating-search,
+html body div#searchBar.floating-search{
+  background:#ffffff !important; background-color:#ffffff !important;
+  color:#1f2937 !important; border:none !important; border-radius:999px !important;
+  box-shadow:0 4px 18px rgba(0,0,0,.22) !important; }
+html body div#topBarSplit div#searchBar.floating-search input,
+html body div#searchBar.floating-search input{
+  color:#1f2937 !important; background:transparent !important; }
+html body div#topBarSplit div#searchBar.floating-search input::placeholder{
+  color:#6b7280 !important; }
+html body div#topBarSplit button#mainMenuBtn.fab-menu,
+html body button#mainMenuBtn.fab-menu{
+  background:#ffffff !important; background-color:#ffffff !important;
+  color:#0f172a !important; border:none !important; border-radius:50% !important;
+  width:48px !important; height:48px !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+html body button#mainMenuBtn.fab-menu svg,
+html body button#mainMenuBtn.fab-menu svg *{
+  color:#0f172a !important; stroke:#0f172a !important; }
+html body div#suggestionsBox.suggestions-box{
+  background:#ffffff !important; color:#1f2937 !important; border:none !important; }
+html body div#suggestionsBox .sug-item{ color:#1f2937 !important; border-bottom:1px solid #eef2f7 !important; }
+html body div#suggestionsBox .sug-item:hover{ background:#f1f3f4 !important; }
+/* Nut ban do: tron trang nho, icon den, bong nhe, KHONG vong mau */
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#btnCompass.fab-compass,
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#mainLocateBtn.fab-locate,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight button#btnReport,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight button#btnRestStopFilter,
+html body:not(.navigating):not(.google-nav) button#btnQuickPin,
+html body:not(.navigating):not(.google-nav) button#btnNearbySearch,
+html body:not(.navigating):not(.google-nav) button#btnCompass.fab-compass,
+html body:not(.navigating):not(.google-nav) button#mainLocateBtn.fab-locate,
+html body:not(.navigating):not(.google-nav) button#btnLayerMenu.fab-layers{
+  background:#ffffff !important; background-color:#ffffff !important; background-image:none !important;
+  color:#0f172a !important; border:none !important; outline:none !important;
+  width:46px !important; height:46px !important; min-width:46px !important; min-height:46px !important;
+  border-radius:50% !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+html body div#fabClusterLeft button svg, html body div#fabClusterRight button svg,
+html body button#btnQuickPin svg, html body button#btnNearbySearch svg{
+  color:#0f172a !important; filter:none !important; }
+html body div#fabClusterLeft button svg *, html body div#fabClusterRight button svg *,
+html body button#btnQuickPin svg *, html body button#btnNearbySearch svg *{
+  stroke:#0f172a !important; }
+html body button#btnCompass #compassNeedle path:nth-of-type(1){ fill:#ef4444 !important; stroke:none !important; }
+html body button#btnCompass #compassNeedle path:nth-of-type(2){ fill:#64748b !important; stroke:none !important; }
+html body button#btnCompass .compass-bg{ display:none !important; }
+/* Sheet trang ca hai giao dien */
+html body div#homeBottomSheet,
+html body div#nearbyResultsSheet,
+html body div#poiDetailSheet.poi-detail-sheet,
+html body div#dkProfileSheet{
+  background:#f4f6f8 !important; background-color:#f4f6f8 !important;
+  color:#111827 !important; border:none !important;
+  border-top-left-radius:24px !important; border-top-right-radius:24px !important;
+  box-shadow:0 -8px 30px rgba(0,0,0,.18) !important; }
+html body div#homeBottomSheet .hb-title,
+html body div#homeBottomSheet .hb-label{ color:#111827 !important; }
+html body div#homeBottomSheet .hb-subtitle{ color:#64748b !important; }
+html body div#homeBottomSheet .hb-handle{ background:#cbd5e1 !important; background-color:#cbd5e1 !important; }
+html body div#homeBottomSheet .hb-toggle{ background:#eef2f7 !important; color:#334155 !important; border:none !important; }
+/* Nut AI: nho tron nhu nut ban do, khong con hinh lon */
+html body:not(.navigating):not(.google-nav) button#btnAiFab.fab-ai{
+  width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important;
+  border-radius:50% !important; overflow:hidden !important; padding:0 !important;
+  background:#ffffff !important; border:none !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }
+html body button#btnAiFab.fab-ai img{ width:100% !important; height:100% !important; object-fit:cover !important; }

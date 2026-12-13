@@ -9234,7 +9234,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121309';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121310';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -13104,7 +13104,7 @@ try{
       #topBarSplit #mainMenuBtn, #topBarSplit .menu-btn, #topBarSplit .hamburger,
       #topBarSplit button[data-menu], #topBarSplit #menuBtn{
         flex-shrink:0 !important; width:52px !important; height:52px !important; min-width:52px !important;
-        border-radius:999px !important; background:var(--card) !important; background-color:var(--card) !important;
+        border-radius:999px !important; background:#ffffff !important; background-color:#ffffff !important;
         color:var(--text) !important; border:1px solid var(--border) !important;
         box-shadow:0 2px 12px rgba(0,0,0,.18), 0 1px 3px rgba(0,0,0,.12) !important;
         display:flex !important; align-items:center !important; justify-content:center !important;
@@ -13427,22 +13427,22 @@ try{
         user-select:none !important; -webkit-user-select:none !important;
       }
       html body:not(.light-mode) #homeBottomSheet{
-        background:#1f2937 !important;
-        border-top:1px solid rgba(255,255,255,.08) !important;
-        box-shadow:0 -8px 32px rgba(0,0,0,.55) !important;
+        background:#f4f6f8 !important; color:#111827 !important;
+        border-top:none !important;
+        box-shadow:0 -8px 30px rgba(0,0,0,.18) !important;
       }
       html body #homeBottomSheet .hb-handle{
         width:36px !important; height:4px !important; background:#D1D5DB !important; margin:0 auto 8px !important;
         padding:6px 0 !important; background-clip:content-box !important; touch-action:none !important; cursor:grab !important;
       }
       html body #homeBottomSheet .hb-head{ touch-action:none !important; }
-      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background-color:#4B5563 !important; }
+      html body:not(.light-mode) #homeBottomSheet .hb-handle{ background-color:#cbd5e1 !important; }
       /* Header premium: title + subtitle ben trai, nut thu gon ben phai */
       html body #homeBottomSheet .hb-head{ padding:0 4px 10px !important; align-items:flex-start !important; }
       html body #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
       html body #homeBottomSheet .hb-title{ font-size:14px !important; font-weight:800 !important; letter-spacing:.1px !important; }
       html body #homeBottomSheet .hb-subtitle{ font-size:11px !important; font-weight:500 !important; color:#80868B !important; }
-      html body:not(.light-mode) #homeBottomSheet .hb-subtitle{ color:#9CA3AF !important; }
+      html body:not(.light-mode) #homeBottomSheet .hb-subtitle{ color:#64748b !important; }
       html body #homeBottomSheet .hb-toggle{
         width:32px !important; height:32px !important; background:#F1F3F4 !important; font-size:16px !important;
         transition:transform .2s ease !important;
@@ -13673,23 +13673,23 @@ try{
         left:16px !important; right:16px !important; gap:8px !important;
       }
       html body #topBarSplit .floating-search, html body #topBarSplit #searchBar{
-        background:var(--card) !important;
-        border:1px solid var(--border) !important;
+        background:#ffffff !important;
+        border:none !important;
         border-radius:24px !important;
         box-shadow:0 4px 15px rgba(0,0,0,.10) !important;
-        color:var(--text) !important;
+        color:#1f2937 !important;
         font-family:var(--font-main) !important;
         height:52px !important; min-height:52px !important; max-height:52px !important;
         padding:0 6px 0 16px !important;
       }
       html body #topBarSplit .floating-search input{
-        color:var(--text) !important; font-family:var(--font-main) !important;
+        color:#1f2937 !important; font-family:var(--font-main) !important;
         caret-color:var(--primary) !important;
       }
-      html body #topBarSplit .floating-search input::placeholder{ color:var(--text-muted) !important; }
+      html body #topBarSplit .floating-search input::placeholder{ color:#6b7280 !important; }
       /* X nho: dung --card-2 + --text-muted nhu .btn-clear-input / .settings-row */
       html body #topBarSplit .floating-search #searchClearBtn{
-        background:var(--card-2) !important; color:var(--text-muted) !important;
+        background:#eef2f7 !important; color:#64748b !important;
       }
       /* Nut kinh lup: --primary #3b82f6, bong giong .fab-directions */
       html body #topBarSplit .floating-search #topSearchGoBtn{
@@ -13698,14 +13698,14 @@ try{
       }
       /* Nut 3 gach: giong .fab-menu, bg var(--card) */
       html body #topBarSplit #mainMenuBtn, html body #topBarSplit #menuBtn, html body #topBarSplit .menu-btn{
-        background:var(--card) !important; border:1px solid var(--border) !important;
-        color:var(--text) !important; box-shadow:0 4px 15px rgba(0,0,0,.10) !important;
+        background:#ffffff !important; border:none !important;
+        color:#0f172a !important; box-shadow:0 4px 15px rgba(0,0,0,.10) !important;
         font-family:var(--font-main) !important;
       }
       /* Goi y: dung top theo top bar moi, bg var(--card) nhu .suggestions-box */
       html body #suggestionsBox{
         top:calc(76px + var(--safe-top, 0px)) !important;
-        background:var(--card) !important; border:1px solid var(--border) !important;
+        background:#ffffff !important; color:#1f2937 !important; border:none !important;
         font-family:var(--font-main) !important;
       }
       @media (max-width:640px){
@@ -13714,8 +13714,8 @@ try{
 
       /* ---------- BOTTOM SHEET: theo .dir-sheet / .poi-sheet ---------- */
       html body #homeBottomSheet{
-        background:var(--card) !important;
-        border:1px solid var(--border) !important; border-bottom:none !important;
+        background:#f4f6f8 !important; color:#111827 !important;
+        border:none !important; border-bottom:none !important;
         border-radius:20px 20px 0 0 !important;
         box-shadow:0 -10px 30px rgba(0,0,0,.20) !important;
         backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
@@ -13723,16 +13723,16 @@ try{
         font-family:var(--font-main) !important;
       }
       html body #homeBottomSheet .hb-handle{
-        width:36px !important; height:4px !important; background:var(--border) !important; padding:6px 0 !important; background-clip:content-box !important;
+        width:44px !important; height:5px !important; background:#cbd5e1 !important; padding:6px 0 !important; background-clip:content-box !important;
       }
-      html body #homeBottomSheet .hb-title{ color:var(--text) !important; font-family:var(--font-main) !important; }
-      html body #homeBottomSheet .hb-subtitle{ color:var(--text-muted) !important; }
+      html body #homeBottomSheet .hb-title{ color:#111827 !important; font-family:var(--font-main) !important; }
+      html body #homeBottomSheet .hb-subtitle{ color:#64748b !important; }
       html body #homeBottomSheet .hb-toggle{
-        background:var(--card-2) !important; color:var(--text-muted) !important;
-        border:1px solid var(--border) !important;
+        background:#eef2f7 !important; color:#334155 !important;
+        border:none !important;
       }
       html body #homeBottomSheet .hb-action:active{ background:var(--bg-2) !important; }
-      html body #homeBottomSheet .hb-label{ color:var(--text) !important; font-family:var(--font-main) !important; }
+      html body #homeBottomSheet .hb-label{ color:#111827 !important; font-family:var(--font-main) !important; }
 
       /* Icon 5 nut: dung dung palette styles.css, khong dung palette Google nua */
       /* Chi duong: primary, giong .fab-rest-stop-filter / .layer-option.active */
@@ -13821,7 +13821,7 @@ try{
         bottom:calc(168px + var(--safe-bottom, 0px)) !important;
         transform:none !important;
         width:50px !important; height:50px !important; min-width:50px !important; min-height:50px !important;
-        border-radius:50% !important; background:var(--card) !important;
+        border-radius:50% !important; background:#ffffff !important;
         border:1px solid var(--border) !important; color:var(--text) !important;
         align-items:center !important; justify-content:center !important;
         font-size:1.3rem !important; box-shadow:0 4px 15px rgba(0,0,0,.10) !important;
@@ -13976,7 +13976,7 @@ try{
         position:fixed !important; left:16px !important; right:auto !important; top:auto !important;
         bottom:calc(168px + var(--safe-bottom, 0px)) !important; transform:none !important;
         width:50px !important; height:50px !important; border-radius:50% !important;
-        background:var(--card) !important; border:1px solid var(--border) !important; color:var(--text) !important;
+        background:#ffffff !important; border:none !important; color:#0f172a !important;
         z-index:1100 !important;
       }
       html body:not(.navigating):not(.google-nav) #btnCompass,
@@ -13985,7 +13985,7 @@ try{
         position:fixed !important; left:16px !important; right:auto !important; top:auto !important;
         bottom:calc(290px + var(--safe-bottom, 0px)) !important; transform:none !important;
         width:52px !important; height:52px !important; border-radius:50% !important;
-        background:var(--card) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+        background:#ffffff !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
         border:1px solid rgba(255,255,255,.1) !important; color:var(--text) !important;
         z-index:1100 !important;
       }
@@ -14176,7 +14176,7 @@ try{
       html body:not(.navigating):not(.google-nav) #fabClusterLeft,
       html body:not(.navigating):not(.google-nav) #fabClusterRight{
         position:fixed !important; z-index:1100 !important; display:flex !important; flex-direction:column !important; gap:2px !important;
-        background:var(--card) !important; border:1px solid var(--border) !important;
+        background:#ffffff !important; border:none !important;
         border-radius:28px !important; padding:4px !important; box-shadow:0 8px 24px rgba(0,0,0,.18) !important;
       }
       html body:not(.navigating):not(.google-nav) #fabClusterLeft{ left:16px !important; }
@@ -14191,7 +14191,7 @@ try{
         border:none !important; box-shadow:none !important; background:transparent !important;
         display:flex !important; visibility:visible !important; opacity:1 !important;
       }
-      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn{ background:var(--card-2) !important; }
+      html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn{ background:#ffffff !important; }
       html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport{
         background:linear-gradient(135deg,var(--danger),#f97316) !important; color:#fff !important;
       }
@@ -15424,21 +15424,21 @@ try{
       'html body #fabClusterLeft .fab-divider, html body #fabClusterRight .fab-divider{ display:none !important; }\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterLeft button,\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterRight button{\n' +
-      '  background:transparent !important; background-color:transparent !important; border:none !important; box-shadow:none !important;\n' +
+      '  background:#ffffff !important; background-color:#ffffff !important; border:none !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; color:#0f172a !important;\n' +
       '}\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #btnCompass,\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #mainLocateBtn,\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnLayerMenu,\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnReport,\n' +
       'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnRestStopFilter{\n' +
-      '  background:transparent !important; background-color:transparent !important; background-image:none !important; border:none !important; box-shadow:none !important;\n' +
+      '  background:#ffffff !important; background-color:#ffffff !important; background-image:none !important; border:none !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; color:#0f172a !important;\n' +
       '}\n' +
-      'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #btnCompass{ border:3px solid #ef4444 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #mainLocateBtn{ border:3px solid #3b82f6 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnLayerMenu{ border:3px solid #8b5cf6 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnReport{ border:3px solid #f97316 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnRestStopFilter{ border:3px solid #10b981 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) #btnQuickPin{ border:3px solid #f59e0b !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #btnCompass{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) div#fabClusterLeft #mainLocateBtn{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnLayerMenu{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnReport{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) div#fabClusterRight #btnRestStopFilter{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #btnQuickPin{ border:none !important; background:#ffffff !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important; }\n' +
       'html body:not(.navigating):not(.google-nav) #fabClusterLeft button,\n' +
       'html body:not(.navigating):not(.google-nav) #fabClusterRight button,\n' +
       'html body:not(.navigating):not(.google-nav) #btnQuickPin{\n' +
@@ -15448,21 +15448,21 @@ try{
       'html body:not(.navigating):not(.google-nav) #fabClusterRight button i,\n' +
       'html body:not(.navigating):not(.google-nav) #btnQuickPin i{\n' +
       '  font-size:22px !important;\n' +
-      '  filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.55)) !important;\n' +
+      '  filter:none !important; color:#0f172a !important;\n' +
       '}\n' +
-      'html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn i{ color:#3b82f6 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu i{ color:#8b5cf6 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport i{ color:#f97316 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnRestStopFilter i{ color:#10b981 !important; }\n' +
-      'html body:not(.navigating):not(.google-nav) #btnQuickPin i{ color:#f59e0b !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #fabClusterLeft #mainLocateBtn i{ color:#0f172a !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnLayerMenu i{ color:#0f172a !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnReport i{ color:#0f172a !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #fabClusterRight #btnRestStopFilter i{ color:#0f172a !important; }\n' +
+      'html body:not(.navigating):not(.google-nav) #btnQuickPin i{ color:#0f172a !important; }\n' +
       'html body:not(.navigating):not(.google-nav) #fabClusterLeft button svg,\n' +
       'html body:not(.navigating):not(.google-nav) #fabClusterRight button svg,\n' +
       'html body:not(.navigating):not(.google-nav) #btnQuickPin svg{\n' +
-      '  filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.55)) !important;\n' +
+      '  filter:none !important; color:#0f172a !important;\n' +
       '}\n' +
       'html body #btnCompass .compass-bg{ background:transparent !important; box-shadow:none !important; border:none !important; }\n' +
       'html body:not(.navigating):not(.google-nav) #btnQuickPin{\n' +
-      '  background:transparent !important; border:none !important; box-shadow:none !important;\n' +
+      '  background:#ffffff !important; color:#0f172a !important; border:none !important; box-shadow:0 3px 12px rgba(0,0,0,.25) !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-handle{ touch-action:none !important; cursor:grab !important; }\n' +
       'html body #homeBottomSheet .hb-handle{ box-sizing:content-box !important; height:4px !important; padding:6px 0 !important; width:36px !important; background-clip:content-box !important; border-radius:99px !important; }\n' +
@@ -15495,11 +15495,11 @@ try{
       '  -webkit-overflow-scrolling:touch !important; transition:max-height .3s ease, opacity .25s ease, visibility 0s !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-more-group{ margin-bottom:10px !important; }\n' +
-      'html body #homeBottomSheet .hb-more-title{ font-size:11px !important; font-weight:800 !important; letter-spacing:.4px !important; text-transform:uppercase !important; color:var(--text-muted) !important; margin:0 4px 6px !important; }\n' +
+      'html body #homeBottomSheet .hb-more-title{ font-size:11px !important; font-weight:800 !important; letter-spacing:.4px !important; text-transform:uppercase !important; color:#64748b !important; margin:0 4px 6px !important; }\n' +
       'html body #homeBottomSheet .hb-more-row{\n' +
       '  display:flex !important; align-items:center !important; gap:10px !important; width:100% !important;\n' +
       '  min-height:44px !important; padding:8px 10px !important; border-radius:12px !important;\n' +
-      '  background:transparent !important; border:none !important; color:var(--text) !important;\n' +
+      '  background:transparent !important; border:none !important; color:#111827 !important;\n' +
       '  font-size:13.5px !important; font-weight:600 !important; text-align:left !important; cursor:pointer !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-more-row:active{ background:var(--bg-2) !important; }\n' +
@@ -15938,8 +15938,8 @@ function dk360InjectSearchTextCss(){
     var st = document.createElement('style');
     st.id = 'dk360SearchTextCss';
     st.textContent = [
-      'html body #topBarSplit .floating-search input,html body #topBarSplit #searchBar input,html body .floating-search input,html body .floating-search .search-input{color:var(--text) !important;}',
-      'html body #topBarSplit .floating-search input::placeholder,html body .floating-search input::placeholder{color:var(--text-muted) !important;}'
+      'html body #topBarSplit .floating-search input,html body #topBarSplit #searchBar input,html body .floating-search input,html body .floating-search .search-input{color:#1f2937 !important;}',
+      'html body #topBarSplit .floating-search input::placeholder,html body .floating-search input::placeholder{color:#6b7280 !important;}'
     ].join('\n');
     document.head.appendChild(st);
   }catch(_){}
