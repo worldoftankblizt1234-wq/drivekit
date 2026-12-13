@@ -2783,6 +2783,17 @@ window.fetchNearbyPlaces = async function(event) {
   } catch (err) { alert('Lỗi: ' + err.message); }
   finally { if (btnSearch) { btnSearch.innerHTML = oldText; btnSearch.disabled = false; } }
 };
+function dkNbDistText(place) {
+  var km = null;
+  try {
+    if (typeof lastUserPos !== 'undefined' && lastUserPos && typeof lastUserPos.lat === 'number' && typeof place.lat === 'number')
+      km = liveHaversine(lastUserPos.lat, lastUserPos.lng, place.lat, place.lon);
+  } catch (e) {}
+  if (km == null || !isFinite(km)) km = (typeof place.distance_km === 'number') ? place.distance_km : null;
+  if (km == null || !isFinite(km)) return '';
+  if (km < 1) return 'Cách đây ' + Math.max(10, Math.round(km * 1000 / 10) * 10) + ' m';
+  return 'Cách đây ' + km.toFixed(1).replace('.', ',') + ' km';
+}
 function renderNearbyResultsSheet(results, category) {
   const list = document.getElementById('nearbyResultsList');
   const title = document.getElementById('nearbyResultsTitle');
@@ -2798,7 +2809,7 @@ function renderNearbyResultsSheet(results, category) {
     div.dataset.nbIdx = String(nbIdx);
     const _nbKind = place.kind || (typeof DK_TAG_TO_KIND !== 'undefined' && DK_TAG_TO_KIND[place.tag]) || 'other';
     const _nbConf = (typeof DK_PLACES_KIND_CONFIG !== 'undefined' && DK_PLACES_KIND_CONFIG[_nbKind]) || (typeof DK_EXTRA_KIND_CONF !== 'undefined' && DK_EXTRA_KIND_CONF[_nbKind]) || { color: '#0e7490', icon: 'fa-location-dot', label: 'Địa điểm' };
-    div.innerHTML = `<div class="nearby-result-icon" style="background:linear-gradient(135deg, ${_nbConf.color}, ${_nbConf.color}cc)"><i class="fas ${_nbConf.icon}"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div>${place.rating ? '<div class="nearby-result-rating">★ ' + escapeHtml(String(place.rating).replace('.', ',')) + ' · ' + escapeHtml(_nbConf.label || '') + '</div>' : ''}<div class="nearby-result-distance">Cách đây ${place.distance_km} km</div>${(place.address || place.phone) ? '<div class="nearby-result-distance nearby-result-addr" style="opacity:.8">' + escapeHtml([place.address, place.phone].filter(Boolean).join(' · ')) + '</div>' : ''}</div><div class="nearby-result-actions"><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>${place.phone ? '<a class="nearby-result-call" href="tel:' + escapeHtml(String(place.phone).replace(/[^0-9+]/g,'')) + '">Gọi</a>' : ''}<button class="nearby-result-share">Chia sẻ</button></div>`;
+    div.innerHTML = `<div class="nearby-result-icon" style="background:linear-gradient(135deg, ${_nbConf.color}, ${_nbConf.color}cc)"><i class="fas ${_nbConf.icon}"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div>${place.rating ? '<div class="nearby-result-rating">★ ' + escapeHtml(String(place.rating).replace('.', ',')) + ' · ' + escapeHtml(_nbConf.label || '') + '</div>' : ''}${dkNbDistText(place) ? '<div class="nearby-result-distance" style="font-weight:800;color:#0f766e">' + dkNbDistText(place) + '</div>' : ''}${(place.address || place.phone) ? '<div class="nearby-result-distance nearby-result-addr" style="opacity:.8">' + escapeHtml([place.address, place.phone].filter(Boolean).join(' · ')) + '</div>' : ''}</div><div class="nearby-result-actions"><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>${place.phone ? '<a class="nearby-result-call" href="tel:' + escapeHtml(String(place.phone).replace(/[^0-9+]/g,'')) + '">Gọi</a>' : ''}<button class="nearby-result-share">Chia sẻ</button></div>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
@@ -4304,6 +4315,8 @@ function initMap() {
         var _dkHitLayers = [];
         try{ if (map.getLayer(SIGN_FRAME_LAYER_ID)) _dkHitLayers.push(SIGN_FRAME_LAYER_ID); }catch(_){}
         try{ if (map.getLayer(TRAFFIC_SIGN_LAYER_ID)) _dkHitLayers.push(TRAFFIC_SIGN_LAYER_ID); }catch(_){}
+        try{ if (map.getLayer(DK_USER_SIGN_LAYER)) _dkHitLayers.push(DK_USER_SIGN_LAYER); }catch(_){}
+        try{ if (map.getLayer(DK_COMMUNITY_LAYER)) _dkHitLayers.push(DK_COMMUNITY_LAYER); }catch(_){}
         if (_dkHitLayers.length){
           var _dkHit = map.queryRenderedFeatures(e.point, { layers: _dkHitLayers });
           if (_dkHit && _dkHit.length) return;
@@ -10178,7 +10191,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121324';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121325';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
