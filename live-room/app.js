@@ -2079,6 +2079,8 @@ function lrRingOutStart(uid, channel, ts) {
 }
 /* Nguoi kia da vao cuoc goi (bat may): tat nhac cho + bo han cho. */
 function lrRingAnswered() {
+  /* [v290] Phut goi chi tinh tu luc bat may: nguoi dau tien vao kenh. */
+  if (callState && !callState.answeredAt) callState.answeredAt = Date.now();
   if (lrRingMode === 'out' || lrOutgoing) { lrRingStop(); lrOutgoingClear(); }
 }
 function lrMemberBusy(m) {
@@ -2089,7 +2091,7 @@ function lrMemberBusy(m) {
 }
 function lrCallTick() {
   if (!callState) return;
-  const elapsed = (Date.now() - callState.startedAt) / 1000;
+  const elapsed = callState.answeredAt ? (Date.now() - callState.answeredAt) / 1000 : 0;
   const el = $('callElapsed'); if (el) el.textContent = lrFmtClock(elapsed);
   const rem = $('callRemaining');
   if (callState.quotaMin) {
@@ -2258,7 +2260,7 @@ async function joinCall(channel, label) {
   const plan = await lrPlan().catch(() => ({ tier: 'FREE' }));
   callState = { provider: null, client: null, room: null, localTrack: null,
     channel, label, muted: false, peers: new Set(), connecting: true,
-    startedAt: Date.now(), tier: plan.tier || 'FREE', warned: false,
+    startedAt: Date.now(), answeredAt: null, tier: plan.tier || 'FREE', warned: false,
     quotaMin: lrIsAdmin() ? null : (LR_CALL_MINUTES[plan.tier] ?? LR_CALL_MINUTES.FREE) };
   lrPresence(true, true);
   try { update(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), { inCall: true }).catch(() => {}); } catch (e) {}
@@ -2394,7 +2396,10 @@ function handleCallSignals(calls) {
   if (groupCallInfo && groupCallInfo.by !== currentUser.uid &&
       groupCallInfo.ts > seenGroupTs && !callState) {
     seenGroupTs = groupCallInfo.ts;
-    toast((groupCallInfo.byName || 'Một tài xế') + ' đang gọi cả phòng — bấm Gọi để tham gia', 5000);
+    $('groupCallText').textContent = (groupCallInfo.byName || 'Một tài xế') + ' đang gọi nhóm';
+    $('groupCallPopup').classList.remove('hidden');
+    lrRingInStart();
+    setTimeout(() => { $('groupCallPopup').classList.add('hidden'); lrRingStop(); }, 45000);
   }
   /* Dang goi di cho bat may: nguoi kia vao kenh (presence) = da bat may;
      loi moi bi xoa sau khi da thay = ben kia bat may hoac tu choi (ca hai
@@ -2465,6 +2470,13 @@ $('btnMute').addEventListener('click', async () => {
     }
   } catch (e) {}
   callUiUpdate();
+});
+$('btnJoinGroup').addEventListener('click', () => {
+  $('groupCallPopup').classList.add('hidden'); lrRingStop();
+  joinCall('lr-' + roomCode, 'Gọi cả phòng');
+});
+$('btnDeclineGroup').addEventListener('click', () => {
+  $('groupCallPopup').classList.add('hidden'); lrRingStop();
 });
 $('btnAcceptCall').addEventListener('click', () => {
   lrRingStop();
