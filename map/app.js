@@ -9234,7 +9234,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121310';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121311';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -14169,8 +14169,8 @@ try{
     if (!st){ st = document.createElement('style'); st.id = 'fabClusterV7'; document.head.appendChild(st); }
     st.textContent = `
       html body:not(.navigating):not(.google-nav) #homeBottomSheet{
-        left:12px !important; right:12px !important; bottom:calc(12px + var(--safe-bottom, 0px)) !important;
-        border-radius:28px !important; border:1px solid var(--border) !important;
+        left:12px !important; right:12px !important; bottom:calc(72px + var(--safe-bottom, 0px)) !important;
+        border-radius:28px !important; border:1px solid #e2e8f0 !important; background:#ffffff !important; color:#111827 !important;
         box-shadow:0 12px 32px rgba(0,0,0,.22) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
       }
       html body:not(.navigating):not(.google-nav) #fabClusterLeft,
@@ -15470,7 +15470,7 @@ try{
       'html body #homeBottomSheet{ z-index:1150 !important; }\n' +
       'html body #homeBottomSheet .hb-head, html body #homeBottomSheet .hb-grid{ touch-action:none !important; }\n' +
       '@media (max-width:639px){\n' +
-      'html body #homeBottomSheet{ position:fixed !important; left:12px !important; right:12px !important; bottom:calc(12px + var(--safe-bottom, 0px)) !important; }\n' +
+      'html body #homeBottomSheet{ position:fixed !important; left:12px !important; right:12px !important; bottom:calc(72px + var(--safe-bottom, 0px)) !important; background:#ffffff !important; color:#111827 !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-grid{ display:grid !important; visibility:visible !important; opacity:1 !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-action{ display:flex !important; visibility:visible !important; opacity:1 !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-icon{ display:flex !important; visibility:visible !important; opacity:1 !important; width:44px !important; height:44px !important; }\n' +
