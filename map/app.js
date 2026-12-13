@@ -9514,6 +9514,14 @@ async function dkCallApi(path, body) {
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
     body: JSON.stringify(body || {})
   });
+  if (r.status === 401) { /* token cu: lam moi roi thu lai mot lan */
+    idToken = await currentUser.getIdToken(true);
+    r = await fetch(DK_CALL_WORKER + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify(body || {})
+    });
+  }
   var j = await r.json().catch(function(){ return {}; });
   if (!r.ok) throw new Error(j.error || ('Lỗi máy chủ gọi ' + r.status));
   return j;
@@ -9570,18 +9578,30 @@ async function dkCallJoin(st) {
     try { if (st.localTrack) { st.localTrack.stop(); st.localTrack.close(); } } catch (e) {}
     try { if (st.client) await st.client.leave(); } catch (e) {}
     st.client = null; st.localTrack = null;
-    await dkCallJoinLiveKit(st);
+    try { await dkCallJoinLiveKit(st); }
+    catch (e2) { throw new Error('Agora: ' + ((e1 && e1.message) || e1) + ' | LiveKit: ' + ((e2 && e2.message) || e2)); }
     st.provider = 'livekit';
   }
   dkCallBubbleRender();
 }
 function dkCallMicError(e) {
   var name = String((e && e.name) || ''), msg = String((e && e.message) || e || '').toLowerCase();
+  var raw = String((e && e.message) || e || '');
   if (name === 'NotAllowedError' || msg.indexOf('permission') >= 0)
     return 'Chưa cấp quyền micro. Hãy cho phép micro cho Đường Việt trong cài đặt ứng dụng/trình duyệt rồi gọi lại.';
   if (name === 'NotFoundError' || msg.indexOf('device not found') >= 0)
     return 'Không tìm thấy micro trên máy. Hãy kiểm tra micro rồi gọi lại.';
-  return 'Không gọi được lúc này. Hãy thử lại sau.';
+  if (msg.indexOf('unauthorized') >= 0 || msg.indexOf('401') >= 0)
+    return 'Phiên đăng nhập hết hạn nên máy chủ gọi từ chối. Hãy đăng xuất, đăng nhập lại rồi gọi.';
+  if (msg.indexOf('invalid channel') >= 0 || msg.indexOf('invalid room') >= 0)
+    return 'Kênh gọi không hợp lệ. Hãy báo lỗi này kèm ảnh chụp màn hình.';
+  if (msg.indexOf('không tải được thư viện') >= 0)
+    return 'Không tải được thư viện gọi. Hãy kiểm tra mạng rồi gọi lại.';
+  if (msg.indexOf('failed to fetch') >= 0 || msg.indexOf('network') >= 0 || msg.indexOf('timeout') >= 0)
+    return 'Mạng yếu hoặc mất kết nối tới máy chủ gọi. Hãy kiểm tra mạng rồi gọi lại.';
+  if (msg.indexOf('token') >= 0 || msg.indexOf('gateway') >= 0 || msg.indexOf('join') >= 0 || msg.indexOf('connect') >= 0)
+    return 'Máy chủ thoại từ chối kết nối (' + raw.slice(0, 80) + '). Hãy thử lại sau ít phút.';
+  return 'Không gọi được lúc này (' + raw.slice(0, 80) + '). Hãy thử lại sau.';
 }
 async function dkCallEnsureMic() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -10124,7 +10144,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121318';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121319';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
