@@ -2065,3 +2065,26 @@ html body:not(.navigating):not(.google-nav) button#btnRestStopFilter{ bottom:cal
 .dk-inc-decline{ background:#dc2626; }
 .dk-inc-accept{ background:#16a34a; }
 .dk-inc-accept .dk-ic{ width:22px; height:22px; }
+/* --- Quanh day: the luot ngang, sheet co dinh, khong cuon doc (2026-12-13) --- */
+html body div#nearbyResultsSheet{ height:38dvh !important; }
+html body #nearbyResultsList{ display:flex !important; flex-direction:row !important; columns:auto !important;
+  overflow-x:auto !important; overflow-y:hidden !important; scroll-snap-type:x mandatory;
+  gap:14px !important; padding:6px 16px 18px !important; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+html body #nearbyResultsList::-webkit-scrollbar{ display:none; }
+html body .nearby-result-item{ flex:0 0 82% !important; max-width:340px; scroll-snap-align:center;
+  display:flex !important; flex-direction:column !important; margin:0 !important; overflow:hidden;
+  break-inside:auto !important; }
+html body .nearby-result-icon{ height:74px !important; flex:0 0 74px; }
+html body .nearby-result-info{ flex:1; min-height:0; overflow:hidden; }
+html body .nearby-result-name{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+html body .nearby-result-actions{ display:flex; gap:8px; padding:10px 14px 14px; align-items:stretch; }
+html body .nearby-result-actions .nearby-result-btn{ flex:1; margin:0 !important; width:auto !important; }
+html body .nearby-result-call, html body .nearby-result-share{ display:flex; align-items:center; justify-content:center;
+  padding:11px 14px; border-radius:999px; background:#eef2ff; color:#1d4ed8; font-weight:800; font-size:14px;
+  border:none; text-decoration:none; cursor:pointer; white-space:nowrap; }
+html body .nearby-result-icon{ height:48px !important; flex-basis:48px !important; font-size:1.15rem !important; }
+html body .nearby-result-info{ padding:8px 14px 0 !important; }
+html body .nearby-result-actions{ padding:8px 14px 12px !important; }
+html body #nearbyResultsHead{ padding:2px 20px 6px !important; }
+html body .nearby-result-addr{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body .nearby-result-actions .nearby-result-btn{ white-space:nowrap; }

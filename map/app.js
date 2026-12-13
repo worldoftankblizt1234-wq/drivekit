@@ -2798,12 +2798,19 @@ function renderNearbyResultsSheet(results, category) {
     div.dataset.nbIdx = String(nbIdx);
     const _nbKind = place.kind || (typeof DK_TAG_TO_KIND !== 'undefined' && DK_TAG_TO_KIND[place.tag]) || 'other';
     const _nbConf = (typeof DK_PLACES_KIND_CONFIG !== 'undefined' && DK_PLACES_KIND_CONFIG[_nbKind]) || (typeof DK_EXTRA_KIND_CONF !== 'undefined' && DK_EXTRA_KIND_CONF[_nbKind]) || { color: '#0e7490', icon: 'fa-location-dot', label: 'Địa điểm' };
-    div.innerHTML = `<div class="nearby-result-icon" style="background:linear-gradient(135deg, ${_nbConf.color}, ${_nbConf.color}cc)"><i class="fas ${_nbConf.icon}"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div>${place.rating ? '<div class="nearby-result-rating">★ ' + escapeHtml(String(place.rating).replace('.', ',')) + ' · ' + escapeHtml(_nbConf.label || '') + '</div>' : ''}<div class="nearby-result-distance">Cách đây ${place.distance_km} km</div>${place.address ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.address) + '</div>' : ''}${place.phone ? '<div class="nearby-result-distance" style="opacity:.8">' + escapeHtml(place.phone) + '</div>' : ''}</div><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>`;
+    div.innerHTML = `<div class="nearby-result-icon" style="background:linear-gradient(135deg, ${_nbConf.color}, ${_nbConf.color}cc)"><i class="fas ${_nbConf.icon}"></i></div><div class="nearby-result-info"><div class="nearby-result-name">${escapeHtml(place.name)}${place.source==='community' ? ' <span style="font-size:0.65rem;font-weight:800;color:#059669;background:#d1fae5;border-radius:6px;padding:2px 6px;vertical-align:middle;">Cộng đồng</span>' : ''}${place.hospKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:2px 6px;vertical-align:middle;">' + escapeHtml((HOSP_KIND_CONFIG[place.hospKind] || HOSP_KIND_CONFIG.hospital).label) + '</span>' : ''}${place.vaxKind ? ' <span style="font-size:0.65rem;font-weight:800;color:#166534;background:#dcfce7;border-radius:6px;padding:2px 6px;vertical-align:middle;">Y tế</span>' : ''}</div>${place.rating ? '<div class="nearby-result-rating">★ ' + escapeHtml(String(place.rating).replace('.', ',')) + ' · ' + escapeHtml(_nbConf.label || '') + '</div>' : ''}<div class="nearby-result-distance">Cách đây ${place.distance_km} km</div>${(place.address || place.phone) ? '<div class="nearby-result-distance nearby-result-addr" style="opacity:.8">' + escapeHtml([place.address, place.phone].filter(Boolean).join(' · ')) + '</div>' : ''}</div><div class="nearby-result-actions"><button class="nearby-result-btn"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L19 21 L12 17 L5 21 Z"/><circle cx="12" cy="12" r="2"/></svg></button>${place.phone ? '<a class="nearby-result-call" href="tel:' + escapeHtml(String(place.phone).replace(/[^0-9+]/g,'')) + '">Gọi</a>' : ''}<button class="nearby-result-share">Chia sẻ</button></div>`;
     div.querySelector('.nearby-result-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       goToLongPressLocation(place.lat, place.lon, place.name);
       closeNearbyResultsSheet();
     });
+    const _nbShare = div.querySelector('.nearby-result-share');
+    if (_nbShare) _nbShare.addEventListener('click', async (e) => { e.stopPropagation();
+      const text = place.name + (place.address ? ' - ' + place.address : '') + ' https://www.google.com/maps/search/?api=1&query=' + place.lat + ',' + place.lon;
+      try{ if (navigator.share) await navigator.share({ title: place.name, text }); else { await navigator.clipboard.writeText(text); showCustomToast('Đã sao chép địa điểm', 'success'); } }catch(err){}
+    });
+    const _nbCall = div.querySelector('.nearby-result-call');
+    if (_nbCall) _nbCall.addEventListener('click', (e) => e.stopPropagation());
     div.onclick = () => { try{ dkNbSelectPlace(nbIdx, place); }catch(e){ flyToNearbyPlace(place.lat, place.lon, place.name); } };
     list.appendChild(div);
   });
@@ -2825,7 +2832,7 @@ window.closeNearbyResultsSheet = function() {
 // Keo tay cam hoac tieu de de doi muc; danh sach cuon trong sheet, keo xuong tu dinh
 // danh sach thi thu sheet (nested scroll). Keo xuong qua muc peek thi dong + xoa ket qua.
 var _dkNbState = 'peek';
-var _dkNbHeights = { peek: 26, half: 52, full: 86 };
+var _dkNbHeights = { peek: 38, half: 38, full: 38 };
 function dkNbSetState(state, animate){
   _dkNbState = state;
   const sheet = document.getElementById('nearbyResultsSheet');
@@ -2834,7 +2841,7 @@ function dkNbSetState(state, animate){
   sheet.style.height = _dkNbHeights[state] + 'dvh';
   if (animate === false) requestAnimationFrame(() => { sheet.style.transition = ''; });
   const hint = sheet.querySelector('.sheet-swipe-text span');
-  if (hint) hint.textContent = state === 'full' ? 'Kéo xuống để thu gọn' : 'Kéo lên để xem thêm';
+  if (hint) hint.textContent = 'Vuốt ngang để xem địa điểm';
 }
 window.dkNbSelectPlace = function(idx, place){
   try{
@@ -2842,9 +2849,9 @@ window.dkNbSelectPlace = function(idx, place){
     if (list) {
       list.querySelectorAll('.nearby-result-item').forEach(el => el.classList.toggle('nearby-active', el.dataset.nbIdx === String(idx)));
       const card = list.querySelector('[data-nb-idx="' + idx + '"]');
-      if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (card) card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     }
-    if (_dkNbState === 'peek') dkNbSetState('half', true);
+    
   }catch(e){}
   flyToNearbyPlace(place.lat, place.lon, place.name);
 };
@@ -10144,7 +10151,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121319';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121320';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
