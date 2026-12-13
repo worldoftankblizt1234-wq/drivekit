@@ -2717,6 +2717,47 @@ async function fetchNearbyMeD1(lat, lon, radiusKm, category){
   for (const s of settled) if (s.status === 'fulfilled' && Array.isArray(s.value)) out.push(...s.value);
   return out;
 }
+
+function dkNbPinsShow(results) {
+  try {
+    var data = { type: 'FeatureCollection', features: results.map(function (p, i) {
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+        properties: { nbIdx: i, name: p.name || '' } };
+    }) };
+    if (map.getSource('dk-nb-pins')) { map.getSource('dk-nb-pins').setData(data); return; }
+    map.addSource('dk-nb-pins', { type: 'geojson', data: data, cluster: true, clusterRadius: 46, clusterMaxZoom: 15 });
+    map.addLayer({ id: 'dk-nb-clusters', type: 'circle', source: 'dk-nb-pins', filter: ['has', 'point_count'],
+      paint: { 'circle-color': '#ef4444', 'circle-radius': ['step', ['get', 'point_count'], 15, 10, 19, 30, 24],
+        'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
+    map.addLayer({ id: 'dk-nb-cluster-count', type: 'symbol', source: 'dk-nb-pins', filter: ['has', 'point_count'],
+      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12 },
+      paint: { 'text-color': '#ffffff' } });
+    map.addLayer({ id: 'dk-nb-pin', type: 'circle', source: 'dk-nb-pins', filter: ['!', ['has', 'point_count']],
+      paint: { 'circle-color': '#ef4444', 'circle-radius': 10,
+        'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
+    map.on('click', 'dk-nb-clusters', function (e) {
+      var f = map.queryRenderedFeatures(e.point, { layers: ['dk-nb-clusters'] })[0];
+      if (!f) return;
+      map.getSource('dk-nb-pins').getClusterExpansionZoom(f.properties.cluster_id, function (err, zoom) {
+        if (!err) map.easeTo({ center: f.geometry.coordinates, zoom: zoom });
+      });
+    });
+    map.on('click', 'dk-nb-pin', function (e) {
+      var f = e.features && e.features[0];
+      if (!f) return;
+      var idx = Number(f.properties.nbIdx);
+      var place = (window._dkNbResults || [])[idx];
+      if (place) { try { dkNbSelectPlace(idx, place); } catch (err) { flyToNearbyPlace(place.lat, place.lon, place.name); } }
+    });
+  } catch (e) {}
+}
+function dkNbPinsClear() {
+  try {
+    var s = map && map.getSource('dk-nb-pins');
+    if (s) s.setData({ type: 'FeatureCollection', features: [] });
+  } catch (e) {}
+}
+
 window.fetchNearbyPlaces = async function(event) {
   if (!currentNearbyCenter) return alert('Vui lòng chọn vị trí tâm trước!');
   const radius = parseFloat(document.getElementById('nearbyRadius').value) || 2;
@@ -2726,6 +2767,7 @@ window.fetchNearbyPlaces = async function(event) {
   if (btnSearch) { btnSearch.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang tìm...'; btnSearch.disabled = true; }
   nearbyResultMarkers.forEach(m => m.remove());
   nearbyResultMarkers = [];
+  if (typeof dkNbPinsClear === 'function') dkNbPinsClear();
   try {
     // 1) API ben ngoai qua Worker (Geoapify chinh, LocationIQ du phong).
     // Neu API loi thi van hien POI cong dong, khong bao loi.
@@ -2768,14 +2810,9 @@ window.fetchNearbyPlaces = async function(event) {
     if (results.length === 0) { showCustomToast('Không tìm thấy địa điểm nào', 'warning'); closeNearbySearchPanel(); return; }
     const bounds = new maplibregl.LngLatBounds();
     bounds.extend([currentNearbyCenter.lon, currentNearbyCenter.lat]);
-    results.forEach((place, nbIdx) => {
-      bounds.extend([place.lon, place.lat]);
-      const el = document.createElement('div');
-      el.innerHTML = `<div style="background:#ef4444;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);cursor:pointer;" data-lat="${place.lat}" data-lon="${place.lon}"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></div>`;
-      el.addEventListener('click', () => { try{ dkNbSelectPlace(nbIdx, place); }catch(e){ flyToNearbyPlace(place.lat, place.lon, place.name); } });
-      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([place.lon, place.lat]).addTo(map);
-      nearbyResultMarkers.push(marker);
-    });
+    results.forEach((place) => { bounds.extend([place.lon, place.lat]); });
+    /* [v298] Ghim ket qua ve chung mot lop co gom cum, khong tao tung ghim HTML. */
+    dkNbPinsShow(results);
     // [v301] Chua cho sheet muc peek (~26% man hinh) o day duoi de ghim khong bi che.
     map.fitBounds(bounds, { padding: { top: 90, bottom: Math.round(window.innerHeight * 0.26) + 30, left: 40, right: 40 }, maxZoom: 16 });
     renderNearbyResultsSheet(results, category);
@@ -2939,6 +2976,7 @@ window.clearNearbyResults = function() {
     if(typeof nearbyResultMarkers !== 'undefined' && Array.isArray(nearbyResultMarkers)){
       nearbyResultMarkers.forEach(m => { try{ m.remove(); }catch(e){} });
       nearbyResultMarkers = [];
+      if (typeof dkNbPinsClear === 'function') dkNbPinsClear();
     }
   }catch(e){}
   try{
@@ -18410,7 +18448,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v296';
+  const AI_APP_VERSION = 'v298';
   // Khong hien nhan phien ban tren giao dien (user chot bo nhan vXXX)
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = ''; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
