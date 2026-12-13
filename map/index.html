@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121331" />
+<link rel="stylesheet" href="styles.css?v=2026121332" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -307,7 +307,7 @@
   </div>
 </div>
 <div id="nearbyResultsOverlay" onclick="clearNearbyResults()" style="position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2700; display:none; opacity:0; transition:opacity 0.3s;"></div>
-<div id="nearbyResultsSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(100% + 70px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1), height 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; height:26dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
+<div id="nearbyResultsSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2800; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(100% + 110px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1), height 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; height:26dvh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="nearbyResultsSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Kéo lên để xem thêm</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></div></div>
   <div id="nearbyResultsHead" style="padding:0 20px 10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
     <h3 style="font-size:1.1rem; font-weight:800; color:var(--text); margin:0;" id="nearbyResultsTitle">Kết quả</h3>
@@ -384,7 +384,7 @@
   </div>
 </div>
 <div id="dkProfileBackdrop" onclick="dkCloseProfile()" style="display:none; position:fixed; inset:0; z-index:2890; background:rgba(0,0,0,0.35);"></div>
-<div id="dkProfileSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(105% + 70px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
+<div id="dkProfileSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(105% + 110px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="dkProfileSwipeHandle" onclick="dkCloseProfile()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span></div></div>
   <div style="padding:4px 16px 20px; overflow-y:auto;">
     <h3 style="margin:4px 0 12px; font-size:1.1rem;">Hồ sơ</h3>
@@ -849,7 +849,7 @@
 <script src="places-pack.js?v=2026121325"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121329"></script>
+<script type="module" src="app.js?v=2026121330"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>

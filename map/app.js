@@ -2835,7 +2835,7 @@ function renderNearbyResultsSheet(results, category) {
 window.closeNearbyResultsSheet = function() {
   const sheet = document.getElementById('nearbyResultsSheet');
   const overlay = document.getElementById('nearbyResultsOverlay');
-  sheet.style.transform = 'translateY(calc(100% + 70px))';
+  sheet.style.transform = 'translateY(calc(100% + 110px))';
   if (overlay) { overlay.style.opacity = '0'; overlay.style.display = 'none'; }
   setTimeout(() => { dkNbSetState('peek', false); }, 320);
 };
@@ -3431,7 +3431,7 @@ window.dkOpenProfile = function() {
 };
 window.dkCloseProfile = function() {
   const sheet = document.getElementById('dkProfileSheet');
-  if (sheet) sheet.style.transform = 'translateY(calc(105% + 70px))';
+  if (sheet) sheet.style.transform = 'translateY(calc(105% + 110px))';
   const bd = document.getElementById('dkProfileBackdrop');
   if (bd) bd.style.display = 'none';
 };
