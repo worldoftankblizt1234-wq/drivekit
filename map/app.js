@@ -2867,6 +2867,20 @@ function renderNearbyResultsSheet(results, category) {
   // [v301] Khong con lop phu den: ban do van keo/thu phong duoc phia sau sheet.
   if (overlay) { overlay.style.display = 'none'; overlay.style.opacity = '0'; }
   dkNbSetState('peek', false);
+  try {
+    var sheetEl = document.getElementById('nearbyResultsSheet');
+    var dots = document.getElementById('dkNbDots');
+    if (!dots) { dots = document.createElement('div'); dots.id = 'dkNbDots'; sheetEl.appendChild(dots); }
+    var n = Math.min(results.length, 8);
+    dots.innerHTML = '';
+    for (var di = 0; di < n; di++) { var ds = document.createElement('span'); if (di === 0) ds.className = 'on'; dots.appendChild(ds); }
+    list.onscroll = function () {
+      var card = list.querySelector('.nearby-result-item');
+      if (!card) return;
+      var idx = Math.round(list.scrollLeft / (card.offsetWidth + 12));
+      dots.querySelectorAll('span').forEach(function (el, i) { el.classList.toggle('on', i === Math.min(idx, n - 1)); });
+    };
+  } catch (e) {}
   requestAnimationFrame(() => { sheet.style.transform = 'translateY(0)'; });
 }
 window.closeNearbyResultsSheet = function() {
@@ -2889,7 +2903,7 @@ function dkNbSetState(state, animate){
   sheet.style.height = _dkNbHeights[state] + 'dvh';
   if (animate === false) requestAnimationFrame(() => { sheet.style.transition = ''; });
   const hint = sheet.querySelector('.sheet-swipe-text span');
-  if (hint) hint.textContent = 'Lướt xuống để xem địa điểm';
+  if (hint) hint.textContent = 'Vuốt ngang để xem địa điểm';
 }
 window.dkNbSelectPlace = function(idx, place){
   try{

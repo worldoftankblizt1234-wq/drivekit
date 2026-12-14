@@ -2231,3 +2231,12 @@ html body .nearby-result-actions .nearby-result-btn,html body .nearby-result-cal
 #nearbyResultsTitle{font-size:17px !important}
 .dk-nb-cat-ic{width:38px;height:38px;border-radius:12px;font-size:16px}
 #dkNbCatGrid{gap:10px 6px}
+
+/* [v307] Ket qua Quanh day luot ngang, sheet om vua noi dung */
+html body div#nearbyResultsSheet{height:auto !important;max-height:52dvh !important}
+html body div#nearbyResultsList{display:flex !important;flex-direction:row !important;overflow-x:auto !important;overflow-y:hidden !important;scroll-snap-type:x mandatory;gap:12px !important;padding:2px 18px 12px !important;scrollbar-width:none;touch-action:pan-x !important}
+html body div#nearbyResultsList::-webkit-scrollbar{display:none}
+html body div#nearbyResultsList .nearby-result-item{flex:0 0 82% !important;width:auto !important;scroll-snap-align:center}
+#dkNbDots{display:flex;gap:6px;justify-content:center;padding:0 0 12px}
+#dkNbDots span{width:5px;height:5px;border-radius:3px;background:#52525b}
+#dkNbDots span.on{width:18px;background:#fff}
