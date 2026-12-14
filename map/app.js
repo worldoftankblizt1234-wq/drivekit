@@ -2880,7 +2880,7 @@ window.closeNearbyResultsSheet = function() {
 // Keo tay cam hoac tieu de de doi muc; danh sach cuon trong sheet, keo xuong tu dinh
 // danh sach thi thu sheet (nested scroll). Keo xuong qua muc peek thi dong + xoa ket qua.
 var _dkNbState = 'peek';
-var _dkNbHeights = { peek: 38, half: 38, full: 38 };
+var _dkNbHeights = { peek: 38, half: 62, full: 86 };
 function dkNbSetState(state, animate){
   _dkNbState = state;
   const sheet = document.getElementById('nearbyResultsSheet');
@@ -2958,7 +2958,8 @@ function dkNbInitSheetDrag(){
       const y = e.touches[0].clientY;
       const dy = y - lStartY;
       if (!lDragging) {
-        if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
+        if (dy < -6 && _dkNbState !== 'full') { begin(lStartY, true); lDragging = true; }
+        else if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
         else return;
       }
       e.preventDefault();
@@ -18447,7 +18448,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v299';
+  const AI_APP_VERSION = 'v300';
   // Khong hien nhan phien ban tren giao dien (user chot bo nhan vXXX)
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = ''; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
