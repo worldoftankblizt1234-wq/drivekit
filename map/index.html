@@ -925,7 +925,7 @@
 <script src="places-pack.js?v=2026121325"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121419"></script>
+<script type="module" src="app.js?v=2026121422"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1026,7 +1026,7 @@
 <script>
 (function(){
   var API = localStorage.getItem('dk_codes_api') || 'https://script.google.com/macros/s/AKfycbwGjKGjKcb9zgRTzLuOdQxetx7eQqaNkwcVilKs7Z42hjXhuAInibeW0O0NKJkgp1I/exec';
-  function uid(){ try { return (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.uid) || localStorage.getItem('dk_uid') || ''; } catch(e){ return ''; } }
+  function uid(){ try { return window.dkUid || (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.uid) || localStorage.getItem('dk_uid') || ''; } catch(e){ return ''; } }
   async function call(body){ var r = await fetch(API, { method:'POST', body: JSON.stringify(body) }); return r.json(); }
   window.dkRedeemCode = async function(){
     if (!API) { alert('Chưa cấu hình hệ mã'); return; }

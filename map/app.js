@@ -3148,7 +3148,7 @@ updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 
 onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
-  currentUser = user || null;
+  currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
   isUserAuthChecked = true;
   // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
   // qua Worker roi luu cac su kien dang cho.
