@@ -2213,7 +2213,7 @@ html body div#homeBottomSheet .hb-label{font-size:10px !important}
 #dkNbRadiusChips{display:flex;gap:8px}
 .dk-nb-chip{flex:1;padding:9px 0;border-radius:999px;border:1px solid #3f3f46;background:transparent;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
 .dk-nb-chip.sel{background:#2563eb;border-color:#2563eb}
-html body div#nearbyResultsSheet{height:38dvh !important;background:#18181b !important}
+html body div#nearbyResultsSheet{background:#18181b !important}
 #nearbyResultsList{overflow-y:auto !important}
 html body div#nearbyResultsList{display:flex !important;flex-direction:column !important;columns:unset !important;gap:10px !important;padding:6px 14px 16px !important;overflow-y:auto !important;overflow-x:hidden !important}
 html body div#nearbyResultsList .nearby-result-item{width:100% !important;flex:0 0 auto !important;box-sizing:border-box !important}
