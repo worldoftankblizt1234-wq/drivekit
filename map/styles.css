@@ -2220,3 +2220,14 @@ html body div#nearbyResultsList .nearby-result-item{width:100% !important;flex:0
 html body div#nearbyResultsSheet{height:auto}
 html body div#nearbyResultsList{min-height:0 !important;flex:1 1 auto !important;touch-action:pan-y !important;-webkit-overflow-scrolling:touch}
 html body div#nearbyResultsList{touch-action:none !important}
+
+/* [v304] Quanh day gon hon: the nho, it khoang trong */
+html body .nearby-result-item{padding:10px 12px !important;border-radius:16px !important;gap:10px !important}
+html body .nearby-result-icon{width:36px !important;height:36px !important;flex:0 0 36px !important;border-radius:11px !important;font-size:15px !important}
+html body .nearby-result-name{font-size:14px !important}
+html body .nearby-result-actions{padding:6px 0 0 !important;gap:6px !important}
+html body .nearby-result-actions .nearby-result-btn,html body .nearby-result-call,html body .nearby-result-share{padding:7px 12px !important;font-size:12.5px !important}
+#nearbyResultsHead{padding:0 16px 6px !important}
+#nearbyResultsTitle{font-size:17px !important}
+.dk-nb-cat-ic{width:38px;height:38px;border-radius:12px;font-size:16px}
+#dkNbCatGrid{gap:10px 6px}
