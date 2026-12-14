@@ -1286,12 +1286,46 @@ async function dkCodesCreate(){
 async function dkCodesList(){
   var res=await dkCodesCall({action:'adminList'});
   if(!res.ok){ document.getElementById('dkCodesMsg').textContent='Lỗi: '+res.error; return; }
-  function tbl(title,rows){ return '<h4>'+title+' ('+rows.length+')</h4>'+rows.map(function(r){
-    return '<div>'+r.code+' · '+(r.source||'')+' · đã dùng '+(r.used||0)+'/'+(r.max_uses||'∞')
-      +' · hạn '+(r.expires||'vô hạn')+' · '+(String(r.active)==='0'?'đã tắt':'đang bật')
-      +' <button onclick="dkCodesToggle(\''+(r.source?'ref':'gift')+'\',\''+r.code+'\','+(String(r.active)==='0'?1:0)+')">'
-      +(String(r.active)==='0'?'Bật':'Tắt')+'</button></div>'; }).join(''); }
-  document.getElementById('dkCodesList').innerHTML = tbl('Mã giới thiệu',res.ref)+tbl('Gift code',res.gift);
+  window._dkGrid={ref:res.ref,gift:res.gift};
+  document.getElementById('dkCodesList').innerHTML =
+    '<div style="display:flex;gap:8px;margin:10px 0"><button onclick="dkGridShow(\'ref\')">Sheet Mã giới thiệu</button><button onclick="dkGridShow(\'gift\')">Sheet Gift code</button></div><div id="dkGrid"></div>';
+  dkGridShow('ref');
+}
+function dkGridShow(kind){
+  window._dkKind=kind;
+  var rows=window._dkGrid[kind];
+  var cols=kind==='ref'?['code','source','owner_uid','rewards_json','owner_rewards_json','max_uses','used','expires','active']
+                       :['code','rewards_json','max_uses','used','expires','active'];
+  window._dkCols=cols;
+  var h='<div style="overflow:auto;max-height:60dvh;border:1px solid var(--border);border-radius:12px"><table style="min-width:760px"><thead><tr><th>#</th>'
+    +cols.map(function(c){return '<th>'+c+'</th>';}).join('')+'<th></th></tr></thead><tbody>';
+  rows.forEach(function(r,i){
+    h+='<tr data-row="'+r._row+'"><td>'+(i+1)+'</td>'+cols.map(function(c){
+      return '<td contenteditable="true" data-col="'+c+'" style="min-width:90px;outline:none">'+String(r[c]==null?'':r[c]).replace(/</g,'&lt;')+'</td>';
+    }).join('')
+    +'<td style="white-space:nowrap"><button onclick="dkGridSave(this)">Lưu</button> <button onclick="dkGridDel(this)">Xóa</button></td></tr>';
+  });
+  h+='</tbody></table></div><button onclick="dkGridAdd()" style="margin-top:10px">Thêm dòng mới</button>';
+  document.getElementById('dkGrid').innerHTML=h;
+}
+async function dkGridSave(btn){
+  var tr=btn.closest('tr'), vals={};
+  tr.querySelectorAll('[data-col]').forEach(function(td){ vals[td.dataset.col]=td.textContent.trim(); });
+  var res=await dkCodesCall({action:'adminSaveRow',kind:window._dkKind,row:Number(tr.dataset.row),values:vals});
+  document.getElementById('dkCodesMsg').textContent=res.ok?'Đã lưu dòng':'Lỗi: '+(res.message||res.error);
+  if(res.ok) dkCodesList();
+}
+async function dkGridDel(btn){
+  if(!confirm('Xóa dòng này?')) return;
+  var tr=btn.closest('tr');
+  var res=await dkCodesCall({action:'adminDeleteRow',kind:window._dkKind,row:Number(tr.dataset.row)});
+  document.getElementById('dkCodesMsg').textContent=res.ok?'Đã xóa dòng':'Lỗi: '+(res.message||res.error);
+  if(res.ok) dkCodesList();
+}
+async function dkGridAdd(){
+  var res=await dkCodesCall({action:'adminAddRow',kind:window._dkKind});
+  document.getElementById('dkCodesMsg').textContent=res.ok?'Đã thêm dòng trống, sửa rồi bấm Lưu':'Lỗi: '+(res.message||res.error);
+  if(res.ok) dkCodesList();
 }
 async function dkCodesToggle(kind,code,active){ await dkCodesCall({action:'adminToggle',kind:kind,code:code,active:active}); dkCodesList(); }
 (function(){ var c=dkCodesCfg(); document.getElementById('dkCodesUrl').value=c.url; document.getElementById('dkCodesKey').value=c.key; })();
