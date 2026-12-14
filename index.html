@@ -131,5 +131,29 @@ footer a{color:#a1a1aa;margin-right:16px}
 <div>Đường Việt — dự án cá nhân cho tài xế Việt.</div>
 <div><a href="/map/">Bản đồ</a><a href="/term/">Điều khoản</a><a href="/policy/">Chính sách</a><a href="mailto:worldoftrankblizt1234@gmail.com">Liên hệ</a></div>
 </div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script>
+(function () {
+  if (!window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.from('.hero h1, .hero p, .cta', { y: 28, opacity: 0, duration: .8, stagger: .12, ease: 'power3.out' });
+  gsap.from('.stat', { y: 24, opacity: 0, duration: .7, stagger: .1, delay: .35, ease: 'power3.out' });
+  document.querySelectorAll('.stat b').forEach(function (el) {
+    var target = parseInt(el.textContent.replace(/[^0-9]/g, ''), 10);
+    if (!target) return;
+    var suffix = el.textContent.replace(/[0-9.]/g, '');
+    var obj = { v: 0 };
+    gsap.to(obj, { v: target, duration: 1.6, delay: .4, ease: 'power2.out', onUpdate: function () {
+      el.textContent = Math.round(obj.v).toLocaleString('vi-VN') + suffix;
+    }});
+  });
+  gsap.utils.toArray('.card, .plan, details, .sos').forEach(function (el) {
+    gsap.from(el, { y: 32, opacity: 0, duration: .7, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 88%' } });
+  });
+})();
+</script>
 </body>
 </html>
