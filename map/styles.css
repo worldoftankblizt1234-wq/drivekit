@@ -2066,7 +2066,6 @@ html body:not(.navigating):not(.google-nav) button#btnRestStopFilter{ bottom:cal
 .dk-inc-accept{ background:#16a34a; }
 .dk-inc-accept .dk-ic{ width:22px; height:22px; }
 /* --- Quanh day: the luot ngang, sheet co dinh, khong cuon doc (2026-12-13) --- */
-html body div#nearbyResultsSheet{ height:38dvh !important; }
 html body #nearbyResultsList{ display:flex !important; flex-direction:row !important; columns:auto !important;
   overflow-x:auto !important; overflow-y:hidden !important; scroll-snap-type:x mandatory;
   gap:14px !important; padding:6px 16px 18px !important; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
@@ -2220,3 +2219,4 @@ html body div#nearbyResultsList .nearby-result-item{width:100% !important;flex:0
 #nearbyResultsTitle{font-size:19px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
 html body div#nearbyResultsSheet{height:auto}
 html body div#nearbyResultsList{min-height:0 !important;flex:1 1 auto !important;touch-action:pan-y !important;-webkit-overflow-scrolling:touch}
+html body div#nearbyResultsList{touch-action:none !important}

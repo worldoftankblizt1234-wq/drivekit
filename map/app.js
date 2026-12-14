@@ -2952,18 +2952,19 @@ function dkNbInitSheetDrag(){
   bindDrag(handle); bindDrag(head);
   // Nested scroll: chua full ma keo len -> mo sheet truoc; dang o dinh danh sach ma keo xuong -> thu sheet.
   if (list) {
-    let lStartY = 0, lDragging = false;
-    list.addEventListener('touchstart', (e) => { lStartY = e.touches[0].clientY; lDragging = false; }, { passive: true });
+    let lStartY = 0, lLastY = 0, lDragging = false;
+    list.addEventListener('touchstart', (e) => { lStartY = e.touches[0].clientY; lLastY = lStartY; lDragging = false; }, { passive: true });
     list.addEventListener('touchmove', (e) => {
       const y = e.touches[0].clientY;
       const dy = y - lStartY;
       if (!lDragging) {
         if (dy < -6 && _dkNbState !== 'full') { begin(lStartY, true); lDragging = true; }
         else if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
-        else return;
+        else { e.preventDefault(); list.scrollTop -= (y - lLastY); lLastY = y; return; }
       }
       e.preventDefault();
       move(y);
+      lLastY = y;
     }, { passive: false });
     list.addEventListener('touchend', (e) => { if (lDragging) { end(e.changedTouches[0].clientY); lDragging = false; } });
   }
@@ -18448,7 +18449,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* [v127] Phien ban app hien trong bang AI (de biet may dang chay ban nao,
      chan doan luu online). Doi so nay moi lan bump version. */
-  const AI_APP_VERSION = 'v300';
+  const AI_APP_VERSION = 'v303';
   // Khong hien nhan phien ban tren giao dien (user chot bo nhan vXXX)
   try{ const vEl = document.getElementById('aiAppVersion'); if (vEl) vEl.textContent = ''; }catch(e){}
   const AI_SYSTEM_PROMPT = 'Bạn là Trợ lý AI của ứng dụng bản đồ và dẫn đường Đường Việt (DriveKit) tại Việt Nam.\n'    + 'Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, đúng trọng tâm, dùng gạch đầu dòng khi liệt kê.\n'
