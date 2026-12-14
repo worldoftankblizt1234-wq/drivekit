@@ -346,7 +346,6 @@ async function dkSaveRefRewards(){
   var res = await dkCodesCall({action:'adminSetRefRewards', rewards:dkReadGroup('refrw'), ownerRewards:dkReadGroup('refow')});
   document.getElementById('dkCodesMsg').textContent = res.ok ? 'Đã lưu thưởng giới thiệu' : ('Lỗi: '+res.error);
 }
-dkTickGroup('dkRefRw','refrw'); dkTickGroup('dkRefOw','refow');
 </script>
 </section>
     <div class="form-group">
@@ -1263,6 +1262,7 @@ document.getElementById('dkRewardTicks').innerHTML = DK_REWARDS.map(function(r){
     : '<input id="rw-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
   return '<div><label><input type="checkbox" onchange="dkTick(\''+r[0]+'\',this.checked)"> '+r[1]+'</label> '+extra+'</div>';
 }).join('');
+dkTickGroup('dkRefRw','refrw'); dkTickGroup('dkRefOw','refow');
 function dkTick(k,on){ var el=document.getElementById('rw-'+k); if(el) el.style.display=on?'':'none';
   var sel=document.getElementById('rw-plan-name'); if(k==='plan'&&sel) sel.style.display=on?'':'none'; }
 function dkCodesCfg(){ return { url: localStorage.getItem('dk_codes_api')||'https://script.google.com/macros/s/AKfycbwGjKGjKcb9zgRTzLuOdQxetx7eQqaNkwcVilKs7Z42hjXhuAInibeW0O0NKJkgp1I/exec', key: localStorage.getItem('dk_codes_admin_key')||'' }; }
