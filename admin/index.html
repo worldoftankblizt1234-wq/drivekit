@@ -1228,6 +1228,34 @@ window.deleteManageData = async function(source, id) {
 <button onclick="dkCodesCreate()">Tạo mã</button>
 <div id="dkCodesMsg"></div>
 <div id="dkCodesList"></div>
+
+<h3>Thưởng giới thiệu mặc định</h3>
+<p>Áp cho mọi mã giới thiệu của người dùng. Cả hai bên đều nhận.</p>
+<div><b>Người nhập mã nhận</b><div id="dkRefRw"></div></div>
+<div><b>Người giới thiệu nhận</b><div id="dkRefOw"></div></div>
+<button onclick="dkSaveRefRewards()">Lưu thưởng giới thiệu</button>
+<script>
+function dkTickGroup(elId, prefix){
+  document.getElementById(elId).innerHTML = DK_REWARDS.map(function(r){
+    var extra = r[2]==='plan'
+      ? '<select id="'+prefix+'-plan-name" style="display:none"><option value="plus">PLUS</option><option value="premium">PREMIUM</option><option value="connect">CONNECT</option></select><input id="'+prefix+'-plan" type="number" placeholder="Số ngày" style="display:none">'
+      : '<input id="'+prefix+'-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
+    return '<div><label><input type="checkbox" onchange="dkTickP(\''+prefix+'\',\''+r[0]+'\',this.checked)"> '+r[1]+'</label> '+extra+'</div>';
+  }).join('');
+}
+function dkTickP(prefix,k,on){ var el=document.getElementById(prefix+'-'+k); if(el) el.style.display=on?'':'none';
+  var sel=document.getElementById(prefix+'-plan-name'); if(k==='plan'&&sel) sel.style.display=on?'':'none'; }
+function dkReadGroup(prefix){ var rewards={};
+  DK_REWARDS.forEach(function(r){ var el=document.getElementById(prefix+'-'+r[0]);
+    if(el && el.style.display!=='none' && el.value) rewards[r[0]]=Number(el.value); });
+  if(rewards.plan){ rewards.plan_days=rewards.plan; rewards.plan=document.getElementById(prefix+'-plan-name').value; }
+  return rewards; }
+async function dkSaveRefRewards(){
+  var res = await dkCodesCall({action:'adminSetRefRewards', rewards:dkReadGroup('refrw'), ownerRewards:dkReadGroup('refow')});
+  document.getElementById('dkCodesMsg').textContent = res.ok ? 'Đã lưu thưởng giới thiệu' : ('Lỗi: '+res.error);
+}
+dkTickGroup('dkRefRw','refrw'); dkTickGroup('dkRefOw','refow');
+</script>
 </section>
 <script>
 var DK_REWARDS = [
