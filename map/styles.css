@@ -2218,3 +2218,5 @@ html body div#nearbyResultsSheet{background:#18181b !important}
 html body div#nearbyResultsList{display:flex !important;flex-direction:column !important;columns:unset !important;gap:10px !important;padding:6px 14px 16px !important;overflow-y:auto !important;overflow-x:hidden !important}
 html body div#nearbyResultsList .nearby-result-item{width:100% !important;flex:0 0 auto !important;box-sizing:border-box !important}
 #nearbyResultsTitle{font-size:19px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+html body div#nearbyResultsSheet{height:auto}
+html body div#nearbyResultsList{min-height:0 !important;flex:1 1 auto !important;touch-action:pan-y !important;-webkit-overflow-scrolling:touch}
