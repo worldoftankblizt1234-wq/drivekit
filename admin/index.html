@@ -1274,7 +1274,7 @@ document.getElementById('dkRewardTicks').innerHTML = DK_REWARDS.map(function(r){
 }).join('');
 function dkTick(k,on){ var el=document.getElementById('rw-'+k); if(el) el.style.display=on?'':'none';
   var sel=document.getElementById('rw-plan-name'); if(k==='plan'&&sel) sel.style.display=on?'':'none'; }
-function dkCodesCfg(){ return { url: localStorage.getItem('dk_codes_api')||'', key: localStorage.getItem('dk_codes_admin_key')||'' }; }
+function dkCodesCfg(){ return { url: localStorage.getItem('dk_codes_api')||'https://script.google.com/macros/s/AKfycbwGjKGjKcb9zgRTzLuOdQxetx7eQqaNkwcVilKs7Z42hjXhuAInibeW0O0NKJkgp1I/exec', key: localStorage.getItem('dk_codes_admin_key')||'' }; }
 function dkCodesSaveCfg(){ localStorage.setItem('dk_codes_api', document.getElementById('dkCodesUrl').value.trim());
   localStorage.setItem('dk_codes_admin_key', document.getElementById('dkCodesKey').value);
   document.getElementById('dkCodesMsg').textContent='Đã lưu cấu hình'; }
