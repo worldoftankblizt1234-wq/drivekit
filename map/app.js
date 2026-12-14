@@ -2958,8 +2958,7 @@ function dkNbInitSheetDrag(){
       const y = e.touches[0].clientY;
       const dy = y - lStartY;
       if (!lDragging) {
-        if (dy < -6 && _dkNbState !== 'full') { begin(lStartY, true); lDragging = true; }
-        else if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
+        if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
         else { e.preventDefault(); list.scrollTop -= (y - lLastY); lLastY = y; return; }
       }
       e.preventDefault();
