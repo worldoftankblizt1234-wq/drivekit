@@ -1211,5 +1211,71 @@ window.deleteManageData = async function(source, id) {
 };
 
 </script>
+
+<section id="dkCodesAdmin" style="max-width:900px;margin:32px auto;padding:24px;border:1px solid #333;border-radius:16px">
+<h2>Mã giới thiệu &amp; Gift code</h2>
+<p>Địa chỉ Apps Script và khóa admin lưu trong trình duyệt này.</p>
+<label>Apps Script URL <input id="dkCodesUrl" style="width:100%" placeholder="https://script.google.com/macros/s/.../exec"></label>
+<label>Khóa admin <input id="dkCodesKey" type="password" style="width:100%"></label>
+<button onclick="dkCodesSaveCfg()">Lưu cấu hình</button>
+<button onclick="dkCodesList()">Tải danh sách mã</button>
+<h3>Tạo mã mới</h3>
+<label>Loại <select id="dkCodeKind"><option value="ref">Mã giới thiệu (admin công bố)</option><option value="gift">Gift code</option></select></label>
+<label>Mã (tối đa 8 ký tự) <input id="dkCodeCode" maxlength="8"></label>
+<label>Số lượt (trống = vô hạn) <input id="dkCodeMax" type="number" min="1"></label>
+<label>Thời hạn (trống = vô hạn) <input id="dkCodeExp" type="date"></label>
+<div id="dkRewardTicks"></div>
+<button onclick="dkCodesCreate()">Tạo mã</button>
+<div id="dkCodesMsg"></div>
+<div id="dkCodesList"></div>
+</section>
+<script>
+var DK_REWARDS = [
+  ['tc','TC nạp thêm','number','Số TC'],
+  ['plan','Ngày dùng gói','plan','Số ngày'],
+  ['ai_days','Ngày gói AI','number','Số ngày'],
+  ['discount_pct','Giảm giá %','number','Phần trăm'],
+  ['discount_vnd','Giảm giá tiền','number','Số tiền (đ)'],
+  ['connect_min','Phút gọi Connect','number','Số phút']
+];
+document.getElementById('dkRewardTicks').innerHTML = DK_REWARDS.map(function(r){
+  var extra = r[2]==='plan'
+    ? '<select id="rw-plan-name"><option value="plus">PLUS</option><option value="premium">PREMIUM</option><option value="connect">CONNECT</option></select><input id="rw-plan" type="number" placeholder="Số ngày" style="display:none">'
+    : '<input id="rw-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
+  return '<div><label><input type="checkbox" onchange="dkTick(\''+r[0]+'\',this.checked)"> '+r[1]+'</label> '+extra+'</div>';
+}).join('');
+function dkTick(k,on){ var el=document.getElementById('rw-'+k); if(el) el.style.display=on?'':'none';
+  var sel=document.getElementById('rw-plan-name'); if(k==='plan'&&sel) sel.style.display=on?'':'none'; }
+function dkCodesCfg(){ return { url: localStorage.getItem('dk_codes_api')||'', key: localStorage.getItem('dk_codes_admin_key')||'' }; }
+function dkCodesSaveCfg(){ localStorage.setItem('dk_codes_api', document.getElementById('dkCodesUrl').value.trim());
+  localStorage.setItem('dk_codes_admin_key', document.getElementById('dkCodesKey').value);
+  document.getElementById('dkCodesMsg').textContent='Đã lưu cấu hình'; }
+async function dkCodesCall(body){ var c=dkCodesCfg(); body.adminKey=c.key;
+  var r=await fetch(c.url,{method:'POST',body:JSON.stringify(body)}); return r.json(); }
+async function dkCodesCreate(){
+  var rewards={};
+  DK_REWARDS.forEach(function(r){ var el=document.getElementById('rw-'+r[0]);
+    if(el && el.style.display!=='none' && el.value){ rewards[r[0]]=Number(el.value); } });
+  if(rewards.plan){ rewards.plan_days=rewards.plan; rewards.plan=document.getElementById('rw-plan-name').value; }
+  var max=document.getElementById('dkCodeMax').value;
+  var res=await dkCodesCall({action:'adminCreate', kind:document.getElementById('dkCodeKind').value,
+    code:document.getElementById('dkCodeCode').value, maxUses:max?Number(max):'',
+    expires:document.getElementById('dkCodeExp').value||'', rewards:rewards});
+  document.getElementById('dkCodesMsg').textContent = res.ok ? ('Đã tạo mã '+res.code) : ('Lỗi: '+(res.message||res.error));
+  if(res.ok) dkCodesList();
+}
+async function dkCodesList(){
+  var res=await dkCodesCall({action:'adminList'});
+  if(!res.ok){ document.getElementById('dkCodesMsg').textContent='Lỗi: '+res.error; return; }
+  function tbl(title,rows){ return '<h4>'+title+' ('+rows.length+')</h4>'+rows.map(function(r){
+    return '<div>'+r.code+' · '+(r.source||'')+' · đã dùng '+(r.used||0)+'/'+(r.max_uses||'∞')
+      +' · hạn '+(r.expires||'vô hạn')+' · '+(String(r.active)==='0'?'đã tắt':'đang bật')
+      +' <button onclick="dkCodesToggle(\''+(r.source?'ref':'gift')+'\',\''+r.code+'\','+(String(r.active)==='0'?1:0)+')">'
+      +(String(r.active)==='0'?'Bật':'Tắt')+'</button></div>'; }).join(''); }
+  document.getElementById('dkCodesList').innerHTML = tbl('Mã giới thiệu',res.ref)+tbl('Gift code',res.gift);
+}
+async function dkCodesToggle(kind,code,active){ await dkCodesCall({action:'adminToggle',kind:kind,code:code,active:active}); dkCodesList(); }
+(function(){ var c=dkCodesCfg(); document.getElementById('dkCodesUrl').value=c.url; document.getElementById('dkCodesKey').value=c.key; })();
+</script>
 </body>
 </html>
