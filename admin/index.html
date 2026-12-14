@@ -313,7 +313,7 @@ th{color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.
 <button onclick="dkCodesList()">Tải danh sách mã</button>
 <h3>Tạo mã mới</h3>
 <label>Loại <select id="dkCodeKind"><option value="ref">Mã giới thiệu (admin công bố)</option><option value="gift">Gift code</option></select></label>
-<label>Mã (nhập bao nhiêu ký tự cũng được) <input id="dkCodeCode"></label>
+<label>Mã (nhập bao nhiêu ký tự cũng được) <input id="dkCodeCode"></label><button type="button" onclick="dkGenCode()">Máy tự tạo mã</button>
 <label>Số lượt (trống = vô hạn) <input id="dkCodeMax" type="number" min="1"></label>
 <label>Thời hạn (trống = vô hạn) <input id="dkCodeExp" type="date"></label>
 <div id="dkRewardTicks"></div>
@@ -1296,5 +1296,5 @@ async function dkCodesList(){
 async function dkCodesToggle(kind,code,active){ await dkCodesCall({action:'adminToggle',kind:kind,code:code,active:active}); dkCodesList(); }
 (function(){ var c=dkCodesCfg(); document.getElementById('dkCodesUrl').value=c.url; document.getElementById('dkCodesKey').value=c.key; })();
 </script>
-</body>
+<script>function dkGenCode(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<12;i++)o+=c.charAt(Math.floor(Math.random()*c.length));document.getElementById("dkCodeCode").value=o;}</script></body>
 </html>
