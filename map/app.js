@@ -20215,9 +20215,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const now = Date.now();
         const reps = Object.values((typeof allReports !== 'undefined' && allReports) || {})
           .filter(r => r && r.lat && (!r.expiresAt || r.expiresAt > now));
-        const nearReps = near(reps, 5, 5);
-        if (nearReps.length) lines.push('- Báo cáo giao thông gần bạn (≤5 km): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
-        else lines.push('- Báo cáo giao thông gần bạn (≤5 km): không có báo cáo nào. Trả lời đúng như vậy, không suy đoán nguyên nhân tốc độ hay tình trạng đường.');
+        const nearReps = near(reps, 100, 30);
+        if (nearReps.length) lines.push('- Báo cáo giao thông quanh bạn (≤100 km, gần nhất trước): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+        else lines.push('- Báo cáo giao thông quanh bạn (≤100 km): không có báo cáo nào. Trả lời đúng như vậy, không suy đoán nguyên nhân tốc độ hay tình trạng đường.');
       }catch(e){}
       if (action !== 'route' && action !== 'advanced'){
         try{
@@ -20231,7 +20231,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
     if (!lines.length) return '';
     let txt = 'DỮ LIỆU CỦA ỨNG DỤNG (chỉ dùng để trả lời, không bịa thêm):\n' + lines.join('\n');
-    if (txt.length > 3500) txt = txt.slice(0, 3500) + '…';
+    if (txt.length > 9000) txt = txt.slice(0, 9000) + '…';
     return txt;
   }
 
