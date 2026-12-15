@@ -1081,8 +1081,8 @@
   var stream=null, timer=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
-  var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)">Camera biển báo</button>');
-  var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;bottom:76px;z-index:2700;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
+  var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:1100;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)">Camera biển báo</button>');
+  var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;bottom:76px;z-index:1150;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
     +'<b>Camera đọc biển báo</b><div style="font-size:.86rem;opacity:.85;margin:6px 0 10px">Camera quay nền để đọc biển báo và gửi vị trí biển về hệ thống. Ba thiết bị cùng thấy một biển thì biển mới hiện cho mọi người. Bạn tắt bất cứ lúc nào.</div>'
     +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;background:#000"></video>'
     +'<div id="dkCamSignStatus" style="font-size:.86rem;margin:8px 0">Chưa bật camera.</div>'
