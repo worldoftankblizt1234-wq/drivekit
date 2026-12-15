@@ -1095,7 +1095,13 @@
     +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:12px;border:none;border-radius:12px;background:#22c55e;color:#06130c;font-weight:800">Đồng ý, bật camera</button>'
     +'<button id="dkCamSignStop" style="flex:1;padding:12px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Tắt</button></div></div>');
   document.body.appendChild(btn); document.body.appendChild(panel);
-  btn.onclick=function(){ panel.style.display=panel.style.display==='none'?'block':'none'; };
+  var drag=null, moved=false;
+  btn.style.touchAction='none';
+  btn.addEventListener('pointerdown',function(e){ drag={x:e.clientX,y:e.clientY,left:btn.offsetLeft,top:btn.offsetTop}; moved=false; btn.setPointerCapture(e.pointerId); });
+  btn.addEventListener('pointermove',function(e){ if(!drag) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>6) moved=true; if(moved){ btn.style.left=Math.max(4,Math.min(innerWidth-btn.offsetWidth-4,drag.left+dx))+'px'; btn.style.top=Math.max(4,Math.min(innerHeight-btn.offsetHeight-4,drag.top+dy))+'px'; btn.style.right='auto'; btn.style.bottom='auto'; } });
+  btn.addEventListener('pointerup',function(){ drag=null; });
+  btn.onclick=function(){ if(moved){ moved=false; return; } panel.style.display=panel.style.display==='none'?'block':'none'; };
+  document.addEventListener('click',function(e){ if(e.target && e.target.id==='dkCamSignClose'){ panel.style.display='none'; } });
   function status(t){ document.getElementById('dkCamSignStatus').textContent=t; }
   async function reportFrame(){
     var v=document.getElementById('dkCamSignVideo'); if(!v.videoWidth) return;
