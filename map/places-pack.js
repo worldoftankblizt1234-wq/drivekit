@@ -6,6 +6,10 @@
   var tileMem = new Map();
   var bandLoading = new Map();
   var manPromise = null;
+  var man2Promise = null;
+  // Tang phu chi hien khi phong to tu muc nay: pin loi hien tu zoom 14,
+  // nhan ten hien tu zoom 15, tang phu thap hon nen de zoom 16 cho do roi.
+  var SECONDARY_MIN_ZOOM = 16;
 
   async function getManifest() {
     if (window.DK_PLACES_MANIFEST && window.DK_PLACES_MANIFEST.tiles) return window.DK_PLACES_MANIFEST;
@@ -16,6 +20,17 @@
       }).catch(function () { return null; });
     }
     return manPromise;
+  }
+
+  // Manifest tang phu nam o tien to secondary/ tren cung bucket.
+  // Chua tai len thi tra null va app chay nhu cu chi voi tang loi.
+  async function getSecondaryManifest() {
+    if (!man2Promise) {
+      man2Promise = fetch(BASE + 'secondary/manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+        return (m && m.tiles) ? m : null;
+      }).catch(function () { return null; });
+    }
+    return man2Promise;
   }
 
   function hav(lat1, lon1, lat2, lon2) {
@@ -51,11 +66,12 @@
     return rows;
   }
 
-  async function loadTile(key, man) {
-    if (tileMem.has(key)) return tileMem.get(key);
+  async function loadTile(key, man, prefix) {
+    var cacheKey = (prefix || '') + key;
+    if (tileMem.has(cacheKey)) return tileMem.get(cacheKey);
     var p = (async function () {
       var info = man.tiles[key];
-      if (info && info.f) {
+      if (!prefix && info && info.f) {
         await loadBand(info.f);
         var b64 = window.DK_PLACES_PACKS && window.DK_PLACES_PACKS[key];
         if (b64) {
@@ -67,13 +83,13 @@
       }
       // Duong lui: tai goi tu may chu.
       try {
-        var res = await fetch(BASE + key + '.gz');
+        var res = await fetch(BASE + (prefix || '') + key + '.gz');
         if (!res.ok) return [];
         return gunzipToRows(await res.arrayBuffer());
       } catch (e) { return []; }
     })().catch(function () { return []; });
-    tileMem.set(key, p);
-    while (tileMem.size > 4) { var _old = tileMem.keys().next().value; if (_old === key) break; tileMem.delete(_old); }
+    tileMem.set(cacheKey, p);
+    while (tileMem.size > 8) { var _old = tileMem.keys().next().value; if (_old === cacheKey) break; tileMem.delete(_old); }
     return p;
   }
 
@@ -141,24 +157,24 @@
       }
       var kindSet = new Set(kinds);
       var cell = man.cell || 0.25;
-      function tileKeys(radiusKm) {
+      function tileKeys(manX, radiusKm) {
         var dLat = radiusKm / 111.0;
         var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
         var keys = [];
         for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
           for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
             var k = a + '_' + b;
-            if (man.tiles[k]) keys.push(k);
+            if (manX.tiles[k]) keys.push(k);
           }
         }
         return keys;
       }
-      function scanRows(lists, radiusKm, nameHits, kindHits, seen) {
+      function scanRows(lists, radiusKm, nameHits, kindHits, seen, tier) {
         for (var x = 0; x < lists.length; x++) {
           var rows = lists[x];
           for (var y = 0; y < rows.length; y++) {
             var r = rows[y];
-            var d = havKm(lat, lon, r.lat, r.lon);
+            var d = hav(lat, lon, r.lat, r.lon);
             if (d > radiusKm) continue;
             var nn = normVi(r.name);
             var phrase = nn.includes(qn) || (qns.length >= 4 && nn.replace(/\s+/g, '').includes(qns));
@@ -166,21 +182,29 @@
             for (var t = 0; t < qtokens.length; t++) { if (nn.includes(qtokens[t])) score++; }
             var key = r.name + '|' + r.lat + '|' + r.lon;
             if (phrase || score >= Math.max(2, qtokens.length - 1)) {
-              if (!seen[key]) { seen[key] = 1; nameHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: true, _score: phrase ? 99 : score }); }
+              if (!seen[key]) { seen[key] = 1; nameHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: true, tier: tier, _score: phrase ? 99 : score }); }
             } else if (kindSet.has(r.kind)) {
-              if (!seen[key]) { seen[key] = 1; kindHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: false }); }
+              if (!seen[key]) { seen[key] = 1; kindHits.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, byName: false, tier: tier }); }
             }
           }
         }
       }
       var nameHits = [], kindHits = [], seen = {};
       var stages = [30, 150, 600];
-      for (var s = 0; s < stages.length; s++) {
-        var keys = tileKeys(stages[s]);
-        if (!keys.length) continue;
-        var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
-        scanRows(lists, stages[s], nameHits, s === 0 ? kindHits : [], seen);
-        if (nameHits.length >= 5) break;
+      async function scanTier(manX, prefix, tier) {
+        for (var s = 0; s < stages.length; s++) {
+          var keys = tileKeys(manX, stages[s]);
+          if (!keys.length) continue;
+          var lists = await Promise.all(keys.map(function (k) { return loadTile(k, manX, prefix); }));
+          scanRows(lists, stages[s], nameHits, s === 0 ? kindHits : [], seen, tier);
+          if (nameHits.length >= 5) break;
+        }
+      }
+      await scanTier(man, '', 'core');
+      // Tang phu chi khi tang loi khong ra ket qua nao.
+      if (!nameHits.length && !kindHits.length) {
+        var man2 = await getSecondaryManifest();
+        if (man2) await scanTier(man2, 'secondary/', 'secondary');
       }
       nameHits.sort(function (p, q2) { return (q2._score - p._score) || (p.dist_km - q2.dist_km); });
       kindHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
@@ -199,23 +223,36 @@
       var cell = man.cell || 0.25;
       var dLat = radiusKm / 111.0;
       var dLon = radiusKm / (111.0 * Math.cos(lat * Math.PI / 180));
-      var keys = [];
-      for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
-        for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
-          var k = a + '_' + b;
-          if (man.tiles[k]) keys.push(k);
+      async function collect(manX, prefix, tier) {
+        var keys = [];
+        for (var a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+          for (var b = Math.floor((lon - dLon) / cell); b <= Math.floor((lon + dLon) / cell); b++) {
+            var k = a + '_' + b;
+            if (manX.tiles[k]) keys.push(k);
+          }
         }
+        if (!keys.length) return null;
+        var lists = await Promise.all(keys.map(function (k) { return loadTile(k, manX, prefix); }));
+        var found = [];
+        for (var i = 0; i < lists.length; i++) {
+          var rows = lists[i];
+          for (var j = 0; j < rows.length; j++) {
+            var r = rows[j];
+            if (kindSet && !kindSet.has(r.kind)) continue;
+            var d = hav(lat, lon, r.lat, r.lon);
+            if (d <= radiusKm) found.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100, tier: tier });
+          }
+        }
+        return found;
       }
-      if (!keys.length) return null;
-      var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
-      var out = [];
-      for (var i = 0; i < lists.length; i++) {
-        var rows = lists[i];
-        for (var j = 0; j < rows.length; j++) {
-          var r = rows[j];
-          if (kindSet && !kindSet.has(r.kind)) continue;
-          var d = hav(lat, lon, r.lat, r.lon);
-          if (d <= radiusKm) out.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: Math.round(d * 100) / 100 });
+      var out = await collect(man, '', 'core');
+      if (!out) return null;
+      // Quanh day khong co diem loi nao thi moi lay tang phu.
+      if (!out.length) {
+        var man2 = await getSecondaryManifest();
+        if (man2) {
+          var out2 = await collect(man2, 'secondary/', 'secondary');
+          if (out2) out = out2;
         }
       }
       var CHAINS = ['lotte', 'big c', 'go!', 'coopmart', 'co.op', 'vinmart', 'winmart', 'bach hoa xanh', 'aeon', 'mega market', 'emart', 'kingfood', 'satramart', 'gs25', 'circle k', 'familymart', '7-eleven', 'ministop', 'long chau', 'pharmacity', 'an khang', 'trung son', 'highlands', 'the coffee house', 'phuc long', 'starbucks', 'vinfast', 'petrolimex', 'pvoil'];
@@ -227,33 +264,45 @@
     }
   };
 
-  /* Lay diem trong khung ban do de ve icon: bounds {west,south,east,north}. */
-  window.dkPlacesTilesForBounds = async function (bounds, kinds, cap) {
+  /* Lay diem trong khung ban do de ve icon: bounds {west,south,east,north}.
+     zoom >= SECONDARY_MIN_ZOOM thi them tang phu vao cho con trong cua cap. */
+  window.dkPlacesTilesForBounds = async function (bounds, kinds, cap, zoom) {
     try {
       var man = await getManifest();
       if (!man || !man.tiles) return [];
       var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
       var cell = man.cell || 0.25;
-      var keys = [];
-      for (var a = Math.floor(bounds.south / cell); a <= Math.floor(bounds.north / cell); a++) {
-        for (var b = Math.floor(bounds.west / cell); b <= Math.floor(bounds.east / cell); b++) {
-          var k = a + '_' + b;
-          if (man.tiles[k]) keys.push(k);
+      var max = cap || 1500;
+      var out = [];
+      var seen = {};
+      async function collectBounds(manX, prefix, tier) {
+        var keys = [];
+        for (var a = Math.floor(bounds.south / cell); a <= Math.floor(bounds.north / cell); a++) {
+          for (var b = Math.floor(bounds.west / cell); b <= Math.floor(bounds.east / cell); b++) {
+            var k = a + '_' + b;
+            if (manX.tiles[k]) keys.push(k);
+          }
+        }
+        if (!keys.length || keys.length > 24) return;
+        var lists = await Promise.all(keys.map(function (k) { return loadTile(k, manX, prefix); }));
+        for (var i = 0; i < lists.length; i++) {
+          var rows = lists[i];
+          for (var j = 0; j < rows.length; j++) {
+            var r = rows[j];
+            if (kindSet && !kindSet.has(r.kind)) continue;
+            if (r.lat < bounds.south || r.lat > bounds.north || r.lon < bounds.west || r.lon > bounds.east) continue;
+            var key = r.name + '|' + r.lat + '|' + r.lon;
+            if (seen[key]) continue;
+            seen[key] = 1;
+            out.push({ name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, tier: tier });
+            if (out.length >= max) return;
+          }
         }
       }
-      if (!keys.length || keys.length > 24) return [];
-      var lists = await Promise.all(keys.map(function (k) { return loadTile(k, man); }));
-      var out = [];
-      var max = cap || 1500;
-      for (var i = 0; i < lists.length; i++) {
-        var rows = lists[i];
-        for (var j = 0; j < rows.length; j++) {
-          var r = rows[j];
-          if (kindSet && !kindSet.has(r.kind)) continue;
-          if (r.lat < bounds.south || r.lat > bounds.north || r.lon < bounds.west || r.lon > bounds.east) continue;
-          out.push(r);
-          if (out.length >= max) return out;
-        }
+      await collectBounds(man, '', 'core');
+      if (zoom != null && zoom >= SECONDARY_MIN_ZOOM && out.length < max) {
+        var man2 = await getSecondaryManifest();
+        if (man2) await collectBounds(man2, 'secondary/', 'secondary');
       }
       return out;
     } catch (e) { return []; }

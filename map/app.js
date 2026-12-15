@@ -5771,7 +5771,7 @@ async function dkPlacesRefreshIcons() {
   const driverKinds = ['gas', 'atm', 'parking', 'repair', 'carwash', 'police', 'fire', 'restroom', 'rental'];
   const rows = await window.dkPlacesTilesForBounds(
     { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
-    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 500);
+    Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 500, map.getZoom());
   const features = rows.map(r => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
