@@ -20217,6 +20217,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           .filter(r => r && r.lat && (!r.expiresAt || r.expiresAt > now));
         const nearReps = near(reps, 5, 5);
         if (nearReps.length) lines.push('- Báo cáo giao thông gần bạn (≤5 km): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+        else lines.push('- Báo cáo giao thông gần bạn (≤5 km): không có báo cáo nào. Trả lời đúng như vậy, không suy đoán nguyên nhân tốc độ hay tình trạng đường.');
       }catch(e){}
       if (action !== 'route' && action !== 'advanced'){
         try{
