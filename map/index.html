@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121419" />
+<link rel="stylesheet" href="styles.css?v=2026121509" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -462,7 +462,7 @@
 <div id="dkProfileBackdrop" onclick="dkCloseProfile()" style="display:none; position:fixed; inset:0; z-index:2890; background:rgba(0,0,0,0.35);"></div>
 <div id="dkProfileSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(105% + 110px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
   <div class="sheet-swipe-hint" id="dkProfileSwipeHandle" onclick="dkCloseProfile()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span></div></div>
-  <div style="padding:4px 16px 20px; overflow-y:auto;">
+  <div id="dkProfileScroll" style="padding:4px 16px 20px; overflow-y:auto;">
     <h3 style="margin:4px 0 12px; font-size:1.1rem;">Hồ sơ</h3>
     <div style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
       <div id="dkProfAvatar" style="width:72px; height:72px; border-radius:50%; overflow:hidden; flex:none; background:var(--bg-2); display:flex; align-items:center; justify-content:center;"></div>

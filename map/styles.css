@@ -2240,3 +2240,9 @@ html body div#nearbyResultsList .nearby-result-item{flex:0 0 82% !important;widt
 #dkNbDots{display:flex;gap:6px;justify-content:center;padding:0 0 12px}
 #dkNbDots span{width:5px;height:5px;border-radius:3px;background:#52525b}
 #dkNbDots span.on{width:18px;background:#fff}
+
+/* [v308] Sheet ho so cham day de khong lo hang phia sau, dem duoi theo safe-area */
+html body div#dkProfileSheet{bottom:0 !important;max-height:92dvh !important;padding-bottom:calc(14px + var(--safe-bottom, 0px)) !important}
+#dkProfileScroll{flex:1 1 auto;min-height:0}
+#dkCodesBox{padding:12px 16px 2px !important}
+#dkPointsBox{margin-bottom:2px !important}
