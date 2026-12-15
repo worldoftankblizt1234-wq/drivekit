@@ -1092,6 +1092,8 @@
   var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;bottom:76px;z-index:2700;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
     +'<div style="display:flex;justify-content:space-between;align-items:center"><b>Camera đọc biển báo</b><button id="dkCamSignClose" aria-label="Đóng" style="width:34px;height:34px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:18px;font-weight:900;line-height:1">×</button></div><div style="font-size:.86rem;opacity:.85;margin:6px 0 10px">Camera quay nền để đọc biển báo và gửi vị trí biển về hệ thống. Ba thiết bị cùng thấy một biển thì biển mới hiện cho mọi người. Bạn tắt bất cứ lúc nào.</div>'
     +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;background:#000"></video>'
+    +'<div style="display:flex;gap:8px;margin-top:10px"><input id="dkCamStreamUrl" placeholder="Địa chỉ luồng camera Wi-Fi, ví dụ http://192.168.1.1/stream" style="flex:1;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit"><button id="dkCamStreamGo" style="padding:11px 14px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-weight:800">Nối luồng</button></div>'
+    +'<button id="dkCamUsb" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Chọn camera USB / camera ngoài</button>'
     +'<div id="dkCamSignStatus" style="font-size:.86rem;margin:8px 0">Chưa bật camera.</div>'
     +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:12px;border:none;border-radius:12px;background:#22c55e;color:#06130c;font-weight:800">Đồng ý, bật camera</button>'
     +'<button id="dkCamSignStop" style="flex:1;padding:12px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Tắt</button></div></div>');
@@ -1133,6 +1135,26 @@
       status('Camera đang quay nền đọc biển báo.');
       reportFrame(); timer=setInterval(reportFrame,15000);
     }catch(e){ status('Không mở được camera, kiểm tra quyền camera.'); }
+  };
+  document.getElementById('dkCamStreamGo').onclick=function(){
+    var url=document.getElementById('dkCamStreamUrl').value.trim(); if(!url) return;
+    var v=document.getElementById('dkCamSignVideo'); v.removeAttribute('srcObject'); v.src=url; v.play().catch(function(){});
+    status('Đang nối luồng camera ngoài.');
+    reportFrame(); if(timer) clearInterval(timer); timer=setInterval(reportFrame,15000);
+  };
+  document.getElementById('dkCamUsb').onclick=async function(){
+    try{
+      var devs=await navigator.mediaDevices.enumerateDevices();
+      var cams=devs.filter(function(d){return d.kind==='videoinput';});
+      if(!cams.length){ status('Không thấy camera nào.'); return; }
+      var names=cams.map(function(c,i){return (i+1)+'. '+(c.label||'Camera '+(i+1));}).join('\n');
+      var pick=prompt('Chọn camera:\n'+names,'1'); var idx=parseInt(pick,10)-1;
+      if(!(idx>=0&&idx<cams.length)) return;
+      stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cams[idx].deviceId}},audio:false});
+      document.getElementById('dkCamSignVideo').srcObject=stream;
+      status('Đang dùng '+(cams[idx].label||'camera ngoài')+'.');
+      reportFrame(); if(timer) clearInterval(timer); timer=setInterval(reportFrame,15000);
+    }catch(e){ status('Không mở được camera ngoài, kiểm tra quyền và đầu cắm OTG.'); }
   };
   document.getElementById('dkCamSignStop').onclick=function(){
     if(timer) clearInterval(timer); timer=null;
