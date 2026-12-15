@@ -18948,6 +18948,24 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (opts.internal) body.internal = true; // [v265] Goi noi bo (phan loai) khong tru TC
       // [v265] Gui Firebase ID token de Worker tru TC theo tai khoan
       try{ if (!opts.internal && currentUser && currentUser.getIdToken) body.idToken = await currentUser.getIdToken(); }catch(e){}
+      if (opts.onToken && !opts.internal){
+        try{
+          const rs = await fetch(AI_WORKER_URL + 'api/ai-stream', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal: ctrl.signal });
+          if (rs.status === 402){ const j = await rs.json().catch(()=>null); const err = new Error('TC_INSUFFICIENT'); err.tc = j && j.tc; throw err; }
+          if (rs.ok && rs.body){
+            const reader = rs.body.getReader(); const dec = new TextDecoder(); let buf='', full='';
+            for(;;){ const {done,value} = await reader.read(); if(done) break;
+              buf += dec.decode(value,{stream:true});
+              let i; while((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0,i).trim(); buf = buf.slice(i+1);
+                if(!line.startsWith('data:')) continue;
+                try{ const j = JSON.parse(line.slice(5)); const t = (((j.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
+                  if(t){ full += t; opts.onToken(full); } }catch(e){}
+              }
+            }
+            if (full) return { reply: full, provider: 'gemini-stream' };
+          }
+        }catch(e){ if (e && e.message === 'TC_INSUFFICIENT') throw e; }
+      }
       const r = await fetch(AI_WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -20565,7 +20583,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       // cap dau tien (milionseek) de Worker chuyen sang Gemini/Groq.
       for (let attempt = 0; attempt < 2; attempt++){
         try{
-          res = await aiCallWorker(messages, exclude, { feature: action || 'qa' });
+          res = await aiCallWorker(messages, exclude, { feature: action || 'qa', onToken: (t)=>{ if(typing){ typing.classList.remove('typing'); typing.textContent = t; const l=typing.parentElement; if(l) l.scrollTop = l.scrollHeight; } } });
           break;
         }catch(e){
           const isTimeout = e && e.message === 'AI_TIMEOUT';
