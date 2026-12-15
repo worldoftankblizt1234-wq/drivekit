@@ -1121,5 +1121,39 @@
   };
 })();
 </script>
+<script>
+(function(){
+  var API='https://ai.adofminh123.workers.dev/api/points';
+  function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
+  var items=[['tc','0,5 TC',1],['chat_kb','2 KB lưu chat',1],['routing','1 lượt định tuyến',1],['weather','2 lượt thời tiết nâng cao',1],['plus_day','1 ngày PLUS',200],['premium_day','1 ngày PREMIUM',250],['connect_day','1 ngày CONNECT',280]];
+  function render(box,points){
+    box.innerHTML='<div style="font-weight:800;margin-bottom:6px">Điểm đóng góp: '+points+'</div>'
+      +'<div style="font-size:.85rem;opacity:.85;margin-bottom:8px">Một đóng góp được xác nhận cộng 1 điểm.</div>'
+      +items.map(function(it){ return '<button data-item="'+it[0]+'" style="display:flex;justify-content:space-between;width:100%;padding:11px 12px;margin:4px 0;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit"><span>'+it[1]+'</span><b>'+it[2]+' điểm</b></button>'; }).join('')
+      +'<div class="dkPtsMsg" style="font-size:.85rem;margin-top:6px"></div>';
+    box.querySelectorAll('button[data-item]').forEach(function(b){
+      b.onclick=async function(){
+        var r=await fetch(API+'/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId(),item:b.dataset.item})});
+        var j=await r.json().catch(function(){return{};});
+        if(j.ok){ render(box,j.points); box.querySelector('.dkPtsMsg').textContent='Đổi thành công.'; }
+        else box.querySelector('.dkPtsMsg').textContent='Chưa đủ điểm.';
+      };
+    });
+  }
+  var tries=0;
+  var iv=setInterval(async function(){
+    var sheet=document.getElementById('dkProfileSheet'); tries++;
+    if(sheet && !document.getElementById('dkPointsBox')){
+      var box=document.createElement('div'); box.id='dkPointsBox';
+      box.style.cssText='margin:10px 14px;padding:12px;border:1px solid var(--border,#334155);border-radius:16px';
+      box.innerHTML='Đang tải điểm…'; sheet.appendChild(box);
+      try{ var r=await fetch(API+'?device_id='+encodeURIComponent(deviceId())); var j=await r.json(); render(box,j.points||0); }
+      catch(e){ box.innerHTML='Chưa tải được điểm đóng góp.'; }
+      clearInterval(iv);
+    }
+    if(tries>40) clearInterval(iv);
+  },500);
+})();
+</script>
 </body>
 </html>
