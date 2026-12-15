@@ -284,6 +284,17 @@
     year: 'Gói năm gồm 12 kỳ 30 ngày liên tiếp, giá bằng 10 kỳ tháng. Hạn mức vẫn làm mới mỗi 30 ngày, không cộng dồn.'
   };
   function fmt(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ'; }
+  var dkDiscount = { pct: 0, vnd: 0 };
+  try {
+    var _rw = JSON.parse(localStorage.getItem('dk_rewards_state') || '{}');
+    dkDiscount.pct = Number(_rw.discount_pct || 0);
+    dkDiscount.vnd = Number(_rw.discount_vnd || 0);
+  } catch (e) {}
+  function discounted(v) {
+    var out = v * (1 - Math.min(Math.max(dkDiscount.pct, 0), 100) / 100) - Math.max(dkDiscount.vnd, 0);
+    return Math.max(0, Math.round(out / 100) * 100);
+  }
+  function priceOf(card) { return discounted(yearly ? card.year : card.month); }
   // Dựng cột chữ số 0-9 cho từng vị trí, dấu chấm và chữ đ đứng yên
   function build(numEl, txt) {
     numEl.innerHTML = '';
@@ -332,7 +343,7 @@
     note.textContent = notes[y ? 'year' : 'month'];
     cards.forEach(function (card) {
       card.per.textContent = y ? '/ năm' : '/ 30 ngày';
-      show(card, y ? card.year : card.month, false);
+      show(card, priceOf(card), false);
     });
     if (focus) opts[y ? 1 : 0].focus({ preventScroll: true });
   }
@@ -343,7 +354,7 @@
       e.preventDefault(); setBilling(!yearly, true);
     });
   });
-  cards.forEach(function (card) { card.cols = build(card.num, fmt(card.month)); show(card, card.month, true); });
+  cards.forEach(function (card) { var p = priceOf(card); card.cols = build(card.num, fmt(p)); show(card, p, true); });
   try { if (new URLSearchParams(window.location.search).get('billing') === 'year') setBilling(true); } catch (e) {}
 
   // Giao diện theo theme app chính (localStorage cùng nguồn, hoặc app gửi qua postMessage)
@@ -364,6 +375,11 @@
         document.getElementById('uidChip').style.display = 'inline-flex';
       }
       if (d.token) { dkToken = d.token; markCurrentPlan(dkToken); }
+      if (d.rewards) {
+        dkDiscount.pct = Number(d.rewards.discount_pct || 0);
+        dkDiscount.vnd = Number(d.rewards.discount_vnd || 0);
+        cards.forEach(function (card) { show(card, priceOf(card), false); });
+      }
       if (d.theme === 'light') document.body.classList.add('light-mode');
       if (d.theme === 'dark') document.body.classList.remove('light-mode');
     }

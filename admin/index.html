@@ -331,7 +331,9 @@ function dkTickGroup(elId, prefix){
   document.getElementById(elId).innerHTML = DK_REWARDS.map(function(r){
     var extra = r[2]==='plan'
       ? '<select id="'+prefix+'-plan-name" style="display:none"><option value="plus">PLUS</option><option value="premium">PREMIUM</option><option value="connect">CONNECT</option></select><input id="'+prefix+'-plan" type="number" placeholder="Số ngày" style="display:none">'
-      : '<input id="'+prefix+'-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
+      : r[2]==='forever'
+        ? '<input id="'+prefix+'-'+r[0]+'" type="hidden" value="1" style="display:none">'
+        : '<input id="'+prefix+'-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
     return '<div><label><input type="checkbox" onchange="dkTickP(\''+prefix+'\',\''+r[0]+'\',this.checked)"> '+r[1]+'</label> '+extra+'</div>';
   }).join('');
 }
@@ -1254,12 +1256,16 @@ var DK_REWARDS = [
   ['ai_days','Ngày gói AI','number','Số ngày'],
   ['discount_pct','Giảm giá %','number','Phần trăm'],
   ['discount_vnd','Giảm giá tiền','number','Số tiền (đ)'],
-  ['connect_min','Phút gọi Connect','number','Số phút']
+  ['connect_min','Phút gọi Connect','number','Số phút'],
+  ['weather_forever','Thời tiết vĩnh viễn','forever',''],
+  ['truck_forever','Định tuyến xe tải vĩnh viễn','forever','']
 ];
 document.getElementById('dkRewardTicks').innerHTML = DK_REWARDS.map(function(r){
   var extra = r[2]==='plan'
     ? '<select id="rw-plan-name"><option value="plus">PLUS</option><option value="premium">PREMIUM</option><option value="connect">CONNECT</option></select><input id="rw-plan" type="number" placeholder="Số ngày" style="display:none">'
-    : '<input id="rw-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
+    : r[2]==='forever'
+      ? '<input id="rw-'+r[0]+'" type="hidden" value="1" style="display:none">'
+      : '<input id="rw-'+r[0]+'" type="number" placeholder="'+r[3]+'" style="display:none">';
   return '<div><label><input type="checkbox" onchange="dkTick(\''+r[0]+'\',this.checked)"> '+r[1]+'</label> '+extra+'</div>';
 }).join('');
 dkTickGroup('dkRefRw','refrw'); dkTickGroup('dkRefOw','refow');

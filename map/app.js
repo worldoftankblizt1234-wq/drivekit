@@ -3421,10 +3421,10 @@ window.logout = function() {
 const DK_DEFAULT_AVATAR_SVG = window.DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
 const DK_AVATAR_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
 const DK_PLAN_LIMITS = {
-  free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 40 phút/phiên · 3 phiên · 15 cuộc gọi', lrMin: 40, lrSes: 3, lrCall: 15, prio: 'Thường' },
-  plus:    { label: 'PLUS',    weather: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 70 phút/phiên · 5 phiên · 30 cuộc gọi', lrMin: 70, lrSes: 5, lrCall: 30, prio: 'Thường' },
-  premium: { label: 'PREMIUM', weather: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 150 phút/phiên · 10 phiên · 60 cuộc gọi', lrMin: 150, lrSes: 10, lrCall: 60, prio: 'Ưu tiên #2' },
-  connect: { label: 'CONNECT', weather: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 290 phút/phiên · 15 phiên · 90 cuộc gọi', lrMin: 290, lrSes: 15, lrCall: 90, prio: 'Ưu tiên #1' },
+  free:    { label: 'FREE',    weather: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 40 phút/phiên · 3 phiên · 15 cuộc gọi', prio: 'Thường' },
+  plus:    { label: 'PLUS',    weather: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 70 phút/phiên · 5 phiên · 30 cuộc gọi', prio: 'Thường' },
+  premium: { label: 'PREMIUM', weather: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 150 phút/phiên · 10 phiên · 60 cuộc gọi', prio: 'Ưu tiên #2' },
+  connect: { label: 'CONNECT', weather: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 290 phút/phiên · 15 phiên · 90 cuộc gọi', prio: 'Ưu tiên #1' },
 };
 function dkTcCache() {
   try { return JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null'); } catch (e) { return null; }
@@ -3534,14 +3534,6 @@ function dkResizeAvatar(file) {
     img.src = url;
   });
 }
-
-function dkConnectUsage(add){
-  const m = new Date().toISOString().slice(0,7);
-  let u = { month:m, calls:0, sessions:0, minutes:0 };
-  try{ const v = JSON.parse(localStorage.getItem('dk_connect_usage')||'null'); if(v && v.month===m) u=v; }catch(e){}
-  if(add){ Object.keys(add).forEach(k=>{ u[k]=(u[k]||0)+add[k]; }); try{ localStorage.setItem('dk_connect_usage', JSON.stringify(u)); }catch(e){} }
-  return u;
-}
 function dkQuotaRow(label, pctLeft, text) {
   const pct = Math.max(0, Math.min(100, Math.round(pctLeft)));
   const color = pct > 30 ? '#10b981' : (pct > 10 ? '#f59e0b' : '#ef4444');
@@ -3593,12 +3585,9 @@ async function dkLoadQuota() {
   } catch (e) {}
   const chatCapMB = (tc && tc.ai_plan) ? 50 : lim.chatMB;
   html += dkQuotaRow('Lưu trữ trò chuyện AI', 100 - (chatBytes / (chatCapMB * 1024 * 1024)) * 100, `Đã dùng khoảng ${(chatBytes / 1024).toFixed(0)} KB / ${chatCapMB} MB`);
-  html += dkQuotaRow('Thời tiết dọc tuyến', 100, `${lim.weather} lượt/tháng · bộ đếm đang bật`);
-  html += dkQuotaRow('Chỉ đường xe tải', 100, `${lim.truck} lượt/tháng · bộ đếm đang bật`);
-  const cu = dkConnectUsage();
-  html += dkQuotaRow('Phút Connect', 100 - (cu.minutes / lim.lrMin) * 100, cu.minutes + '/' + lim.lrMin + ' phút trong tháng');
-  html += dkQuotaRow('Phiên Live Room', 100 - (cu.sessions / lim.lrSes) * 100, cu.sessions + '/' + lim.lrSes + ' phiên trong tháng');
-  html += dkQuotaRow('Cuộc gọi Connect', 100 - (cu.calls / lim.lrCall) * 100, cu.calls + '/' + lim.lrCall + ' cuộc gọi trong tháng');
+  const rwState = dkRewardsState();
+  html += dkQuotaRow('Thời tiết dọc tuyến', 100, rwState.weather_forever ? 'Không giới hạn · vĩnh viễn' : `${lim.weather} lượt/tháng · bộ đếm đang bật`);
+  html += dkQuotaRow('Chỉ đường xe tải', 100, rwState.truck_forever ? 'Không giới hạn · vĩnh viễn' : `${lim.truck} lượt/tháng · bộ đếm đang bật`);
   html += '<div class="dk-statgrid">' + dkQuotaTextRow('Live Room', lim.lr) + dkQuotaTextRow('Ưu tiên xử lý', lim.prio) + '</div>';
   list.innerHTML = html;
 }
@@ -9834,7 +9823,6 @@ window.dkCallToggleMute = async function() {
   dkCallBubbleRender();
 };
 function dkCallStartTimer(st) {
-  if (!st._counted){ st._counted = true; try{ dkConnectUsage({calls:1}); }catch(e){} st._minTick = 0; }
   if (st.timerInt) return;
   st.timerInt = setInterval(function(){
     if (dkCall !== st) return;
@@ -9842,7 +9830,6 @@ function dkCallStartTimer(st) {
       dkCallHangup('Hết thời gian gọi của gói');
       return;
     }
-    st._minTick = (st._minTick||0) + 1; if (st._minTick >= 120){ st._minTick = 0; try{ dkConnectUsage({minutes:1}); }catch(e){} }
     dkCallBubbleRender();
   }, 500);
 }
@@ -10251,8 +10238,19 @@ function dkUpsell(msg) {
   try { showCustomToast(msg, 'warning'); } catch (e) {}
   setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 600);
 }
+function dkRewardsState() {
+  try { return JSON.parse(localStorage.getItem('dk_rewards_state') || '{}') || {}; } catch (e) { return {}; }
+}
+window.dkRewardsState = dkRewardsState;
+window.dkApplyRewardsState = function(state) {
+  try { localStorage.setItem('dk_rewards_state', JSON.stringify(state || {})); } catch (e) {}
+  const list = document.getElementById('dkQuotaList');
+  if (list && list.offsetParent !== null) dkLoadQuota();
+};
 async function dkUsageGate(kind) {
   if (dkIsAdmin() || !currentUser) return true;
+  const rw = dkRewardsState();
+  if ((kind === 'weather' && rw.weather_forever) || (kind === 'truck' && rw.truck_forever)) return true;
   try {
     const token = await currentUser.getIdToken();
     const r = await fetch(DK_PAY_BASE + '/api/pay/usage', {
@@ -10280,7 +10278,7 @@ window.openPricingBuy = function() {
   const frame = document.getElementById('pricingFrame');
   if (!wrap || !frame) return;
   try { closeMenu(); } catch (e) {}
-  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121325';
+  frame.src = (location.hostname === 'localhost' ? 'https://drive-kit.pages.dev/map/' : '') + 'pricing-buy.html?v=2026121508';
   wrap.style.display = 'block';
 };
 window.closePricingBuy = function() {
@@ -10316,7 +10314,7 @@ window.addEventListener('message', async function(ev) {
     try { theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
     let token = null;
     try { if (currentUser) token = await currentUser.getIdToken(); } catch (e) {}
-    reply({ type: 'dk-user', uid: currentUser ? currentUser.uid : null, theme: theme, token: token });
+    reply({ type: 'dk-user', uid: currentUser ? currentUser.uid : null, theme: theme, token: token, rewards: dkRewardsState() });
     dkRefreshPayPlan();
     return;
   }
@@ -10350,7 +10348,6 @@ window.addEventListener('message', async function(ev) {
 });
 
 async function startLiveSession() {
-  try{ dkConnectUsage({sessions:1}); }catch(e){}
   liveEnabled = true;
   updateLiveUI();
   navigator.geolocation.getCurrentPosition(
