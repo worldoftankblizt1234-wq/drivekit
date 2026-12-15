@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121509" />
+<link rel="stylesheet" href="styles.css?v=2026121511" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -1064,10 +1064,16 @@
     if (sheet && !document.getElementById('dkCodesBox')) {
       var box = document.createElement('div');
       box.id = 'dkCodesBox';
-      box.style.cssText = 'display:flex;gap:8px;padding:12px 16px';
+      box.style.cssText = 'display:flex;gap:8px;padding:12px 0 2px';
       box.innerHTML = '<button style="flex:1;padding:12px;border:none;border-radius:999px;background:#2563eb;color:#fff;font-weight:800" onclick="dkRedeemCode()">Nhập mã</button>'
         + '<button style="flex:1;padding:12px;border:1px solid #3f3f46;border-radius:999px;background:transparent;color:inherit;font-weight:700" onclick="dkMyReferralCode()">Mã giới thiệu của tôi</button>';
-      sheet.appendChild(box);
+      var scroll = document.getElementById('dkProfileScroll');
+      var pts = document.getElementById('dkPointsBox');
+      var cta = scroll ? scroll.querySelector('.dk-profile-cta') : null;
+      if (pts && pts.parentNode === scroll) scroll.insertBefore(box, pts);
+      else if (scroll && cta) scroll.insertBefore(box, cta);
+      else if (scroll) scroll.appendChild(box);
+      else sheet.appendChild(box);
       window.dkSyncRewardsState();
       clearInterval(iv);
     }
@@ -1145,8 +1151,13 @@
     var sheet=document.getElementById('dkProfileSheet'); tries++;
     if(sheet && !document.getElementById('dkPointsBox')){
       var box=document.createElement('div'); box.id='dkPointsBox';
-      box.style.cssText='margin:10px 14px;padding:12px;border:1px solid var(--border,#334155);border-radius:16px';
-      box.innerHTML='Đang tải điểm…'; sheet.appendChild(box);
+      box.style.cssText='margin:10px 0;padding:12px;border:1px solid var(--border,#334155);border-radius:16px';
+      box.innerHTML='Đang tải điểm…';
+      var scroll=document.getElementById('dkProfileScroll');
+      var cta=scroll?scroll.querySelector('.dk-profile-cta'):null;
+      if(scroll&&cta) scroll.insertBefore(box,cta);
+      else if(scroll) scroll.appendChild(box);
+      else sheet.appendChild(box);
       try{ var r=await fetch(API+'?device_id='+encodeURIComponent(deviceId())); var j=await r.json(); render(box,j.points||0); }
       catch(e){ box.innerHTML='Chưa tải được điểm đóng góp.'; }
       clearInterval(iv);
