@@ -1083,6 +1083,7 @@
 </script>
 <script>
 (function(){
+  if(document.getElementById('dkCamSignBtn')) return;
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
