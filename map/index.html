@@ -1098,6 +1098,7 @@
     +'<button id="dkCamUsb" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Chọn camera USB / camera ngoài</button>'
     +'<label style="display:flex;gap:8px;align-items:center;font-size:.86rem;margin-top:10px"><input type="checkbox" id="dkCamGeminiFallback"> Gửi Gemini khi máy không chắc</label>'
     +'<div id="dkCamSignStatus" style="font-size:.86rem;margin:8px 0">Chưa bật camera.</div>'
+    +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.86rem;margin-bottom:6px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div><div style="font-size:.78rem;opacity:.8;margin-top:5px">Chỉ tải lần đầu, lần sau mở là đọc biển ngay.</div></div>'
     +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:12px;border:none;border-radius:12px;background:#22c55e;color:#06130c;font-weight:800">Đồng ý, bật camera</button>'
     +'<button id="dkCamSignStop" style="flex:1;padding:12px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Tắt</button></div></div>');
   document.body.appendChild(btn); document.body.appendChild(panel);
@@ -1116,6 +1117,28 @@
   btn.onclick=function(e){ e.preventDefault(); e.stopPropagation(); };
   document.addEventListener('click',function(e){ if(e.target && e.target.id==='dkCamSignClose'){ panel.style.display='none'; } });
   function status(t){ document.getElementById('dkCamSignStatus').textContent=t; }
+  function modelLoadShow(pct){ var w=document.getElementById('dkCamModelLoad'); if(!w) return; w.style.display='block'; document.getElementById('dkCamModelLoadBar').style.width=pct+'%'; document.getElementById('dkCamModelLoadText').textContent='Đang tải mô hình đọc biển lần đầu: '+pct+'%'; }
+  function modelLoadHide(){ var w=document.getElementById('dkCamModelLoad'); if(w) w.style.display='none'; }
+  async function fetchModelWithProgress(url){
+    var resp=await fetch(url);
+    if(!resp.ok) throw new Error('model '+resp.status);
+    var total=19205129, loaded=0, chunks=[];
+    modelLoadShow(0);
+    if(resp.body && resp.body.getReader){
+      var reader=resp.body.getReader();
+      while(true){
+        var part=await reader.read();
+        if(part.done) break;
+        chunks.push(part.value); loaded+=part.value.length;
+        modelLoadShow(Math.min(100,Math.round(loaded/total*100)));
+      }
+      var buf=new Uint8Array(loaded), off=0;
+      chunks.forEach(function(c){ buf.set(c,off); off+=c.length; });
+      modelLoadShow(100);
+      return buf.buffer;
+    }
+    var b=await resp.arrayBuffer(); modelLoadShow(100); return b;
+  }
   function loadSignModel(){
     if(ortSession) return Promise.resolve(ortSession);
     if(ortLoading) return ortLoading;
@@ -1131,22 +1154,21 @@
           try{
             var cache=await caches.open('dk-sign-model-v1');
             var hit=await cache.match('sign-model-fp16.onnx');
-            if(hit) buf=await hit.arrayBuffer();
+            if(hit){ modelLoadHide(); buf=await hit.arrayBuffer(); }
             else{
-              var resp=await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
-              if(!resp.ok) throw new Error('model '+resp.status);
-              await cache.put('sign-model-fp16.onnx',resp.clone());
-              buf=await resp.arrayBuffer();
+              buf=await fetchModelWithProgress('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
+              try{ await cache.put('sign-model-fp16.onnx',new Response(buf)); }catch(e2){}
             }
           }catch(e){
-            var r2=await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
-            if(!r2.ok) throw new Error('model '+r2.status);
-            buf=await r2.arrayBuffer();
+            if(!buf){
+              buf=await fetchModelWithProgress('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
+            }
           }
+          modelLoadHide();
           ortSession=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});
           status('Mô hình đọc biển trên máy đã sẵn sàng.');
           resolve(ortSession);
-        }catch(e){ ortLoading=null; reject(e); }
+        }catch(e){ modelLoadHide(); status('Không tải được mô hình đọc biển, đang dùng Gemini tạm. Kiểm tra mạng rồi bật lại camera.'); ortLoading=null; reject(e); }
       };
       sc.onerror=function(){ ortLoading=null; reject(new Error('ort load')); };
       document.head.appendChild(sc);
