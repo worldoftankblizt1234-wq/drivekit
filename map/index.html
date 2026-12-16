@@ -1133,13 +1133,13 @@
             var hit=await cache.match('sign-model-fp16.onnx');
             if(hit) buf=await hit.arrayBuffer();
             else{
-              var resp=await fetch('sign-model-fp16.onnx');
+              var resp=await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
               if(!resp.ok) throw new Error('model '+resp.status);
               await cache.put('sign-model-fp16.onnx',resp.clone());
               buf=await resp.arrayBuffer();
             }
           }catch(e){
-            var r2=await fetch('sign-model-fp16.onnx');
+            var r2=await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
             if(!r2.ok) throw new Error('model '+r2.status);
             buf=await r2.arrayBuffer();
           }
