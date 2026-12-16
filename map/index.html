@@ -1126,7 +1126,7 @@
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   var SIGN_CLASSES=['W.224','W.205c','P.102','R.302a','W.205a','W.207','W.201a','P.123a','I.434a','R.303','P.130','I.409','R.415a','W.245a','P.106a*Xe tải','W.203c','P.117*','P.124a*','P.107','P.124d','P.103a','W.203b','W.221b','P.111','P.129','S.505a*Xe máy','W.246a','W.225','S.505a*Xe tải và công','P.104','S.505a*Xe tải','Camera','P.123b','W.202b','B.8a','P.137','P.139','W.205b','P.127*50','P.127*60','P.127*80','P.127*40','R.301e','W.239b*','W.233','I.407a','P.131a','P.124b1','W.210','P.124c','W.201b','W.246c'];
-  var ortSession=null, ortLoading=null, signBusy=false, lastSignSent={};
+  var ortSession=null, ortLoading=null, signBusy=false, lastSignSent={}, lastGeminiAt=0;
   var dkCanvas=null, dkInput=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
@@ -1139,6 +1139,10 @@
     +'<button id="dkCamStreamGo" style="width:100%;margin-top:6px;padding:8px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:13px;font-weight:800">Nối luồng</button>'
     +'<button id="dkCamUsb" style="width:100%;margin-top:6px;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:700">Camera USB</button>'
     +'<div id="dkCamList" style="display:none;margin-top:8px;max-height:100px;overflow-y:auto"></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.8rem;font-weight:800"><input id="dkCamGeminiTick" type="checkbox" style="width:18px;height:18px">Dùng Gemini bằng key của tôi</label>'
+    +'<div id="dkCamGeminiBox" style="display:none;margin-top:6px"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
+    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
+    +'<button id="dkCamGeminiDelete" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800">Xóa key</button></div>'
     +'<div id="dkCamSignStatus" style="font-size:.75rem;font-weight:700;margin:6px 0">Chưa bật camera.</div>'
     +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
     +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:9px;border:none;border-radius:10px;background:#22c55e;color:#06130c;font-size:13px;font-weight:800">Bật camera</button>'
@@ -1161,6 +1165,38 @@
   function status(t){ document.getElementById('dkCamSignStatus').textContent=t; }
   function modelLoadShow(pct){ var w=document.getElementById('dkCamModelLoad'); if(!w) return; w.style.display='block'; document.getElementById('dkCamModelLoadBar').style.width=pct+'%'; document.getElementById('dkCamModelLoadText').textContent='Đang tải mô hình đọc biển lần đầu: '+pct+'%'; }
   function modelLoadHide(){ var w=document.getElementById('dkCamModelLoad'); if(w) w.style.display='none'; }
+  function geminiKey(){ try{ return localStorage.getItem('dk_gemini_key')||''; }catch(e){ return ''; } }
+  function geminiOn(){ var t=document.getElementById('dkCamGeminiTick'); return !!(t&&t.checked&&geminiKey()); }
+  (function(){
+    var tick=document.getElementById('dkCamGeminiTick'), box=document.getElementById('dkCamGeminiBox'), inp=document.getElementById('dkCamGeminiKey');
+    tick.checked=false; box.style.display='none'; inp.value=geminiKey();
+    tick.onchange=function(){ box.style.display=tick.checked?'block':'none'; if(tick.checked) inp.focus(); };
+    inp.oninput=function(){ try{ if(inp.value.trim()) localStorage.setItem('dk_gemini_key',inp.value.trim()); else localStorage.removeItem('dk_gemini_key'); }catch(e){} };
+    document.getElementById('dkCamGeminiDelete').onclick=function(){ inp.value=''; try{ localStorage.removeItem('dk_gemini_key'); }catch(e){} status('Đã xóa key Gemini trên máy này.'); };
+  })();
+  async function geminiReadFrame(v){
+    if(!geminiOn()||Date.now()-lastGeminiAt<15000) return '';
+    lastGeminiAt=Date.now();
+    var c=document.createElement('canvas'), scale=Math.min(1,640/Math.max(v.videoWidth,1));
+    c.width=Math.max(1,Math.round(v.videoWidth*scale)); c.height=Math.max(1,Math.round(v.videoHeight*scale));
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    var img=c.toDataURL('image/jpeg',0.7), data=img.split(',')[1]||'';
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},body:JSON.stringify({contents:[{parts:[{text:'Day la bien bao giao thong Viet Nam nao? Tra loi dung ma bien, vi du P.102, W.201, R.301, hoac NONE neu khong co bien.'},{inline_data:{mime_type:'image/jpeg',data:data}}]}]})});
+    if(!r.ok) throw new Error('gemini '+r.status);
+    var j=await r.json(), parts=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+    var text=parts.map(function(x){return x.text||'';}).join('').trim().toUpperCase().replace(/\s+/g,'');
+    if(!text||text==='NONE'||!/^[A-Z]+\.[0-9]/.test(text)) return '';
+    return {sign:text,image:img};
+  }
+  async function reportGemini(v){
+    var g=await geminiReadFrame(v);
+    if(!g||!g.sign) return false;
+    var now=Date.now();
+    if(lastSignSent[g.sign]&&now-lastSignSent[g.sign]<=60000){ status('Gemini thấy biển '+g.sign+', đã báo gần đây.'); return true; }
+    lastSignSent[g.sign]=now;
+    postSign({sign:g.sign,image:g.image},function(j){ status(j&&j.ok?('Gemini đọc biển '+g.sign+'. Biển xác nhận gần đây: '+(j.confirmed||0)):'Gemini đọc biển '+g.sign+', máy chủ chưa nhận báo cáo.'); });
+    return true;
+  }
   async function fetchModelWithProgress(url){
     var resp=await fetch(url);
     if(!resp.ok) throw new Error('model '+resp.status);
@@ -1281,11 +1317,15 @@
         });
       }else if(dets.length){
         status('Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
+      }else if(geminiOn()){
+        if(!(await reportGemini(v))) status('Đang quay nền, máy và Gemini chưa thấy biển chắc chắn.');
       }else{
         status('Đang quay nền, máy chưa thấy biển chắc chắn.');
       }
     }catch(e){
-      status('Không tải được mô hình đọc biển trên máy. Kiểm tra mạng rồi bật lại camera.');
+      var used=false;
+      if(geminiOn()){ try{ used=await reportGemini(v); }catch(e2){} }
+      if(!used) status(geminiOn()?'Mô hình trên máy lỗi, Gemini cũng chưa đọc được biển. Kiểm tra key và mạng.':'Không tải được mô hình đọc biển trên máy. Kiểm tra mạng rồi bật lại camera.');
     }finally{ signBusy=false; }
   }
   document.getElementById('dkCamSignStart').onclick=async function(){
