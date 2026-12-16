@@ -1210,6 +1210,7 @@
   function postSign(body,done){
     navigator.geolocation.getCurrentPosition(async function(p){
       body.device_id=deviceId(); body.lat=p.coords.latitude; body.lng=p.coords.longitude;
+      try{ body.idToken=window.dkIdToken?await window.dkIdToken():""; }catch(e){ body.idToken=""; }
       body.heading=p.coords.heading||0; body.ts=Date.now();
       try{
         var r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -1228,7 +1229,8 @@
       var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
       if(fresh.length){
         fresh.forEach(function(d){ lastSignSent[d.sign]=now; });
-        postSign({sign:fresh[0].sign},function(j){
+        var crop=''; try{ var d0=fresh[0], cc=document.createElement('canvas'); var sx=Math.max(0,(d0.x-d0.w)/640*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/640*v.videoHeight), sw=Math.min(v.videoWidth-sx,d0.w*2/640*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/640*v.videoHeight); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
+        postSign({sign:fresh[0].sign,image:crop},function(j){
           status(j&&j.ok?('Máy đọc biển '+fresh[0].sign+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+fresh[0].sign+', máy chủ chưa nhận báo cáo.');
         });
       }else if(dets.length){
@@ -1301,7 +1303,8 @@
       +'<div class="dkPtsMsg" style="font-size:.85rem;margin-top:6px"></div>';
     box.querySelectorAll('button[data-item]').forEach(function(b){
       b.onclick=async function(){
-        var r=await fetch(API+'/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId(),item:b.dataset.item})});
+        var tok=''; try{ tok=window.dkIdToken?await window.dkIdToken():''; }catch(e){}
+        var r=await fetch(API+'/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:tok,item:b.dataset.item})});
         var j=await r.json().catch(function(){return{};});
         if(j.ok){ render(box,j.points); box.querySelector('.dkPtsMsg').textContent='Đổi thành công.'; }
         else box.querySelector('.dkPtsMsg').textContent='Chưa đủ điểm.';
@@ -1320,7 +1323,7 @@
       if(scroll&&cta) scroll.insertBefore(box,cta);
       else if(scroll) scroll.appendChild(box);
       else sheet.appendChild(box);
-      try{ var r=await fetch(API+'?device_id='+encodeURIComponent(deviceId())); var j=await r.json(); render(box,j.points||0); }
+      try{ var tok2=window.dkIdToken?await window.dkIdToken():''; if(!tok2){ box.innerHTML='Đăng nhập để tích và đổi điểm đóng góp.'; } else { var r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:tok2,device_id:deviceId()})}); var j=await r.json(); render(box,j.points||0); } }
       catch(e){ box.innerHTML='Chưa tải được điểm đóng góp.'; }
       clearInterval(iv);
     }
