@@ -2164,7 +2164,7 @@ async function dkRefreshStartFromLiveGps(){
       // [v296] Chan toi da 3s: getCurrentPosition co the treo lau o mot so WebView/trinh duyet.
       var pos = await Promise.race([
         new Promise(function(res){
-          try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { timeout: 8000, maximumAge: 0 }); }
+          try{ navigator.geolocation.getCurrentPosition(function(ok){ res(ok || null); }, function(){ res(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }); }
           catch(e){ res(null); }
         }),
         new Promise(function(res){ setTimeout(function(){ res(null); }, 3000); })
@@ -2378,7 +2378,7 @@ window.setNearbyCenterToGPS = function(event) {
     updateNearbyCenterMarker(lat, lon);
     map.flyTo({ center: [lon, lat], zoom: 15 });
     fetchNearbyPlaces();
-  }, err => { if (btn) btn.innerHTML = oldText; alert('Lỗi GPS: ' + err.message); }, { enableHighAccuracy: true });
+  }, err => { if (btn) btn.innerHTML = oldText; alert('Lỗi GPS: ' + err.message); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 };
 window.toggleNearbyPickMode = function(forceState) {
   isNearbyPickingMode = forceState !== undefined ? forceState : !isNearbyPickingMode;
@@ -7153,7 +7153,7 @@ function animateMarkerTo(targetPos) {
     };
     _markerAnimId = requestAnimationFrame(_step);
   }
-  gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
+  gpsCircleGeoJSON = createCircleGeoJSON(targetPos.rawLng || snappedLng, targetPos.rawLat || snappedLat, targetPos.accuracy || 10);
   if (map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON); dkSyncGpsCircleVisibility();
 }
 
@@ -7215,7 +7215,7 @@ function kalmanFilterPos(lat, lng, acc, ts){
       for(let i = 0; i < 16; i++) _kalman.P[i] = FPF[i] + Q[i];
     }
     // UPDATE: do = [mx, my], R = accuracy^2 (gioi han 3..300m) -> fix xau anh huong it
-    const r = Math.max(3, Math.min(acc || 50, 300));
+    const r = Math.max(5, Math.min(acc || 50, 300));
     const R = r * r;
     const P = _kalman.P;
     const S00 = P[0] + R, S01 = P[1], S10 = P[4], S11 = P[5] + R;
@@ -8431,7 +8431,7 @@ function dkInterpOnFix(displayPos){
     var fix = { lat: displayPos.lat, lng: displayPos.lng,
       heading: (typeof displayPos.heading === 'number' && isFinite(displayPos.heading)) ? displayPos.heading : null,
       speed: (typeof displayPos.speed === 'number' && isFinite(displayPos.speed)) ? displayPos.speed : 0,
-      accuracy: displayPos.accuracy || 10, ts: now };
+      accuracy: displayPos.accuracy || 10, rawLat: displayPos.rawLat, rawLng: displayPos.rawLng, ts: now };
     var coords = (typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords.length > 1) ? currentRouteCoords : null;
     if(coords !== _dkIpRouteRef){
       _dkIpRouteRef = coords;
@@ -8457,7 +8457,7 @@ function dkInterpOnFix(displayPos){
       if(tSeg !== null) _dkIpState.segIdx = tSeg;
     }
     _dkIpTarget = { lat: fix.lat, lng: fix.lng, heading: fix.heading, speed: fix.speed, accuracy: fix.accuracy, ts: now,
-      segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng };
+      segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng, rawLat: fix.rawLat, rawLng: fix.rawLng };
     if(!_dkIpRaf){ _dkIpLastFrame = performance.now(); _dkIpRaf = requestAnimationFrame(dkInterpLoop); }
   }catch(e){}
 }
@@ -8505,9 +8505,9 @@ function dkInterpLoop(ts){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
     } else if(isNav && coords){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
-      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(_dkIpTarget.rawLng || st2.lng, _dkIpTarget.rawLat || st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
     } else {
-      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(st2.lng, st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} dkSyncGpsCircleVisibility(); }
+      if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(_dkIpTarget.rawLng || st2.lng, _dkIpTarget.rawLat || st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} dkSyncGpsCircleVisibility(); }
     }
     // Camera: dung dieu kien + duong goi y nhu block GPS handler (v226 giu nguyen).
     try{
@@ -8539,16 +8539,18 @@ function startWatching() {
     if (_gpsLastAcceptedAt && (now - _gpsLastAcceptedAt) < 600 && _gpsLastAcceptedPos &&
         calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 15) return;
     const acc = pos.coords.accuracy || 999;
-    // LOC GPS RAC: accuracy qua kem (>80m) ma da co fix tot truoc do thi bo
-    if(acc > 80 && _gpsLastAcceptedPos && calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 200){
-      return;
-    }
-    // LOC NHAY GPS: nhay >250m trong <3s = toc do >300km/h -> bo, khong de no keo map + reroute loan
-    if(_gpsLastAcceptedPos && _gpsLastAcceptedPos.accuracy <= 80 && _gpsLastAcceptedAt){
+    if(_gpsLastAcceptedPos && pos.timestamp && (now - pos.timestamp) > 10000) return;
+    if(acc > 80 && _gpsLastAcceptedPos && (now - _gpsLastAcceptedAt) < 30000) return;
+    if(_gpsLastAcceptedPos && _gpsLastAcceptedAt){
       const jump = calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude);
       const dt = (now - _gpsLastAcceptedAt) / 1000;
-      if(dt > 0 && dt < 3 && jump > 250 && (jump / dt) > 80){
-        return;
+      const jumpGate = Math.max(60, acc + (_gpsLastAcceptedPos.accuracy || 10));
+      if(dt > 0 && dt < 10 && jump > jumpGate && (jump / dt) > 55){
+        const sus = window._dkGpsSuspect;
+        const confirmed = sus && (now - sus.ts) < 5000 && calcDist(sus.lat, sus.lng, pos.coords.latitude, pos.coords.longitude) < Math.max(40, acc);
+        if(!confirmed){ window._dkGpsSuspect = { lat: pos.coords.latitude, lng: pos.coords.longitude, ts: now }; return; }
+        window._dkGpsSuspect = null;
+        try{ _kalman = null; }catch(e){}
       }
     }
     // [v224] isFastUpdate KHONG duoc chan camera nua: GPS ve nhanh thi camera phai chay theo, throttle 600ms trong updateNavCamera lo chong giat
@@ -8599,7 +8601,7 @@ function startWatching() {
       if(snap){
         window._dkSnapMiss = 0;
         lastSnappedPos = { lat: snap.lat, lng: snap.lng, heading: newPos.heading, distToRoute: snap.dist, ts: now };
-        displayPos = { lat: snap.lat, lng: snap.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
+        displayPos = { lat: snap.lat, lng: snap.lng, rawLat: newPos.lat, rawLng: newPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
       } else if(lastSnappedPos && (window._dkSnapMiss = (window._dkSnapMiss||0)+1) < 3){
         // [v241] 1-2 fix lech khoi tuyen do nhieu GPS thi giu diem bam cu, khong nha mui ten ve vi tri tho gay nhay qua lai.
         displayPos = { lat: lastSnappedPos.lat, lng: lastSnappedPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
@@ -8751,7 +8753,27 @@ function startWatching() {
   // App Android: GPS goc tu dich vu nen cap vao cung duong ong nay (chay nen van deu,
   // khong bi Android giam GPS cua trang web khi app o nen).
   try{ window._dkFeedGps = _dkGpsCb; }catch(e){}
-  watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+  const _dkWebWatch = () => { watchId = navigator.geolocation.watchPosition(_dkGpsCb, null, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }); };
+  const _dkGeo = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins) ? Capacitor.Plugins.Geolocation : null;
+  if(_dkGeo && _dkGeo.watchPosition){
+    let _dkNativeOk = false, _dkNativeFeedAt = 0;
+    const _dkNativeCb = (position, err) => {
+      if(window._dkWatchGen !== _dkGen) return;
+      if(err || !position || !position.coords){ if(!_dkNativeOk){ _dkNativeOk = true; _dkWebWatch(); } return; }
+      const t = Date.now();
+      if(t - _dkNativeFeedAt < 900) return;
+      _dkNativeFeedAt = t; _dkNativeOk = true;
+      _dkGpsCb(position);
+    };
+    try{
+      const _dkNativeP = _dkGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }, _dkNativeCb);
+      if(_dkNativeP && _dkNativeP.then) _dkNativeP.then((id) => {
+        if(window._dkWatchGen !== _dkGen){ try{ _dkGeo.clearWatch({ id: id }); }catch(e){} return; }
+        window._dkNativeWatchId = id;
+      }).catch(() => { if(window._dkWatchGen === _dkGen && !_dkNativeOk){ _dkNativeOk = true; _dkWebWatch(); } });
+      setTimeout(() => { if(window._dkWatchGen === _dkGen && !_dkNativeOk){ _dkNativeOk = true; _dkWebWatch(); } }, 12000);
+    }catch(e){ _dkWebWatch(); }
+  } else _dkWebWatch();
 }
 
 /* ========== PROXIMITY CHECKS + VOICE ========== */
@@ -9388,7 +9410,7 @@ window.dkRadarVisibleToggle = function(el) {
         lastUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, ts: Date.now() };
         dkRadarPresencePush(true);
       }, function(){ try { showCustomToast('Chưa lấy được GPS — bật định vị để hiện trên radar', 'warning'); } catch (e) {} },
-      { enableHighAccuracy: true, timeout: 15000 });
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     } catch (e) {}
   }
 };
@@ -10372,7 +10394,7 @@ async function startLiveSession() {
       startLiveGpsLoop();
     },
     (err) => { alert('Không lấy được GPS. Hãy bật định vị!'); const _sw = document.getElementById('liveToggleSwitch'); if (_sw) _sw.checked = false; liveEnabled = false; updateLiveUI(); },
-    { enableHighAccuracy: true, timeout: 15000 }
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
 }
 
@@ -10387,7 +10409,7 @@ function startLiveGpsLoop() {
         pushLivePositionToRTDB();
       },
       (err) => console.warn('GPS loop err:', err),
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, LIVE_GPS_INTERVAL);
 }
