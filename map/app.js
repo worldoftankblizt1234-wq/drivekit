@@ -3595,8 +3595,17 @@ async function dkLoadQuota() {
   const chatCapMB = (tc && tc.ai_plan) ? 50 : lim.chatMB;
   html += dkQuotaRow('Lưu trữ trò chuyện AI', 100 - (chatBytes / (chatCapMB * 1024 * 1024)) * 100, `Đã dùng khoảng ${(chatBytes / 1024).toFixed(0)} KB / ${chatCapMB} MB`);
   const rwState = dkRewardsState();
-  html += dkQuotaRow('Thời tiết dọc tuyến', 100, rwState.weather_forever ? 'Không giới hạn · vĩnh viễn' : `${lim.weather} lượt/tháng · bộ đếm đang bật`);
-  html += dkQuotaRow('Chỉ đường xe tải', 100, rwState.truck_forever ? 'Không giới hạn · vĩnh viễn' : `${lim.truck} lượt/tháng · bộ đếm đang bật`);
+  const usageState = (typeof dkUsageStateRead === 'function') ? dkUsageStateRead() : {};
+  const wxUsage = usageState.weather || {};
+  const wxLimit = wxUsage.limit || lim.weather;
+  if (rwState.weather_forever) html += dkQuotaRow('Thời tiết (chip + dọc tuyến)', 100, 'Không giới hạn · vĩnh viễn');
+  else if (wxUsage.remaining != null) html += dkQuotaRow('Thời tiết (chip + dọc tuyến)', wxLimit > 0 ? (wxUsage.remaining / wxLimit) * 100 : 0, `Còn ${wxUsage.remaining}/${wxLimit} lượt trong tháng`);
+  else html += dkQuotaTextRow('Thời tiết (chip + dọc tuyến)', `${lim.weather} lượt/tháng`);
+  const truckUsage = usageState.truck_route || usageState.truck || {};
+  const truckLimit = truckUsage.limit || lim.truck;
+  if (rwState.truck_forever) html += dkQuotaRow('Chỉ đường xe tải', 100, 'Không giới hạn · vĩnh viễn');
+  else if (truckUsage.remaining != null) html += dkQuotaRow('Chỉ đường xe tải', truckLimit > 0 ? (truckUsage.remaining / truckLimit) * 100 : 0, `Còn ${truckUsage.remaining}/${truckLimit} lượt trong tháng`);
+  else html += dkQuotaTextRow('Chỉ đường xe tải', `${lim.truck} lượt/tháng`);
   const cu = dkConnectUsage();
   html += dkQuotaRow('Phút Connect', 100 - (cu.minutes / lim.lrMin) * 100, cu.minutes + '/' + lim.lrMin + ' phút trong tháng');
   html += dkQuotaRow('Phiên Live Room', 100 - (cu.sessions / lim.lrSes) * 100, cu.sessions + '/' + lim.lrSes + ' phiên trong tháng');
@@ -10272,9 +10281,33 @@ function dkLimits() {
 }
 function dkTier() { return dkPlanView().tier || 'FREE'; }
 function dkUpsell(msg) {
-  try { showCustomToast(msg, 'warning'); } catch (e) {}
-  setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 600);
+  try {
+    const toast = document.createElement('div');
+    toast.textContent = msg;
+    toast.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + var(--safe-bottom, 0px));transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:.82rem;line-height:1.25;z-index:9999;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;max-width:92vw;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.remove(); }, 3500);
+  } catch (e) {}
 }
+function dkUsageStateRead() {
+  try { return JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {}; } catch (e) { return {}; }
+}
+function dkUsageStateSave(kind, j, exhausted) {
+  try {
+    const st = dkUsageStateRead();
+    const prev = st[kind] || {};
+    const limit = Number(j && j.limit) || prev.limit || null;
+    let used = Number(j && (j.used != null ? j.used : j.count));
+    let remaining = Number(j && (j.remaining != null ? j.remaining : j.left));
+    if (exhausted && limit != null) { used = limit; remaining = 0; }
+    if (!isFinite(used)) used = prev.used != null ? prev.used : null;
+    if (!isFinite(remaining) && limit != null && used != null) remaining = Math.max(0, limit - used);
+    st[kind] = { used, limit, remaining: isFinite(remaining) ? remaining : null, exhausted: !!exhausted, at: Date.now() };
+    localStorage.setItem('dk_usage_state', JSON.stringify(st));
+  } catch (e) {}
+}
+const dkQuotaWarned = {};
+const dkQuotaExhausted = {};
 function dkRewardsState() {
   try { return JSON.parse(localStorage.getItem('dk_rewards_state') || '{}') || {}; } catch (e) { return {}; }
 }
@@ -10287,7 +10320,8 @@ window.dkApplyRewardsState = function(state) {
 async function dkUsageGate(kind) {
   if (dkIsAdmin() || !currentUser) return true;
   const rw = dkRewardsState();
-  if ((kind === 'weather' && rw.weather_forever) || (kind === 'truck' && rw.truck_forever)) return true;
+  if ((kind === 'weather' && rw.weather_forever) || ((kind === 'truck' || kind === 'truck_route') && rw.truck_forever)) return true;
+  if (dkQuotaExhausted[kind]) return false;
   try {
     const token = await currentUser.getIdToken();
     const r = await fetch(DK_PAY_BASE + '/api/pay/usage', {
@@ -10296,14 +10330,19 @@ async function dkUsageGate(kind) {
       body: JSON.stringify({ kind })
     });
     const j = await r.json().catch(() => null);
-    if (r.ok && j && j.ok) return true;
+    if (r.ok && j && j.ok) { dkUsageStateSave(kind, j, false); return true; }
     if (j && j.error === 'quota_exceeded') {
-      const label = kind === 'weather' ? 'thời tiết' : 'chỉ đường xe tải';
-      dkUpsell('Đã hết lượt ' + label + ' tháng này của gói ' + dkTier() + ' (' + j.limit + ' lượt). Nâng cấp gói để dùng tiếp nhé.');
+      dkQuotaExhausted[kind] = true;
+      dkUsageStateSave(kind, j, true);
+      if (!dkQuotaWarned[kind]) {
+        dkQuotaWarned[kind] = true;
+        const label = kind === 'weather' ? 'thời tiết' : 'chỉ đường xe tải';
+        dkUpsell('Đã hết lượt ' + label + ' tháng này (' + j.limit + ' lượt).');
+      }
       return false;
     }
-    return true; // loi khac: fail open
-  } catch (e) { return true; } // Worker khong toi duoc: fail open
+    return true;
+  } catch (e) { return true; }
 }
 window.dkUsageGate = dkUsageGate;
 window.dkLimits = dkLimits;
@@ -18048,12 +18087,24 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     return {fa:fa, sev:sev};
   }
   var wxCache = new Map();
+  var wxGateAt = 0, wxGateOk = true, wxGatePromise = null;
+  async function wxGateOnce(){
+    if(Date.now()-wxGateAt < 30*60*1000) return wxGateOk;
+    if(wxGatePromise) return wxGatePromise;
+    wxGatePromise = (async function(){
+      var ok = true;
+      if(window.dkUsageGate) ok = await window.dkUsageGate('weather');
+      wxGateOk = ok; wxGateAt = Date.now(); wxGatePromise = null;
+      return ok;
+    })();
+    return wxGatePromise;
+  }
   function wxCacheGet(k, ttl){ var e=wxCache.get(k); if(e && (Date.now()-e.at)<ttl) return e.data; return null; }
   async function wxGet(kind, lat, lon){
     var key=kind+'|'+lat.toFixed(2)+'|'+lon.toFixed(2);
     var hit=wxCacheGet(key, 30*60*1000);
     if(hit) return hit;
-    if(window.dkUsageGate && !(await window.dkUsageGate('weather'))) return null;
+    if(!(await wxGateOnce())) return null;
     try{
       var ctl=null; try{ ctl=new AbortController(); setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 10000); }catch(e){}
       var r=await fetch(WORKER+'/api/weather/'+kind+'?lat='+lat+'&lon='+lon, ctl?{signal:ctl.signal}:undefined);
