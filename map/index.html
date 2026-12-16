@@ -1039,13 +1039,52 @@
     if (window.dkApplyRewardsState) window.dkApplyRewardsState(cur);
     return cur;
   }
-  window.dkRedeemCode = async function(){
+  function codeModal(){
+    var m=document.getElementById('dkCodeModal');
+    if(m) return m;
+    m=document.createElement('div'); m.id='dkCodeModal';
+    m.style.cssText='display:none;position:fixed;inset:0;z-index:4000;background:rgba(2,6,23,.62);align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
+    m.innerHTML='<div style="width:100%;max-width:440px;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:20px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5);box-sizing:border-box">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">Nhập mã</b><button id="dkCodeClose" aria-label="Đóng" style="width:34px;height:34px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:18px;font-weight:900;line-height:1">×</button></div>'
+      +'<div style="font-size:.88rem;opacity:.85;margin:8px 0 12px">Nhập mã giới thiệu hoặc gift code để nhận thưởng.</div>'
+      +'<input id="dkCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ví dụ: TETCUNGDUONGVIET" style="width:100%;box-sizing:border-box;padding:15px;border:1.5px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-size:17px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">'
+      +'<div id="dkCodeMsg" style="display:none;font-size:.9rem;margin-top:10px;padding:10px 12px;border-radius:12px"></div>'
+      +'<button id="dkCodeSubmit" style="width:100%;margin-top:14px;padding:15px;border:none;border-radius:14px;background:#2563eb;color:#fff;font-size:16px;font-weight:800">Nhận thưởng</button>'
+      +'<button id="dkCodeCancel" style="width:100%;margin-top:8px;padding:13px;border:1px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-weight:700">Để sau</button></div>';
+    document.body.appendChild(m);
+    function close(){ m.style.display='none'; }
+    m.addEventListener('click',function(e){ if(e.target===m) close(); });
+    m.querySelector('#dkCodeClose').onclick=close;
+    m.querySelector('#dkCodeCancel').onclick=close;
+    m.querySelector('#dkCodeInput').addEventListener('keydown',function(e){ if(e.key==='Enter') m.querySelector('#dkCodeSubmit').click(); });
+    return m;
+  }
+  function codeMsg(text, ok){
+    var el=document.getElementById('dkCodeMsg'); if(!el) return;
+    el.style.display='block'; el.textContent=text;
+    el.style.background=ok?'rgba(34,197,94,.16)':'rgba(220,38,38,.16)';
+    el.style.color=ok?'#22c55e':'#f87171';
+  }
+  window.dkRedeemCode = function(){
     if (!API) { alert('Chưa cấu hình hệ mã'); return; }
-    var code = prompt('Nhập mã giới thiệu hoặc gift code');
-    if (!code) return;
-    var res = await call({ action:'redeem', uid: uid(), code: code });
-    if (res.ok) applyState(res.state, res.rewards);
-    alert(res.ok ? ('Đã nhận: ' + (res.granted||[]).join(', ')) : (res.message || 'Mã không dùng được'));
+    var m=codeModal();
+    var input=m.querySelector('#dkCodeInput'), submit=m.querySelector('#dkCodeSubmit');
+    m.querySelector('#dkCodeMsg').style.display='none';
+    input.value=''; submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
+    m.style.display='flex';
+    setTimeout(function(){ input.focus(); },60);
+    submit.onclick=async function(){
+      var code=input.value.trim();
+      if(!code){ codeMsg('Bạn chưa nhập mã.', false); input.focus(); return; }
+      submit.disabled=true; submit.textContent='Đang kiểm tra mã…'; submit.style.opacity='.65';
+      try{
+        var res = await call({ action:'redeem', uid: uid(), code: code });
+        if (res.ok) applyState(res.state, res.rewards);
+        codeMsg(res.ok ? ('Đã nhận: ' + (res.granted||[]).join(', ')) : (res.message || 'Mã không dùng được, kiểm tra lại giúp mình.'), !!res.ok);
+        if(res.ok){ input.value=''; setTimeout(function(){ m.style.display='none'; },1600); }
+      }catch(e){ codeMsg('Không gửi được mã, kiểm tra mạng rồi thử lại.', false); }
+      submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
+    };
   };
   window.dkSyncRewardsState = async function(){
     if (!API || !uid()) return;
@@ -1094,8 +1133,12 @@
   var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;bottom:76px;z-index:2700;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
     +'<div style="display:flex;justify-content:space-between;align-items:center"><b>Camera đọc biển báo</b><button id="dkCamSignClose" aria-label="Đóng" style="width:34px;height:34px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:18px;font-weight:900;line-height:1">×</button></div><div style="font-size:.86rem;opacity:.85;margin:6px 0 10px">Camera quay nền để đọc biển báo và gửi vị trí biển về hệ thống. Ba thiết bị cùng thấy một biển thì biển mới hiện cho mọi người. Bạn tắt bất cứ lúc nào.</div>'
     +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;background:#000"></video>'
-    +'<div style="display:flex;gap:8px;margin-top:10px"><input id="dkCamStreamUrl" placeholder="Địa chỉ luồng camera Wi-Fi, ví dụ http://192.168.1.1/stream" style="flex:1;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit"><button id="dkCamStreamGo" style="padding:11px 14px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-weight:800">Nối luồng</button></div>'
-    +'<button id="dkCamUsb" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700">Chọn camera USB / camera ngoài</button>'
+    +'<div style="font-weight:800;margin-top:12px">Nhập thiết bị camera ngoài</div>'
+    +'<div style="font-size:.84rem;opacity:.85;margin:4px 0 8px">Dán địa chỉ luồng camera Wi-Fi, hoặc chọn camera USB cắm qua OTG.</div>'
+    +'<input id="dkCamStreamUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.1/stream" style="width:100%;box-sizing:border-box;padding:14px;border:1.5px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-size:16px">'
+    +'<button id="dkCamStreamGo" style="width:100%;margin-top:8px;padding:14px;border:none;border-radius:14px;background:#2563eb;color:#fff;font-size:15px;font-weight:800">Nối luồng camera</button>'
+    +'<button id="dkCamUsb" style="width:100%;margin-top:8px;padding:14px;border:1px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-size:15px;font-weight:700">Chọn camera USB / camera ngoài</button>'
+    +'<div id="dkCamList" style="display:none;margin-top:8px;max-height:180px;overflow-y:auto"></div>'
     +'<label style="display:flex;gap:8px;align-items:center;font-size:.86rem;margin-top:10px"><input type="checkbox" id="dkCamGeminiFallback"> Gửi Gemini khi máy không chắc</label>'
     +'<div id="dkCamSignStatus" style="font-size:.86rem;margin:8px 0">Chưa bật camera.</div>'
     +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.86rem;margin-bottom:6px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div><div style="font-size:.78rem;opacity:.8;margin-top:5px">Chỉ tải lần đầu, lần sau mở là đọc biển ngay.</div></div>'
@@ -1265,7 +1308,9 @@
     }catch(e){ status('Không mở được camera, kiểm tra quyền camera.'); }
   };
   document.getElementById('dkCamStreamGo').onclick=function(){
-    var url=document.getElementById('dkCamStreamUrl').value.trim(); if(!url) return;
+    var url=document.getElementById('dkCamStreamUrl').value.trim();
+    if(!url){ status('Bạn chưa nhập địa chỉ luồng camera.'); document.getElementById('dkCamStreamUrl').focus(); return; }
+    if(!/^https?:\/\//i.test(url)){ status('Địa chỉ luồng chưa đúng, cần bắt đầu bằng http:// hoặc https://'); return; }
     var v=document.getElementById('dkCamSignVideo'); v.removeAttribute('srcObject'); v.src=url; v.play().catch(function(){});
     status('Đang nối luồng camera ngoài.');
     reportFrame(); if(timer) clearInterval(timer); timer=setInterval(reportFrame,3000);
@@ -1275,13 +1320,24 @@
       var devs=await navigator.mediaDevices.enumerateDevices();
       var cams=devs.filter(function(d){return d.kind==='videoinput';});
       if(!cams.length){ status('Không thấy camera nào.'); return; }
-      var names=cams.map(function(c,i){return (i+1)+'. '+(c.label||'Camera '+(i+1));}).join('\n');
-      var pick=prompt('Chọn camera:\n'+names,'1'); var idx=parseInt(pick,10)-1;
-      if(!(idx>=0&&idx<cams.length)) return;
-      stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cams[idx].deviceId}},audio:false});
-      document.getElementById('dkCamSignVideo').srcObject=stream;
-      status('Đang dùng '+(cams[idx].label||'camera ngoài')+'.');
-      reportFrame(); if(timer) clearInterval(timer); timer=setInterval(reportFrame,3000);
+      var list=document.getElementById('dkCamList');
+      list.innerHTML=''; list.style.display='block';
+      status('Chọn một camera trong danh sách dưới đây.');
+      cams.forEach(function(cam,i){
+        var b=document.createElement('button');
+        b.textContent=(cam.label||'Camera '+(i+1));
+        b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:13px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-weight:700;box-sizing:border-box';
+        b.onclick=async function(){
+          try{
+            stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cam.deviceId}},audio:false});
+            document.getElementById('dkCamSignVideo').srcObject=stream;
+            list.style.display='none';
+            status('Đang dùng '+(cam.label||'camera ngoài')+'.');
+            reportFrame(); if(timer) clearInterval(timer); timer=setInterval(reportFrame,3000);
+          }catch(e){ status('Không mở được camera này, kiểm tra quyền và đầu cắm OTG.'); }
+        };
+        list.appendChild(b);
+      });
     }catch(e){ status('Không mở được camera ngoài, kiểm tra quyền và đầu cắm OTG.'); }
   };
   document.getElementById('dkCamSignStop').onclick=function(){
