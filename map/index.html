@@ -1156,12 +1156,12 @@
             var hit=await cache.match('sign-model-fp16.onnx');
             if(hit){ modelLoadHide(); buf=await hit.arrayBuffer(); }
             else{
-              buf=await fetchModelWithProgress('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
+              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16.onnx');
               try{ await cache.put('sign-model-fp16.onnx',new Response(buf)); }catch(e2){}
             }
           }catch(e){
             if(!buf){
-              buf=await fetchModelWithProgress('https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/models/sign-model-fp16.onnx');
+              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16.onnx');
             }
           }
           modelLoadHide();
