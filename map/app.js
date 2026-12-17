@@ -8919,7 +8919,7 @@ function dvApplyLayerToggles() {
 }
 window.dvToggleLayer = function (key, on) {
   if (key === 'markets') { dvLayers.markets = true; return; } // [v177] Lop cho/sieu thi luon hien, khong co cong tac tat
-  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if (!on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
+  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if (!on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(true); if (on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundToggle === 'function' && typeof dkWaveSoundPref === 'function' && dkWaveSoundPref()) window.dkWaveSoundToggle(true); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
 };
 // [v177] Bang Lop 2 nac: an/hien muc cong tac lop du lieu (mac dinh an).
 window.dvToggleLayerSection = function () {
@@ -24527,58 +24527,105 @@ function dkWaveSoundKind() {
     return best >= 0.5 ? 'sea' : 'river';
   } catch (e) { return null; }
 }
-function dkWaveSoundFile(kind) { var d = window.DK_WAVE_SOUND || {}; return d[kind] || (kind === 'river' ? 'audio/river-loop.mp3' : 'audio/waves-loop.mp3'); }
-function dkWaveSoundVol(kind) { return kind === 'river' ? 0.7 : 0.85; }
-function dkWaveSoundFade(a, target, done) {
-  clearInterval(a.fade);
-  a.fade = setInterval(function () {
-    var v = a.el.volume + (target > a.el.volume ? 0.07 : -0.09);
-    a.el.volume = Math.max(0, Math.min(target, v));
-    if (a.el.volume === target) { clearInterval(a.fade); if (done) done(); }
-  }, 60);
+function dkWaveSoundFile(kind) { return kind === 'river' ? 'river' : 'sea'; }
+function dkWaveSoundVol(kind) { return kind === 'river' ? 0.09 : 0.14; }
+function dkWaveSoundSave(on) { try { localStorage.setItem('dk_wave_sound', on ? '1' : '0'); } catch (e) {} }
+function dkWaveSoundPref() { try { return localStorage.getItem('dk_wave_sound') === '1'; } catch (e) { return false; } }
+function dkWaveSoundParams(kind) {
+  return kind === 'river'
+    ? { vol: dkWaveSoundVol(kind), filter: 820, hiss: 2600, lfo: 0.18, depth: 0.25 }
+    : { vol: dkWaveSoundVol(kind), filter: 420, hiss: 1700, lfo: 0.07, depth: 0.55 };
 }
-window.dkWaveSoundStop = function () {
+function dkWaveSoundApplyKind(a, kind) {
+  var pr = dkWaveSoundParams(kind), t = a.ctx.currentTime;
+  a.kind = kind;
+  a.filter.frequency.setTargetAtTime(pr.filter, t, 0.8);
+  a.hiss.frequency.setTargetAtTime(pr.hiss, t, 0.8);
+  a.lfo.frequency.setTargetAtTime(pr.lfo, t, 0.8);
+  a.lfoGain.gain.setTargetAtTime(pr.vol * pr.depth / 2, t, 0.8);
+  a.master.gain.setTargetAtTime(pr.vol * (1 - pr.depth / 2), t, 0.8);
+}
+function dkWaveSoundFade(a, target, done) {
+  var t = a.ctx.currentTime;
+  a.fade.gain.cancelScheduledValues(t);
+  a.fade.gain.setValueAtTime(a.fade.gain.value, t);
+  a.fade.gain.linearRampToValueAtTime(target, t + 0.6);
+  if (done) setTimeout(done, 650);
+}
+window.dkWaveSoundStop = function (keepPref) {
   var el = document.getElementById('lyWaveSound'); if (el) el.checked = false;
+  if (!keepPref) dkWaveSoundSave(false);
   if (!dkWaveAudio) return;
-  var a = dkWaveAudio; dkWaveAudio = null;
+  var a = dkWaveAudio; dkWaveAudio = null; window.__dkWaveAudio = null;
   if (a.onMove && map) { try { map.off('moveend', a.onMove); } catch (e) {} }
-  dkWaveSoundFade(a, 0, function () { try { a.el.pause(); a.el.src = ''; } catch (e) {} });
+  dkWaveSoundFade(a, 0, function () {
+    try { a.src.stop(); a.lfo.stop(); } catch (e) {}
+    try { a.ctx.close(); } catch (e) {}
+  });
 };
 window.dkWaveSoundToggle = function (on) {
   if (!on) { window.dkWaveSoundStop(); return; }
   if (dkWaveAudio) return;
-  if (!window.DK_WAVE_SOUND) {
-    var s = document.createElement('script'); s.src = 'audio/wave-sound-data.js';
-    s.onload = function () { window.dkWaveSoundToggle(true); };
-    s.onerror = function () { var t = document.getElementById('lyWaveSound'); if (t) t.checked = false; };
-    document.head.appendChild(s); return;
-  }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var box = document.getElementById('lyWaveSound');
+  if (!AC) { if (box) { box.checked = false; box.disabled = true; } dkWaveSoundSave(false); return; }
   try {
-    var kind = dkWaveSoundKind() || 'sea';
-    var el = new Audio(dkWaveSoundFile(kind));
-    el.loop = true; el.preload = 'auto'; el.volume = 0;
-    var a = { el: el, fade: null, kind: kind, onMove: null };
+    /* [v329] Tao tieng ngay trong cu cham de trinh duyet khong chan phat va khong tai file tieng. */
+    var ctx = new AC();
+    if (ctx.state === 'suspended') ctx.resume();
+    var len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), last = 0;
+    for (var i = 0; i < len; i++) { var white = Math.random() * 2 - 1; last = (last + 0.02 * white) / 1.02; d[i] = last * 3.2; }
+    var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    var filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.Q.value = 0.6;
+    var hiss = ctx.createBiquadFilter(); hiss.type = 'bandpass'; hiss.Q.value = 0.5;
+    var hissGain = ctx.createGain(); hissGain.gain.value = 0.22;
+    var master = ctx.createGain(); master.gain.value = 0;
+    var fade = ctx.createGain(); fade.gain.value = 0;
+    var lfo = ctx.createOscillator(); lfo.type = 'sine';
+    var lfoGain = ctx.createGain(); lfoGain.gain.value = 0;
+    var comp = ctx.createDynamicsCompressor();
+    src.connect(filter); filter.connect(master);
+    src.connect(hiss); hiss.connect(hissGain); hissGain.connect(master);
+    master.connect(fade); fade.connect(comp); comp.connect(ctx.destination);
+    lfo.connect(lfoGain); lfoGain.connect(master.gain);
+    var a = { ctx: ctx, src: src, filter: filter, hiss: hiss, master: master, fade: fade, lfo: lfo, lfoGain: lfoGain, kind: 'sea', onMove: null };
     dkWaveAudio = a; window.__dkWaveAudio = a;
-    el.addEventListener('error', function () { if (dkWaveAudio === a) window.dkWaveSoundStop(); });
-    var p = el.play();
-    if (p && p.catch) p.catch(function () { if (dkWaveAudio === a) window.dkWaveSoundStop(); });
-    dkWaveSoundFade(a, dkWaveSoundVol(kind));
-    /* [v326] Keo ban do tu bien vao song thi doi tieng, khong can tat bat lai. */
+    dkWaveSoundApplyKind(a, dkWaveSoundKind() || 'sea');
+    src.start(); lfo.start();
+    dkWaveSoundFade(a, 1);
+    dkWaveSoundSave(true);
+    if (box) box.checked = true;
+    /* [v329] Keo ban do tu bien vao song thi doi tong tieng, khong can tat bat lai. */
     a.onMove = function () {
       if (dkWaveAudio !== a) return;
       var k = dkWaveSoundKind();
-      if (!k || k === a.kind) return;
-      a.kind = k;
-      dkWaveSoundFade(a, 0, function () {
-        if (dkWaveAudio !== a) return;
-        a.el.src = dkWaveSoundFile(k); a.el.loop = true;
-        var q = a.el.play(); if (q && q.catch) q.catch(function () {});
-        dkWaveSoundFade(a, dkWaveSoundVol(k));
-      });
+      if (k && k !== a.kind) dkWaveSoundApplyKind(a, k);
     };
     if (map) map.on('moveend', a.onMove);
-  } catch (e) { var t = document.getElementById('lyWaveSound'); if (t) t.checked = false; }
+  } catch (e) { if (box) box.checked = false; dkWaveSoundSave(false); }
 };
+function dkWaveSoundInit() {
+  var box = document.getElementById('lyWaveSound');
+  if (!box) return;
+  if (!(window.AudioContext || window.webkitAudioContext)) { box.disabled = true; return; }
+  if (!dkWaveSoundPref()) return;
+  box.checked = true;
+  /* [v329] Trinh duyet chan tieng tu phat nen cho cu cham dau tien moi khoi dong lai tieng da nho. */
+  var arm = function () {
+    document.removeEventListener('pointerdown', arm, true);
+    document.removeEventListener('keydown', arm, true);
+    if (dkWaveSoundPref() && !dkWaveAudio) window.dkWaveSoundToggle(true);
+  };
+  document.addEventListener('pointerdown', arm, true);
+  document.addEventListener('keydown', arm, true);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!dkWaveAudio) return;
+  if (document.hidden) { try { dkWaveAudio.ctx.suspend(); } catch (e) {} }
+  else if (dkWaveSoundPref()) { try { dkWaveAudio.ctx.resume(); } catch (e) {} }
+});
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dkWaveSoundInit);
+else dkWaveSoundInit();
 function dk3dAddLayers() {
   var pal = dk3dPal();
   var layers = map.getStyle().layers || [];
