@@ -29,7 +29,9 @@ const SHELL_FILES = [
   '../live-room/index.html',
   '../live-room/app.js',
   '../weather.html',
-  '../weather-map.html'
+  '../weather-map.html',
+  '../News/',
+  '../News/news.json'
 ];
 const REMOTE_BASE = 'https://drive-kit.pages.dev/map/';
 

@@ -73,12 +73,20 @@ footer{border-top:1px solid #27272a;margin-top:64px;padding:32px 0 44px;color:#7
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{color:#a1a1aa;margin-right:16px}
 @media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}
+.news-card{display:flex;flex-direction:column;text-decoration:none;color:inherit;border:1px solid rgba(255,255,255,.1);border-radius:18px;overflow:hidden;background:rgba(255,255,255,.03)}
+.news-card img{width:100%;height:148px;object-fit:cover;display:block}
+.news-card .pad{padding:14px;display:flex;flex-direction:column;gap:8px}
+.news-meta{display:flex;gap:8px;align-items:center;font-size:.78rem;opacity:.75}
+.news-src{background:rgba(56,189,248,.16);color:#38bdf8;font-weight:800;padding:3px 9px;border-radius:999px}
+.news-card h3{margin:0;font-size:1rem;line-height:1.4}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
 <div class="logo">Đường <span>Việt</span></div>
-<a class="btn" href="/map/">Mở bản đồ</a>
+<div style="display:flex;gap:10px;align-items:center"><a href="/News/" style="color:inherit;text-decoration:none;font-weight:700">Tin tức</a><a class="btn" href="/map/">Mở bản đồ</a></div>
 </div></header>
 
 <div class="wrap">
@@ -146,9 +154,16 @@ footer a{color:#a1a1aa;margin-right:16px}
 </section>
 </div>
 
+
+<section id="tin-tuc">
+<h2>Tin giao thông mới nhất</h2>
+<p>Tai nạn, ùn tắc, cao tốc và phạt nguội từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Trong app, đọc bài ngay không cần nhảy tab.</p>
+<div class="news-grid" id="landingNews"></div>
+<p style="margin-top:16px"><a class="btn ghost" href="/News/">Xem tất cả tin giao thông</a></p>
+</section>
 <footer><div class="wrap">
 <div>Đường Việt — dự án cá nhân cho tài xế Việt.<br>Liên hệ: <a href="mailto:worldoftrankblizt1234@gmail.com">worldoftrankblizt1234@gmail.com</a></div>
-<div><a href="/map/">Bản đồ</a><a href="/term/">Điều khoản sử dụng</a><a href="/policy/">Chính sách bảo mật thông tin</a><a href="/refund/">Chính sách đổi trả &amp; hoàn tiền</a><a href="/payment/">Hình thức thanh toán</a><a href="/delivery/">Giao nhận dịch vụ</a></div>
+<div><a href="/map/">Bản đồ</a><a href="/News/">Tin tức</a><a href="/term/">Điều khoản sử dụng</a><a href="/policy/">Chính sách bảo mật thông tin</a><a href="/refund/">Chính sách đổi trả &amp; hoàn tiền</a><a href="/payment/">Hình thức thanh toán</a><a href="/delivery/">Giao nhận dịch vụ</a></div>
 </div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
@@ -172,6 +187,21 @@ footer a{color:#a1a1aa;margin-right:16px}
     gsap.from(el, { y: 32, opacity: 0, duration: .7, ease: 'power3.out',
       scrollTrigger: { trigger: el, start: 'top 88%' } });
   });
+})();
+</script>
+
+<script>
+(function(){
+var box=document.getElementById('landingNews');if(!box)return;
+function esc(s){var d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+function dec(s){var t=document.createElement('textarea');t.innerHTML=s||'';return t.value}
+function ago(iso){if(!iso)return'';var m=Math.max(0,Math.round((Date.now()-Date.parse(iso))/60000));if(m<60)return m+' phút trước';var h=Math.round(m/60);return h<24?h+' giờ trước':Math.round(h/24)+' ngày trước'}
+function render(d){box.innerHTML=((d&&d.items)||[]).slice(0,4).map(function(it){
+ return '<a class="news-card" href="'+esc(it.link)+'" target="_blank" rel="noopener">'
+ +(it.image?'<img loading="lazy" onerror="this.remove()" src="'+esc(it.image)+'" alt="">':'')
+ +'<span class="pad"><span class="news-meta"><span class="news-src">'+esc(it.source)+'</span><span>'+ago(it.published)+'</span></span><h3>'+esc(dec(it.title))+'</h3></span></a>'}).join('')}
+fetch('/api/news').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(render)
+ .catch(function(){fetch('/News/news.json').then(function(r){return r.json()}).then(render).catch(function(){})});
 })();
 </script>
 </body>

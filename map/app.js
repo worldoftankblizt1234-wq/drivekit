@@ -9162,6 +9162,7 @@ window.dkBnavGo = function(el, tab) {
     }
     else if (tab === 'sos') dkSosOpenAsk();
     else if (tab === 'live') openLiveRoomFrame();
+    else if (tab === 'news') dkNewsOpen();
     else if (tab === 'profile') dkOpenProfile();
   } catch (e) {}
 };
@@ -24817,3 +24818,119 @@ function dkLmSync() {
   } catch (e) { console.warn('[v311] landmark:', e); }
 }
 window.__dkLmState = dkLmState;
+
+/* [v328] Tin giao thong: danh sach tu /api/news, doc bai ngay trong app qua /api/news-read. */
+var dkNewsItems = [], dkNewsFilter = 'Tất cả', dkNewsLoadedAt = 0;
+function dkNewsEsc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+function dkNewsDecode(s) { var t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; }
+function dkNewsAgo(iso) {
+  if (!iso) return '';
+  var m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (m < 1) return 'vừa xong';
+  if (m < 60) return m + ' phút trước';
+  var h = Math.round(m / 60);
+  if (h < 24) return h + ' giờ trước';
+  return Math.round(h / 24) + ' ngày trước';
+}
+function dkNewsCard(it, big) {
+  var img = it.image ? '<img loading="lazy" onerror="this.remove()" src="' + dkNewsEsc(it.image) + '" alt="">' : '';
+  return '<button type="button" class="dkn-card' + (big ? ' dkn-featured' : '') + '" data-link="' + dkNewsEsc(it.link) + '" data-source="' + dkNewsEsc(it.source) + '">'
+    + img + '<span class="dkn-pad"><span class="dkn-meta"><span class="dkn-src">' + dkNewsEsc(it.source) + '</span><span>' + dkNewsAgo(it.published) + '</span></span>'
+    + '<span class="dkn-title">' + dkNewsEsc(dkNewsDecode(it.title)) + '</span>'
+    + '<span class="dkn-sum">' + dkNewsEsc(dkNewsDecode(it.summary)) + '</span></span></button>';
+}
+function dkNewsRender() {
+  var list = dkNewsItems.filter(function (i) { return dkNewsFilter === 'Tất cả' || i.source === dkNewsFilter; });
+  var box = document.getElementById('dkNewsList');
+  if (!list.length) {
+    box.innerHTML = '<div class="dkn-empty">Chưa có tin nào từ nguồn này lúc này.<br>Chọn nguồn khác hoặc thử lại sau.</div>';
+    return;
+  }
+  box.innerHTML = dkNewsCard(list[0], true) + list.slice(1).map(function (it) { return dkNewsCard(it, false); }).join('');
+  box.querySelectorAll('.dkn-card').forEach(function (el) {
+    el.addEventListener('click', function () { dkNewsRead(el.dataset.link, el.dataset.source); });
+  });
+}
+function dkNewsRenderChips() {
+  var names = ['Tất cả'];
+  dkNewsItems.forEach(function (i) { if (names.indexOf(i.source) < 0) names.push(i.source); });
+  var box = document.getElementById('dkNewsChips');
+  box.innerHTML = '';
+  names.forEach(function (n) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dkn-chip' + (n === dkNewsFilter ? ' on' : '');
+    b.textContent = n;
+    b.onclick = function () { dkNewsFilter = n; dkNewsRenderChips(); dkNewsRender(); };
+    box.appendChild(b);
+  });
+}
+function dkNewsLoad() {
+  var box = document.getElementById('dkNewsList');
+  if (!dkNewsItems.length) box.innerHTML = '<div class="dkn-skel"></div><div class="dkn-skel"></div><div class="dkn-skel"></div>';
+  var done = function (d) {
+    dkNewsItems = (d && d.items) || [];
+    dkNewsLoadedAt = Date.now();
+    var up = document.getElementById('dkNewsUpdated');
+    if (up && d && d.updated) up.textContent = 'Cập nhật ' + dkNewsAgo(d.updated) + ' · ' + dkNewsItems.length + ' tin';
+    dkNewsRenderChips(); dkNewsRender();
+  };
+  fetch('/api/news').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(done)
+    .catch(function () {
+      fetch('/News/news.json').then(function (r) { return r.json(); }).then(done)
+        .catch(function () {
+          box.innerHTML = '<div class="dkn-empty">Không tải được tin lúc này.<br>Kiểm tra mạng rồi mở lại tab Tin tức.</div>';
+        });
+    });
+}
+window.dkNewsOpen = function () {
+  var sheet = document.getElementById('dkNewsSheet');
+  var bd = document.getElementById('dkNewsBackdrop');
+  if (!sheet) return;
+  bd.style.display = 'block';
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+  if (!dkNewsItems.length || Date.now() - dkNewsLoadedAt > 15 * 60 * 1000) dkNewsLoad();
+};
+window.dkNewsClose = function () {
+  var sheet = document.getElementById('dkNewsSheet');
+  var bd = document.getElementById('dkNewsBackdrop');
+  if (sheet) { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); }
+  if (bd) bd.style.display = 'none';
+  var m = document.querySelector('.dk-bnav-item');
+  document.querySelectorAll('.dk-bnav-item').forEach(function (b) { b.classList.toggle('active', b === m); });
+};
+window.dkNewsRead = function (link, source) {
+  var reader = document.getElementById('dkNewsReader');
+  var scroll = document.getElementById('dkNewsReaderScroll');
+  var src = document.getElementById('dkNewsReaderSrc');
+  if (!reader) { window.open(link, '_blank', 'noopener'); return; }
+  src.textContent = source || '';
+  reader.classList.add('open');
+  reader.setAttribute('aria-hidden', 'false');
+  scroll.scrollTop = 0;
+  scroll.innerHTML = '<div class="dkn-skel dkn-skel-hero"></div><div class="dkn-skel"></div><div class="dkn-skel"></div>';
+  fetch('/api/news-read?url=' + encodeURIComponent(link))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) throw new Error('extract');
+      var html = '';
+      if (d.image) html += '<img class="dkn-reader-img" onerror="this.remove()" src="' + dkNewsEsc(d.image) + '" alt="">';
+      html += '<div class="dkn-reader-pad"><div class="dkn-meta"><span class="dkn-src">' + dkNewsEsc(source || d.sourceHost) + '</span></div>';
+      html += '<h2>' + dkNewsEsc(dkNewsDecode(d.title)) + '</h2>';
+      if (d.description) html += '<p class="dkn-lead">' + dkNewsEsc(dkNewsDecode(d.description)) + '</p>';
+      (d.paragraphs || []).forEach(function (p) { html += '<p>' + dkNewsEsc(dkNewsDecode(p)) + '</p>'; });
+      html += '<p class="dkn-credit">Nội dung trích từ ' + dkNewsEsc(source || d.sourceHost) + '. Đọc đầy đủ tại bài gốc.</p>';
+      html += '<a class="dkn-original" href="' + dkNewsEsc(d.originalUrl || link) + '" target="_blank" rel="noopener">Đọc bài gốc</a></div>';
+      scroll.innerHTML = html;
+    })
+    .catch(function () {
+      scroll.innerHTML = '<div class="dkn-reader-pad"><div class="dkn-empty">Chưa trích được nội dung bài này trong app.<br><br>'
+        + '<a class="dkn-original" href="' + dkNewsEsc(link) + '" target="_blank" rel="noopener">Mở bài gốc</a></div></div>';
+    });
+};
+window.dkNewsReaderClose = function () {
+  var reader = document.getElementById('dkNewsReader');
+  if (reader) { reader.classList.remove('open'); reader.setAttribute('aria-hidden', 'true'); }
+};

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tin giao thông — Đường Việt</title>
+<meta name="description" content="Tin giao thông mới nhất từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí, tổng hợp cho tài xế Việt.">
+<link rel="canonical" href="https://drive-kit.pages.dev/News/">
+<link rel="icon" href="/assets/icons/icon-192.png">
+<style>
+:root{--bg:#07090d;--card:#11151d;--card2:#171d29;--line:#232b3a;--text:#f2f5fa;--muted:#9aa7ba;--accent:#22c55e;--accent2:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 85% -80px,rgba(56,189,248,.16),transparent 60%),radial-gradient(700px 380px at -10% 0,rgba(34,197,94,.14),transparent 55%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 8px}
+.logo{font-weight:900;font-size:1.15rem;color:var(--text);text-decoration:none}.logo b{color:var(--accent)}
+.btn{display:inline-block;background:var(--accent);color:#04150a;font-weight:800;text-decoration:none;padding:10px 16px;border-radius:999px;font-size:.92rem}
+h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:14px 0 6px;line-height:1.12}
+.sub{color:var(--muted);margin:0 0 18px;line-height:1.55}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);padding:8px 14px;border-radius:999px;font-weight:700;font-size:.86rem;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#04150a}
+.featured{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--card);margin-bottom:18px}
+.featured img{width:100%;height:min(52vw,360px);object-fit:cover;display:block;background:var(--card2)}
+.featured .pad{padding:18px}.featured h2{margin:8px 0;font-size:clamp(1.25rem,4vw,1.8rem);line-height:1.25}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;transition:transform .15s,border-color .15s}
+.card:active{transform:scale(.99)}.card img{width:100%;height:158px;object-fit:cover;background:var(--card2);display:block}
+.card .pad{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{margin:0;font-size:1.02rem;line-height:1.38;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin-top:auto}
+.src{background:rgba(56,189,248,.14);color:var(--accent2);font-weight:800;padding:3px 9px;border-radius:999px}
+.sum{color:var(--muted);font-size:.9rem;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.skel{border-radius:18px;background:linear-gradient(100deg,var(--card) 40%,var(--card2) 50%,var(--card) 60%);background-size:200% 100%;animation:sh 1.2s infinite;height:260px}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{text-align:center;color:var(--muted);padding:48px 16px;border:1px dashed var(--line);border-radius:18px;line-height:1.6}
+footer{color:var(--muted);font-size:.85rem;line-height:1.6;margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+footer a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="logo" href="/">Đường <b>Việt</b></a><a class="btn" href="/map/">Mở bản đồ</a></header>
+<h1>Tin giao thông</h1>
+<p class="sub">Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc bài gốc tại tòa soạn.</p>
+<div class="chips" id="chips"></div>
+<div id="featured"></div>
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty" hidden>Chưa có tin nào từ nguồn này lúc này.<br>Kéo xuống làm mới hoặc chọn nguồn khác.</div>
+<footer>Tin được tổng hợp tự động từ RSS công khai của Báo Giao thông, Báo Nhân Dân, Báo Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc. <a href="/">Về trang chủ</a> · <a href="/map/">Mở DriveKit</a></footer>
+</div>
+<script>
+(function(){
+var grid=document.getElementById('grid'),feat=document.getElementById('featured'),chips=document.getElementById('chips'),empty=document.getElementById('empty');
+var items=[],filter='Tất cả';
+function esc(s){var d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+function decode(s){var t=document.createElement('textarea');t.innerHTML=s||'';return t.value}
+function ago(iso){if(!iso)return'';var m=Math.max(0,Math.round((Date.now()-Date.parse(iso))/60000));if(m<1)return'vừa xong';if(m<60)return m+' phút trước';var h=Math.round(m/60);if(h<24)return h+' giờ trước';return Math.round(h/24)+' ngày trước'}
+function card(it,big){
+ var a=document.createElement('a');a.className=big?'featured':'card';a.href=it.link;a.target='_blank';a.rel='noopener';
+ var img=it.image?'<img loading="lazy" onerror="this.remove()" src="'+esc(it.image)+'" alt="">':'';
+ a.innerHTML=img+'<div class="pad"><div class="meta"><span class="src">'+esc(it.source)+'</span><span>'+ago(it.published)+'</span></div>'
+  +(big?'<h2>'+esc(decode(it.title))+'</h2><div class="sum">'+esc(decode(it.summary))+'</div>':'<h3>'+esc(decode(it.title))+'</h3><div class="sum">'+esc(decode(it.summary))+'</div>')
+  +'</div>';
+ return a;
+}
+function render(){
+ var list=items.filter(function(i){return filter==='Tất cả'||i.source===filter});
+ feat.innerHTML='';grid.innerHTML='';empty.hidden=list.length>0;
+ if(!list.length)return;
+ feat.appendChild(card(list[0],true));
+ list.slice(1).forEach(function(it){grid.appendChild(card(it,false))});
+}
+function renderChips(){
+ var names=['Tất cả'];items.forEach(function(i){if(names.indexOf(i.source)<0)names.push(i.source)});
+ chips.innerHTML='';
+ names.forEach(function(n){var b=document.createElement('button');b.className='chip'+(n===filter?' on':'');b.textContent=n;
+  b.onclick=function(){filter=n;renderChips();render()};chips.appendChild(b)});
+}
+grid.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+function load(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+load('/api/news').catch(function(){return load('news.json')}).then(function(d){
+ items=(d&&d.items)||[];renderChips();render();
+}).catch(function(){grid.innerHTML='';empty.hidden=false;empty.textContent='Không tải được tin lúc này. Kiểm tra mạng rồi thử lại.'});
+})();
+</script>
+</body>
+</html>
