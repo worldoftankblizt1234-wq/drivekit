@@ -24708,7 +24708,7 @@ window.dk3dApply = function () {
 /* [v311] Dia danh 3D ti le that: three.js chi nap khi bat Nha 3D va co dia danh trong khung hinh, de trang dau khong nang them. */
 var dkLmList = [
   { id: 'lang', lat: 21.03672, lng: 105.83472, zoom: 15 },
-  { id: 'khue', lat: 21.02858, lng: 105.83588, zoom: 16.5, glb: true },
+  { id: 'khue', lat: 21.02858, lng: 105.83588, zoom: 16.5, glb: true, file: 'khue-van-cac', height: 9 },
   { id: 'motcot', lat: 21.03587, lng: 105.83359, zoom: 16.5 },
   { id: 'thaprua', lat: 21.02790, lng: 105.85230, zoom: 16.5 },
   { id: 'lungcu', lat: 23.36361, lng: 105.31611, zoom: 16 },
@@ -24747,7 +24747,13 @@ var dkLmList = [
   { id: 'baotangcaphe', lat: 12.68700, lng: 108.03600, zoom: 15.5 },
   { id: 'nhathonui', lat: 12.24670, lng: 109.18780, zoom: 16 },
   { id: 'tandinh', lat: 10.78830, lng: 106.69040, zoom: 15.5 },
-  { id: 'mythuan', lat: 10.27690, lng: 105.90750, zoom: 13.5 }
+  { id: 'mythuan', lat: 10.27690, lng: 105.90750, zoom: 13.5 },
+  /* [v334] Tuong Fast3D CC BY 4.0, chi tai khi zoom gan. */
+  { id: 'phatbaden', lat: 11.38238, lng: 106.17022, zoom: 14.5, glb: true, file: 'phat-ba-den', height: 72 },
+  { id: 'kito', lat: 10.32650, lng: 107.08452, zoom: 15, glb: true, file: 'chua-kito', height: 32 },
+  { id: 'dienbien', lat: 21.38600, lng: 103.01650, zoom: 15.5, glb: true, file: 'dien-bien-phu', height: 16.2 },
+  { id: 'dongloc', lat: 18.40200, lng: 105.73937, zoom: 15.5, glb: true, file: 'dong-loc', height: 19.5 },
+  { id: 'thanhco', lat: 16.75167, lng: 107.18677, zoom: 15.5, glb: true, file: 'thanh-co-quang-tri', height: 12 }
 ];
 var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
 function dkLmInView(lm) {
@@ -24798,7 +24804,7 @@ function dkLmMakeScene(lm) {
 }
 function dkLmLoadGlb(lm, scene) {
   /* [v311] Mo hinh nhi phan gui dang chu de day qua duong day file van ban, chi tai khi zoom gan dia danh. */
-  Promise.all([import('./three/GLTFLoader.js'), fetch('landmarks3d/khue-van-cac.b64').then(function (r) { return r.text(); })])
+  Promise.all([import('./three/GLTFLoader.js'), fetch('landmarks3d/' + lm.file + '.b64').then(function (r) { return r.text(); })])
     .then(function (res) {
       var bin = atob(res[1].replace(/\s/g, '')), buf = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -24808,7 +24814,8 @@ function dkLmLoadGlb(lm, scene) {
       if (dkLmState.scenes[lm.id] !== scene) return;
       var THREE = dkLmState.three;
       var box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
-      var s = 9 / size.y;
+      var s = (lm.height || 9) / size.y;
+      g.scene.traverse(function (o) { if (o.isMesh && o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); });
       g.scene.scale.setScalar(s);
       g.scene.position.set(-(box.min.x + size.x / 2) * s, -box.min.y * s, -(box.min.z + size.z / 2) * s);
       scene.add(g.scene);
