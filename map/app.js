@@ -4306,7 +4306,7 @@ function initMap() {
     renderReportsOnMap();
     initMapillarySignsLayer();
     // [v175] Ap lai toggle lop da luu (sau khi cac lop async load xong).
-    setTimeout(function(){ try{ if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); }catch(e){} }, 2000);
+    setTimeout(function(){ try{ if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); if (typeof dvSyncLayerTogglesUI === 'function') dvSyncLayerTogglesUI(); if (typeof window.dk3dApply === 'function') window.dk3dApply(); }catch(e){} }, 2000);
     // [perf] 360 coverage chi nap khi bat che do 360 (dk360SetMode tu goi)
     if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
     setTimeout(loadStaticWarnings, 1000);
@@ -8877,7 +8877,7 @@ window.toggleLayerMenu = function() {
    Chi giu phan toggle lop du lieu; chip nhanh, cum nut phai, bottom nav cua
    v175 da bo o v176 (quay ve giao dien cu). Khong dong den logic tinh nang. */
 var DV_LS_LAYERS = 'drivekit_layer_toggles';
-var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true, fullData: false };
+var dvLayers = { toll: true, signs: true, markets: true, library: true, community: true, rest: true, fullData: false, building3d: false, waves: true };
 try {
   var _dvLs = localStorage.getItem(DV_LS_LAYERS);
   // [v177] Lop cho/sieu thi LUON hien: bo qua gia tri markets:false cu trong localStorage.
@@ -8885,7 +8885,7 @@ try {
 } catch (e) {}
 function dvSaveLayers() { try { localStorage.setItem(DV_LS_LAYERS, JSON.stringify(dvLayers)); } catch (e) {} }
 function dvSyncLayerTogglesUI() {
-  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest', fullData: 'lyFullData' };
+  var map2 = { toll: 'lyToll', signs: 'lySigns', library: 'lyLibrary', community: 'lyCommunity', rest: 'lyRest', fullData: 'lyFullData', building3d: 'lyBuilding3d', waves: 'lyWaves' };
   Object.keys(map2).forEach(function (k) { var el = document.getElementById(map2[k]); if (el) el.checked = !!dvLayers[k]; });
   var sw = document.getElementById('signShowSwitch'); if (sw && typeof dvLayers.signs === 'boolean') sw.checked = dvLayers.signs;
 }
@@ -8918,7 +8918,7 @@ function dvApplyLayerToggles() {
 }
 window.dvToggleLayer = function (key, on) {
   if (key === 'markets') { dvLayers.markets = true; return; } // [v177] Lop cho/sieu thi luon hien, khong co cong tac tat
-  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles();
+  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
 };
 // [v177] Bang Lop 2 nac: an/hien muc cong tac lop du lieu (mac dinh an).
 window.dvToggleLayerSection = function () {
@@ -9004,7 +9004,7 @@ function changeLayer(type, btn) {
       if (typeof addCamerasLayer === 'function') addCamerasLayer();
       if (typeof dkPlacesRefreshIcons === 'function') dkPlacesRefreshIcons();
       if (typeof _trafficOn !== 'undefined' && _trafficOn) addTrafficLayer();
-      if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); // [v175] Ap lai toggle lop sau khi doi nen ban do
+      if (typeof dvApplyLayerToggles === 'function') dvApplyLayerToggles(); if (typeof window.dk3dApply === 'function') { dk3dState.on = false; dk3dState.savedPaint = null; window.dk3dApply(); } // [v175] Ap lai toggle lop sau khi doi nen ban do
     }, 100);
   });
 }
@@ -24294,3 +24294,209 @@ document.addEventListener('visibilitychange', function() {
 });
 setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); } }, 15000);
 
+
+/* [v308] Nha 3D mien phi: khoi nha tu tile dang dung, song song bien, chia lan
+   that/muon tu du lieu OSM tinh theo o luoi. Khong them Worker request. */
+var dk3dState = { on: false, waveTimer: null, waveFrame: 0, tiles: {}, tileOrder: [], savedPaint: null, moveHooked: false, legend: null };
+function dk3dFacadeImage() {
+  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  var x = c.getContext('2d');
+  x.fillStyle = '#4b5763'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, 256, 4);
+  var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (var r = 0; r < 28; r++) for (var col = 0; col < 28; col++) {
+    var v = rnd();
+    x.fillStyle = v < 0.34 ? '#ffd27a' : (v < 0.46 ? '#d99a52' : '#2e3841');
+    x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 6);
+    x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 1.4);
+  }
+  return x.getImageData(0, 0, 256, 256);
+}
+function dk3dWaveImage(phase) {
+  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  var x = c.getContext('2d'); x.lineCap = 'round';
+  var seed = 11; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (var i = 0; i < 46; i++) {
+    var bx = rnd() * 256, by = rnd() * 256, len = 14 + rnd() * 26;
+    var cx = ((bx + phase * 46) % 256 + 256) % 256;
+    var a = 0.05 + 0.10 * Math.abs(Math.sin(i * 1.3 + phase * 6.28));
+    x.strokeStyle = 'rgba(175,233,244,' + a.toFixed(3) + ')'; x.lineWidth = 1.8;
+    x.beginPath(); x.arc(cx, by + len * 0.9, len, Math.PI * 1.28, Math.PI * 1.72); x.stroke();
+  }
+  return x.getImageData(0, 0, 256, 256);
+}
+function dk3dRecolor(on) {
+  if (!map || !map.getStyle) return;
+  var layers = map.getStyle().layers || [];
+  if (on) {
+    if (dk3dState.savedPaint) return;
+    dk3dState.savedPaint = [];
+    layers.forEach(function (l) {
+      if (l.id.indexOf('dv-') === 0) return;
+      var id = l.id.toLowerCase(), prop = null, val = null;
+      if (l.type === 'background') { prop = 'background-color'; val = '#37312a'; }
+      else if (id.indexOf('water') >= 0 && l.type === 'fill') { prop = 'fill-color'; val = '#075e75'; }
+      else if (id.indexOf('water') >= 0 && l.type === 'line') { prop = 'line-color'; val = '#0a7d99'; }
+      else if (l.type === 'fill' && id.indexOf('building') >= 0) { prop = 'fill-color'; val = '#39434d'; }
+      else if (l.type === 'fill' && (id.indexOf('park') >= 0 || id.indexOf('grass') >= 0 || id.indexOf('wood') >= 0 || id.indexOf('landcover') >= 0)) { prop = 'fill-color'; val = '#1e4a30'; }
+      else if (l.type === 'fill') { prop = 'fill-color'; val = '#403a30'; }
+      else if (l.type === 'line' && (id.indexOf('road') >= 0 || id.indexOf('street') >= 0 || id.indexOf('highway') >= 0 || id.indexOf('transport') >= 0 || id.indexOf('bridge') >= 0 || id.indexOf('tunnel') >= 0)) { prop = 'line-color'; val = (id.indexOf('casing') >= 0 || id.indexOf('outline') >= 0) ? '#1a242d' : '#33404b'; }
+      if (!prop) return;
+      try {
+        dk3dState.savedPaint.push([l.id, prop, map.getPaintProperty(l.id, prop)]);
+        map.setPaintProperty(l.id, prop, val);
+      } catch (e) {}
+    });
+  } else if (dk3dState.savedPaint) {
+    dk3dState.savedPaint.forEach(function (s) {
+      try { map.setPaintProperty(s[0], s[1], s[2] === undefined ? null : s[2]); } catch (e) {}
+    });
+    dk3dState.savedPaint = null;
+  }
+}
+function dk3dRemoveLayers() {
+  if (!map) return;
+  ['dv-water-waves', 'dv-building-body', 'dv-building-roof', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
+   'dv-divider-1', 'dv-divider-2', 'dv-divider-3', 'dv-divider-4', 'dv-divider-5', 'dv-divider-6', 'dv-divider-7'].forEach(function (id) {
+    try { if (map.getLayer(id)) map.removeLayer(id); } catch (e) {}
+  });
+  try { if (map.getSource('dv-lanes')) map.removeSource('dv-lanes'); } catch (e) {}
+}
+function dk3dWaveSet(on) {
+  clearInterval(dk3dState.waveTimer); dk3dState.waveTimer = null;
+  try { if (map && map.getLayer('dv-water-waves')) map.setLayoutProperty('dv-water-waves', 'visibility', on ? 'visible' : 'none'); } catch (e) {}
+  if (!on) return;
+  dk3dState.waveTimer = setInterval(function () {
+    if (document.hidden || !map || map.getZoom() < 13.5 || !map.getLayer('dv-water-waves')) return;
+    dk3dState.waveFrame = (dk3dState.waveFrame + 1) % 8;
+    try { map.setPaintProperty('dv-water-waves', 'fill-pattern', 'dv-wave-' + dk3dState.waveFrame); } catch (e) {}
+  }, 160);
+}
+function dk3dDecodeTile(rows) {
+  var clsNames = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'link'];
+  return rows.map(function (r) {
+    var flat = r[4], pts = [], lng = flat[0] / 1e5, lat = flat[1] / 1e5;
+    pts.push([lng, lat]);
+    for (var i = 2; i < flat.length; i += 2) { lng += flat[i] / 1e5; lat += flat[i + 1] / 1e5; pts.push([lng, lat]); }
+    return { type: 'Feature', properties: { cls: clsNames[r[0]] || 'primary', lanes: r[1], oneway: r[2] ? 'true' : 'false', source: r[3] ? 'borrowed' : 'real' },
+      geometry: { type: 'LineString', coordinates: pts } };
+  });
+}
+function dk3dRefreshLanes() {
+  if (!dk3dState.on || !map || map.getZoom() < 14) return;
+  var b = map.getBounds();
+  var gx0 = Math.floor((b.getWest() - 0.05) / 0.2), gx1 = Math.floor((b.getEast() + 0.05) / 0.2);
+  var gy0 = Math.floor((b.getSouth() - 0.05) / 0.2), gy1 = Math.floor((b.getNorth() + 0.05) / 0.2);
+  var want = [];
+  for (var gx = gx0; gx <= gx1; gx++) for (var gy = gy0; gy <= gy1; gy++) want.push(gx + '_' + gy);
+  var missing = want.filter(function (k) { return !(k in dk3dState.tiles); });
+  var apply = function () {
+    var src = map && map.getSource('dv-lanes'); if (!src) return;
+    var feats = [];
+    want.forEach(function (k) { if (dk3dState.tiles[k]) feats = feats.concat(dk3dState.tiles[k]); });
+    try { src.setData({ type: 'FeatureCollection', features: feats }); } catch (e) {}
+  };
+  if (!missing.length) { apply(); return; }
+  Promise.all(missing.map(function (k) {
+    return fetch('lanes3d/' + k + '.json').then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) { dk3dState.tiles[k] = dk3dDecodeTile(rows || []); })
+      .catch(function () { dk3dState.tiles[k] = []; });
+  })).then(apply);
+}
+function dk3dAddLayers() {
+  var layers = map.getStyle().layers || [];
+  var label = layers.find(function (l) { return l.type === 'symbol' && l.layout && l.layout['text-field']; });
+  var before = label && label.id;
+  var water = layers.find(function (l) { return l['source-layer'] === 'water' && l.type === 'fill'; });
+  var building = layers.find(function (l) { return l['source-layer'] === 'building'; });
+  var road = layers.find(function (l) { return l['source-layer'] === 'road' || l['source-layer'] === 'transportation'; });
+  try { if (!map.hasImage('dv-facade')) map.addImage('dv-facade', dk3dFacadeImage()); } catch (e) {}
+  for (var i = 0; i < 8; i++) { try { if (!map.hasImage('dv-wave-' + i)) map.addImage('dv-wave-' + i, dk3dWaveImage(i / 8)); } catch (e) {} }
+  if (water) {
+    map.addLayer({ id: 'dv-water-waves', type: 'fill', source: water.source, 'source-layer': 'water', minzoom: 13.5,
+      paint: { 'fill-pattern': 'dv-wave-0', 'fill-opacity': 0.9 } }, road && road.id);
+  }
+  if (!map.getSource('dv-lanes')) map.addSource('dv-lanes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  var major = ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary']]];
+  var oneway = ['==', ['get', 'oneway'], 'true'];
+  var lanes = ['coalesce', ['get', 'lanes'], 0];
+  var borrowed = ['==', ['get', 'source'], 'borrowed'];
+  var markColor = ['case', borrowed, '#5eeabe', '#dfe8e2'];
+  var lanePx = function (z) { return ({ 15: 2.4, 16: 4.0, 17: 6.5, 18: 10.5 })[z]; };
+  var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18)]; };
+  map.addLayer({ id: 'dv-road-asphalt', type: 'line', source: 'dv-lanes', minzoom: 15,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#2c3742', 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.7]; }) } }, before);
+  map.addLayer({ id: 'dv-median-twoway', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    filter: ['all', major, ['!', oneway], ['>=', lanes, 4]], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#2e7d4f', 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.62; }) } }, before);
+  map.addLayer({ id: 'dv-median-oneway', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    filter: ['all', major, oneway], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#2e7d4f', 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.62; }),
+      'line-offset': zoomExpr(function (z) { return ['*', -0.5, ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.62]]; }) } }, before);
+  [-1, 1].forEach(function (side) {
+    map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes', minzoom: 15.5,
+      layout: { 'line-cap': 'butt' },
+      paint: { 'line-color': markColor, 'line-opacity': 0.85, 'line-width': 1.3,
+        'line-offset': zoomExpr(function (z) { return ['*', side * 0.5, ['-', ['*', lanes, lanePx(z)], 1.6]]; }) } }, before);
+  });
+  for (var d = 1; d <= 7; d++) {
+    map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes', minzoom: 15.5,
+      filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
+      layout: { 'line-cap': 'butt' },
+      paint: { 'line-color': markColor, 'line-opacity': 0.9, 'line-width': 1.4, 'line-dasharray': [2.2, 2.2],
+        'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', lanePx(z), ['-', dd, ['/', lanes, 2]]]; }); })(d) } }, before);
+  }
+  map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    filter: ['all', ['!', oneway], ['>=', lanes, 2]], layout: { 'line-cap': 'butt' },
+    paint: { 'line-color': ['case', borrowed, '#5eeabe', '#f2c14e'], 'line-opacity': 0.9, 'line-width': 1.5, 'line-dasharray': [2.6, 2.2] } }, before);
+  if (building) {
+    var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
+    var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
+    map.addLayer({ id: 'dv-building-body', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
+      filter: bFilter,
+      paint: { 'fill-extrusion-pattern': 'dv-facade', 'fill-extrusion-height': H,
+        'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0], 'fill-extrusion-opacity': 0.97,
+        'fill-extrusion-vertical-gradient': true } }, before);
+    /* [v308] Nap phang che mai: hoa tiet mat tien phu ca mai nen can lop nay de mai xam rieng. */
+    map.addLayer({ id: 'dv-building-roof', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
+      filter: bFilter,
+      paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 6], 0, '#5a656f', 25, '#4e5963', 80, '#424c55'],
+        'fill-extrusion-height': ['+', H, 0.3], 'fill-extrusion-base': ['max', 0, ['-', H, 0.7]],
+        'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false } }, before);
+  }
+}
+function dk3dLegend(show) {
+  if (show && !dk3dState.legend) {
+    var el = document.createElement('div');
+    el.id = 'dk3dLegend';
+    el.style.cssText = 'position:absolute;left:12px;top:76px;z-index:5;background:rgba(13,26,32,.9);color:#eef4f1;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:700;pointer-events:none';
+    el.innerHTML = 'vạch trắng: làn thật · <span style="color:#5eeabe">bạc hà: làn mượn</span> · không vạch: chưa có';
+    document.body.appendChild(el); dk3dState.legend = el;
+  } else if (!show && dk3dState.legend) { dk3dState.legend.remove(); dk3dState.legend = null; }
+}
+window.__dk3dState = dk3dState;
+window.dk3dApply = function () {
+  try {
+    if (!map || !map.getStyle) return;
+    var want = !!(typeof dvLayers !== 'undefined' && dvLayers.building3d);
+    if (want && !dk3dState.on && !map.isStyleLoaded()) { map.once('idle', function () { window.dk3dApply(); }); return; }
+    if (want === dk3dState.on) { if (want) { dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes(); } return; }
+    dk3dState.on = want;
+    if (want) {
+      dk3dRecolor(true);
+      dk3dAddLayers();
+      dk3dWaveSet(!!dvLayers.waves);
+      dk3dLegend(true);
+      if (!dk3dState.moveHooked) { dk3dState.moveHooked = true; map.on('moveend', dk3dRefreshLanes); }
+      if (map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 700 });
+      dk3dRefreshLanes();
+    } else {
+      dk3dWaveSet(false);
+      dk3dRemoveLayers();
+      dk3dRecolor(false);
+      dk3dLegend(false);
+      if (map.getPitch() > 20) map.easeTo({ pitch: 0, duration: 500 });
+    }
+  } catch (e) { console.warn('[v308] 3d:', e); }
+};
