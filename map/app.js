@@ -24297,16 +24297,19 @@ setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); }
 
 /* [v308] Nha 3D mien phi: khoi nha tu tile dang dung, song song bien, chia lan
    that/muon tu du lieu OSM tinh theo o luoi. Khong them Worker request. */
-var dk3dState = { on: false, waveTimer: null, waveFrame: 0, tiles: {}, tileOrder: [], savedPaint: null, moveHooked: false, legend: null };
-function dk3dFacadeImage() {
+var dk3dState = { on: false, waveTimer: null, waveFrame: 0, tiles: {}, tileOrder: [], savedPaint: null, moveHooked: false, day: null, modeTimer: null };
+function dk3dIsDay() { var h = new Date().getHours(); return h >= 6 && h < 18; }
+function dk3dPal() { return dk3dState.day ? { land: '#e9e3d3', water: '#6fb7cf', waterLine: '#4d9db8', building: '#cfd4d8', park: '#a9cf9b', fill: '#e2dbc9', road: '#f4f1e8', casing: '#c9c2b0', asphalt: '#59636d', median: '#5da46b', mark: '#ffffff', borrowed: '#0b8a6d', center: '#e0a81c', roof: ['#b9c0c6', '#a7b0b7', '#959fa7'] }
+  : { land: '#37312a', water: '#075e75', waterLine: '#0a7d99', building: '#39434d', park: '#1e4a30', fill: '#403a30', road: '#33404b', casing: '#1a242d', asphalt: '#2c3742', median: '#2e7d4f', mark: '#dfe8e2', borrowed: '#5eeabe', center: '#f2c14e', roof: ['#5a656f', '#4e5963', '#424c55'] }; }
+function dk3dFacadeImage(day) {
   var c = document.createElement('canvas'); c.width = 256; c.height = 256;
   var x = c.getContext('2d');
-  x.fillStyle = '#4b5763'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = day ? '#c3ccd2' : '#4b5763'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, 256, 4);
   var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (var r = 0; r < 28; r++) for (var col = 0; col < 28; col++) {
     var v = rnd();
-    x.fillStyle = v < 0.34 ? '#ffd27a' : (v < 0.46 ? '#d99a52' : '#2e3841');
+    x.fillStyle = day ? (v < 0.5 ? '#7d97a8' : '#93a9b8') : (v < 0.34 ? '#ffd27a' : (v < 0.46 ? '#d99a52' : '#2e3841'));
     x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 6);
     x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 1.4);
   }
@@ -24326,6 +24329,7 @@ function dk3dWaveImage(phase) {
   return x.getImageData(0, 0, 256, 256);
 }
 function dk3dRecolor(on) {
+  var pal = dk3dPal();
   if (!map || !map.getStyle) return;
   var layers = map.getStyle().layers || [];
   if (on) {
@@ -24334,13 +24338,13 @@ function dk3dRecolor(on) {
     layers.forEach(function (l) {
       if (l.id.indexOf('dv-') === 0) return;
       var id = l.id.toLowerCase(), prop = null, val = null;
-      if (l.type === 'background') { prop = 'background-color'; val = '#37312a'; }
-      else if (id.indexOf('water') >= 0 && l.type === 'fill') { prop = 'fill-color'; val = '#075e75'; }
-      else if (id.indexOf('water') >= 0 && l.type === 'line') { prop = 'line-color'; val = '#0a7d99'; }
-      else if (l.type === 'fill' && id.indexOf('building') >= 0) { prop = 'fill-color'; val = '#39434d'; }
-      else if (l.type === 'fill' && (id.indexOf('park') >= 0 || id.indexOf('grass') >= 0 || id.indexOf('wood') >= 0 || id.indexOf('landcover') >= 0)) { prop = 'fill-color'; val = '#1e4a30'; }
-      else if (l.type === 'fill') { prop = 'fill-color'; val = '#403a30'; }
-      else if (l.type === 'line' && (id.indexOf('road') >= 0 || id.indexOf('street') >= 0 || id.indexOf('highway') >= 0 || id.indexOf('transport') >= 0 || id.indexOf('bridge') >= 0 || id.indexOf('tunnel') >= 0)) { prop = 'line-color'; val = (id.indexOf('casing') >= 0 || id.indexOf('outline') >= 0) ? '#1a242d' : '#33404b'; }
+      if (l.type === 'background') { prop = 'background-color'; val = pal.land; }
+      else if (id.indexOf('water') >= 0 && l.type === 'fill') { prop = 'fill-color'; val = pal.water; }
+      else if (id.indexOf('water') >= 0 && l.type === 'line') { prop = 'line-color'; val = pal.waterLine; }
+      else if (l.type === 'fill' && id.indexOf('building') >= 0) { prop = 'fill-color'; val = pal.building; }
+      else if (l.type === 'fill' && (id.indexOf('park') >= 0 || id.indexOf('grass') >= 0 || id.indexOf('wood') >= 0 || id.indexOf('landcover') >= 0)) { prop = 'fill-color'; val = pal.park; }
+      else if (l.type === 'fill') { prop = 'fill-color'; val = pal.fill; }
+      else if (l.type === 'line' && (id.indexOf('road') >= 0 || id.indexOf('street') >= 0 || id.indexOf('highway') >= 0 || id.indexOf('transport') >= 0 || id.indexOf('bridge') >= 0 || id.indexOf('tunnel') >= 0)) { prop = 'line-color'; val = (id.indexOf('casing') >= 0 || id.indexOf('outline') >= 0) ? pal.casing : pal.road; }
       if (!prop) return;
       try {
         dk3dState.savedPaint.push([l.id, prop, map.getPaintProperty(l.id, prop)]);
@@ -24361,6 +24365,7 @@ function dk3dRemoveLayers() {
     try { if (map.getLayer(id)) map.removeLayer(id); } catch (e) {}
   });
   try { if (map.getSource('dv-lanes')) map.removeSource('dv-lanes'); } catch (e) {}
+  try { if (map.getSource('dv-lanes-mark')) map.removeSource('dv-lanes-mark'); } catch (e) {}
 }
 function dk3dWaveSet(on) {
   clearInterval(dk3dState.waveTimer); dk3dState.waveTimer = null;
@@ -24372,15 +24377,48 @@ function dk3dWaveSet(on) {
     try { map.setPaintProperty('dv-water-waves', 'fill-pattern', 'dv-wave-' + dk3dState.waveFrame); } catch (e) {}
   }, 160);
 }
+function dk3dTrimEnd(pts, meters, fromStart) {
+  var p = fromStart ? pts.slice() : pts.slice().reverse();
+  var left = meters;
+  while (p.length > 2 && left > 0) {
+    var a = p[0], b = p[1];
+    var dx = (b[0] - a[0]) * 111320 * Math.cos(a[1] * Math.PI / 180), dy = (b[1] - a[1]) * 110540;
+    var seg = Math.sqrt(dx * dx + dy * dy);
+    if (seg <= left) { p.shift(); left -= seg; }
+    else { var t = left / seg; p[0] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; left = 0; }
+  }
+  return fromStart ? p : p.reverse();
+}
 function dk3dDecodeTile(rows) {
   var clsNames = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'link'];
-  return rows.map(function (r) {
+  var feats = rows.map(function (r) {
     var flat = r[4], pts = [], lng = flat[0] / 1e5, lat = flat[1] / 1e5;
     pts.push([lng, lat]);
     for (var i = 2; i < flat.length; i += 2) { lng += flat[i] / 1e5; lat += flat[i + 1] / 1e5; pts.push([lng, lat]); }
     return { type: 'Feature', properties: { cls: clsNames[r[0]] || 'primary', lanes: r[1], oneway: r[2] ? 'true' : 'false', source: r[3] ? 'borrowed' : 'real' },
       geometry: { type: 'LineString', coordinates: pts } };
   });
+  /* [v309] Cat vach truoc nut giao: dau doan noi tu ba doan tro len la nut, keo lui theo be rong duong de vach khong ve cheo qua giao cat. */
+  var degree = {};
+  feats.forEach(function (f) {
+    var c = f.geometry.coordinates;
+    [c[0], c[c.length - 1]].forEach(function (pt) {
+      var k = pt[0].toFixed(5) + ',' + pt[1].toFixed(5);
+      degree[k] = (degree[k] || 0) + 1;
+    });
+  });
+  var mark = feats.map(function (f) {
+    var c = f.geometry.coordinates.slice();
+    if (c.length >= 2) {
+      var trim = Math.min(26, 8 + (f.properties.lanes || 2) * 3.2);
+      var k0 = c[0][0].toFixed(5) + ',' + c[0][1].toFixed(5);
+      var k1 = c[c.length - 1][0].toFixed(5) + ',' + c[c.length - 1][1].toFixed(5);
+      if (degree[k0] >= 3) c = dk3dTrimEnd(c, trim, true);
+      if (degree[k1] >= 3) c = dk3dTrimEnd(c, trim, false);
+    }
+    return { type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: c } };
+  });
+  return { full: feats, mark: mark };
 }
 function dk3dRefreshLanes() {
   if (!dk3dState.on || !map || map.getZoom() < 14) return;
@@ -24392,64 +24430,69 @@ function dk3dRefreshLanes() {
   var missing = want.filter(function (k) { return !(k in dk3dState.tiles); });
   var apply = function () {
     var src = map && map.getSource('dv-lanes'); if (!src) return;
-    var feats = [];
-    want.forEach(function (k) { if (dk3dState.tiles[k]) feats = feats.concat(dk3dState.tiles[k]); });
+    var feats = [], marks = [];
+    want.forEach(function (k) { var t = dk3dState.tiles[k]; if (t) { feats = feats.concat(t.full); marks = marks.concat(t.mark); } });
     try { src.setData({ type: 'FeatureCollection', features: feats }); } catch (e) {}
+    var msrc = map.getSource('dv-lanes-mark');
+    if (msrc) { try { msrc.setData({ type: 'FeatureCollection', features: marks }); } catch (e) {} }
   };
   if (!missing.length) { apply(); return; }
   Promise.all(missing.map(function (k) {
     return fetch('lanes3d/' + k + '.json').then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) { dk3dState.tiles[k] = dk3dDecodeTile(rows || []); })
-      .catch(function () { dk3dState.tiles[k] = []; });
+      .catch(function () { dk3dState.tiles[k] = { full: [], mark: [] }; });
   })).then(apply);
 }
 function dk3dAddLayers() {
+  var pal = dk3dPal();
   var layers = map.getStyle().layers || [];
   var label = layers.find(function (l) { return l.type === 'symbol' && l.layout && l.layout['text-field']; });
   var before = label && label.id;
   var water = layers.find(function (l) { return l['source-layer'] === 'water' && l.type === 'fill'; });
   var building = layers.find(function (l) { return l['source-layer'] === 'building'; });
   var road = layers.find(function (l) { return l['source-layer'] === 'road' || l['source-layer'] === 'transportation'; });
-  try { if (!map.hasImage('dv-facade')) map.addImage('dv-facade', dk3dFacadeImage()); } catch (e) {}
+  try { if (!map.hasImage('dv-facade')) map.addImage('dv-facade', dk3dFacadeImage(dk3dState.day)); } catch (e) {}
   for (var i = 0; i < 8; i++) { try { if (!map.hasImage('dv-wave-' + i)) map.addImage('dv-wave-' + i, dk3dWaveImage(i / 8)); } catch (e) {} }
   if (water) {
     map.addLayer({ id: 'dv-water-waves', type: 'fill', source: water.source, 'source-layer': 'water', minzoom: 13.5,
       paint: { 'fill-pattern': 'dv-wave-0', 'fill-opacity': 0.9 } }, road && road.id);
   }
   if (!map.getSource('dv-lanes')) map.addSource('dv-lanes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  if (!map.getSource('dv-lanes-mark')) map.addSource('dv-lanes-mark', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   var major = ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary']]];
   var oneway = ['==', ['get', 'oneway'], 'true'];
   var lanes = ['coalesce', ['get', 'lanes'], 0];
   var borrowed = ['==', ['get', 'source'], 'borrowed'];
-  var markColor = ['case', borrowed, '#5eeabe', '#dfe8e2'];
-  var lanePx = function (z) { return ({ 15: 2.4, 16: 4.0, 17: 6.5, 18: 10.5 })[z]; };
+  var markColor = ['case', borrowed, pal.borrowed, pal.mark];
+  /* [v309] Be rong lan khop mat duong goc theo cap phong dai cua style, vach trai het mat duong. */
+  var lanePx = function (z) { return ({ 15: 4.6, 16: 7.6, 17: 12.4, 18: 20 })[z]; };
   var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18)]; };
   map.addLayer({ id: 'dv-road-asphalt', type: 'line', source: 'dv-lanes', minzoom: 15,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#2c3742', 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.7]; }) } }, before);
-  map.addLayer({ id: 'dv-median-twoway', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    paint: { 'line-color': pal.asphalt, 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.7]; }) } }, before);
+  map.addLayer({ id: 'dv-median-twoway', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', major, ['!', oneway], ['>=', lanes, 4]], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#2e7d4f', 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.62; }) } }, before);
-  map.addLayer({ id: 'dv-median-oneway', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.4; }) } }, before);
+  map.addLayer({ id: 'dv-median-oneway', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', major, oneway], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#2e7d4f', 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.62; }),
+    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.4; }),
       'line-offset': zoomExpr(function (z) { return ['*', -0.5, ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.62]]; }) } }, before);
   [-1, 1].forEach(function (side) {
-    map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       layout: { 'line-cap': 'butt' },
       paint: { 'line-color': markColor, 'line-opacity': 0.85, 'line-width': 1.3,
         'line-offset': zoomExpr(function (z) { return ['*', side * 0.5, ['-', ['*', lanes, lanePx(z)], 1.6]]; }) } }, before);
   });
   for (var d = 1; d <= 7; d++) {
-    map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes', minzoom: 15.5,
+    map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
       layout: { 'line-cap': 'butt' },
       paint: { 'line-color': markColor, 'line-opacity': 0.9, 'line-width': 1.4, 'line-dasharray': [2.2, 2.2],
         'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', lanePx(z), ['-', dd, ['/', lanes, 2]]]; }); })(d) } }, before);
   }
-  map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes', minzoom: 15.5,
+  map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', ['!', oneway], ['>=', lanes, 2]], layout: { 'line-cap': 'butt' },
-    paint: { 'line-color': ['case', borrowed, '#5eeabe', '#f2c14e'], 'line-opacity': 0.9, 'line-width': 1.5, 'line-dasharray': [2.6, 2.2] } }, before);
+    paint: { 'line-color': ['case', borrowed, pal.borrowed, pal.center], 'line-opacity': 0.9, 'line-width': 1.5, 'line-dasharray': [2.6, 2.2] } }, before);
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
     var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
@@ -24461,19 +24504,10 @@ function dk3dAddLayers() {
     /* [v308] Nap phang che mai: hoa tiet mat tien phu ca mai nen can lop nay de mai xam rieng. */
     map.addLayer({ id: 'dv-building-roof', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
       filter: bFilter,
-      paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 6], 0, '#5a656f', 25, '#4e5963', 80, '#424c55'],
+      paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 6], 0, pal.roof[0], 25, pal.roof[1], 80, pal.roof[2]],
         'fill-extrusion-height': ['+', H, 0.3], 'fill-extrusion-base': ['max', 0, ['-', H, 0.7]],
         'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false } }, before);
   }
-}
-function dk3dLegend(show) {
-  if (show && !dk3dState.legend) {
-    var el = document.createElement('div');
-    el.id = 'dk3dLegend';
-    el.style.cssText = 'position:absolute;left:12px;top:76px;z-index:5;background:rgba(13,26,32,.9);color:#eef4f1;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:700;pointer-events:none';
-    el.innerHTML = 'vạch trắng: làn thật · <span style="color:#5eeabe">bạc hà: làn mượn</span> · không vạch: chưa có';
-    document.body.appendChild(el); dk3dState.legend = el;
-  } else if (!show && dk3dState.legend) { dk3dState.legend.remove(); dk3dState.legend = null; }
 }
 window.__dk3dState = dk3dState;
 window.dk3dApply = function () {
@@ -24484,18 +24518,27 @@ window.dk3dApply = function () {
     if (want === dk3dState.on) { if (want) { dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes(); } return; }
     dk3dState.on = want;
     if (want) {
+      dk3dState.day = dk3dIsDay();
+      try { if (map.hasImage('dv-facade')) map.removeImage('dv-facade'); } catch (e) {}
+      clearInterval(dk3dState.modeTimer);
+      dk3dState.modeTimer = setInterval(function () {
+        if (!dk3dState.on || dk3dIsDay() === dk3dState.day) return;
+        dk3dWaveSet(false); dk3dRemoveLayers(); dk3dRecolor(false);
+        try { if (map.hasImage('dv-facade')) map.removeImage('dv-facade'); } catch (e) {}
+        dk3dState.day = dk3dIsDay();
+        dk3dRecolor(true); dk3dAddLayers(); dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes();
+      }, 60000);
       dk3dRecolor(true);
       dk3dAddLayers();
       dk3dWaveSet(!!dvLayers.waves);
-      dk3dLegend(true);
       if (!dk3dState.moveHooked) { dk3dState.moveHooked = true; map.on('moveend', dk3dRefreshLanes); }
       if (map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 700 });
       dk3dRefreshLanes();
     } else {
+      clearInterval(dk3dState.modeTimer); dk3dState.modeTimer = null;
       dk3dWaveSet(false);
       dk3dRemoveLayers();
       dk3dRecolor(false);
-      dk3dLegend(false);
       if (map.getPitch() > 20) map.easeTo({ pitch: 0, duration: 500 });
     }
   } catch (e) { console.warn('[v308] 3d:', e); }
