@@ -52,6 +52,10 @@ footer a{color:var(--accent2)}
 .dkr-content p{margin:0 0 14px;line-height:1.75;font-size:1.02rem}
 .dkr-content .dkr-lead{font-weight:600}
 .dkr-content .dkr-note{color:var(--dkr-muted);font-size:.92rem}
+.dkr-content .dkr-h{margin:22px 0 12px;font-size:1.12rem;line-height:1.45}
+.dkr-fig{margin:0 0 16px}
+.dkr-fig img{width:100%;border-radius:14px;display:block;background:var(--dkr-card)}
+.dkr-fig figcaption{color:var(--dkr-muted);font-size:.85rem;line-height:1.55;margin-top:8px;text-align:center}
 .dkr-credit{color:var(--dkr-muted);font-size:.85rem;border-top:1px solid var(--dkr-line);padding-top:14px;margin-top:6px;line-height:1.6}
 .dkr-original{display:inline-block;margin-top:16px;background:var(--dkr-accent);color:var(--dkr-onaccent);font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px}
 </style>
@@ -137,7 +141,12 @@ function dkrOpen(it){
   var paras=(d.paragraphs||[]).filter(Boolean);
   var html='';
   if(d.description&&paras.indexOf(d.description)<0)html+='<p class="dkr-lead">'+esc(d.description)+'</p>';
-  html+=paras.map(function(p){return '<p>'+esc(p)+'</p>'}).join('');
+  /* [v332] Anh trong bai va tieu de phu giu dung thu tu bai goc. */
+  if(d.blocks&&d.blocks.length){html+=d.blocks.map(function(b){
+   if(b.type==='img')return '<figure class="dkr-fig"><img loading="lazy" onerror="this.parentNode.remove()" src="'+esc(b.src).replace(/"/g,'&quot;')+'" alt="">'+(b.caption?'<figcaption>'+esc(b.caption)+'</figcaption>':'')+'</figure>';
+   if(b.type==='h')return '<h3 class="dkr-h">'+esc(b.text)+'</h3>';
+   return '<p>'+esc(b.text)+'</p>'}).join('')}
+  else html+=paras.map(function(p){return '<p>'+esc(p)+'</p>'}).join('');
   body.innerHTML=html||('<p>'+esc(decode(it.summary))+'</p>');
   if(d.originalUrl)orig.href=d.originalUrl;
  }).catch(function(){

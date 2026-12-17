@@ -24977,7 +24977,21 @@ window.dkNewsRead = function (link, source) {
       html += '<div class="dkn-reader-pad"><div class="dkn-meta"><span class="dkn-src">' + dkNewsEsc(source || d.sourceHost) + '</span></div>';
       html += '<h2>' + dkNewsEsc(dkNewsDecode(d.title)) + '</h2>';
       if (d.description) html += '<p class="dkn-lead">' + dkNewsEsc(dkNewsDecode(d.description)) + '</p>';
-      (d.paragraphs || []).forEach(function (p) { html += '<p>' + dkNewsEsc(dkNewsDecode(p)) + '</p>'; });
+      /* [v332] Anh trong bai va tieu de phu giu dung thu tu bai goc. */
+      if (d.blocks && d.blocks.length) {
+        d.blocks.forEach(function (b) {
+          if (b.type === 'img') {
+            html += '<figure style="margin:0 0 16px"><img loading="lazy" onerror="this.parentNode.remove()" style="width:100%;border-radius:14px;display:block;background:#171d29" src="' + dkNewsEsc(b.src).replace(/"/g, '&quot;') + '" alt="">'
+              + (b.caption ? '<figcaption style="color:#9aa7ba;font-size:.85rem;line-height:1.55;margin-top:8px;text-align:center">' + dkNewsEsc(dkNewsDecode(b.caption)) + '</figcaption>' : '') + '</figure>';
+          } else if (b.type === 'h') {
+            html += '<h3 style="margin:22px 0 12px;font-size:1.12rem;line-height:1.45">' + dkNewsEsc(dkNewsDecode(b.text)) + '</h3>';
+          } else {
+            html += '<p>' + dkNewsEsc(dkNewsDecode(b.text)) + '</p>';
+          }
+        });
+      } else {
+        (d.paragraphs || []).forEach(function (p) { html += '<p>' + dkNewsEsc(dkNewsDecode(p)) + '</p>'; });
+      }
       html += '<p class="dkn-credit">Nội dung trích từ ' + dkNewsEsc(source || d.sourceHost) + '. Đọc đầy đủ tại bài gốc.</p>';
       html += '<a class="dkn-original" href="' + dkNewsEsc(d.originalUrl || link) + '" target="_blank" rel="noopener">Đọc bài gốc</a></div>';
       scroll.innerHTML = html;
