@@ -24409,7 +24409,7 @@ function dk3dDecodeTile(rows) {
       degree[k] = (degree[k] || 0) + 1;
     });
   });
-  var mark = [], edge = [];
+  var mark = [];
   var segLen = function (c) {
     var len = 0;
     for (var i = 1; i < c.length; i++) {
@@ -24435,22 +24435,8 @@ function dk3dDecodeTile(rows) {
       if (degree[k1] >= 3) c = dk3dTrimEnd(c, trim, false);
     }
     mark.push({ type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: c } });
-    /* [v316] Vach mep lech tam o doan nhap lan se cat cheo qua mat duong, nen cat sau hon va bo doan ngan cong gat. */
-    var sharp = false;
-    for (var j = 1; j + 1 < c0.length; j++) {
-      var ax = (c0[j][0] - c0[j - 1][0]) * 111320, ay = (c0[j][1] - c0[j - 1][1]) * 110540;
-      var bx = (c0[j + 1][0] - c0[j][0]) * 111320, by = (c0[j + 1][1] - c0[j][1]) * 110540;
-      var la = Math.sqrt(ax * ax + ay * ay), lb = Math.sqrt(bx * bx + by * by);
-      if (la > 3 && lb > 3 && (ax * bx + ay * by) / (la * lb) < 0.57) sharp = true;
-    }
-    if (sharp || (ends && len < 70)) return;
-    var e = c0.slice(), trimE = Math.min(60, 12 + lanesN * 6);
-    if (degree[k0] >= 3) e = dk3dTrimEnd(e, trimE, true);
-    if (degree[k1] >= 3) e = dk3dTrimEnd(e, trimE, false);
-    if (segLen(e) < 28) return;
-    edge.push({ type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: e } });
   });
-  return { full: feats, mark: mark, edge: edge };
+  return { full: feats, mark: mark };
 }
 function dk3dRefreshLanes() {
   if (!dk3dState.on || !map || map.getZoom() < 15) return;
@@ -24462,19 +24448,17 @@ function dk3dRefreshLanes() {
   var missing = want.filter(function (k) { return !(k in dk3dState.tiles); });
   var apply = function () {
     var src = map && map.getSource('dv-lanes'); if (!src) return;
-    var feats = [], marks = [], edges = [];
-    want.forEach(function (k) { var t = dk3dState.tiles[k]; if (t) { feats = feats.concat(t.full); marks = marks.concat(t.mark); edges = edges.concat(t.edge || []); } });
+    var feats = [], marks = [];
+    want.forEach(function (k) { var t = dk3dState.tiles[k]; if (t) { feats = feats.concat(t.full); marks = marks.concat(t.mark); } });
     try { src.setData({ type: 'FeatureCollection', features: feats }); } catch (e) {}
     var msrc = map.getSource('dv-lanes-mark');
     if (msrc) { try { msrc.setData({ type: 'FeatureCollection', features: marks }); } catch (e) {} }
-    var esrc = map.getSource('dv-lanes-edge');
-    if (esrc) { try { esrc.setData({ type: 'FeatureCollection', features: edges }); } catch (e) {} }
   };
   if (!missing.length) { apply(); return; }
   Promise.all(missing.map(function (k) {
     return fetch('lanes3d/' + k + '.json').then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) { dk3dState.tiles[k] = dk3dDecodeTile(rows || []); })
-      .catch(function () { dk3dState.tiles[k] = { full: [], mark: [], edge: [] }; });
+      .catch(function () { dk3dState.tiles[k] = { full: [], mark: [] }; });
   })).then(apply);
 }
 function dk3dAddLayers() {
@@ -24493,7 +24477,6 @@ function dk3dAddLayers() {
   }
   if (!map.getSource('dv-lanes')) map.addSource('dv-lanes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   if (!map.getSource('dv-lanes-mark')) map.addSource('dv-lanes-mark', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  if (!map.getSource('dv-lanes-edge')) map.addSource('dv-lanes-edge', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   var major = ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary']]];
   var oneway = ['==', ['get', 'oneway'], 'true'];
   var lanes = ['coalesce', ['get', 'lanes'], 0];
@@ -24509,12 +24492,7 @@ function dk3dAddLayers() {
   };
   var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18), 19, fn(19), 20, fn(20), 21, fn(21), 22, fn(22)]; };
   var markW = zoomExpr(function (z) { return ({ 15: 1, 16: 1.2, 17: 1.6, 18: 2.2, 19: 3.4, 20: 5.5, 21: 8.5, 22: 13 })[z]; });
-  [-1, 1].forEach(function (side) {
-    map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes-edge', minzoom: 15.5,
-      layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      paint: { 'line-color': markColor, 'line-opacity': 0.95, 'line-width': markW,
-        'line-offset': zoomExpr(function (z) { return ['*', side, ['-', ['*', 0.5, totalPx(z)], ['*', 0.07, totalPx(z)]]]; }) } }, before);
-  });
+  /* [v317] Khong ve vach mep: vach lech tam o nhap lan cat cheo qua mat duong, chi giu vach chia va tim duong. */
   for (var d = 1; d <= 7; d++) {
     map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
