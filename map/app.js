@@ -8919,7 +8919,7 @@ function dvApplyLayerToggles() {
 }
 window.dvToggleLayer = function (key, on) {
   if (key === 'markets') { dvLayers.markets = true; return; } // [v177] Lop cho/sieu thi luon hien, khong co cong tac tat
-  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
+  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if (!on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
 };
 // [v177] Bang Lop 2 nac: an/hien muc cong tac lop du lieu (mac dinh an).
 window.dvToggleLayerSection = function () {
@@ -24300,6 +24300,59 @@ setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); }
    Khong them Worker request. */
 var dk3dState = { on: false, waveTimer: null, waveFrame: 0, savedPaint: null, moveHooked: false, day: null, modeTimer: null };
 function dk3dIsDay() { var h = new Date().getHours(); return h >= 6 && h < 18; }
+/* [v323] Bau troi goc chi lo khi nguoc goc nhin sau, khong phu dai troi len man hinh. */
+function dk3dStars(on) {
+  try {
+    var old = document.getElementById('dk3dStars');
+    if (!on || dk3dState.day) { if (old) old.remove(); return; }
+    if (old) { dk3dStarsPitch(); return; }
+    var c = document.createElement('canvas');
+    c.id = 'dk3dStars'; c.width = 780; c.height = 760;
+    c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:46%;pointer-events:none;z-index:1;opacity:0';
+    map.getContainer().appendChild(c);
+    var x = c.getContext('2d');
+    var seed = 29; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var i = 0; i < 260; i++) {
+      var sx = rnd() * 780, sy = Math.pow(rnd(), 1.5) * 700, r = 0.6 + rnd() * 1.7;
+      x.globalAlpha = (0.35 + rnd() * 0.65) * (1 - sy / 820);
+      x.fillStyle = rnd() < 0.18 ? '#cfe4ff' : '#ffffff';
+      x.beginPath(); x.arc(sx, sy, r, 0, 6.29); x.fill();
+      if (r > 1.9) { x.globalAlpha *= 0.5; x.fillRect(sx - r * 3, sy - 0.6, r * 6, 1.2); x.fillRect(sx - 0.6, sy - r * 3, 1.2, r * 6); }
+    }
+    x.globalAlpha = 1;
+    var mg = x.createRadialGradient(648, 118, 8, 648, 118, 95);
+    mg.addColorStop(0, 'rgba(255,246,214,.5)'); mg.addColorStop(1, 'rgba(255,246,214,0)');
+    x.fillStyle = mg; x.beginPath(); x.arc(648, 118, 95, 0, 6.29); x.fill();
+    x.fillStyle = '#fdf6dc'; x.beginPath(); x.arc(648, 118, 34, 0, 6.29); x.fill();
+    x.fillStyle = 'rgba(214,205,175,.55)';
+    [[636,104,7],[660,132,5],[646,140,4],[664,108,3.4]].forEach(function (cr) { x.beginPath(); x.arc(cr[0], cr[1], cr[2], 0, 6.29); x.fill(); });
+    if (!dk3dState.starsHooked) { dk3dState.starsHooked = true; map.on('pitch', dk3dStarsPitch); map.on('move', dk3dStarsPitch); }
+    dk3dStarsPitch();
+  } catch (e) {}
+}
+function dk3dStarsPitch() {
+  var c = document.getElementById('dk3dStars');
+  if (!c || !map) return;
+  var o = Math.max(0, Math.min(1, (map.getPitch() - 60) / 16));
+  c.style.opacity = o.toFixed(2);
+}
+function dk3dSky(on) {
+  try {
+    if (!map) return;
+    var old = document.getElementById('dk3dSky');
+    if (old) old.remove();
+    dk3dStars(on);
+    if (map.setMaxPitch) map.setMaxPitch(on ? 80 : 60);
+    if (!map.setSky) return;
+    if (!on) {
+      map.setSky({ 'sky-color': 'transparent', 'horizon-color': 'transparent', 'fog-color': 'transparent', 'fog-ground-blend': 1, 'atmosphere-blend': 0 });
+      return;
+    }
+    map.setSky(dk3dState.day
+      ? { 'sky-color': '#4aa8ec', 'horizon-color': '#dff2ff', 'fog-color': '#eef6f2', 'sky-horizon-blend': 0.55, 'horizon-fog-blend': 0.65, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0.9 }
+      : { 'sky-color': '#050b20', 'horizon-color': '#1b2b52', 'fog-color': '#141c2e', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.75 });
+  } catch (e) {}
+}
 function dk3dPal() { return dk3dState.day ? { land: '#ece5d2', water: '#5fb2cc', waterLine: '#3f96b4', building: '#d3d8db', park: '#9cc98d', fill: '#e6dfca', road: '#f7f4ec', casing: '#3a434d', asphalt: '#4d5863', median: '#4f9e5f', mark: '#ffffff', borrowed: '#ffffff', center: '#e0a81c', shadow: 'rgba(60,55,40,.28)', roof: ['#aeb8bf', '#98a4ad', '#7f8b94'] }
   : { land: '#322c25', water: '#065a73', waterLine: '#0a7d99', building: '#39434d', park: '#1c4630', fill: '#3b352b', road: '#33404b', casing: '#141e27', asphalt: '#28323d', median: '#2e7d4f', mark: '#eef4ef', borrowed: '#eef4ef', center: '#f2c14e', shadow: 'rgba(0,0,0,.42)', roof: ['#66727d', '#55626d', '#45515c'] }; }
 function dk3dFacadeImage(day) {
@@ -24316,18 +24369,79 @@ function dk3dFacadeImage(day) {
   }
   return x.getImageData(0, 0, 256, 256);
 }
-function dk3dWaveImage(phase) {
-  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  var x = c.getContext('2d'); x.lineCap = 'round';
-  var seed = 11; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (var i = 0; i < 46; i++) {
-    var bx = rnd() * 256, by = rnd() * 256, len = 14 + rnd() * 26;
-    var cx = ((bx + phase * 46) % 256 + 256) % 256;
-    var a = 0.05 + 0.10 * Math.abs(Math.sin(i * 1.3 + phase * 6.28));
-    x.strokeStyle = 'rgba(175,233,244,' + a.toFixed(3) + ')'; x.lineWidth = 1.8;
-    x.beginPath(); x.arc(cx, by + len * 0.9, len, Math.PI * 1.28, Math.PI * 1.72); x.stroke();
+/* [v325] Hoa tiet nhieu lien mach khong lap deu de mat nuoc khong lo o lap lai. */
+var dk3dWaveFields = null;
+function dk3dNoiseField(seed, S, cells) {
+  var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var grids = cells.map(function (c) {
+    var g = new Float32Array(c[0] * c[1]);
+    for (var i = 0; i < g.length; i++) g[i] = rnd();
+    return { cx: c[0], cy: c[1], w: c[2], g: g };
+  });
+  var out = new Float32Array(S * S);
+  for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) {
+    var v = 0;
+    for (var o = 0; o < grids.length; o++) {
+      var gr = grids[o], gx = x / S * gr.cx, gy = y / S * gr.cy;
+      var x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      var xa = x0 % gr.cx, xb = (x0 + 1) % gr.cx, ya = y0 % gr.cy, yb = (y0 + 1) % gr.cy;
+      var top = gr.g[ya * gr.cx + xa] * (1 - fx) + gr.g[ya * gr.cx + xb] * fx;
+      var bot = gr.g[yb * gr.cx + xa] * (1 - fx) + gr.g[yb * gr.cx + xb] * fx;
+      v += (top * (1 - fy) + bot * fy) * gr.w;
+    }
+    out[y * S + x] = v;
   }
-  return x.getImageData(0, 0, 256, 256);
+  return out;
+}
+function dk3dWaveImage(phase) {
+  var S = 320, t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+  if (!dk3dWaveFields) {
+    var cells = [[4, 8, .40], [8, 16, .30], [16, 32, .19], [32, 64, .11]];
+    dk3dWaveFields = {
+      a: dk3dNoiseField(12345, S, cells), b: dk3dNoiseField(67891, S, cells),
+      m: dk3dNoiseField(24680, S, [[2, 3, .55], [4, 6, .30], [8, 12, .15]])
+    };
+  }
+  var c = document.createElement('canvas'); c.width = S; c.height = S;
+  var x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data;
+  var ct = Math.cos(phase * 6.283), st = Math.sin(phase * 6.283), day = dk3dState.day;
+  for (var i = 0; i < S * S; i++) {
+    var n = 0.5 + ((dk3dWaveFields.a[i] - 0.5) * ct + (dk3dWaveFields.b[i] - 0.5) * st) * 1.35;
+    var mask = 0.30 + 0.70 * dk3dWaveFields.m[i];
+    var cr = Math.max(0, 1 - Math.abs(2 * n - 1)); cr *= cr; var crest = cr * cr * cr * Math.sqrt(cr);
+    var sp = n > 0.74 ? (n - 0.74) / 0.26 : 0; var spark = sp * sp;
+    var white = (crest * 0.44 + spark * 0.20) * mask;
+    var dp = n < 0.42 ? (0.42 - n) / 0.42 : 0; var deep = dp * dp * 0.50 * mask;
+    var o = i * 4;
+    if (white >= deep) {
+      d[o] = day ? 255 : 168; d[o + 1] = day ? 255 : 214; d[o + 2] = day ? 255 : 232;
+      d[o + 3] = Math.min(day ? 96 : 70, white * 255);
+    } else {
+      d[o] = day ? 9 : 2; d[o + 1] = day ? 84 : 34; d[o + 2] = day ? 116 : 56;
+      d[o + 3] = Math.min(day ? 104 : 120, deep * 255);
+    }
+  }
+  x.putImageData(img, 0, 0);
+  window.__dkWaveGenMs = (window.__dkWaveGenMs || 0) + ((typeof performance !== 'undefined' ? performance.now() : 0) - t0);
+  return x.getImageData(0, 0, S, S);
+}
+/* [v325] Bot bo theo dom ngau nhien doc mep nuoc de khong thanh net dut deu. */
+function dk3dFoamImage(phase) {
+  var W = 256, H = 16, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d');
+  var seed = 987; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (var i = 0; i < 110; i++) {
+    var bx = rnd() * W, by = 3 + rnd() * 10, rx = 3 + rnd() * 15, ry = 1 + rnd() * 2.6;
+    var a = (0.05 + rnd() * 0.24) * (0.55 + 0.45 * Math.sin(i * 2.1 + phase * 6.283));
+    x.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+    for (var k = -1; k <= 1; k++) {
+      x.beginPath();
+      x.ellipse(((bx + phase * W) % W) + k * W, by, rx, ry, 0, 0, 6.29);
+      x.fill();
+    }
+  }
+  return x.getImageData(0, 0, W, H);
 }
 function dk3dRecolor(on) {
   var pal = dk3dPal();
@@ -24361,7 +24475,7 @@ function dk3dRecolor(on) {
 }
 function dk3dRemoveLayers() {
   if (!map) return;
-  ['dv-water-waves', 'dv-building-shadow', 'dv-building-body', 'dv-building-roof', 'dv-road-casing', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
+  ['dv-water-waves', 'dv-water-foam', 'dv-water-foam2', 'dv-building-shadow', 'dv-building-body', 'dv-building-roof', 'dv-road-casing', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
    'dv-divider-1', 'dv-divider-2', 'dv-divider-3', 'dv-divider-4', 'dv-divider-5', 'dv-divider-6', 'dv-divider-7', 'dv-landmark-3d'].forEach(function (id) {
     try { if (map.getLayer(id)) map.removeLayer(id); } catch (e) {}
   });
@@ -24371,14 +24485,99 @@ function dk3dRemoveLayers() {
 }
 function dk3dWaveSet(on) {
   clearInterval(dk3dState.waveTimer); dk3dState.waveTimer = null;
-  try { if (map && map.getLayer('dv-water-waves')) map.setLayoutProperty('dv-water-waves', 'visibility', on ? 'visible' : 'none'); } catch (e) {}
+  ['dv-water-waves', 'dv-water-foam', 'dv-water-foam2'].forEach(function (id) {
+    try { if (map && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); } catch (e) {}
+  });
   if (!on) return;
   dk3dState.waveTimer = setInterval(function () {
-    if (document.hidden || !map || map.getZoom() < 15 || !map.getLayer('dv-water-waves')) return;
+    if (document.hidden || !map || map.getZoom() < 13 || !map.getLayer('dv-water-waves')) return;
     dk3dState.waveFrame = (dk3dState.waveFrame + 1) % 8;
     try { map.setPaintProperty('dv-water-waves', 'fill-pattern', 'dv-wave-' + dk3dState.waveFrame); } catch (e) {}
-  }, 500);
+    /* [v325] Bot bo tien lui theo nhip de thay song dat vao bo roi rut ra. */
+    var pulse = 0.5 + 0.5 * Math.sin(dk3dState.waveFrame / 8 * 6.283);
+    try { map.setPaintProperty('dv-water-foam', 'line-pattern', 'dv-foam-' + (dk3dState.waveFrame % 4)); } catch (e) {}
+    try { map.setPaintProperty('dv-water-foam', 'line-opacity', 0.38 + pulse * 0.42); } catch (e) {}
+    try { map.setPaintProperty('dv-water-foam2', 'line-opacity', 0.05 + pulse * 0.16); } catch (e) {}
+    try { map.setPaintProperty('dv-water-foam2', 'line-width', ['interpolate', ['linear'], ['zoom'], 13, 2 + pulse * 2, 16, 6 + pulse * 6, 18, 12 + pulse * 12]); } catch (e) {}
+  }, 460);
 }
+/* [v326] Tieng bien va tieng song la hai ban ghi rieng, tu chon theo mat nuoc trong khung hinh. */
+var dkWaveAudio = null;
+function dkWaveSoundKind() {
+  try {
+    if (!map || !map.getLayer('dv-water-waves')) return null;
+    var W = window.innerWidth || 390, H = window.innerHeight || 844, best = 0, seen = false;
+    var feats = map.queryRenderedFeatures({ layers: ['dv-water-waves'] });
+    for (var i = 0; i < feats.length; i++) {
+      var g = feats[i].geometry; if (!g) continue;
+      var polys = g.type === 'Polygon' ? [g.coordinates] : (g.type === 'MultiPolygon' ? g.coordinates : []);
+      for (var j = 0; j < polys.length; j++) {
+        var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+        for (var r = 0; r < polys[j].length; r++) for (var c = 0; c < polys[j][r].length; c++) {
+          var pt = map.project(polys[j][r][c]);
+          if (pt.x < minx) minx = pt.x; if (pt.x > maxx) maxx = pt.x;
+          if (pt.y < miny) miny = pt.y; if (pt.y > maxy) maxy = pt.y;
+        }
+        var w = Math.min(maxx, W) - Math.max(minx, 0), h = Math.min(maxy, H) - Math.max(miny, 0);
+        if (w > 0 && h > 0) { seen = true; var frac = (w * h) / (W * H); if (frac > best) best = frac; }
+      }
+    }
+    if (!seen) return null;
+    return best >= 0.5 ? 'sea' : 'river';
+  } catch (e) { return null; }
+}
+function dkWaveSoundFile(kind) { var d = window.DK_WAVE_SOUND || {}; return d[kind] || (kind === 'river' ? 'audio/river-loop.mp3' : 'audio/waves-loop.mp3'); }
+function dkWaveSoundVol(kind) { return kind === 'river' ? 0.7 : 0.85; }
+function dkWaveSoundFade(a, target, done) {
+  clearInterval(a.fade);
+  a.fade = setInterval(function () {
+    var v = a.el.volume + (target > a.el.volume ? 0.07 : -0.09);
+    a.el.volume = Math.max(0, Math.min(target, v));
+    if (a.el.volume === target) { clearInterval(a.fade); if (done) done(); }
+  }, 60);
+}
+window.dkWaveSoundStop = function () {
+  var el = document.getElementById('lyWaveSound'); if (el) el.checked = false;
+  if (!dkWaveAudio) return;
+  var a = dkWaveAudio; dkWaveAudio = null;
+  if (a.onMove && map) { try { map.off('moveend', a.onMove); } catch (e) {} }
+  dkWaveSoundFade(a, 0, function () { try { a.el.pause(); a.el.src = ''; } catch (e) {} });
+};
+window.dkWaveSoundToggle = function (on) {
+  if (!on) { window.dkWaveSoundStop(); return; }
+  if (dkWaveAudio) return;
+  if (!window.DK_WAVE_SOUND) {
+    var s = document.createElement('script'); s.src = 'audio/wave-sound-data.js';
+    s.onload = function () { window.dkWaveSoundToggle(true); };
+    s.onerror = function () { var t = document.getElementById('lyWaveSound'); if (t) t.checked = false; };
+    document.head.appendChild(s); return;
+  }
+  try {
+    var kind = dkWaveSoundKind() || 'sea';
+    var el = new Audio(dkWaveSoundFile(kind));
+    el.loop = true; el.preload = 'auto'; el.volume = 0;
+    var a = { el: el, fade: null, kind: kind, onMove: null };
+    dkWaveAudio = a; window.__dkWaveAudio = a;
+    el.addEventListener('error', function () { if (dkWaveAudio === a) window.dkWaveSoundStop(); });
+    var p = el.play();
+    if (p && p.catch) p.catch(function () { if (dkWaveAudio === a) window.dkWaveSoundStop(); });
+    dkWaveSoundFade(a, dkWaveSoundVol(kind));
+    /* [v326] Keo ban do tu bien vao song thi doi tieng, khong can tat bat lai. */
+    a.onMove = function () {
+      if (dkWaveAudio !== a) return;
+      var k = dkWaveSoundKind();
+      if (!k || k === a.kind) return;
+      a.kind = k;
+      dkWaveSoundFade(a, 0, function () {
+        if (dkWaveAudio !== a) return;
+        a.el.src = dkWaveSoundFile(k); a.el.loop = true;
+        var q = a.el.play(); if (q && q.catch) q.catch(function () {});
+        dkWaveSoundFade(a, dkWaveSoundVol(k));
+      });
+    };
+    if (map) map.on('moveend', a.onMove);
+  } catch (e) { var t = document.getElementById('lyWaveSound'); if (t) t.checked = false; }
+};
 function dk3dAddLayers() {
   var pal = dk3dPal();
   var layers = map.getStyle().layers || [];
@@ -24389,9 +24588,19 @@ function dk3dAddLayers() {
   var road = layers.find(function (l) { return l['source-layer'] === 'road' || l['source-layer'] === 'transportation'; });
   try { if (!map.hasImage('dv-facade')) map.addImage('dv-facade', dk3dFacadeImage(dk3dState.day)); } catch (e) {}
   for (var i = 0; i < 8; i++) { try { if (!map.hasImage('dv-wave-' + i)) map.addImage('dv-wave-' + i, dk3dWaveImage(i / 8)); } catch (e) {} }
+  for (var f = 0; f < 4; f++) { try { if (!map.hasImage('dv-foam-' + f)) map.addImage('dv-foam-' + f, dk3dFoamImage(f / 4)); } catch (e) {} }
   if (water) {
-    map.addLayer({ id: 'dv-water-waves', type: 'fill', source: water.source, 'source-layer': 'water', minzoom: 13.5,
-      paint: { 'fill-pattern': 'dv-wave-0', 'fill-opacity': 0.9 } }, road && road.id);
+    map.addLayer({ id: 'dv-water-waves', type: 'fill', source: water.source, 'source-layer': 'water', minzoom: 12.5,
+      paint: { 'fill-pattern': 'dv-wave-0', 'fill-opacity': 0.88 } }, road && road.id);
+    /* [v325] Vien da giac nuoc la mep bo nen ke bot doc vien de thay song vo bo. */
+    map.addLayer({ id: 'dv-water-foam2', type: 'line', source: water.source, 'source-layer': 'water', minzoom: 12.5,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-blur': 6, 'line-opacity': 0.12,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 9, 18, 18] } }, road && road.id);
+    map.addLayer({ id: 'dv-water-foam', type: 'line', source: water.source, 'source-layer': 'water', minzoom: 12.5,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-pattern': 'dv-foam-0', 'line-opacity': 0.6,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2.2, 16, 5, 18, 9] } }, road && road.id);
   }
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
@@ -24427,9 +24636,10 @@ window.dk3dApply = function () {
         dk3dWaveSet(false); dk3dRemoveLayers(); dk3dRecolor(false);
         try { if (map.hasImage('dv-facade')) map.removeImage('dv-facade'); } catch (e) {}
         dk3dState.day = dk3dIsDay();
-        dk3dRecolor(true); dk3dAddLayers(); dk3dWaveSet(!!dvLayers.waves); dkLmSync();
+        dk3dRecolor(true); dk3dSky(true); dk3dAddLayers(); dk3dWaveSet(!!dvLayers.waves); dkLmSync();
       }, 60000);
       dk3dRecolor(true);
+      dk3dSky(true);
       dk3dAddLayers();
       dk3dWaveSet(!!dvLayers.waves);
       if (!dk3dState.moveHooked) { dk3dState.moveHooked = true; map.on('moveend', function () { dkLmSync(); }); map.on('move', dkLmSync); }
@@ -24439,6 +24649,7 @@ window.dk3dApply = function () {
     } else {
       clearInterval(dk3dState.modeTimer); dk3dState.modeTimer = null;
       dk3dWaveSet(false);
+      dk3dSky(false);
       dk3dRemoveLayers();
       dk3dRecolor(false);
       if (map.getPitch() > 20) map.easeTo({ pitch: 0, duration: 500 });
