@@ -24408,16 +24408,27 @@ function dk3dDecodeTile(rows) {
       degree[k] = (degree[k] || 0) + 1;
     });
   });
-  var mark = feats.map(function (f) {
+  var mark = [];
+  feats.forEach(function (f) {
     var c = f.geometry.coordinates.slice();
     if (c.length >= 2) {
-      var trim = Math.min(26, 8 + (f.properties.lanes || 2) * 3.2);
+      /* [v313] Cat vach truoc nut giao xa hon be rong mat duong de hai he vach khong de nhau. */
+      var trim = Math.min(70, 14 + (f.properties.lanes || 2) * 6);
       var k0 = c[0][0].toFixed(5) + ',' + c[0][1].toFixed(5);
       var k1 = c[c.length - 1][0].toFixed(5) + ',' + c[c.length - 1][1].toFixed(5);
+      var need = (degree[k0] >= 3 ? trim : 0) + (degree[k1] >= 3 ? trim : 0);
+      if (need) {
+        var len = 0;
+        for (var i = 1; i < c.length; i++) {
+          var dx = (c[i][0] - c[i - 1][0]) * 111320 * Math.cos(c[i][1] * Math.PI / 180), dy = (c[i][1] - c[i - 1][1]) * 110540;
+          len += Math.sqrt(dx * dx + dy * dy);
+        }
+        if (len < need + 10) return;
+      }
       if (degree[k0] >= 3) c = dk3dTrimEnd(c, trim, true);
       if (degree[k1] >= 3) c = dk3dTrimEnd(c, trim, false);
     }
-    return { type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: c } };
+    mark.push({ type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: c } });
   });
   return { full: feats, mark: mark };
 }
@@ -24467,30 +24478,30 @@ function dk3dAddLayers() {
   var markColor = ['case', borrowed, pal.borrowed, pal.mark];
   /* [v312] Mat duong den la chinh duong goc to lai nen khop tuyet doi; vach chia
      theo be rong duong goc tung cap, khong ve mat duong rieng lech tam. */
+  /* [v313] Be rong duong goc phong exponential toi zoom 22 nen vach lan phai
+     gian cung ti le, dung dung he so cua style goc o tung zoom. */
   var totalPx = function (z) {
-    var f = ({ 15: 0.34, 16: 0.52, 17: 0.74, 18: 1 })[z];
+    var f = ({ 15: 0.314, 16: 0.46, 17: 0.677, 18: 1, 19: 2.11, 20: 3.77, 21: 6.27, 22: 10 })[z];
     return ['*', f, ['match', ['get', 'cls'], ['motorway', 'trunk'], 30, 'primary', 28, ['secondary', 'tertiary'], 26, 20]];
   };
-  var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18)]; };
-  map.addLayer({ id: 'dv-median-twoway', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
-    filter: ['all', major, ['!', oneway], ['>=', lanes, 6]], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return ['*', 0.14, totalPx(z)]; }) } }, before);
+  var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18), 19, fn(19), 20, fn(20), 21, fn(21), 22, fn(22)]; };
+  var markW = zoomExpr(function (z) { return ({ 15: 1, 16: 1.2, 17: 1.6, 18: 2.2, 19: 3.4, 20: 5.5, 21: 8.5, 22: 13 })[z]; });
   [-1, 1].forEach(function (side) {
     map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': markColor, 'line-opacity': 0.95, 'line-width': 1.5,
-        'line-offset': zoomExpr(function (z) { return ['*', side, ['-', ['*', 0.5, totalPx(z)], 1.2]]; }) } }, before);
+      paint: { 'line-color': markColor, 'line-opacity': 0.95, 'line-width': markW,
+        'line-offset': zoomExpr(function (z) { return ['*', side, ['-', ['*', 0.5, totalPx(z)], ['*', 0.04, totalPx(z)]]]; }) } }, before);
   });
   for (var d = 1; d <= 7; d++) {
     map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': markColor, 'line-opacity': 1, 'line-width': 1.6, 'line-dasharray': [2.2, 2.2],
+      paint: { 'line-color': markColor, 'line-opacity': 1, 'line-width': markW, 'line-dasharray': [2.2, 2.2],
         'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', totalPx(z), ['-', ['/', dd, lanes], 0.5]]; }); })(d) } }, before);
   }
   map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', ['!', oneway], ['>=', lanes, 2]], layout: { 'line-cap': 'butt' },
-    paint: { 'line-color': ['case', borrowed, pal.borrowed, pal.center], 'line-opacity': 1, 'line-width': 1.7, 'line-dasharray': [2.6, 2.2] } }, before);
+    paint: { 'line-color': ['case', borrowed, pal.borrowed, pal.center], 'line-opacity': 1, 'line-width': markW, 'line-dasharray': [2.6, 2.2] } }, before);
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
     var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
