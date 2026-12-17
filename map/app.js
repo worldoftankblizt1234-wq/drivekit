@@ -8882,7 +8882,7 @@ var dvLayers = { toll: true, signs: true, markets: true, library: true, communit
 try {
   var _dvLs = localStorage.getItem(DV_LS_LAYERS);
   // [v177] Lop cho/sieu thi LUON hien: bo qua gia tri markets:false cu trong localStorage.
-  if (_dvLs) { var _dvParsed = JSON.parse(_dvLs); Object.keys(dvLayers).forEach(function (k) { if (k === 'markets') return; if (typeof _dvParsed[k] === 'boolean') dvLayers[k] = _dvParsed[k]; }); dvLayers.markets = true; }
+  if (_dvLs) { var _dvParsed = JSON.parse(_dvLs); Object.keys(dvLayers).forEach(function (k) { if (k === 'markets' || k === 'library') return; if (typeof _dvParsed[k] === 'boolean') dvLayers[k] = _dvParsed[k]; }); dvLayers.markets = true; dvLayers.library = true; }
 } catch (e) {}
 function dvSaveLayers() { try { localStorage.setItem(DV_LS_LAYERS, JSON.stringify(dvLayers)); } catch (e) {} }
 function dvSyncLayerTogglesUI() {
@@ -24300,8 +24300,8 @@ setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); }
    that/muon tu du lieu OSM tinh theo o luoi. Khong them Worker request. */
 var dk3dState = { on: false, waveTimer: null, waveFrame: 0, tiles: {}, tileOrder: [], savedPaint: null, moveHooked: false, day: null, modeTimer: null };
 function dk3dIsDay() { var h = new Date().getHours(); return h >= 6 && h < 18; }
-function dk3dPal() { return dk3dState.day ? { land: '#ece5d2', water: '#5fb2cc', waterLine: '#3f96b4', building: '#d3d8db', park: '#9cc98d', fill: '#e6dfca', road: '#f7f4ec', casing: '#bfb59c', asphalt: '#4d5863', median: '#4f9e5f', mark: '#ffffff', borrowed: '#0b8a6d', center: '#e0a81c', shadow: 'rgba(60,55,40,.28)', roof: ['#aeb8bf', '#98a4ad', '#7f8b94'] }
-  : { land: '#322c25', water: '#065a73', waterLine: '#0a7d99', building: '#39434d', park: '#1c4630', fill: '#3b352b', road: '#33404b', casing: '#141e27', asphalt: '#28323d', median: '#2e7d4f', mark: '#eef4ef', borrowed: '#5eeabe', center: '#f2c14e', shadow: 'rgba(0,0,0,.42)', roof: ['#66727d', '#55626d', '#45515c'] }; }
+function dk3dPal() { return dk3dState.day ? { land: '#ece5d2', water: '#5fb2cc', waterLine: '#3f96b4', building: '#d3d8db', park: '#9cc98d', fill: '#e6dfca', road: '#f7f4ec', casing: '#3a434d', asphalt: '#4d5863', median: '#4f9e5f', mark: '#ffffff', borrowed: '#ffffff', center: '#e0a81c', shadow: 'rgba(60,55,40,.28)', roof: ['#aeb8bf', '#98a4ad', '#7f8b94'] }
+  : { land: '#322c25', water: '#065a73', waterLine: '#0a7d99', building: '#39434d', park: '#1c4630', fill: '#3b352b', road: '#33404b', casing: '#141e27', asphalt: '#28323d', median: '#2e7d4f', mark: '#eef4ef', borrowed: '#eef4ef', center: '#f2c14e', shadow: 'rgba(0,0,0,.42)', roof: ['#66727d', '#55626d', '#45515c'] }; }
 function dk3dFacadeImage(day) {
   var c = document.createElement('canvas'); c.width = 256; c.height = 256;
   var x = c.getContext('2d');
@@ -24345,7 +24345,7 @@ function dk3dRecolor(on) {
       else if (l.type === 'fill' && id.indexOf('building') >= 0) { prop = 'fill-color'; val = pal.building; }
       else if (l.type === 'fill' && (id.indexOf('park') >= 0 || id.indexOf('grass') >= 0 || id.indexOf('wood') >= 0 || id.indexOf('landcover') >= 0)) { prop = 'fill-color'; val = pal.park; }
       else if (l.type === 'fill') { prop = 'fill-color'; val = pal.fill; }
-      else if (l.type === 'line' && (id.indexOf('road') >= 0 || id.indexOf('street') >= 0 || id.indexOf('highway') >= 0 || id.indexOf('transport') >= 0 || id.indexOf('bridge') >= 0 || id.indexOf('tunnel') >= 0)) { prop = 'line-color'; val = (id.indexOf('casing') >= 0 || id.indexOf('outline') >= 0) ? pal.casing : pal.road; }
+      else if (l.type === 'line' && (id.indexOf('road') >= 0 || id.indexOf('street') >= 0 || id.indexOf('highway') >= 0 || id.indexOf('transport') >= 0 || id.indexOf('bridge') >= 0 || id.indexOf('tunnel') >= 0)) { prop = 'line-color'; val = (id.indexOf('case') >= 0 || id.indexOf('casing') >= 0 || id.indexOf('outline') >= 0) ? pal.casing : pal.asphalt; }
       if (!prop) return;
       try {
         dk3dState.savedPaint.push([l.id, prop, map.getPaintProperty(l.id, prop)]);
@@ -24373,10 +24373,10 @@ function dk3dWaveSet(on) {
   try { if (map && map.getLayer('dv-water-waves')) map.setLayoutProperty('dv-water-waves', 'visibility', on ? 'visible' : 'none'); } catch (e) {}
   if (!on) return;
   dk3dState.waveTimer = setInterval(function () {
-    if (document.hidden || !map || map.getZoom() < 13.5 || !map.getLayer('dv-water-waves')) return;
+    if (document.hidden || !map || map.getZoom() < 15 || !map.getLayer('dv-water-waves')) return;
     dk3dState.waveFrame = (dk3dState.waveFrame + 1) % 8;
     try { map.setPaintProperty('dv-water-waves', 'fill-pattern', 'dv-wave-' + dk3dState.waveFrame); } catch (e) {}
-  }, 160);
+  }, 500);
 }
 function dk3dTrimEnd(pts, meters, fromStart) {
   var p = fromStart ? pts.slice() : pts.slice().reverse();
@@ -24422,7 +24422,7 @@ function dk3dDecodeTile(rows) {
   return { full: feats, mark: mark };
 }
 function dk3dRefreshLanes() {
-  if (!dk3dState.on || !map || map.getZoom() < 14) return;
+  if (!dk3dState.on || !map || map.getZoom() < 15) return;
   var b = map.getBounds();
   var gx0 = Math.floor((b.getWest() - 0.05) / 0.2), gx1 = Math.floor((b.getEast() + 0.05) / 0.2);
   var gy0 = Math.floor((b.getSouth() - 0.05) / 0.2), gy1 = Math.floor((b.getNorth() + 0.05) / 0.2);
@@ -24465,35 +24465,28 @@ function dk3dAddLayers() {
   var lanes = ['coalesce', ['get', 'lanes'], 0];
   var borrowed = ['==', ['get', 'source'], 'borrowed'];
   var markColor = ['case', borrowed, pal.borrowed, pal.mark];
-  /* [v309] Be rong lan khop mat duong goc theo cap phong dai cua style, vach trai het mat duong. */
-  var lanePx = function (z) { return ({ 15: 4.6, 16: 7.6, 17: 12.4, 18: 20 })[z]; };
+  /* [v312] Mat duong den la chinh duong goc to lai nen khop tuyet doi; vach chia
+     theo be rong duong goc tung cap, khong ve mat duong rieng lech tam. */
+  var totalPx = function (z) {
+    var f = ({ 15: 0.34, 16: 0.52, 17: 0.74, 18: 1 })[z];
+    return ['*', f, ['match', ['get', 'cls'], ['motorway', 'trunk'], 30, 'primary', 28, ['secondary', 'tertiary'], 26, 20]];
+  };
   var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18)]; };
-  /* [v310] Vien duong toi hon mat duong de tach khoi dat va lam vach lan sac net. */
-  map.addLayer({ id: 'dv-road-casing', type: 'line', source: 'dv-lanes', minzoom: 15,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': pal.casing, 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 1.15]; }) } }, before);
-  map.addLayer({ id: 'dv-road-asphalt', type: 'line', source: 'dv-lanes', minzoom: 15,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': pal.asphalt, 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.7]; }) } }, before);
   map.addLayer({ id: 'dv-median-twoway', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
-    filter: ['all', major, ['!', oneway], ['>=', lanes, 4]], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.4; }) } }, before);
-  map.addLayer({ id: 'dv-median-oneway', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
-    filter: ['all', major, oneway], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return lanePx(z) * 0.4; }),
-      'line-offset': zoomExpr(function (z) { return ['*', -0.5, ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.62]]; }) } }, before);
+    filter: ['all', major, ['!', oneway], ['>=', lanes, 6]], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': pal.median, 'line-width': zoomExpr(function (z) { return ['*', 0.14, totalPx(z)]; }) } }, before);
   [-1, 1].forEach(function (side) {
     map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       layout: { 'line-cap': 'butt' },
       paint: { 'line-color': markColor, 'line-opacity': 0.95, 'line-width': 1.5,
-        'line-offset': zoomExpr(function (z) { return ['*', side * 0.5, ['-', ['*', lanes, lanePx(z)], 1.6]]; }) } }, before);
+        'line-offset': zoomExpr(function (z) { return ['*', side, ['-', ['*', 0.5, totalPx(z)], 1.2]]; }) } }, before);
   });
   for (var d = 1; d <= 7; d++) {
     map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
       layout: { 'line-cap': 'butt' },
       paint: { 'line-color': markColor, 'line-opacity': 1, 'line-width': 1.6, 'line-dasharray': [2.2, 2.2],
-        'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', lanePx(z), ['-', dd, ['/', lanes, 2]]]; }); })(d) } }, before);
+        'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', totalPx(z), ['-', ['/', dd, lanes], 0.5]]; }); })(d) } }, before);
   }
   map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', ['!', oneway], ['>=', lanes, 2]], layout: { 'line-cap': 'butt' },
@@ -24501,17 +24494,13 @@ function dk3dAddLayers() {
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
     var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
-    /* [v310] Bong do gia bang mat bang lech xuong phai, re hon bong that va du tach nha khoi dat. */
-    map.addLayer({ id: 'dv-building-shadow', type: 'fill', source: building.source, 'source-layer': 'building', minzoom: 14.5,
-      filter: bFilter,
-      paint: { 'fill-color': pal.shadow, 'fill-translate': [7, 9], 'fill-opacity': 0.85 } }, before);
-    map.addLayer({ id: 'dv-building-body', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
+    map.addLayer({ id: 'dv-building-body', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 16,
       filter: bFilter,
       paint: { 'fill-extrusion-pattern': 'dv-facade', 'fill-extrusion-height': H,
         'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0], 'fill-extrusion-opacity': 0.97,
         'fill-extrusion-vertical-gradient': true } }, before);
     /* [v308] Nap phang che mai: hoa tiet mat tien phu ca mai nen can lop nay de mai xam rieng. */
-    map.addLayer({ id: 'dv-building-roof', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
+    map.addLayer({ id: 'dv-building-roof', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 16.5,
       filter: bFilter,
       paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 6], 0, pal.roof[0], 25, pal.roof[1], 80, pal.roof[2]],
         'fill-extrusion-height': ['+', H, 0.3], 'fill-extrusion-base': ['max', 0, ['-', H, 0.7]],
@@ -24568,9 +24557,9 @@ var dkLmList = [
   { id: 'cauvang', lat: 15.99486, lng: 107.99625, zoom: 15.5 },
   { id: 'chuacau', lat: 15.87711, lng: 108.32603, zoom: 17.5 },
   { id: 'toathanh', lat: 11.30375, lng: 106.13372, zoom: 15.5 },
-  { id: 'dinh', lat: 10.77702, lng: 106.69530, zoom: 15 },
-  { id: 'benthanh', lat: 10.77242, lng: 106.69799, zoom: 15.5 },
-  { id: 'ducba', lat: 10.77978, lng: 106.69902, zoom: 15.5 },
+  { id: 'dinh', lat: 10.77702, lng: 106.69530, zoom: 14.5 },
+  { id: 'benthanh', lat: 10.77242, lng: 106.69799, zoom: 15 },
+  { id: 'ducba', lat: 10.77978, lng: 106.69902, zoom: 15 },
   { id: 'landmark81', lat: 10.79503, lng: 106.72191, zoom: 13 },
   { id: 'bitexco', lat: 10.77167, lng: 106.70444, zoom: 14 },
   { id: 'ninhkieu', lat: 10.03461, lng: 105.78909, zoom: 15 },
@@ -24679,7 +24668,7 @@ function dkLmSync() {
   try {
     if (!dk3dState.on || !map || dkLmState.failed) return;
     var now = Date.now();
-    if (now - dkLmState.lastSync < 400) return;
+    if (now - dkLmState.lastSync < 800) return;
     dkLmState.lastSync = now;
     var visible = dkLmList.filter(dkLmInView);
     if (!visible.length) return;

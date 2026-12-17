@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v17';
+const SHELL_CACHE = 'drivekit-shell-v18';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -47,7 +47,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2').map((k) => caches.delete(k)))
     ).then(() => clients.claim())
   );
 });
