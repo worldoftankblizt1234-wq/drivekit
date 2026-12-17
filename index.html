@@ -81,6 +81,26 @@ footer a{color:#a1a1aa;margin-right:16px}
 .news-meta{display:flex;gap:8px;align-items:center;font-size:.78rem;opacity:.75}
 .news-src{background:rgba(56,189,248,.16);color:#38bdf8;font-weight:800;padding:3px 9px;border-radius:999px}
 .news-card h3{margin:0;font-size:1rem;line-height:1.4}
+:root{--dkr-bg:#101013;--dkr-card:#18181b;--dkr-line:#27272a;--dkr-text:#fafafa;--dkr-muted:#a1a1aa;--dkr-accent:#2563eb;--dkr-onaccent:#fff;--dkr-src:#38bdf8;--dkr-srcbg:rgba(56,189,248,.16)}
+.dkr-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;justify-content:center}
+.dkr-backdrop[hidden]{display:none}
+.dkr-panel{background:var(--dkr-bg);color:var(--dkr-text);width:100%;max-width:720px;max-height:92vh;max-height:92dvh;border:1px solid var(--dkr-line);border-bottom:none;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:720px){.dkr-backdrop{align-items:center;padding:24px}.dkr-panel{border-bottom:1px solid var(--dkr-line);border-radius:20px;max-height:88vh;max-height:88dvh}}
+.dkr-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--dkr-line);background:var(--dkr-card);flex:none}
+.dkr-back{border:1px solid var(--dkr-line);background:transparent;color:var(--dkr-text);font-weight:700;padding:8px 12px;border-radius:999px;cursor:pointer;font-size:.9rem;font-family:inherit}
+.dkr-src{background:var(--dkr-srcbg);color:var(--dkr-src);font-weight:800;padding:3px 9px;border-radius:999px;font-size:.78rem}
+.dkr-x{margin-left:auto;border:1px solid var(--dkr-line);background:transparent;color:var(--dkr-text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1rem;line-height:1;flex:none}
+.dkr-body{overflow-y:auto;padding:18px 18px 28px;-webkit-overflow-scrolling:touch}
+.dkr-title{margin:0 0 8px;font-size:clamp(1.3rem,4.5vw,1.7rem);line-height:1.3}
+.dkr-meta{color:var(--dkr-muted);font-size:.85rem;margin-bottom:14px}
+.dkr-img{width:100%;max-height:320px;object-fit:cover;border-radius:14px;display:block;margin-bottom:16px;background:var(--dkr-card)}
+.dkr-img[hidden]{display:none}
+.dkr-content p{margin:0 0 14px;line-height:1.75;font-size:1.02rem}
+.dkr-content .dkr-lead{font-weight:600}
+.dkr-content .dkr-note{color:var(--dkr-muted);font-size:.92rem}
+.dkr-credit{color:var(--dkr-muted);font-size:.85rem;border-top:1px solid var(--dkr-line);padding-top:14px;margin-top:6px;line-height:1.6}
+.dkr-original{display:inline-block;margin-top:16px;background:var(--dkr-accent);color:var(--dkr-onaccent);font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px}
+
 </style>
 </head>
 <body>
@@ -157,7 +177,7 @@ footer a{color:#a1a1aa;margin-right:16px}
 
 <section id="tin-tuc">
 <h2>Tin giao thông mới nhất</h2>
-<p>Tai nạn, ùn tắc, cao tốc và phạt nguội từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Trong app, đọc bài ngay không cần nhảy tab.</p>
+<p>Tai nạn, ùn tắc, cao tốc và phạt nguội từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Bấm vào tin để đọc ngay tại đây, không cần nhảy tab.</p>
 <div class="news-grid" id="landingNews"></div>
 <p style="margin-top:16px"><a class="btn ghost" href="/News/">Xem tất cả tin giao thông</a></p>
 </section>
@@ -196,10 +216,69 @@ var box=document.getElementById('landingNews');if(!box)return;
 function esc(s){var d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
 function dec(s){var t=document.createElement('textarea');t.innerHTML=s||'';return t.value}
 function ago(iso){if(!iso)return'';var m=Math.max(0,Math.round((Date.now()-Date.parse(iso))/60000));if(m<60)return m+' phút trước';var h=Math.round(m/60);return h<24?h+' giờ trước':Math.round(h/24)+' ngày trước'}
-function render(d){box.innerHTML=((d&&d.items)||[]).slice(0,4).map(function(it){
- return '<a class="news-card" href="'+esc(it.link)+'" target="_blank" rel="noopener">'
+function render(d){newsItems=((d&&d.items)||[]).slice(0,4);box.innerHTML=newsItems.map(function(it,i){
+ return '<a class="news-card" data-i="'+i+'" href="'+esc(it.link)+'" target="_blank" rel="noopener">'
  +(it.image?'<img loading="lazy" onerror="this.remove()" src="'+esc(it.image)+'" alt="">':'')
  +'<span class="pad"><span class="news-meta"><span class="news-src">'+esc(it.source)+'</span><span>'+ago(it.published)+'</span></span><h3>'+esc(dec(it.title))+'</h3></span></a>'}).join('')}
+/* [v330] Doc tin trong trang qua /api/news-read, loi trich thi giu tom tat + nut bai goc. */
+var dkrEl=null,dkrItem=null;
+function dkrBuild(){
+ if(dkrEl)return dkrEl;
+ var w=document.createElement('div');w.className='dkr-backdrop';w.hidden=true;
+ w.innerHTML='<div class="dkr-panel" role="dialog" aria-modal="true" aria-label="Đọc tin">'
+  +'<div class="dkr-bar"><button type="button" class="dkr-back">← Quay lại</button><span class="dkr-src"></span><button type="button" class="dkr-x" aria-label="Đóng">✕</button></div>'
+  +'<div class="dkr-body"><h2 class="dkr-title"></h2><div class="dkr-meta"></div>'
+  +'<img class="dkr-img" alt="" hidden><div class="dkr-content"></div>'
+  +'<div class="dkr-credit"></div>'
+  +'<a class="dkr-original" target="_blank" rel="noopener">Đọc bài gốc tại tòa soạn</a></div></div>';
+ document.body.appendChild(w);
+ w.addEventListener('click',function(e){if(e.target===w)dkrClose()});
+ w.querySelector('.dkr-back').onclick=dkrClose;
+ w.querySelector('.dkr-x').onclick=dkrClose;
+ w.querySelector('.dkr-img').onerror=function(){this.hidden=true};
+ dkrEl=w;return w;
+}
+function dkrClose(){if(!dkrEl)return;dkrEl.hidden=true;document.body.style.overflow=''}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')dkrClose()});
+function dkrOpen(it){
+ if(!it)return;dkrItem=it;
+ var w=dkrBuild();
+ w.querySelector('.dkr-src').textContent=it.source||'';
+ w.querySelector('.dkr-title').textContent=dec(it.title);
+ w.querySelector('.dkr-meta').textContent=(it.source||'')+(it.published?' · '+ago(it.published):'');
+ var img=w.querySelector('.dkr-img');
+ if(it.image){img.src=it.image;img.hidden=false}else{img.hidden=true;img.removeAttribute('src')}
+ var body=w.querySelector('.dkr-content');
+ body.innerHTML=(it.summary?'<p>'+esc(dec(it.summary))+'</p>':'')+'<p class="dkr-note">Đang tải nội dung bài…</p>';
+ w.querySelector('.dkr-credit').textContent='Nguồn: '+(it.source||'')+' — tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc.';
+ var orig=w.querySelector('.dkr-original');orig.href=it.link;
+ w.hidden=false;document.body.style.overflow='hidden';
+ w.querySelector('.dkr-body').scrollTop=0;
+ fetch('/api/news-read?url='+encodeURIComponent(it.link)).then(function(r){return r.json()}).then(function(d){
+  if(dkrItem!==it)return;
+  if(!d||!d.ok)throw new Error('extract');
+  if(d.title)w.querySelector('.dkr-title').textContent=d.title;
+  if(d.image){img.src=d.image;img.hidden=false}
+  var paras=(d.paragraphs||[]).filter(Boolean);
+  var html='';
+  if(d.description&&paras.indexOf(d.description)<0)html+='<p class="dkr-lead">'+esc(d.description)+'</p>';
+  html+=paras.map(function(p){return '<p>'+esc(p)+'</p>'}).join('');
+  body.innerHTML=html||('<p>'+esc(dec(it.summary))+'</p>');
+  if(d.originalUrl)orig.href=d.originalUrl;
+ }).catch(function(){
+  if(dkrItem!==it)return;
+  body.innerHTML=(it.summary?'<p>'+esc(dec(it.summary))+'</p>':'')
+   +'<p class="dkr-note">Chưa trích được nội dung đầy đủ tại đây. Bấm nút dưới để đọc bài gốc tại tòa soạn.</p>';
+ });
+}
+var newsItems=[];
+box.addEventListener('click',function(e){
+ var a=e.target.closest?e.target.closest('.news-card'):null;if(!a)return;
+ if(e.button!==undefined&&e.button!==0)return;
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ var it=newsItems[Number(a.dataset.i)];if(!it)return;
+ e.preventDefault();dkrOpen(it);
+});
 fetch('/api/news').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(render)
  .catch(function(){fetch('/News/news.json').then(function(r){return r.json()}).then(render).catch(function(){})});
 })();

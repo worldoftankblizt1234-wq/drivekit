@@ -35,13 +35,32 @@ h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:14px 0 6px;line-height:1.12}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;border:1px dashed var(--line);border-radius:18px;line-height:1.6}
 footer{color:var(--muted);font-size:.85rem;line-height:1.6;margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
 footer a{color:var(--accent2)}
+:root{--dkr-bg:#0b0f16;--dkr-card:#11151d;--dkr-line:#232b3a;--dkr-text:#f2f5fa;--dkr-muted:#9aa7ba;--dkr-accent:#22c55e;--dkr-onaccent:#04150a;--dkr-src:#38bdf8;--dkr-srcbg:rgba(56,189,248,.14)}
+.dkr-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;justify-content:center}
+.dkr-backdrop[hidden]{display:none}
+.dkr-panel{background:var(--dkr-bg);color:var(--dkr-text);width:100%;max-width:720px;max-height:92vh;max-height:92dvh;border:1px solid var(--dkr-line);border-bottom:none;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:720px){.dkr-backdrop{align-items:center;padding:24px}.dkr-panel{border-bottom:1px solid var(--dkr-line);border-radius:20px;max-height:88vh;max-height:88dvh}}
+.dkr-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--dkr-line);background:var(--dkr-card);flex:none}
+.dkr-back{border:1px solid var(--dkr-line);background:transparent;color:var(--dkr-text);font-weight:700;padding:8px 12px;border-radius:999px;cursor:pointer;font-size:.9rem;font-family:inherit}
+.dkr-src{background:var(--dkr-srcbg);color:var(--dkr-src);font-weight:800;padding:3px 9px;border-radius:999px;font-size:.78rem}
+.dkr-x{margin-left:auto;border:1px solid var(--dkr-line);background:transparent;color:var(--dkr-text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1rem;line-height:1;flex:none}
+.dkr-body{overflow-y:auto;padding:18px 18px 28px;-webkit-overflow-scrolling:touch}
+.dkr-title{margin:0 0 8px;font-size:clamp(1.3rem,4.5vw,1.7rem);line-height:1.3}
+.dkr-meta{color:var(--dkr-muted);font-size:.85rem;margin-bottom:14px}
+.dkr-img{width:100%;max-height:320px;object-fit:cover;border-radius:14px;display:block;margin-bottom:16px;background:var(--dkr-card)}
+.dkr-img[hidden]{display:none}
+.dkr-content p{margin:0 0 14px;line-height:1.75;font-size:1.02rem}
+.dkr-content .dkr-lead{font-weight:600}
+.dkr-content .dkr-note{color:var(--dkr-muted);font-size:.92rem}
+.dkr-credit{color:var(--dkr-muted);font-size:.85rem;border-top:1px solid var(--dkr-line);padding-top:14px;margin-top:6px;line-height:1.6}
+.dkr-original{display:inline-block;margin-top:16px;background:var(--dkr-accent);color:var(--dkr-onaccent);font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><a class="logo" href="/">Đường <b>Việt</b></a><a class="btn" href="/map/">Mở bản đồ</a></header>
 <h1>Tin giao thông</h1>
-<p class="sub">Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc bài gốc tại tòa soạn.</p>
+<p class="sub">Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc ngay tại đây.</p>
 <div class="chips" id="chips"></div>
 <div id="featured"></div>
 <div class="grid" id="grid"></div>
@@ -56,7 +75,7 @@ function esc(s){var d=document.createElement('div');d.textContent=s||'';return d
 function decode(s){var t=document.createElement('textarea');t.innerHTML=s||'';return t.value}
 function ago(iso){if(!iso)return'';var m=Math.max(0,Math.round((Date.now()-Date.parse(iso))/60000));if(m<1)return'vừa xong';if(m<60)return m+' phút trước';var h=Math.round(m/60);if(h<24)return h+' giờ trước';return Math.round(h/24)+' ngày trước'}
 function card(it,big){
- var a=document.createElement('a');a.className=big?'featured':'card';a.href=it.link;a.target='_blank';a.rel='noopener';
+ var a=document.createElement('a');a.className=big?'featured':'card';a.href=it.link;a.target='_blank';a.rel='noopener';a.dataset.i=items.indexOf(it);
  var img=it.image?'<img loading="lazy" onerror="this.remove()" src="'+esc(it.image)+'" alt="">':'';
  a.innerHTML=img+'<div class="pad"><div class="meta"><span class="src">'+esc(it.source)+'</span><span>'+ago(it.published)+'</span></div>'
   +(big?'<h2>'+esc(decode(it.title))+'</h2><div class="sum">'+esc(decode(it.summary))+'</div>':'<h3>'+esc(decode(it.title))+'</h3><div class="sum">'+esc(decode(it.summary))+'</div>')
@@ -76,6 +95,64 @@ function renderChips(){
  names.forEach(function(n){var b=document.createElement('button');b.className='chip'+(n===filter?' on':'');b.textContent=n;
   b.onclick=function(){filter=n;renderChips();render()};chips.appendChild(b)});
 }
+/* [v330] Doc tin trong trang qua /api/news-read, loi trich thi giu tom tat + nut bai goc. */
+var dkrEl=null,dkrItem=null;
+function dkrBuild(){
+ if(dkrEl)return dkrEl;
+ var w=document.createElement('div');w.className='dkr-backdrop';w.hidden=true;
+ w.innerHTML='<div class="dkr-panel" role="dialog" aria-modal="true" aria-label="Đọc tin">'
+  +'<div class="dkr-bar"><button type="button" class="dkr-back">← Quay lại</button><span class="dkr-src"></span><button type="button" class="dkr-x" aria-label="Đóng">✕</button></div>'
+  +'<div class="dkr-body"><h2 class="dkr-title"></h2><div class="dkr-meta"></div>'
+  +'<img class="dkr-img" alt="" hidden><div class="dkr-content"></div>'
+  +'<div class="dkr-credit"></div>'
+  +'<a class="dkr-original" target="_blank" rel="noopener">Đọc bài gốc tại tòa soạn</a></div></div>';
+ document.body.appendChild(w);
+ w.addEventListener('click',function(e){if(e.target===w)dkrClose()});
+ w.querySelector('.dkr-back').onclick=dkrClose;
+ w.querySelector('.dkr-x').onclick=dkrClose;
+ w.querySelector('.dkr-img').onerror=function(){this.hidden=true};
+ dkrEl=w;return w;
+}
+function dkrClose(){if(!dkrEl)return;dkrEl.hidden=true;document.body.style.overflow=''}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')dkrClose()});
+function dkrOpen(it){
+ if(!it)return;dkrItem=it;
+ var w=dkrBuild();
+ w.querySelector('.dkr-src').textContent=it.source||'';
+ w.querySelector('.dkr-title').textContent=decode(it.title);
+ w.querySelector('.dkr-meta').textContent=(it.source||'')+(it.published?' · '+ago(it.published):'');
+ var img=w.querySelector('.dkr-img');
+ if(it.image){img.src=it.image;img.hidden=false}else{img.hidden=true;img.removeAttribute('src')}
+ var body=w.querySelector('.dkr-content');
+ body.innerHTML=(it.summary?'<p>'+esc(decode(it.summary))+'</p>':'')+'<p class="dkr-note">Đang tải nội dung bài…</p>';
+ w.querySelector('.dkr-credit').textContent='Nguồn: '+(it.source||'')+' — tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc.';
+ var orig=w.querySelector('.dkr-original');orig.href=it.link;
+ w.hidden=false;document.body.style.overflow='hidden';
+ w.querySelector('.dkr-body').scrollTop=0;
+ fetch('/api/news-read?url='+encodeURIComponent(it.link)).then(function(r){return r.json()}).then(function(d){
+  if(dkrItem!==it)return;
+  if(!d||!d.ok)throw new Error('extract');
+  if(d.title)w.querySelector('.dkr-title').textContent=d.title;
+  if(d.image){img.src=d.image;img.hidden=false}
+  var paras=(d.paragraphs||[]).filter(Boolean);
+  var html='';
+  if(d.description&&paras.indexOf(d.description)<0)html+='<p class="dkr-lead">'+esc(d.description)+'</p>';
+  html+=paras.map(function(p){return '<p>'+esc(p)+'</p>'}).join('');
+  body.innerHTML=html||('<p>'+esc(decode(it.summary))+'</p>');
+  if(d.originalUrl)orig.href=d.originalUrl;
+ }).catch(function(){
+  if(dkrItem!==it)return;
+  body.innerHTML=(it.summary?'<p>'+esc(decode(it.summary))+'</p>':'')
+   +'<p class="dkr-note">Chưa trích được nội dung đầy đủ tại đây. Bấm nút dưới để đọc bài gốc tại tòa soạn.</p>';
+ });
+}
+document.addEventListener('click',function(e){
+ var a=e.target.closest?e.target.closest('a.card,a.featured'):null;if(!a)return;
+ if(e.button!==undefined&&e.button!==0)return;
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ var it=items[Number(a.dataset.i)];if(!it)return;
+ e.preventDefault();dkrOpen(it);
+});
 grid.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
 function load(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
 load('/api/news').catch(function(){return load('news.json')}).then(function(d){
