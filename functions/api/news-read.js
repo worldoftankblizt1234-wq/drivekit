@@ -80,7 +80,7 @@ function badImage(tag, src) {
   if (!src) return true;
   const low = src.toLowerCase();
   if (/\.svg(\?|$)/.test(low)) return true;
-  if (/(logo|avatar|icon|banner|sprite|placeholder|no-image|default|ads?[-_/]|tracking|pixel|favicon|author|profile)/.test(low)) return true;
+  if (/(logo|avatar|icon|banner|sprite|placeholder|no-image|default|userdeffault|ads?[-_/]|tracking|pixel|favicon|author|profile)/.test(low)) return true;
   const wRaw = attr(tag, 'width'); const hRaw = attr(tag, 'height');
   const w = /^\d+$/.test(wRaw) ? parseInt(wRaw, 10) : 0;
   const h = /^\d+$/.test(hRaw) ? parseInt(hRaw, 10) : 0;
@@ -105,7 +105,7 @@ function extractBlocks(html, base, cover) {
   let imgCount = 0;
   let rawP = 0;
   const pushImg = (tag, caption) => {
-    if (imgCount >= 6 || rawP === 0) return;
+    if (imgCount >= 10 || rawP === 0) return;
     const src = imgSrc(tag, base);
     if (badImage(tag, src) || sameImage(src, cover) || seenImg.has(src)) return;
     seenImg.add(src);
@@ -120,7 +120,7 @@ function extractBlocks(html, base, cover) {
   const re = /<figure\b[^>]*>([\s\S]*?)<\/figure>|<img\b[^>]*>|<h([23])\b[^>]*>([\s\S]*?)<\/h\2>|<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
   let m;
   while ((m = re.exec(region))) {
-    if (pCount >= 14 && imgCount >= 6) break;
+    if (pCount >= 30 && imgCount >= 10) break;
     const whole = m[0];
     if (/^<figure/i.test(whole)) {
       const inner = m[1] || '';
@@ -160,15 +160,15 @@ function extractBlocks(html, base, cover) {
       last.caption = text;
       continue;
     }
-    if (text.length >= 60 && pCount < 14
-      && !/^(đọc thêm|xem thêm|theo dõi|chia sẻ|bình luận)/i.test(text)
+    if (text.length >= 60 && pCount < 30
+      && !/^(đọc thêm|xem thêm|theo dõi|chia sẻ|bình luận|đã có lỗi xảy ra)/i.test(text)
       && !seenText.has(text)) {
       seenText.add(text);
       pCount++;
       blocks.push({ type: 'p', text: text.slice(0, 1200) });
     }
     imgTags.forEach(tag => pushImg(tag, ''));
-    if (pCount >= 14) break;
+    if (pCount >= 30) break;
   }
   while (blocks.length && blocks[blocks.length - 1].type === 'h') blocks.pop();
   return blocks;
@@ -178,10 +178,10 @@ function extractParagraphs(html) {
   const paras = [];
   const re = /<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi;
   let m;
-  while ((m = re.exec(cleaned)) && paras.length < 14) {
+  while ((m = re.exec(cleaned)) && paras.length < 30) {
     const text = stripTags(m[1]);
     if (text.length < 60) continue;
-    if (/^(đọc thêm|xem thêm|theo dõi|chia sẻ|bình luận)/i.test(text)) continue;
+    if (/^(đọc thêm|xem thêm|theo dõi|chia sẻ|bình luận|đã có lỗi xảy ra)/i.test(text)) continue;
     if (paras.includes(text)) continue;
     paras.push(text.slice(0, 1200));
   }
@@ -200,10 +200,11 @@ export async function onRequestGet(context) {
     return Response.json({ ok: false, error: 'host_not_allowed' }, { status: 403 });
   }
   const cache = caches.default;
-  // [v332] Khoa dem rieng de ban trich cu khong che ban co anh trong bai.
-  const cacheKey = new Request(url.toString() + '&dkv=332');
+  // [v333] Khoa dem rieng de ban trich bi cat ngan khong che ban day du.
+  const cacheKey = new Request(url.toString() + '&dkv=333');
   const hit = await cache.match(cacheKey);
-  if (hit) return hit;
+  // [v333] Trinh duyet khong duoc giu ban trich cu; dem 6 gio chi o may chu.
+  if (hit) return new Response(await hit.text(), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
   let html = '';
   try {
@@ -225,7 +226,7 @@ export async function onRequestGet(context) {
   if (!paragraphs.length && !description) {
     return Response.json({ ok: false, error: 'extract_failed' }, { status: 422 });
   }
-  const response = Response.json({
+  const body = JSON.stringify({
     ok: true,
     title,
     image,
@@ -234,9 +235,12 @@ export async function onRequestGet(context) {
     blocks,
     sourceHost: host,
     originalUrl: parsed.toString()
-  }, {
-    headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=21600' }
   });
-  context.waitUntil(cache.put(cacheKey, response.clone()));
-  return response;
+  const serverCopy = new Response(body, {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, s-maxage=21600' }
+  });
+  context.waitUntil(cache.put(cacheKey, serverCopy));
+  return new Response(body, {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+  });
 }

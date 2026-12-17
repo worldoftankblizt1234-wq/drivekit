@@ -258,7 +258,7 @@ function dkrOpen(it){
  var orig=w.querySelector('.dkr-original');orig.href=it.link;
  w.hidden=false;document.body.style.overflow='hidden';
  w.querySelector('.dkr-body').scrollTop=0;
- fetch('/api/news-read?url='+encodeURIComponent(it.link)).then(function(r){return r.json()}).then(function(d){
+ fetch('/api/news-read?url='+encodeURIComponent(it.link),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
   if(dkrItem!==it)return;
   if(!d||!d.ok)throw new Error('extract');
   if(d.title)w.querySelector('.dkr-title').textContent=d.title;

@@ -24968,7 +24968,7 @@ window.dkNewsRead = function (link, source) {
   reader.setAttribute('aria-hidden', 'false');
   scroll.scrollTop = 0;
   scroll.innerHTML = '<div class="dkn-skel dkn-skel-hero"></div><div class="dkn-skel"></div><div class="dkn-skel"></div>';
-  fetch('/api/news-read?url=' + encodeURIComponent(link))
+  fetch('/api/news-read?url=' + encodeURIComponent(link), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (d) {
       if (!d || !d.ok) throw new Error('extract');
