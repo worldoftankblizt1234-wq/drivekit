@@ -24559,22 +24559,22 @@ var dkLmList = [
   { id: 'lang', lat: 21.03672, lng: 105.83472, zoom: 15 },
   { id: 'khue', lat: 21.02858, lng: 105.83588, zoom: 16.5, glb: true },
   { id: 'motcot', lat: 21.03587, lng: 105.83359, zoom: 16.5 },
-  { id: 'thaprua', lat: 21.02795, lng: 105.85245, zoom: 16 },
-  { id: 'lungcu', lat: 23.36390, lng: 105.31390, zoom: 15 },
-  { id: 'ngomon', lat: 16.46730, lng: 107.57870, zoom: 15.5 },
-  { id: 'thienmu', lat: 16.45390, lng: 107.54550, zoom: 15.5 },
-  { id: 'truongtien', lat: 16.46900, lng: 107.58700, zoom: 14.5 },
+  { id: 'thaprua', lat: 21.02790, lng: 105.85230, zoom: 16.5 },
+  { id: 'lungcu', lat: 23.36361, lng: 105.31611, zoom: 16 },
+  { id: 'ngomon', lat: 16.46768, lng: 107.57918, zoom: 16 },
+  { id: 'thienmu', lat: 16.45360, lng: 107.54481, zoom: 16 },
+  { id: 'truongtien', lat: 16.46889, lng: 107.58861, zoom: 14.5 },
   { id: 'caurong', lat: 16.06114, lng: 108.22746, zoom: 14, rotY: -0.17 },
   { id: 'cauvang', lat: 15.99486, lng: 107.99625, zoom: 15.5 },
   { id: 'chuacau', lat: 15.87711, lng: 108.32603, zoom: 17.5 },
-  { id: 'toathanh', lat: 11.30060, lng: 106.13390, zoom: 15 },
+  { id: 'toathanh', lat: 11.30375, lng: 106.13372, zoom: 15.5 },
   { id: 'dinh', lat: 10.77702, lng: 106.69530, zoom: 15 },
   { id: 'benthanh', lat: 10.77242, lng: 106.69799, zoom: 15.5 },
   { id: 'ducba', lat: 10.77978, lng: 106.69902, zoom: 15.5 },
   { id: 'landmark81', lat: 10.79503, lng: 106.72191, zoom: 13 },
   { id: 'bitexco', lat: 10.77167, lng: 106.70444, zoom: 14 },
-  { id: 'ninhkieu', lat: 10.03430, lng: 105.78860, zoom: 15.5 },
-  { id: 'muicamau', lat: 8.61580, lng: 104.72300, zoom: 15.5 }
+  { id: 'ninhkieu', lat: 10.03461, lng: 105.78909, zoom: 15 },
+  { id: 'muicamau', lat: 8.62500, lng: 104.71667, zoom: 15 }
 ];
 var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
 function dkLmInView(lm) {
