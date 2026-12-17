@@ -3967,7 +3967,8 @@ function updateCompassNeedle() {
   try{ btn.querySelectorAll('#compassNeedle, .compass-needle').forEach(n=>{ n.style.transition = 'transform 0.2s linear'; n.style.transform = 'rotate(' + (-bearing) + 'deg)'; }); }catch(e){}
   btn.classList.toggle('off-north', Math.abs(bearing) > 1);
 }
-window.resetNorth = function() { if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 600 }); };
+/* [v310] La ban chi xoay huong bac; dang bat 3D thi giu nguyen do nghieng de khong mat goc nhin. */
+window.resetNorth = function() { if (map) map.easeTo({ bearing: 0, pitch: (typeof dk3dState !== 'undefined' && dk3dState && dk3dState.on) ? 55 : 0, duration: 600 }); };
 /* [SYNC 2026-11-28] Traffic that lay tu app.js roi (TomTom qua Worker). */
 // ========== TOMTOM REALTIME TRAFFIC LAYER ==========
 // Lop giao thong truc tiep tu TomTom Traffic Flow qua Worker (/api/traffic-vec/{z}/{x}/{y}.pbf).
@@ -15196,7 +15197,7 @@ try{
         btn.addEventListener('click', ()=>{
           try{
             if (typeof window.resetNorth === 'function') return window.resetNorth();
-            if (typeof map !== 'undefined' && map && map.easeTo) return map.easeTo({ bearing: 0, pitch: 0, duration: 600 });
+            if (typeof map !== 'undefined' && map && map.easeTo) return map.easeTo({ bearing: 0, pitch: (typeof dk3dState !== 'undefined' && dk3dState && dk3dState.on) ? 55 : 0, duration: 600 });
           }catch(e){}
         });
       }
@@ -24299,17 +24300,17 @@ setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); }
    that/muon tu du lieu OSM tinh theo o luoi. Khong them Worker request. */
 var dk3dState = { on: false, waveTimer: null, waveFrame: 0, tiles: {}, tileOrder: [], savedPaint: null, moveHooked: false, day: null, modeTimer: null };
 function dk3dIsDay() { var h = new Date().getHours(); return h >= 6 && h < 18; }
-function dk3dPal() { return dk3dState.day ? { land: '#e9e3d3', water: '#6fb7cf', waterLine: '#4d9db8', building: '#cfd4d8', park: '#a9cf9b', fill: '#e2dbc9', road: '#f4f1e8', casing: '#c9c2b0', asphalt: '#59636d', median: '#5da46b', mark: '#ffffff', borrowed: '#0b8a6d', center: '#e0a81c', roof: ['#b9c0c6', '#a7b0b7', '#959fa7'] }
-  : { land: '#37312a', water: '#075e75', waterLine: '#0a7d99', building: '#39434d', park: '#1e4a30', fill: '#403a30', road: '#33404b', casing: '#1a242d', asphalt: '#2c3742', median: '#2e7d4f', mark: '#dfe8e2', borrowed: '#5eeabe', center: '#f2c14e', roof: ['#5a656f', '#4e5963', '#424c55'] }; }
+function dk3dPal() { return dk3dState.day ? { land: '#ece5d2', water: '#5fb2cc', waterLine: '#3f96b4', building: '#d3d8db', park: '#9cc98d', fill: '#e6dfca', road: '#f7f4ec', casing: '#bfb59c', asphalt: '#4d5863', median: '#4f9e5f', mark: '#ffffff', borrowed: '#0b8a6d', center: '#e0a81c', shadow: 'rgba(60,55,40,.28)', roof: ['#aeb8bf', '#98a4ad', '#7f8b94'] }
+  : { land: '#322c25', water: '#065a73', waterLine: '#0a7d99', building: '#39434d', park: '#1c4630', fill: '#3b352b', road: '#33404b', casing: '#141e27', asphalt: '#28323d', median: '#2e7d4f', mark: '#eef4ef', borrowed: '#5eeabe', center: '#f2c14e', shadow: 'rgba(0,0,0,.42)', roof: ['#66727d', '#55626d', '#45515c'] }; }
 function dk3dFacadeImage(day) {
   var c = document.createElement('canvas'); c.width = 256; c.height = 256;
   var x = c.getContext('2d');
-  x.fillStyle = day ? '#c3ccd2' : '#4b5763'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = day ? '#d8dde0' : '#525f6b'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, 256, 4);
   var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (var r = 0; r < 28; r++) for (var col = 0; col < 28; col++) {
     var v = rnd();
-    x.fillStyle = day ? (v < 0.5 ? '#7d97a8' : '#93a9b8') : (v < 0.34 ? '#ffd27a' : (v < 0.46 ? '#d99a52' : '#2e3841'));
+    x.fillStyle = day ? (v < 0.5 ? '#6f8fa3' : '#8aa6b8') : (v < 0.36 ? '#ffd98a' : (v < 0.48 ? '#e0a355' : '#28333d'));
     x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 6);
     x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(3 + col * 9, 4 + r * 9, 4.5, 1.4);
   }
@@ -24360,7 +24361,7 @@ function dk3dRecolor(on) {
 }
 function dk3dRemoveLayers() {
   if (!map) return;
-  ['dv-water-waves', 'dv-building-body', 'dv-building-roof', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
+  ['dv-water-waves', 'dv-building-shadow', 'dv-building-body', 'dv-building-roof', 'dv-road-casing', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
    'dv-divider-1', 'dv-divider-2', 'dv-divider-3', 'dv-divider-4', 'dv-divider-5', 'dv-divider-6', 'dv-divider-7'].forEach(function (id) {
     try { if (map.getLayer(id)) map.removeLayer(id); } catch (e) {}
   });
@@ -24467,6 +24468,10 @@ function dk3dAddLayers() {
   /* [v309] Be rong lan khop mat duong goc theo cap phong dai cua style, vach trai het mat duong. */
   var lanePx = function (z) { return ({ 15: 4.6, 16: 7.6, 17: 12.4, 18: 20 })[z]; };
   var zoomExpr = function (fn) { return ['interpolate', ['linear'], ['zoom'], 15, fn(15), 16, fn(16), 17, fn(17), 18, fn(18)]; };
+  /* [v310] Vien duong toi hon mat duong de tach khoi dat va lam vach lan sac net. */
+  map.addLayer({ id: 'dv-road-casing', type: 'line', source: 'dv-lanes', minzoom: 15,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': pal.casing, 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 1.15]; }) } }, before);
   map.addLayer({ id: 'dv-road-asphalt', type: 'line', source: 'dv-lanes', minzoom: 15,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': pal.asphalt, 'line-width': zoomExpr(function (z) { return ['+', ['*', lanes, lanePx(z)], lanePx(z) * 0.7]; }) } }, before);
@@ -24480,22 +24485,26 @@ function dk3dAddLayers() {
   [-1, 1].forEach(function (side) {
     map.addLayer({ id: 'dv-edge-' + (side < 0 ? 'l' : 'r'), type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': markColor, 'line-opacity': 0.85, 'line-width': 1.3,
+      paint: { 'line-color': markColor, 'line-opacity': 0.95, 'line-width': 1.5,
         'line-offset': zoomExpr(function (z) { return ['*', side * 0.5, ['-', ['*', lanes, lanePx(z)], 1.6]]; }) } }, before);
   });
   for (var d = 1; d <= 7; d++) {
     map.addLayer({ id: 'dv-divider-' + d, type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
       filter: ['all', ['>', lanes, d], ['any', oneway, ['!=', d, ['/', lanes, 2]]]],
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': markColor, 'line-opacity': 0.9, 'line-width': 1.4, 'line-dasharray': [2.2, 2.2],
+      paint: { 'line-color': markColor, 'line-opacity': 1, 'line-width': 1.6, 'line-dasharray': [2.2, 2.2],
         'line-offset': (function (dd) { return zoomExpr(function (z) { return ['*', lanePx(z), ['-', dd, ['/', lanes, 2]]]; }); })(d) } }, before);
   }
   map.addLayer({ id: 'dv-centerline', type: 'line', source: 'dv-lanes-mark', minzoom: 15.5,
     filter: ['all', ['!', oneway], ['>=', lanes, 2]], layout: { 'line-cap': 'butt' },
-    paint: { 'line-color': ['case', borrowed, pal.borrowed, pal.center], 'line-opacity': 0.9, 'line-width': 1.5, 'line-dasharray': [2.6, 2.2] } }, before);
+    paint: { 'line-color': ['case', borrowed, pal.borrowed, pal.center], 'line-opacity': 1, 'line-width': 1.7, 'line-dasharray': [2.6, 2.2] } }, before);
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
     var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
+    /* [v310] Bong do gia bang mat bang lech xuong phai, re hon bong that va du tach nha khoi dat. */
+    map.addLayer({ id: 'dv-building-shadow', type: 'fill', source: building.source, 'source-layer': 'building', minzoom: 14.5,
+      filter: bFilter,
+      paint: { 'fill-color': pal.shadow, 'fill-translate': [7, 9], 'fill-opacity': 0.85 } }, before);
     map.addLayer({ id: 'dv-building-body', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 14.5,
       filter: bFilter,
       paint: { 'fill-extrusion-pattern': 'dv-facade', 'fill-extrusion-height': H,
