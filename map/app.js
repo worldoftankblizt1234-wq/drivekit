@@ -24737,7 +24737,17 @@ var dkLmList = [
   { id: 'hienluong', lat: 17.00453, lng: 107.05125, zoom: 15.5 },
   { id: 'ponagar', lat: 12.26539, lng: 109.19555, zoom: 16 },
   { id: 'gadalat', lat: 11.94178, lng: 108.45375, zoom: 16 },
-  { id: 'cantho', lat: 10.03445, lng: 105.81214, zoom: 13.5 }
+  { id: 'cantho', lat: 10.03445, lng: 105.81214, zoom: 13.5 },
+  { id: 'chuadong', lat: 21.15940, lng: 106.71720, zoom: 17.5 },
+  { id: 'denhung', lat: 21.36822, lng: 105.32144, zoom: 16 },
+  { id: 'thanhnhaho', lat: 20.07797, lng: 105.60446, zoom: 16 },
+  { id: 'langsen', lat: 18.67190, lng: 105.51900, zoom: 16.5 },
+  { id: 'myson', lat: 15.76322, lng: 108.12417, zoom: 16 },
+  { id: 'thapdoi', lat: 13.78600, lng: 109.21200, zoom: 16 },
+  { id: 'baotangcaphe', lat: 12.68700, lng: 108.03600, zoom: 15.5 },
+  { id: 'nhathonui', lat: 12.24670, lng: 109.18780, zoom: 16 },
+  { id: 'tandinh', lat: 10.78830, lng: 106.69040, zoom: 15.5 },
+  { id: 'mythuan', lat: 10.27690, lng: 105.90750, zoom: 13.5 }
 ];
 var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
 function dkLmInView(lm) {
