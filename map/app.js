@@ -24677,7 +24677,19 @@ var dkLmList = [
   { id: 'landmark81', lat: 10.79503, lng: 106.72191, zoom: 13 },
   { id: 'bitexco', lat: 10.77167, lng: 106.70444, zoom: 14 },
   { id: 'ninhkieu', lat: 10.03461, lng: 105.78909, zoom: 15 },
-  { id: 'muicamau', lat: 8.62500, lng: 104.71667, zoom: 15 }
+  { id: 'muicamau', lat: 8.62500, lng: 104.71667, zoom: 15 },
+  { id: 'longbien', lat: 21.04233, lng: 105.85608, zoom: 13.5 },
+  { id: 'nhahat', lat: 20.85920, lng: 106.68280, zoom: 16 },
+  { id: 'baichay', lat: 20.96028, lng: 107.06550, zoom: 13.5 },
+  { id: 'hoangvanthu', lat: 20.86907, lng: 106.68133, zoom: 14.5 },
+  { id: 'baidinh', lat: 20.27504, lng: 105.86513, zoom: 16 },
+  { id: 'sapa', lat: 22.33640, lng: 103.84400, zoom: 16.5 },
+  { id: 'huunghi', lat: 21.97470, lng: 106.71470, zoom: 15.5 },
+  { id: 'hamrong', lat: 19.83835, lng: 105.79416, zoom: 15 },
+  { id: 'hienluong', lat: 17.00453, lng: 107.05125, zoom: 15.5 },
+  { id: 'ponagar', lat: 12.26539, lng: 109.19555, zoom: 16 },
+  { id: 'gadalat', lat: 11.94178, lng: 108.45375, zoom: 16 },
+  { id: 'cantho', lat: 10.03445, lng: 105.81214, zoom: 13.5 }
 ];
 var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
 function dkLmInView(lm) {
