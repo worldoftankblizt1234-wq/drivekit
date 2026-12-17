@@ -24362,7 +24362,7 @@ function dk3dRecolor(on) {
 function dk3dRemoveLayers() {
   if (!map) return;
   ['dv-water-waves', 'dv-building-shadow', 'dv-building-body', 'dv-building-roof', 'dv-road-casing', 'dv-road-asphalt', 'dv-median-twoway', 'dv-median-oneway', 'dv-edge-l', 'dv-edge-r', 'dv-centerline',
-   'dv-divider-1', 'dv-divider-2', 'dv-divider-3', 'dv-divider-4', 'dv-divider-5', 'dv-divider-6', 'dv-divider-7'].forEach(function (id) {
+   'dv-divider-1', 'dv-divider-2', 'dv-divider-3', 'dv-divider-4', 'dv-divider-5', 'dv-divider-6', 'dv-divider-7', 'dv-landmark-3d'].forEach(function (id) {
     try { if (map.getLayer(id)) map.removeLayer(id); } catch (e) {}
   });
   try { if (map.getSource('dv-lanes')) map.removeSource('dv-lanes'); } catch (e) {}
@@ -24524,7 +24524,7 @@ window.dk3dApply = function () {
     if (!map || !map.getStyle) return;
     var want = !!(typeof dvLayers !== 'undefined' && dvLayers.building3d);
     if (want && !dk3dState.on && !map.isStyleLoaded()) { map.once('idle', function () { window.dk3dApply(); }); return; }
-    if (want === dk3dState.on) { if (want) { dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes(); } return; }
+    if (want === dk3dState.on) { if (want) { dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes(); dkLmSync(); } return; }
     dk3dState.on = want;
     if (want) {
       dk3dState.day = dk3dIsDay();
@@ -24535,14 +24535,15 @@ window.dk3dApply = function () {
         dk3dWaveSet(false); dk3dRemoveLayers(); dk3dRecolor(false);
         try { if (map.hasImage('dv-facade')) map.removeImage('dv-facade'); } catch (e) {}
         dk3dState.day = dk3dIsDay();
-        dk3dRecolor(true); dk3dAddLayers(); dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes();
+        dk3dRecolor(true); dk3dAddLayers(); dk3dWaveSet(!!dvLayers.waves); dk3dRefreshLanes(); dkLmSync();
       }, 60000);
       dk3dRecolor(true);
       dk3dAddLayers();
       dk3dWaveSet(!!dvLayers.waves);
-      if (!dk3dState.moveHooked) { dk3dState.moveHooked = true; map.on('moveend', dk3dRefreshLanes); }
+      if (!dk3dState.moveHooked) { dk3dState.moveHooked = true; map.on('moveend', function () { dk3dRefreshLanes(); dkLmSync(); }); map.on('move', dkLmSync); }
       if (map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 700 });
       dk3dRefreshLanes();
+      dkLmSync();
     } else {
       clearInterval(dk3dState.modeTimer); dk3dState.modeTimer = null;
       dk3dWaveSet(false);
@@ -24552,3 +24553,152 @@ window.dk3dApply = function () {
     }
   } catch (e) { console.warn('[v308] 3d:', e); }
 };
+
+/* [v311] Dia danh 3D ti le that: three.js chi nap khi bat Nha 3D va co dia danh trong khung hinh, de trang dau khong nang them. */
+var dkLmList = [
+  { id: 'lang', lat: 21.03672, lng: 105.83472, zoom: 15 },
+  { id: 'khue', lat: 21.02858, lng: 105.83588, zoom: 16.5, glb: true },
+  { id: 'motcot', lat: 21.03587, lng: 105.83359, zoom: 16.5 },
+  { id: 'thaprua', lat: 21.02795, lng: 105.85245, zoom: 16 },
+  { id: 'lungcu', lat: 23.36390, lng: 105.31390, zoom: 15 },
+  { id: 'ngomon', lat: 16.46730, lng: 107.57870, zoom: 15.5 },
+  { id: 'thienmu', lat: 16.45390, lng: 107.54550, zoom: 15.5 },
+  { id: 'truongtien', lat: 16.46900, lng: 107.58700, zoom: 14.5 },
+  { id: 'caurong', lat: 16.06114, lng: 108.22746, zoom: 14, rotY: -0.17 },
+  { id: 'cauvang', lat: 15.99486, lng: 107.99625, zoom: 15.5 },
+  { id: 'chuacau', lat: 15.87711, lng: 108.32603, zoom: 17.5 },
+  { id: 'toathanh', lat: 11.30060, lng: 106.13390, zoom: 15 },
+  { id: 'dinh', lat: 10.77702, lng: 106.69530, zoom: 15 },
+  { id: 'benthanh', lat: 10.77242, lng: 106.69799, zoom: 15.5 },
+  { id: 'ducba', lat: 10.77978, lng: 106.69902, zoom: 15.5 },
+  { id: 'landmark81', lat: 10.79503, lng: 106.72191, zoom: 13 },
+  { id: 'bitexco', lat: 10.77167, lng: 106.70444, zoom: 14 },
+  { id: 'ninhkieu', lat: 10.03430, lng: 105.78860, zoom: 15.5 },
+  { id: 'muicamau', lat: 8.61580, lng: 104.72300, zoom: 15.5 }
+];
+var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
+function dkLmInView(lm) {
+  if (!map || map.getZoom() < lm.zoom) return false;
+  var b = map.getBounds(), pad = 0.01;
+  return lm.lng >= b.getWest() - pad && lm.lng <= b.getEast() + pad && lm.lat >= b.getSouth() - pad && lm.lat <= b.getNorth() + pad;
+}
+function dkLmDisposeScene(scene) {
+  scene.traverse(function (o) {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
+      if (m.map) m.map.dispose(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose(); m.dispose();
+    });
+  });
+}
+function dkLmClearScenes() {
+  Object.keys(dkLmState.scenes).forEach(function (k) { dkLmDisposeScene(dkLmState.scenes[k]); });
+  dkLmState.scenes = {};
+}
+function dkLmMakeScene(lm) {
+  var THREE = dkLmState.three, day = dk3dState.day;
+  var scene = new THREE.Scene();
+  var sun = new THREE.DirectionalLight(day ? 0xfff2d8 : 0xbfd4ff, day ? 2.6 : 1.6);
+  sun.position.set(160, 260, 140); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(day ? 0xbfe3ff : 0x7fb2ff, day ? 0xf1dcb0 : 0x2b2135, day ? 1.1 : 0.85));
+  if (!day) { var warm = new THREE.PointLight(0xffc37a, 9000, 700, 1.7); warm.position.set(0, 90, 130); scene.add(warm); }
+  if (lm.glb) {
+    dkLmState.scenes[lm.id] = scene;
+    dkLmLoadGlb(lm, scene);
+    return scene;
+  }
+  dkLmState.build(THREE, day, scene, lm.id);
+  /* [v311] Mang nen dung cho trang thu phai bo khi dat len ban do that, keo no phu mat duong va mat nuoc ben duoi. */
+  var grounds = [];
+  scene.traverse(function (o) {
+    if (!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+    var pr = o.geometry.parameters;
+    if (pr.width && pr.depth && pr.height <= 4.5 && pr.width * pr.depth > 6000 && o.position.y < 2.5) grounds.push(o);
+  });
+  grounds.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+  if (typeof lm.rotY === 'number' && scene.children.length) {
+    for (var i = scene.children.length - 1; i >= 0; i--) {
+      if (scene.children[i].isGroup) { scene.children[i].rotation.y = lm.rotY; break; }
+    }
+  }
+  dkLmState.scenes[lm.id] = scene;
+  return scene;
+}
+function dkLmLoadGlb(lm, scene) {
+  /* [v311] Mo hinh nhi phan gui dang chu de day qua duong day file van ban, chi tai khi zoom gan dia danh. */
+  Promise.all([import('./three/GLTFLoader.js'), fetch('landmarks3d/khue-van-cac.b64').then(function (r) { return r.text(); })])
+    .then(function (res) {
+      var bin = atob(res[1].replace(/\s/g, '')), buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return new Promise(function (resolve, reject) { new res[0].GLTFLoader().parse(buf.buffer, '', resolve, reject); });
+    })
+    .then(function (g) {
+      if (dkLmState.scenes[lm.id] !== scene) return;
+      var THREE = dkLmState.three;
+      var box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
+      var s = 9 / size.y;
+      g.scene.scale.setScalar(s);
+      g.scene.position.set(-(box.min.x + size.x / 2) * s, -box.min.y * s, -(box.min.z + size.z / 2) * s);
+      scene.add(g.scene);
+      if (map) map.triggerRepaint();
+    })
+    .catch(function (e) { console.warn('[v311] glb:', e); });
+}
+function dkLmEnsureLayer() {
+  if (!map || map.getLayer('dv-landmark-3d')) return;
+  var layers = (map.getStyle() && map.getStyle().layers) || [];
+  var label = layers.find(function (l) { return l.type === 'symbol' && l.layout && l.layout['text-field']; });
+  map.addLayer({
+    id: 'dv-landmark-3d', type: 'custom', renderingMode: '3d',
+    onAdd: function (m, gl) {
+      this.camera = new dkLmState.three.Camera();
+      this.renderer = new dkLmState.three.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+      this.renderer.autoClear = false;
+      this.renderer.toneMapping = dkLmState.three.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = dk3dState.day ? 1.12 : 1.25;
+    },
+    render: function (gl, args) {
+      if (!dk3dState.on || !dkLmState.three) return;
+      var THREE = dkLmState.three;
+      var main = new THREE.Matrix4().fromArray(args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args);
+      this.renderer.resetState();
+      for (var i = 0; i < dkLmList.length; i++) {
+        var lm = dkLmList[i], scene = dkLmState.scenes[lm.id];
+        if (!scene || !dkLmInView(lm)) continue;
+        var origin = maplibregl.MercatorCoordinate.fromLngLat([lm.lng, lm.lat], 0);
+        var scale = origin.meterInMercatorCoordinateUnits();
+        var l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z)
+          .scale(new THREE.Vector3(scale, -scale, scale))
+          .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+        this.camera.projectionMatrix = main.clone().multiply(l);
+        this.renderer.render(scene, this.camera);
+      }
+    }
+  }, label && label.id);
+}
+function dkLmSync() {
+  try {
+    if (!dk3dState.on || !map || dkLmState.failed) return;
+    var now = Date.now();
+    if (now - dkLmState.lastSync < 400) return;
+    dkLmState.lastSync = now;
+    var visible = dkLmList.filter(dkLmInView);
+    if (!visible.length) return;
+    if (!dkLmState.three) {
+      if (dkLmState.loading) return;
+      dkLmState.loading = true;
+      Promise.all([import('./three/three.module.js'), import('./landmarks3d.js')])
+        .then(function (res) {
+          dkLmState.three = res[0]; dkLmState.build = res[1].dkLmBuild; dkLmState.loading = false;
+          dkLmState.lastSync = 0; dkLmSync();
+        })
+        .catch(function (e) { dkLmState.loading = false; dkLmState.failed = true; console.warn('[v311] three:', e); });
+      return;
+    }
+    if (dkLmState.day !== dk3dState.day) { dkLmClearScenes(); dkLmState.day = dk3dState.day; }
+    dkLmEnsureLayer();
+    var built = false;
+    visible.forEach(function (lm) { if (!dkLmState.scenes[lm.id]) { dkLmMakeScene(lm); built = true; } });
+    if (built) map.triggerRepaint();
+  } catch (e) { console.warn('[v311] landmark:', e); }
+}
+window.__dkLmState = dkLmState;
