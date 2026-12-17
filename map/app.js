@@ -24425,18 +24425,67 @@ function dk3dDecodeTile(rows) {
     var k0 = c0[0][0].toFixed(5) + ',' + c0[0][1].toFixed(5);
     var k1 = c0[c0.length - 1][0].toFixed(5) + ',' + c0[c0.length - 1][1].toFixed(5);
     var len = segLen(c0);
-    /* [v316] Nut nhap lan chi co ba nhanh nen phai tinh ca nut ba nhanh, khong chi nut bon nhanh. */
-    var ends = (degree[k0] >= 3 ? 1 : 0) + (degree[k1] >= 3 ? 1 : 0);
+    /* [v318] Chi cat vach o nut giao tu bon nhanh: nut ba nhanh la nhap/tach lan,
+       cat o do lam vach chia dut dung cho nhap lan. */
+    var ends = (degree[k0] >= 4 ? 1 : 0) + (degree[k1] >= 4 ? 1 : 0);
     var c = c0.slice();
     if (ends) {
       var trim = Math.min(10, 3 + lanesN);
       if (len < trim * ends + 12) trim = Math.max(0, len * 0.3 / ends);
-      if (degree[k0] >= 3) c = dk3dTrimEnd(c, trim, true);
-      if (degree[k1] >= 3) c = dk3dTrimEnd(c, trim, false);
+      if (degree[k0] >= 4) c = dk3dTrimEnd(c, trim, true);
+      if (degree[k1] >= 4) c = dk3dTrimEnd(c, trim, false);
     }
     mark.push({ type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: c } });
   });
-  return { full: feats, mark: mark };
+  /* [v318] Noi cac doan cung cap/so lan/chieu thanh mot vach lien de net dut
+     khong khoi dong lai tung doan ngan va doan ngan khong bi mat khi ve. */
+  var propKey = function (f) { var p = f.properties; return p.cls + '|' + p.lanes + '|' + p.oneway + '|' + p.source; };
+  var ptKey = function (pt) { return pt[0].toFixed(5) + ',' + pt[1].toFixed(5); };
+  var dirOf = function (a, b) {
+    var dx = (b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), dy = b[1] - a[1];
+    var n = Math.sqrt(dx * dx + dy * dy) || 1; return [dx / n, dy / n];
+  };
+  var used = mark.map(function () { return false; });
+  var byEnd = {};
+  mark.forEach(function (f, i) {
+    var c = f.geometry.coordinates;
+    [c[0], c[c.length - 1]].forEach(function (pt) {
+      var k = propKey(f) + '@' + ptKey(pt);
+      (byEnd[k] = byEnd[k] || []).push(i);
+    });
+  });
+  var stitched = [];
+  mark.forEach(function (f, i) {
+    if (used[i]) return;
+    used[i] = true;
+    var chain = f.geometry.coordinates.slice();
+    var grow = function (atStart) {
+      for (;;) {
+        var endPt = atStart ? chain[0] : chain[chain.length - 1];
+        var nearPt = atStart ? chain[1] : chain[chain.length - 2];
+        if (!nearPt) return;
+        var cands = byEnd[propKey(f) + '@' + ptKey(endPt)] || [];
+        var found = -1, foundPts = null;
+        for (var j = 0; j < cands.length; j++) {
+          var ci = cands[j];
+          if (used[ci]) continue;
+          var cc = mark[ci].geometry.coordinates;
+          var pts = ptKey(cc[0]) === ptKey(endPt) ? cc : (ptKey(cc[cc.length - 1]) === ptKey(endPt) ? cc.slice().reverse() : null);
+          if (!pts) continue;
+          var dIn = dirOf(nearPt, endPt), dOut = dirOf(pts[0], pts[1]);
+          if (atStart) { dIn = dirOf(endPt, nearPt); dOut = dirOf(pts[1], pts[0]); }
+          if (dIn[0] * dOut[0] + dIn[1] * dOut[1] < 0.5) continue;
+          found = ci; foundPts = pts; break;
+        }
+        if (found < 0) return;
+        used[found] = true;
+        chain = atStart ? foundPts.slice().reverse().concat(chain.slice(1)) : chain.concat(foundPts.slice(1));
+      }
+    };
+    grow(false); grow(true);
+    stitched.push({ type: 'Feature', properties: f.properties, geometry: { type: 'LineString', coordinates: chain } });
+  });
+  return { full: feats, mark: stitched };
 }
 function dk3dRefreshLanes() {
   if (!dk3dState.on || !map || map.getZoom() < 15) return;
@@ -24476,7 +24525,8 @@ function dk3dAddLayers() {
       paint: { 'fill-pattern': 'dv-wave-0', 'fill-opacity': 0.9 } }, road && road.id);
   }
   if (!map.getSource('dv-lanes')) map.addSource('dv-lanes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  if (!map.getSource('dv-lanes-mark')) map.addSource('dv-lanes-mark', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  /* [v318] tolerance 0 de doan vach ngan o nhap lan khong bi don gian hoa mat. */
+  if (!map.getSource('dv-lanes-mark')) map.addSource('dv-lanes-mark', { type: 'geojson', tolerance: 0, data: { type: 'FeatureCollection', features: [] } });
   var major = ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary']]];
   var oneway = ['==', ['get', 'oneway'], 'true'];
   var lanes = ['coalesce', ['get', 'lanes'], 0];
