@@ -24751,7 +24751,7 @@ var dkLmList = [
   /* [v334] Tuong Fast3D CC BY 4.0, chi tai khi zoom gan. */
   { id: 'phatbaden', lat: 11.38238, lng: 106.17022, zoom: 14.5, glb: true, file: 'phat-ba-den', height: 72 },
   { id: 'kito', lat: 10.32650, lng: 107.08452, zoom: 15, glb: true, file: 'chua-kito', height: 32 },
-  { id: 'dienbien', lat: 21.38600, lng: 103.01650, zoom: 15.5, glb: true, file: 'dien-bien-phu', height: 16.2 },
+  { id: 'dienbien', lat: 21.39243, lng: 103.01650, zoom: 15.5, glb: true, file: 'dien-bien-phu', height: 16.2 },
   { id: 'dongloc', lat: 18.40200, lng: 105.73937, zoom: 15.5, glb: true, file: 'dong-loc', height: 19.5 },
   { id: 'thanhco', lat: 16.75167, lng: 107.18677, zoom: 15.5, glb: true, file: 'thanh-co-quang-tri', height: 12 }
 ];
