@@ -929,7 +929,7 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121804"></script>
+<script type="module" src="app.js?v=2026121805"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1129,7 +1129,7 @@
   if(document.getElementById('dkCamSignBtn')) return;
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
-  var SIGN_CLASSES=['W.224','W.205c','P.102','R.302a','W.205a','W.207','W.201a','P.123a','I.434a','R.303','P.130','I.409','R.415a','W.245a','P.106a*Xe tải','W.203c','P.117*','P.124a*','P.107','P.124d','P.103a','W.203b','W.221b','P.111','P.129','S.505a*Xe máy','W.246a','W.225','S.505a*Xe tải và công','P.104','S.505a*Xe tải','Camera','P.123b','W.202b','B.8a','P.137','P.139','W.205b','P.127*50','P.127*60','P.127*80','P.127*40','R.301e','W.239b*','W.233','I.407a','P.131a','P.124b1','W.210','P.124c','W.201b','W.246c'];
+  var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
   var ortSession=null, ortLoading=null, signBusy=false, lastSignSent={}, lastGeminiAt=0;
   var dkCanvas=null, dkInput=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
@@ -1204,7 +1204,7 @@
   async function fetchModelWithProgress(url){
     var resp=await fetch(url);
     if(!resp.ok) throw new Error('model '+resp.status);
-    var total=19205129, loaded=0, chunks=[];
+    var total=19224553, loaded=0, chunks=[];
     modelLoadShow(0);
     if(resp.body && resp.body.getReader){
       var reader=resp.body.getReader();
@@ -1234,16 +1234,16 @@
           ort.env.wasm.proxy=true;
           var buf=null;
           try{
-            var cache=await caches.open('dk-sign-model-v1');
-            var hit=await cache.match('sign-model-fp16.onnx');
+            var cache=await caches.open('dk-sign-model-v3');
+            var hit=await cache.match('sign-model-fp16-bigmerge.onnx');
             if(hit){ modelLoadHide(); buf=await hit.arrayBuffer(); }
             else{
-              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16.onnx');
-              try{ await cache.put('sign-model-fp16.onnx',new Response(buf)); }catch(e2){}
+              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16-bigmerge.onnx');
+              try{ await cache.put('sign-model-fp16-bigmerge.onnx',new Response(buf)); }catch(e2){}
             }
           }catch(e){
             if(!buf){
-              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16.onnx');
+              buf=await fetchModelWithProgress('https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16-bigmerge.onnx');
             }
           }
           modelLoadHide();
@@ -1272,10 +1272,10 @@
     var tensor=new ort.Tensor('float32',input,[1,3,size,size]);
     var out=await ortSession.run({images:tensor});
     var outTensor=out[Object.keys(out)[0]];
-    var data=outTensor.data, anchors=data.length/56, dets=[];
+    var data=outTensor.data, anchors=data.length/(4+SIGN_CLASSES.length), dets=[];
     for(var a=0;a<anchors;a++){
       var best=0, bestCls=-1;
-      for(var k=0;k<52;k++){ var sc2=data[(4+k)*anchors+a]; if(sc2>best){ best=sc2; bestCls=k; } }
+      for(var k=0;k<SIGN_CLASSES.length;k++){ var sc2=data[(4+k)*anchors+a]; if(sc2>best){ best=sc2; bestCls=k; } }
       if(best>=0.6) dets.push({sign:SIGN_CLASSES[bestCls],conf:best,x:data[a],y:data[anchors+a],w:data[2*anchors+a],h:data[3*anchors+a]});
     }
     if(tensor.dispose) tensor.dispose(); if(outTensor.dispose) outTensor.dispose(); out=null; data=null;
