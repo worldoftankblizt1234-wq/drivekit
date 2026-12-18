@@ -24741,6 +24741,10 @@ function dk3dAddLayers() {
   if (building) {
     var H = ['max', 4.5, ['*', ['coalesce', ['get', 'height'], 6], 1.35]];
     var bFilter = ['all', ['==', ['get', 'extrude'], 'true'], ['!=', ['get', 'underground'], 'true']];
+    /* [v337] Chua khoang trong quanh dia danh de mai nha ke ben khong dung de len tuong. */
+    if (typeof dkLmList !== 'undefined' && dkLmList.length) {
+      bFilter.push(['>', ['distance', { type: 'MultiPoint', coordinates: dkLmList.map(function (lm) { return [lm.lng, lm.lat]; }) }], 48]);
+    }
     map.addLayer({ id: 'dv-building-body', type: 'fill-extrusion', source: building.source, 'source-layer': 'building', minzoom: 16,
       filter: bFilter,
       paint: { 'fill-extrusion-pattern': 'dv-facade', 'fill-extrusion-height': H,
