@@ -7126,32 +7126,7 @@ function animateMarkerTo(targetPos) {
   // vong tron GPS dung yen, 0 km/h). Vong noi suy da dung khi toc do < 2; chi cho nay pha vo.
   // Chi giu khi co so toc do; khong co so (dead reckoning) thi giu nguyen hanh vi cu.
   if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
-  let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
-  const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
-  if (currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1) {
-    let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
-    const startScan = Math.max(0, lastSnapIndex - 5);
-    const endScan = Math.min(currentRouteCoords.length - 1, lastSnapIndex + 50);
-    for (let i = startScan; i < endScan; i++) {
-      const pt = getClosestPointOnSegment(
-        { lat: targetPos.lat, lng: targetPos.lng },
-        { lat: currentRouteCoords[i][0], lng: currentRouteCoords[i][1] },
-        { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
-      );
-      const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-      if (d < minDist) { minDist = d; bestPoint = pt; bestSegmentIndex = i; }
-    }
-    if (bestPoint && bestSegmentIndex > lastSnapIndex) { lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
-    if (bestPoint && minDist < dkSnapGate()) {
-      const p1 = currentRouteCoords[bestSegmentIndex];
-      const p2 = currentRouteCoords[bestSegmentIndex + 1];
-      const angle = Math.atan2(p2[0] - p1[0], p2[1] - p1[1]);
-      // Mui ten nam dung tren duong xanh (bo do lech ngang 3m truoc day lam duong xanh nhin nhu lech ra ngoai)
-      snappedLat = bestPoint.lat;
-      snappedLng = bestPoint.lng;
-      targetHeading = (angle * 180 / Math.PI) + 90;
-    }
-  }
+  let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading; // [v338]
   // KHONG cat currentRouteCoords nua - cat la mat tuyen goc, doi tuyen / reroute se sai + checkOffRoute sai
   // Giu nguyen tuyen day du, chi cap nhat lastSnapIndex de biet da di toi dau
   // (Neu muon an phan da di, ve layer rieng chu khong duoc slice source of truth)
@@ -7277,17 +7252,152 @@ let lastSnappedPos = null; // {lat, lng, heading, distToRoute, ts} | null
 let _drActive = false, _drExpired = false, _drStartTs = 0, _drLastTickTs = 0, _drSegIdx = 0, _drSpeed = 0, _drPos = null, _drWatchdogId = null;
 let _compassHeading = null, _compassListenerOn = false;
 
+
+// [v338]
+var _dkRouteMatch = null, _dkRouteCum = null, _dkRouteCumRef = null;
+function dkRouteMatchReset(){ _dkRouteMatch = null; }
+function dkRouteCumLengths(coords){
+  if(_dkRouteCumRef === coords && _dkRouteCum) return _dkRouteCum;
+  var cum = [0];
+  for(var i = 1; i < coords.length; i++) cum.push(cum[i - 1] + calcDist(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+  _dkRouteCumRef = coords; _dkRouteCum = cum;
+  return cum;
+}
+function dkRouteSegBearing(coords, i){
+  var a = coords[i], b = coords[i + 1];
+  var dLat = b[0] - a[0], dLng = (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180);
+  return (Math.atan2(dLng, dLat) * 180 / Math.PI + 360) % 360;
+}
+function dkRouteProject(lat, lng, coords, cum, i){
+  var pt = getClosestPointOnSegment({ lat: lat, lng: lng }, { lat: coords[i][0], lng: coords[i][1] }, { lat: coords[i + 1][0], lng: coords[i + 1][1] });
+  return { lat: pt.lat, lng: pt.lng, segIdx: i, dist: calcDist(lat, lng, pt.lat, pt.lng),
+    arc: cum[i] + calcDist(coords[i][0], coords[i][1], pt.lat, pt.lng), bearing: dkRouteSegBearing(coords, i) };
+}
+function dkRoutePointAtArc(coords, cum, arc, nearIdx){
+  var last = coords.length - 1;
+  if(arc <= 0) return { lat: coords[0][0], lng: coords[0][1], segIdx: 0, arc: 0 };
+  if(arc >= cum[last]) return { lat: coords[last][0], lng: coords[last][1], segIdx: last - 1, arc: cum[last] };
+  var i = Math.max(0, Math.min(nearIdx || 0, last - 1));
+  while(i > 0 && cum[i] > arc) i--;
+  while(i < last - 1 && cum[i + 1] < arc) i++;
+  var segLen = cum[i + 1] - cum[i], f = segLen > 0 ? (arc - cum[i]) / segLen : 0;
+  return { lat: coords[i][0] + (coords[i + 1][0] - coords[i][0]) * f,
+    lng: coords[i][1] + (coords[i + 1][1] - coords[i][1]) * f, segIdx: i, arc: arc };
+}
+function dkRouteMatch(lat, lng, gate, opts){
+  var coords = currentRouteCoords, cum = dkRouteCumLengths(coords);
+  opts = opts || {};
+  var now = (typeof opts.ts === 'number' && isFinite(opts.ts)) ? opts.ts : Date.now();
+  var speed = (typeof opts.speed === 'number' && isFinite(opts.speed)) ? Math.max(0, opts.speed) : 0;
+  var heading = (typeof opts.heading === 'number' && isFinite(opts.heading)) ? opts.heading : null;
+  var acc = (typeof opts.accuracy === 'number' && isFinite(opts.accuracy) && opts.accuracy > 0) ? opts.accuracy : 30;
+  var st = _dkRouteMatch;
+  if(!st || st.routeRef !== coords){
+    st = _dkRouteMatch = { routeRef: coords, segIdx: null, arc: null, lat: null, lng: null,
+      acquired: false, pending: null, miss: 0, devCount: 0, ts: now };
+    if(typeof lastSnappedPos !== 'undefined' && lastSnappedPos && typeof lastSnapIndex === 'number'){
+      var seed = dkRouteProject(lastSnappedPos.lat, lastSnappedPos.lng, coords, cum,
+        Math.max(0, Math.min(lastSnapIndex, coords.length - 2)));
+      st.segIdx = seed.segIdx; st.arc = seed.arc; st.lat = seed.lat; st.lng = seed.lng; st.acquired = true;
+    }
+  } else if(st.acquired && typeof lastSnapIndex === 'number' && Math.abs(lastSnapIndex - st.segIdx) > 3){
+    var ext = dkRouteProject(lat, lng, coords, cum, Math.max(0, Math.min(lastSnapIndex, coords.length - 2)));
+    st.segIdx = ext.segIdx; st.arc = ext.arc; st.lat = ext.lat; st.lng = ext.lng; st.pending = null; st.miss = 0; st.devCount = 0;
+  }
+  var dt = st.acquired ? Math.min(10, Math.max(0, (now - st.ts) / 1000)) : 1;
+  var expected = Math.min(300, speed * Math.max(dt, 0.2));
+  var gateEff = st.acquired ? Math.min(gate, 70) : gate;
+  function scoreOf(cand){
+    var arcDev = st.acquired ? Math.abs(cand.arc - st.arc - expected) : 0;
+    var score = cand.dist + (st.acquired ? 0.55 * arcDev : 0);
+    if(speed >= 2 && heading !== null){
+      var ang = Math.abs(((cand.bearing - heading + 540) % 360) - 180);
+      if(ang > 60) score += Math.min(30, (ang - 60) * 0.25);
+    }
+    cand.arcDev = arcDev;
+    return score;
+  }
+  var backArc = 25 + Math.min(40, acc * 0.5);
+  var fwdArc = Math.min(420, 90 + expected * 1.6 + Math.min(60, acc));
+  var localBest = null, scanned = 0;
+  for(var i = 0; i < coords.length - 1; i++){
+    if(st.acquired && (cum[i + 1] < st.arc - backArc || cum[i] > st.arc + fwdArc)) continue;
+    if(!st.acquired && (i < lastSnapIndex - 5 || i > lastSnapIndex + 50)) continue;
+    if(++scanned > 600) break;
+    var cand = dkRouteProject(lat, lng, coords, cum, i);
+    cand.score = scoreOf(cand);
+    if(!localBest || cand.score < localBest.score) localBest = cand;
+  }
+  var best = localBest;
+  if(st.acquired && localBest && localBest.dist > 12){ // [v338]
+    for(var j = 0; j < coords.length - 1; j++){
+      if(Math.abs(coords[j][0] - lat) > 0.002 && Math.abs(coords[j + 1][0] - lat) > 0.002) continue;
+      if(Math.abs(coords[j][1] - lng) > 0.002 && Math.abs(coords[j + 1][1] - lng) > 0.002) continue;
+      var wc = dkRouteProject(lat, lng, coords, cum, j);
+      if(wc.dist > gateEff) continue;
+      wc.score = scoreOf(wc);
+      if(!best || wc.dist < best.dist - 5) best = wc;
+    }
+  }
+  function accept(c, confirmed){
+    st.segIdx = c.segIdx; st.arc = c.arc; st.lat = c.lat; st.lng = c.lng;
+    st.acquired = true; st.pending = null; st.miss = 0; st.devCount = 0; st.ts = now;
+    lastSnapIndex = c.segIdx;
+    return { lat: c.lat, lng: c.lng, dist: c.dist, segIdx: c.segIdx, arc: c.arc, held: false, confirmed: !!confirmed };
+  }
+  function hold(){
+    var heldArc = st.arc + (speed >= 2 ? Math.min(expected, 25) : 0);
+    var pt = dkRoutePointAtArc(coords, cum, heldArc, st.segIdx);
+    st.segIdx = pt.segIdx; st.arc = pt.arc; st.lat = pt.lat; st.lng = pt.lng; st.ts = now;
+    lastSnapIndex = pt.segIdx;
+    return { lat: pt.lat, lng: pt.lng, dist: localBest ? localBest.dist : gateEff, segIdx: pt.segIdx, arc: pt.arc, held: true, confirmed: false };
+  }
+  if(!best || best.dist > gateEff){
+    st.miss++; st.pending = null; st.devCount = 0; st.ts = now;
+    if(st.acquired && st.miss < 3 && localBest && localBest.dist <= gateEff + 40) return hold();
+    return null;
+  }
+  if(!st.acquired) return accept(best, true);
+  if(speed < 2){
+    if(best.dist < 8 && best.arc >= st.arc - 5 && best.arc <= st.arc + 15) return accept(best, false);
+    st.pending = null; st.devCount = 0;
+    return hold();
+  }
+  var pointJump = calcDist(st.lat, st.lng, best.lat, best.lng);
+  var switchNeeded = best !== localBest && (best.arcDev > 35 || (pointJump > 18 && best.arc < st.arc + expected - 10));
+  if(!switchNeeded){
+    if(best.arc < st.arc - 10) return hold();
+    return accept(best, false);
+  }
+  if(best.dist <= 15 && localBest.dist >= 12 && best.dist <= localBest.dist - Math.max(12, acc * 0.4)){ // [v338]
+    st.devCount = (st.devCount || 0) + 1;
+    if(st.devCount >= (localBest.dist > 50 ? 2 : 3)) return accept(best, true);
+    return hold();
+  }
+  st.devCount = 0;
+  var margin = 16 + Math.min(20, acc * 0.3);
+  if(!(best.score < localBest.score - margin) && localBest.dist <= gateEff){ st.pending = null; return hold(); }
+  var pend = st.pending;
+  if(pend && Math.abs(best.segIdx - pend.segIdx) <= 2 && best.arc >= pend.arc - 10 && best.arc <= pend.arc + expected + 60 && now - pend.ts < 6000){
+    pend.count++; pend.segIdx = best.segIdx; pend.arc = best.arc; pend.ts = now;
+  } else {
+    pend = st.pending = { segIdx: best.segIdx, arc: best.arc, count: 1, ts: now };
+  }
+  var need = (localBest.dist > 60 && best.dist < 15) ? 2 : 3;
+  if(pend.count < need) return hold();
+  return accept(best, true);
+}
 // Bam 1 fix GPS len tuyen hien tai. Tra {lat, lng, dist} hoac null.
 // Dung chung gate voi marker (dkSnapGate: theo accuracy, 40..150m) de marker va HUD khop nhau.
-function snapPosToRoute(lat, lng){
+function snapPosToRoute(lat, lng, opts){
   try{
     if(typeof isNavigating === 'undefined' || !isNavigating) return null;
     if(!currentRouteCoords || currentRouteCoords.length < 2) return null;
     // [v240 Google-style] Bam duong khi da gan tuyen (<=30m), dang bam roi thi giu bam toi 50m (tre) - ngoai vung nay mui ten o vi tri GPS that, khong nhay len dau tuyen.
     const gate = (typeof window !== 'undefined' && window._dkForceSnap && isNavigating) ? 200 : ((typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? 70 : 30); // [v242] dang dan duong thi ep bam tuyen: chieu GPS len tuyen toi 200m; ngoai dan duong giu nguong thuong
-    const pt = dkSnapPointOnRoute(lat, lng, gate);
+    const pt = dkRouteMatch(lat, lng, gate, opts); // [v338]
     if(!pt) return null;
-    return { lat: pt.lat, lng: pt.lng, dist: calcDist(lat, lng, pt.lat, pt.lng) };
+    return pt;
   }catch(e){ return null; }
 }
 
@@ -7536,7 +7646,7 @@ function dkTileSnap(lat, lng, heading){
         const nearLast = _dkFreeSnap && calcDist(_dkFreeSnap.lat, _dkFreeSnap.lng, cp.lat, cp.lng) <= 12;
         if(!nearLast){
           const sd = dkSegDist({ lat: aLat, lng: aLng }, { lat: bLat, lng: bLng }, { lat: lastSeg.aLat, lng: lastSeg.aLng }, { lat: lastSeg.bLat, lng: lastSeg.bLng });
-          if(sd > 25){ score += 40; contPen = true; }
+          if(sd > 10){ score += 40; contPen = true; } // [v338]
         }
       }
       if(cls && _dkFreeSnapClass && cls !== _dkFreeSnapClass) score += 25;
@@ -7549,12 +7659,17 @@ function dkTileSnap(lat, lng, heading){
       if(!best || bestD > gate) return null;
       const key = dkSegKey(bestSeg);
       const lastKey = lastSeg ? dkSegKey(lastSeg) : null;
-      if(lastKey && key !== lastKey && bestContPen && useContinuity){
+      if(lastKey && key !== lastKey && bestContPen){ // [v338]
         if(_dkFreeSnapSwitch && _dkFreeSnapSwitch.key === key && _dkFreeSnapSwitch.callNo < callNo){
-          _dkFreeSnapSwitch = null;
-          return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
+          _dkFreeSnapSwitch.count = (_dkFreeSnapSwitch.count || 1) + 1;
+          _dkFreeSnapSwitch.callNo = callNo;
+          if(_dkFreeSnapSwitch.count >= 3){
+            _dkFreeSnapSwitch = null;
+            return { lat: best.lat, lng: best.lng, dist: bestD, seg: bestSeg, cls: bestCls, level: bestLevel };
+          }
+          return 'hold';
         }
-        _dkFreeSnapSwitch = { key: key, callNo: callNo };
+        _dkFreeSnapSwitch = { key: key, callNo: callNo, count: 1 };
         return 'hold';
       }
       _dkFreeSnapSwitch = null;
@@ -8447,6 +8562,7 @@ function dkInterpStepCore(st, o){
 // --- Lop noi DOM (chay trong app) ---
 let _dkIpState = null, _dkIpTarget = null, _dkIpRaf = 0, _dkIpLastFrame = 0, _dkIpLastSnapMs = 0, _dkIpLastCircleMs = 0, _dkIpRouteRef = null, _dkIpCum = null, _dkIpFrameNo = 0;
 function dkInterpReset(){
+  try{ dkRouteMatchReset(); }catch(e){} // [v338]
   try{ if(_dkIpRaf) cancelAnimationFrame(_dkIpRaf); }catch(e){}
   _dkIpRaf = 0; _dkIpState = null; _dkIpTarget = null; _dkIpRouteRef = null; _dkIpCum = null;
 }
@@ -8461,25 +8577,20 @@ function dkInterpOnFix(displayPos){
     if(coords !== _dkIpRouteRef){
       _dkIpRouteRef = coords;
       _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
-      if(_dkIpState && coords){
-        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
-        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
-        if(rp) _dkIpState.segIdx = rp.segIdx;
-      }
+      if(_dkIpState && coords && typeof lastSnapIndex === 'number') _dkIpState.segIdx = lastSnapIndex; // [v338]
     }
-    var tSeg = null, tPt = null;
-    if(coords){
-      var c1 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
-      var pr = dkInterpProjectCore(fix.lat, fix.lng, coords, c1);
-      if(pr){ tSeg = pr.segIdx; tPt = { lat: pr.lat, lng: pr.lng }; }
-    }
+    var tSeg = null, tPt = null; // [v338]
+    if(coords && typeof displayPos.segIdx === 'number'){ tSeg = displayPos.segIdx; tPt = { lat: fix.lat, lng: fix.lng }; }
     if(!_dkIpState){
       _dkIpState = { lat: tPt ? tPt.lat : fix.lat, lng: tPt ? tPt.lng : fix.lng, heading: (fix.heading === null ? 0 : fix.heading), segIdx: (tSeg === null ? 0 : tSeg) };
     }
     var gap0 = dkInterpDistM(_dkIpState.lat, _dkIpState.lng, fix.lat, fix.lng);
-    if(gap0 > 150){ // nhay xa that (het ham, GPS lac roi bat lai): snap, khong noi suy
+    if(gap0 > 150 && (displayPos.confirmedRelocation || !coords)){ // [v338]
       _dkIpState.lat = fix.lat; _dkIpState.lng = fix.lng;
       if(tSeg !== null) _dkIpState.segIdx = tSeg;
+    } else if(gap0 > 150){ // [v338]
+      fix.lat = _dkIpState.lat; fix.lng = _dkIpState.lng; fix.speed = 0;
+      tSeg = _dkIpState.segIdx; tPt = { lat: fix.lat, lng: fix.lng };
     }
     _dkIpTarget = { lat: fix.lat, lng: fix.lng, heading: fix.heading, speed: fix.speed, accuracy: fix.accuracy, ts: now,
       segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng, rawLat: fix.rawLat, rawLng: fix.rawLng };
@@ -8501,11 +8612,7 @@ function dkInterpLoop(ts){
     if(coords !== _dkIpRouteRef){
       _dkIpRouteRef = coords;
       _dkIpCum = coords ? dkInterpCumLengths(coords) : null;
-      if(_dkIpState && coords){
-        var c0 = (typeof lastSnapIndex === 'number') ? lastSnapIndex : 0;
-        var rp = dkInterpProjectCore(_dkIpState.lat, _dkIpState.lng, coords, c0);
-        if(rp) _dkIpState.segIdx = rp.segIdx;
-      }
+      if(_dkIpState && coords && typeof lastSnapIndex === 'number') _dkIpState.segIdx = lastSnapIndex; // [v338]
     }
     var speed = _dkIpTarget.speed;
     try{ if(!(speed > 0) && typeof smoothedSpeed === 'number' && isFinite(smoothedSpeed) && smoothedSpeed > 0) speed = smoothedSpeed; }catch(e){}
@@ -8526,8 +8633,8 @@ function dkInterpLoop(ts){
         var _in = _el && _el.querySelector('.user-marker-inner');
         if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){} }
     }
-    if(isNav && coords && googleNav){
-      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ animateMarkerTo(disp); }catch(e){} }
+    if(isNav && coords && googleNav){ // [v338]
+      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
     } else if(isNav && coords){
       if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
       if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(_dkIpTarget.rawLng || st2.lng, _dkIpTarget.rawLat || st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
@@ -8622,14 +8729,14 @@ function startWatching() {
     // displayPos (da bam) dung cho marker/camera/HUD; lastUserPos (tho, Kalman) giu cho checkOffRoute.
     let displayPos = newPos;
     try{
-      const snap = snapPosToRoute(newPos.lat, newPos.lng);
+      const snap = snapPosToRoute(newPos.lat, newPos.lng, newPos); // [v338]
       if(snap){
         window._dkSnapMiss = 0;
-        lastSnappedPos = { lat: snap.lat, lng: snap.lng, heading: newPos.heading, distToRoute: snap.dist, ts: now };
-        displayPos = { lat: snap.lat, lng: snap.lng, rawLat: newPos.lat, rawLng: newPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
+        lastSnappedPos = { lat: snap.lat, lng: snap.lng, heading: newPos.heading, distToRoute: snap.dist, ts: now, segIdx: snap.segIdx, arc: snap.arc }; // [v338]
+        displayPos = { lat: snap.lat, lng: snap.lng, rawLat: newPos.lat, rawLng: newPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now, segIdx: snap.segIdx, arc: snap.arc, held: snap.held, confirmedRelocation: snap.confirmed }; // [v338]
       } else if(lastSnappedPos && (window._dkSnapMiss = (window._dkSnapMiss||0)+1) < 3){
         // [v241] 1-2 fix lech khoi tuyen do nhieu GPS thi giu diem bam cu, khong nha mui ten ve vi tri tho gay nhay qua lai.
-        displayPos = { lat: lastSnappedPos.lat, lng: lastSnappedPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now };
+        displayPos = { lat: lastSnappedPos.lat, lng: lastSnappedPos.lng, speed: newPos.speed, accuracy: newPos.accuracy, heading: newPos.heading, ts: now, segIdx: lastSnappedPos.segIdx, arc: lastSnappedPos.arc, held: true }; // [v338]
       } else {
         window._dkSnapMiss = 0;
         lastSnappedPos = null;
@@ -8734,22 +8841,8 @@ function startWatching() {
     try{ dkRadarPresencePush(); }catch(e){}
     try{ updateGpsAccuracyHUD(newPos.accuracy); }catch(e){}
     try{ _dkLastAcc=newPos.accuracy||null; }catch(e){}
-    try{ dkInterpOnFix(displayPos); }catch(e){ try{ animateMarkerTo(displayPos); }catch(e2){} } // [v229] noi suy GPS thay cho dat thang
-    // CAMERA: chi 1 noi duy nhat - updateNavCamera, va chi khi dang follow + khong dang keo map + khong update qua nhanh
-    // Bo dong easeTo vo dieu kien cu (no la nguyen nhan map khong keo duoc: cu 1s la giat ve giua)
-    { // [v226] BO GATE CO KEO: co ket true thi handler khong goi updateNavCamera -> watchdog trong wrapper khong bao gio chay -> co ket vinh vien, camera chet (video 19:50: dung yen ~8s). Wrapper tu quyet dinh: keo that thi ngat, co cu thi don.
-      try{
-        const isNavNow = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && document.body.classList.contains('google-nav'));
-        if(isNavNow && typeof navFollowMode !== 'undefined' && navFollowMode === 'first-person' && typeof updateNavCamera === 'function'){
-          updateNavCamera(displayPos, displayPos.heading || 0);
-        }
-        // [v225] RULE 1 (Le 18:04): chua an Bat dau dan duong thi camera KHONG duoc
-        // bam theo, du mui ten co di chuyen. Nhanh chay-tu-do easeTo o day (v192)
-        // da tu bam theo moi tick GPS khi toc do >=2m/s, cang ro sau v224 -> XOA
-        // han. Mui ten van cap nhat qua animateMarkerTo; nut vi tri van dinh tam
-        // 1 lan khi bam. Chi nhanh if tren (dang dan duong) moi goi updateNavCamera.
-      }catch(e){}
-    }
+    try{ dkInterpOnFix(displayPos); }catch(e){ try{ animateMarkerTo(displayPos); if(isNavigating && navFollowMode === 'first-person' && typeof updateNavCamera === 'function') updateNavCamera(displayPos, displayPos.heading || 0); }catch(e2){} } // [v338]
+    // [v338]
     checkReportProximity(displayPos.lat, displayPos.lng);
     // [GPS-PRECISION v157] checkOffRoute NHAN VI TRI THO (chua bam) - no tu do khoang cach that den tuyen;
     // neu dua vi tri da bam vao thi luc nao cung thay dang o tren tuyen, mat chuc nang phat hien lac duong.
@@ -11820,7 +11913,7 @@ function checkOffRoute(userLat, userLng) {
     if (d < minDist) { minDist = d; _bestIdx = i; }
   }
   // [CLEANUP LOGIC] Cập nhật snap để lần sau scan gần đúng chỗ, không scan từ đầu -> đỡ false reroute
-  if (minDist < 20) lastSnapIndex = (_bestIdx > lastSnapIndex) ? Math.min(_bestIdx, lastSnapIndex + 15) : _bestIdx; // [v218] Vi tri THO nhieu: chi cho tien toi da 15 doan/lan, khong nhay coc sang doan xa
+  // [v338]
   // User quay lai dung tuyen (<20m) -> tat popup neu dang mo + xoa cooldown "Khong"
   if (minDist < 20) {
     if (isOffRoutePopupOpen) hideOffRoutePopup();
@@ -12437,51 +12530,13 @@ try{
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
       // [v238] Dung yen / cham (toc do < 2 m/s): GIU NGUYEN mui ten — khong bam lai, khong xoay.
       if (typeof targetPos.speed === 'number' && isFinite(targetPos.speed) && targetPos.speed < 2) return;
-      let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading;
-      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
-      if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
-        let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
-        const startScan = Math.max(0, lastSnapIndex - 5);
-        const endScan = Math.min(currentRouteCoords.length - 1, lastSnapIndex + 50);
-        for(let i=startScan;i<endScan;i++){
-          const pt = getClosestPointOnSegment(
-            { lat: targetPos.lat, lng: targetPos.lng },
-            { lat: currentRouteCoords[i][0], lng: currentRouteCoords[i][1] },
-            { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] }
-          );
-          const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
-        }
-        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
-        if(bestPoint && minDist < dkSnapGate()){
-          const p1 = currentRouteCoords[bestSegmentIndex];
-          const p2 = currentRouteCoords[bestSegmentIndex + 1];
-          const dLat = p2[0] - p1[0];
-          const dLng = (p2[1] - p1[1]) * Math.cos(p1[0] * Math.PI/180);
-          let bearing = Math.atan2(dLng, dLat) * 180 / Math.PI;
-          bearing = (bearing + 360) % 360;
-          snappedLat = bestPoint.lat;
-          snappedLng = bestPoint.lng;
-          targetHeading = bearing;
-        }
-      }
+      let snappedLat = targetPos.lat, snappedLng = targetPos.lng, targetHeading = targetPos.heading; // [v338]
       // [v216] Khong slice currentRouteCoords nua (mat tuyen goc -> reroute/checkOffRoute sai);
       // chi cap nhat lop hien thi phan con lai, giu nguyen source of truth.
       try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){}
-      const startLat = userMarker.getLngLat().lat;
-      const startLng = userMarker.getLngLat().lng;
-      const startTime = performance.now(), duration = 1000;
-      function step(time){
-        const progress = Math.min((time - startTime) / duration, 1);
-        const ease = 1 - Math.pow(1 - progress, 3);
-        const currentLat = startLat + (snappedLat - startLat) * ease;
-        const currentLng = startLng + (snappedLng - startLng) * ease;
-        userMarker.setLngLat([currentLng, currentLat]);
-        const inner = userMarker.getElement().querySelector('.user-marker-inner');
-        if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
-        if(progress < 1) requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
+      userMarker.setLngLat([snappedLng, snappedLat]); // [v338]
+      const inner = userMarker.getElement().querySelector('.user-marker-inner');
+      if(inner) inner.style.transform = 'rotate(' + dkArrowRot(targetHeading) + 'deg)';
       gpsCircleGeoJSON = createCircleGeoJSON(snappedLng, snappedLat, targetPos.accuracy || 10);
       if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(gpsCircleGeoJSON);
     };
@@ -13221,7 +13276,7 @@ try{
         const useBearing = (rb !== null && rb !== undefined) ? rb : (_rcBase.heading || 0);
         const isMobile = window.innerWidth <= 640;
         const off = isMobile ? [0, window.innerHeight * 0.16] : [0, 110];
-        var _sp2=null; try{ _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : dkSnapPointOnRoute(_rcBase.lat, _rcBase.lng, (window._dkForceSnap?200:dkSnapGate())); }catch(e){}
+        var _sp2=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : null; // [v338]
         try{ window._dkCamBearing = useBearing; }catch(e){}
         map.easeTo({ center:[_sp2?_sp2.lng:_rcBase.lng, _sp2?_sp2.lat:_rcBase.lat], bearing: useBearing, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset: off, duration:500, essential:true }); // [v243] ve giua cung khung 1/3 duoi nhu camera bam
         const comp2 = document.querySelector('#gNavCompassBtn .compass-arrow');
@@ -13319,7 +13374,7 @@ try{
       let lngLat;
       const _lkG = (typeof window !== 'undefined' && window._dkForceSnap && window._dkNavLock && window._dkNavLock.disp) ? window._dkNavLock.disp : null;
       if(_lkG){ lngLat = [_lkG.lng, _lkG.lat]; }
-      else { let _spG=null; try{ _spG=dkSnapPointOnRoute(pos.lat, pos.lng, (typeof window!=='undefined'&&window._dkForceSnap)?200:dkSnapGate()); }catch(e){} lngLat = _spG?[_spG.lng, _spG.lat]:[pos.lng, pos.lat]; }
+      else { lngLat = [pos.lng, pos.lat]; } // [v338]
       if(!userMarker || !userMarker._dkMapAligned){
         // [v246] Tao lai marker xoay theo ban do de mui ten luon chi dung huong dia ly ke ca khi camera xoay.
         try{ if(userMarker) userMarker.remove(); }catch(e){}
@@ -13353,8 +13408,7 @@ try{
           }catch(err){}
         }
       }catch(err){}
-      // Camera theo kieu Google
-      if(navFollowMode === 'first-person') updateNavCamera(pos, heading || 0);
+      // [v338]
     };
   }catch(e){ /* patch warn removed */; }
   // AnimateMarkerTo trong Google mode: cung dung cham xanh, khong xoay mui ten
@@ -13364,20 +13418,7 @@ try{
       if(!document.body.classList.contains('google-nav')) return _origAnimateGoogle(targetPos);
       // Google: snap dung tren duong xanh + xoay mui ten theo duong
       if(!userMarker){ updateUserMarkerOnMap(targetPos, targetPos.heading); return; }
-      let snappedLat = targetPos.lat, snappedLng = targetPos.lng;
-      const _snapPrevLL = userMarker.getLngLat(); const _snapPrevLat = _snapPrevLL.lat, _snapPrevLng = _snapPrevLL.lng; // [v218] diem bam truoc, de chan nhay coc
-      if(currentRouteCoords && currentRouteCoords.length > 1 && lastSnapIndex < currentRouteCoords.length - 1){
-        let minDist = Infinity, bestPoint = null, bestSegmentIndex = lastSnapIndex;
-        const startScan = Math.max(0, lastSnapIndex - 5);
-        const endScan = Math.min(currentRouteCoords.length - 1, lastSnapIndex + 50);
-        for(let i=startScan;i<endScan;i++){
-          const pt = getClosestPointOnSegment({ lat: targetPos.lat, lng: targetPos.lng }, { lat: currentRouteCoords[i][0], lng: currentRouteCoords[i][1] }, { lat: currentRouteCoords[i+1][0], lng: currentRouteCoords[i+1][1] });
-          const d = calcDist(targetPos.lat, targetPos.lng, pt.lat, pt.lng);
-          if(d < minDist){ minDist = d; bestPoint = pt; bestSegmentIndex = i; }
-        }
-        if(bestPoint && bestSegmentIndex > lastSnapIndex){ lastSnapIndex = dkBoundSnapIndex(bestSegmentIndex, bestPoint.lat, bestPoint.lng, _snapPrevLat, _snapPrevLng); } // [v218] chi tien khi lien tuc
-        if(bestPoint && minDist <= ((typeof window!=='undefined' && window._dkForceSnap) ? 200 : ((typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? 70 : 30))){ snappedLat = bestPoint.lat; snappedLng = bestPoint.lng; } // [v242] cung nguong ep bam voi snapPosToRoute
-      }
+      let snappedLat = targetPos.lat, snappedLng = targetPos.lng; // [v338]
       userMarker.setLngLat([snappedLng, snappedLat]);
       try{ dkUpdateRemainingRoute(snappedLat, snappedLng); }catch(e){} // [v216]
       try{ rotateGoogleUserArrow(targetPos, targetPos.heading); }catch(e){}
@@ -14425,7 +14466,7 @@ try{
       var _rcB = null;
       try{ _rcB = (typeof lastUserPos !== 'undefined' && lastUserPos) ? lastUserPos : ((typeof lastSnappedPos !== 'undefined' && lastSnappedPos) ? lastSnappedPos : ((typeof currentRouteCoords !== 'undefined' && currentRouteCoords && currentRouteCoords[0]) ? { lat: currentRouteCoords[0][0], lng: currentRouteCoords[0][1] } : null)); }catch(e){}
       if(_rcB && typeof map !== 'undefined' && map){
-        var _spR=null; try{ _spR=dkSnapPointOnRoute(_rcB.lat, _rcB.lng, (typeof window!=='undefined'&&window._dkForceSnap)?200:dkSnapGate()); }catch(e){}
+        var _spR=(typeof lastSnappedPos!=='undefined' && lastSnappedPos) ? { lat:lastSnappedPos.lat, lng:lastSnappedPos.lng } : null; // [v338]
         const _ctr = _spR ? { lat:_spR.lat, lng:_spR.lng } : _rcB;
         let br = null; try{ br = dkRouteHeadingAt(_ctr); }catch(e){}
         if(br === null || br === undefined || !isFinite(br)) br = getBearing();
