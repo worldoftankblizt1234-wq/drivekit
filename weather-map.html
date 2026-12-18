@@ -267,11 +267,79 @@ function renderCurrentInto(prefix, curObj, slot, tz, etaMin, nowSec){
     if (etaEl) etaEl.textContent = '';
   }
 }
+
+var _wxToken = null, _wxUid = null;
+async function wxQuotaGate(){
+  var kind = 'weather_route';
+  try {
+    var rw = JSON.parse(localStorage.getItem('dk_rewards_state') || '{}') || {};
+    if (rw.weather_forever || _wxUid === 'mdK5T70AE2aixOtJPYjV5H9zul02') return true;
+  } catch (e) {}
+  var month = new Date().toISOString().slice(0, 7);
+  var all = {};
+  try { all = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {}; } catch (e) {}
+  var st = (all[kind] && all[kind].month === month) ? all[kind] : {};
+  if (st.remaining != null && Number(st.remaining) <= 0) {
+    showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+    return false;
+  }
+  var gateAt = 0;
+  try { gateAt = Number((JSON.parse(localStorage.getItem('dk_usage_gate_at') || '{}') || {})[kind]) || 0; } catch (e) {}
+  if (Date.now() - gateAt < 30 * 60 * 1000) return true;
+  var limit = Number(st.limit) || 0;
+  try {
+    var plan = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null');
+    if (!limit && plan && plan.limits) limit = Number(plan.limits[kind + '_month'] || plan.limits.weather_month) || 0;
+  } catch (e) {}
+  if (!limit) limit = 30;
+  function save(used, lim, remaining, exhausted) {
+    try {
+      var cur = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {};
+      cur[kind] = { used: used, limit: lim, remaining: remaining, exhausted: !!exhausted, month: month, at: Date.now() };
+      localStorage.setItem('dk_usage_state', JSON.stringify(cur));
+      if (!exhausted) {
+        var marks = JSON.parse(localStorage.getItem('dk_usage_gate_at') || '{}') || {};
+        marks[kind] = Date.now();
+        localStorage.setItem('dk_usage_gate_at', JSON.stringify(marks));
+      }
+    } catch (e) {}
+  }
+  function localGate() {
+    var used = Number(st.used) || 0;
+    if (used >= limit) {
+      save(limit, limit, 0, true);
+      showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      return false;
+    }
+    save(used + 1, limit, Math.max(0, limit - used - 1), false);
+    return true;
+  }
+  var token = _wxToken;
+  try { if (!token && auth.currentUser) token = await auth.currentUser.getIdToken(); } catch (e) {}
+  if (!token) return localGate();
+  try {
+    var r = await fetch('https://pay.minhadof1.workers.dev/api/pay/usage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ kind: kind })
+    });
+    var j = await r.json().catch(function(){ return null; });
+    if (r.ok && j && j.ok) { save(j.used, j.limit, Math.max(0, j.limit - j.used), false); return true; }
+    if (j && j.error === 'quota_exceeded') {
+      save(j.limit, j.limit, 0, true);
+      showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      return false;
+    }
+    if (j && j.error === 'unknown_kind') return localGate();
+    return true;
+  } catch (e) { return true; }
+}
 async function loadWeather(){
   if (!isFinite(lat) || !isFinite(lon)) {
     showState('Chưa có vị trí', 'Mở trang này từ thời tiết trong app Đường Việt để xem thời tiết trên tuyến đường.');
     return;
   }
+  if (!(await wxQuotaGate())) return;
   showState('Đang tải thời tiết...', '');
   var nowSec = Math.floor(Date.now() / 1000);
   var hasDest = isFinite(dlat) && isFinite(dlon);
@@ -317,7 +385,7 @@ var _wxAllowedOrigins = ['https://localhost', 'https://drive-kit.pages.dev', 'ht
 window.addEventListener('message', function(ev){
   if (_wxAllowedOrigins.indexOf(ev.origin) === -1) return;
   var d = ev.data;
-  if (d && d.type === 'dk-user' && (d.uid || d.token)) _wxStart();
+  if (d && d.type === 'dk-user' && (d.uid || d.token)) { _wxUid = d.uid || null; _wxToken = d.token || null; _wxStart(); }
 });
 function _wxAskParent(){
   try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'dk-weather-ready' }, '*'); } catch(e){}
@@ -328,7 +396,7 @@ setTimeout(function(){
   clearInterval(_wxAskTimer);
   if (!_wxStarted) showState('Ko xác nhận được người dùng', 'Mở trang này từ chip thời tiết trong app Đường Việt khi đã đăng nhập.');
 }, 8000);
-onAuthStateChanged(auth, function(user){ if (user) _wxStart(); });
+onAuthStateChanged(auth, function(user){ if (user) { _wxUid = user.uid; _wxStart(); } });
 </script>
 </body>
 </html>
