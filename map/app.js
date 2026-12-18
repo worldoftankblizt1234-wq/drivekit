@@ -9064,7 +9064,7 @@ function dkFaIcon(name, style) {
   return '<i class="fas fa-' + key + '"' + (style ? ' style="' + style + '"' : '') + '></i>';
 }
 
-/* Ve tinh Esri World Imagery: anh that net toi z19 o VN (MapTiler Hybrid mo o zoom sau).
+/* Ve tinh Esri World Imagery: anh that net toi z18 o VN (MapTiler Hybrid mo o zoom sau).
    Kem 2 lop tham chieu Esri de co ten duong + ten dia danh tren anh. Giu glyphs/sprite
    cua style hien tai de cac lop chu/icon app them sau van ve duoc. */
 function dkSatelliteStyle() {
@@ -9075,7 +9075,7 @@ function dkSatelliteStyle() {
     version: 8,
     name: 'Satellite Esri',
     sources: {
-      'dk-sat-imagery': { type: 'raster', tileSize: 256, maxzoom: 19, attribution: attr,
+      'dk-sat-imagery': { type: 'raster', tileSize: 256, maxzoom: 18, attribution: attr,
         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
       'dk-sat-transport': { type: 'raster', tileSize: 256, maxzoom: 19, attribution: attr,
         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
