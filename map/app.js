@@ -1367,8 +1367,8 @@ const GEOAPIFY_FRONTEND_KEYS = [
 ];
 function geoapifyRouteModeFrontend(mode){
   const m=String(mode||'driving').toLowerCase();
-  if(m==='motorcycle') return 'motorcycle';
-  if(m==='hd') return 'scooter';
+  // [v342] Xe may dung ho so scooter: tranh cao toc, di duong nho, ETA theo toc do xe may that.
+  if(m==='motorcycle'||m==='hd') return 'scooter';
   if(m==='truck') return 'truck';
   if(m==='bus') return 'bus';
   if(m==='walking'||m==='pedestrian') return 'walk';
@@ -1824,6 +1824,7 @@ function bearingBetween(lat1, lng1, lat2, lng2){
 // [v147] Xe tai: them can nang that (tan), kich thuoc that (m), container — de xep nhom phi + truyen TomTom thay mac dinh.
 // Xe buyt: them so ghe (de xep nhom phi theo AI maps) + loai 'public' (buyt cong cong → Nhom 1).
 let userVehicleSpecs = { type: 'car', seats: 5, axles: 2, truckWeight: null, truckLength: null, truckWidth: null, truckHeight: null, container: 'none' };
+let dkSavedVehicleMode = null;
 let currentCarSeats = 5;
 let currentTruckAxles = 2;
 let currentBusType = 'regular';
@@ -1832,7 +1833,7 @@ let currentBusSeats = 30;
 const VEHICLE_SPECS_KEY = 'drivekit_vehicle_specs';
 function saveVehicleSpecs(){
   try{
-    localStorage.setItem(VEHICLE_SPECS_KEY, JSON.stringify({ seats: userVehicleSpecs.seats, axles: userVehicleSpecs.axles, truckWeight: userVehicleSpecs.truckWeight, truckLength: userVehicleSpecs.truckLength, truckWidth: userVehicleSpecs.truckWidth, truckHeight: userVehicleSpecs.truckHeight, container: userVehicleSpecs.container, busType: currentBusType, busSeats: currentBusSeats }));
+    localStorage.setItem(VEHICLE_SPECS_KEY, JSON.stringify({ mode: currentVehicleMode, seats: userVehicleSpecs.seats, axles: userVehicleSpecs.axles, truckWeight: userVehicleSpecs.truckWeight, truckLength: userVehicleSpecs.truckLength, truckWidth: userVehicleSpecs.truckWidth, truckHeight: userVehicleSpecs.truckHeight, container: userVehicleSpecs.container, busType: currentBusType, busSeats: currentBusSeats }));
   }catch(e){}
 }
 function loadVehicleSpecs(){
@@ -1848,6 +1849,7 @@ function loadVehicleSpecs(){
     if (s.container === 'under40' || s.container === 'from40' || s.container === 'none') userVehicleSpecs.container = s.container;
     if (s.busType === 'regular' || s.busType === 'sleeper' || s.busType === 'public') currentBusType = s.busType;
     if (s.busSeats != null && isFinite(+s.busSeats) && +s.busSeats > 0) currentBusSeats = Math.min(Math.max(Math.round(+s.busSeats), 1), 100);
+    if (typeof s.mode === 'string' && s.mode) dkSavedVehicleMode = s.mode;
   }catch(e){}
 }
 try{ loadVehicleSpecs(); }catch(e){}
@@ -2049,8 +2051,11 @@ window.setVehicleMode = function(mode, btn) {
   show('busTypeSelector', t === 'bus');
   show('truckWarning', t === 'truck');
   if (liveEnabled && liveRoomCode) pushLivePositionToRTDB();
+  try{ saveVehicleSpecs(); }catch(e){}
   refreshRouteOptionsIfOpen();
 };
+// [v342] Khoi phuc loai xe da chon lan truoc de khoi chon lai moi lan mo app.
+try{ if (dkSavedVehicleMode && dkSavedVehicleMode !== 'driving' && VEHICLE_TYPE_MAP[dkSavedVehicleMode]) setVehicleMode(dkSavedVehicleMode); }catch(e){}
 
 function markActiveSubOption(containerId, btn) {
   const box = document.getElementById(containerId);
@@ -21907,7 +21912,12 @@ function dkGraphTurnPenalty(absDeg) {
 
 // --- Pure core: edge-state A* (time weights + turn penalties, 130 kmh heuristic) ---
 // penMap: optional Map ei->factor (>=1) used to push alternative routes away.
-function dkGraphAstarEdges(g, adj, start, goal, forbid, penMap, startBearing) {
+function dkGraphAstarEdges(g, adj, start, goal, forbid, penMap, startBearing, speedCapKmh) {
+  function edgeTime(k) {
+    if (!speedCapKmh) return adj.tim[k];
+    const capT = g.eLen[adj.ei[k]] / (speedCapKmh * 1000 / 3600);
+    return adj.tim[k] > capT ? adj.tim[k] : capT;
+  }
   if (start === goal) return { time: 0, slots: [] };
   const nSlots = adj.to.length;
   const gScore = new Float64Array(nSlots).fill(Infinity);
@@ -21924,7 +21934,7 @@ function dkGraphAstarEdges(g, adj, start, goal, forbid, penMap, startBearing) {
   const hf = [], hu = [];
   for (let k = adj.off[start]; k < adj.off[start + 1]; k++) {
     if (forbid && forbid(adj.ei[k], adj.edir[k])) continue;
-    let c = adj.tim[k] * pen(adj.ei[k]);
+    let c = edgeTime(k) * pen(adj.ei[k]);
     if (startBearing != null) c += dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(startBearing, adj.bIn[k])));
     if (c < gScore[k]) { gScore[k] = c; dkGraphHeapPush(hf, hu, c + hNode(adj.to[k]), k); }
   }
@@ -21952,7 +21962,7 @@ function dkGraphAstarEdges(g, adj, start, goal, forbid, penMap, startBearing) {
       } else {
         turn = dkGraphTurnPenalty(Math.abs(dkGraphAngleDiff(adj.bOut[k], adj.bIn[k2])));
       }
-      const ng = gk + adj.tim[k2] * pen(adj.ei[k2]) + turn;
+      const ng = gk + edgeTime(k2) * pen(adj.ei[k2]) + turn;
       if (ng < gScore[k2]) {
         gScore[k2] = ng;
         prevSlot[k2] = k;
@@ -22073,7 +22083,13 @@ function dkGraphBuildSteps(g, adj, detail, startLoc, goalLoc) {
 }
 
 // --- Pure core: route with direction-aware edge snapping (edge-state A*) ---
-function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
+function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap, speedCapKmh) {
+  function spdOf(ei) { return speedCapKmh ? Math.min(g.eSpd[ei], speedCapKmh) : g.eSpd[ei]; }
+  function slotTime(k) {
+    if (!speedCapKmh) return adj.tim[k];
+    const capT = g.eLen[adj.ei[k]] / (speedCapKmh * 1000 / 3600);
+    return adj.tim[k] > capT ? adj.tim[k] : capT;
+  }
   dkGraphPrepareGraph(g);
   const adj = g._adj;
   const snapAllow = restrictFn ? function (ei) { return !(restrictFn(ei, 1) && restrictFn(ei, 2)); } : null;
@@ -22091,14 +22107,14 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
   let best = null;
   for (const sopt of startOpts) {
     const nodeA = sopt[0], partialA = sopt[1], fwdA = sopt[2];
-    const ca = partialA / (g.eSpd[ea] * 1000 / 3600);
+    const ca = partialA / (spdOf(ea) * 1000 / 3600);
     const bA = dkGraphEdgeBearingAt(g, ea, sa.frac, fwdA);
     for (const gopt of goalOpts) {
       const nodeB = gopt[0], partialB = gopt[1], fwdB = gopt[2];
-      const cb = partialB / (g.eSpd[eb] * 1000 / 3600);
+      const cb = partialB / (spdOf(eb) * 1000 / 3600);
       let rTime = 0, slots = [];
       if (nodeA !== nodeB) {
-        const r = dkGraphAstarEdges(g, adj, nodeA, nodeB, restrictFn, penMap, bA);
+        const r = dkGraphAstarEdges(g, adj, nodeA, nodeB, restrictFn, penMap, bA, speedCapKmh);
         if (!r) continue;
         rTime = r.time; slots = r.slots;
       } else {
@@ -22119,7 +22135,7 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
   if (startPartialLen > 0.5) detail.push({
     ei: ea, dir: best.fwdA ? 1 : 2, slot: -1,
     len: startPartialLen,
-    time: (best.fwdA ? sa.dTo : sa.dFrom) / (g.eSpd[ea] * 1000 / 3600),
+    time: (best.fwdA ? sa.dTo : sa.dFrom) / (spdOf(ea) * 1000 / 3600),
     name: nameOf(ea), cls: g.eCls[ea],
     fromNode: best.fwdA ? g.eFrom[ea] : g.eTo[ea], toNode: best.nodeA,
     bIn: dkGraphEdgeBearingAt(g, ea, sa.frac, best.fwdA),
@@ -22128,7 +22144,7 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
   for (const k of best.slots) {
     detail.push({
       ei: adj.ei[k], dir: adj.edir[k], slot: k,
-      len: g.eLen[adj.ei[k]], time: adj.tim[k],
+      len: g.eLen[adj.ei[k]], time: slotTime(k),
       name: nameOf(adj.ei[k]), cls: g.eCls[adj.ei[k]],
       fromNode: adj.from[k], toNode: adj.to[k],
       bIn: adj.bIn[k], bOut: adj.bOut[k]
@@ -22139,7 +22155,7 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap) {
   if (goalPartialLen > 0.5) detail.push({
     ei: eb, dir: goalFwd ? 1 : 2, slot: -1,
     len: goalPartialLen,
-    time: (goalFwd ? sb.dFrom : sb.dTo) / (g.eSpd[eb] * 1000 / 3600),
+    time: (goalFwd ? sb.dFrom : sb.dTo) / (spdOf(eb) * 1000 / 3600),
     name: nameOf(eb), cls: g.eCls[eb],
     fromNode: best.nodeB, toNode: goalFwd ? g.eTo[eb] : g.eFrom[eb],
     bIn: goalFwd ? dkGraphShapeBearing(g, eb, false) : (dkGraphShapeBearing(g, eb, true) + 180) % 360,
@@ -22649,6 +22665,8 @@ async function dkGraphTryOffline(origin, dest, mode) {
     const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
     if (!corridor.length) return { error: 'no-coverage' };
     const m = mode || 'driving';
+    // [v342] Tran toc do offline cho xe may de ETA khong tinh nhu o to.
+    const speedCapKmh = (m === 'motorcycle' || m === 'hd') ? 50 : null;
     function buildForbid(graph) {
       const modeFn = dkGraphModeForbidFn(graph, m);
       let truckFn = null;
@@ -22679,7 +22697,7 @@ async function dkGraphTryOffline(origin, dest, mode) {
     }
     async function runOnGraph(loaded) {
       const forbid = buildForbid(loaded.graph);
-      const first = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, null);
+      const first = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, null, speedCapKmh);
       if (!first) return null;
       const routes = [toRouteObj(first)];
       const penMap = new Map();
@@ -22687,7 +22705,7 @@ async function dkGraphTryOffline(origin, dest, mode) {
         for (const e of routes[routes.length - 1]._pathEdges) {
           penMap.set(e, (penMap.get(e) || 1) * 1.7);
         }
-        const r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, penMap);
+        const r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, penMap, speedCapKmh);
         if (!r) break;
         if (r.timeS > routes[0].duration * 1.5) break;
         const ov = overlapRatio(r.pathEdges, routes[0]._pathEdges, loaded.graph);
