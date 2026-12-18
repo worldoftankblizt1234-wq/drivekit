@@ -24753,7 +24753,20 @@ var dkLmList = [
   { id: 'kito', lat: 10.32650, lng: 107.08452, zoom: 15, glb: true, file: 'chua-kito', height: 32 },
   { id: 'dienbien', lat: 21.39243, lng: 103.01650, zoom: 15.5, glb: true, file: 'dien-bien-phu', height: 16.2 },
   { id: 'dongloc', lat: 18.40200, lng: 105.73937, zoom: 15.5, glb: true, file: 'dong-loc', height: 19.5 },
-  { id: 'thanhco', lat: 16.75167, lng: 107.18677, zoom: 15.5, glb: true, file: 'thanh-co-quang-tri', height: 12 }
+  { id: 'thanhco', lat: 16.75167, lng: 107.18677, zoom: 15.5, glb: true, file: 'thanh-co-quang-tri', height: 12 },
+  /* [v335] Dia danh dot tiep theo, toa do doi chieu du lieu ban do va thu vien dia diem. */
+  { id: 'butthap', lat: 21.06113, lng: 106.02205, zoom: 16 },
+  { id: 'chuadau', lat: 21.03572, lng: 106.04213, zoom: 16 },
+  { id: 'chuakeo', lat: 20.36056, lng: 106.29795, zoom: 16 },
+  { id: 'phatdiem', lat: 20.09305, lng: 106.07943, zoom: 15.5 },
+  { id: 'huongtich', lat: 18.53428, lng: 105.78908, zoom: 16 },
+  { id: 'congtovo', lat: 15.38861, lng: 109.09972, zoom: 17, glb: true, file: 'cong-to-vo', scale: [6, 2.2, 6], rotY: 0.35, emissive: 0x8a5a00, ei: 0.12 },
+  { id: 'thapnhan', lat: 13.08231, lng: 109.30160, zoom: 16 },
+  { id: 'posahinu', lat: 10.93662, lng: 108.14700, zoom: 16 },
+  { id: 'vanmieu', lat: 10.96456, lng: 106.80167, zoom: 16 },
+  { id: 'haidang', lat: 10.33411, lng: 107.07766, zoom: 16 },
+  { id: 'cauhon', lat: 10.02830, lng: 104.00400, zoom: 15, glb: true, file: 'cau-hon', scale: [32, 22, 120], rotY: Math.PI / 2, emissive: 0xffb703, ei: 0.3 },
+  { id: 'nhacongtu', lat: 9.28426, lng: 105.72339, zoom: 16 }
 ];
 var dkLmState = { loading: false, three: null, build: null, scenes: {}, day: null, failed: false, lastSync: 0 };
 function dkLmInView(lm) {
@@ -24814,11 +24827,21 @@ function dkLmLoadGlb(lm, scene) {
       if (dkLmState.scenes[lm.id] !== scene) return;
       var THREE = dkLmState.three;
       var box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
-      var s = (lm.height || 9) / size.y;
-      g.scene.traverse(function (o) { if (o.isMesh && o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals(); });
-      g.scene.scale.setScalar(s);
-      g.scene.position.set(-(box.min.x + size.x / 2) * s, -box.min.y * s, -(box.min.z + size.z / 2) * s);
-      scene.add(g.scene);
+      /* [v335] Mo hinh dai nhu cau can ti le rieng tung truc de khong bi ep theo chieu cao. */
+      var sc = lm.scale || [(lm.height || 9) / size.y, (lm.height || 9) / size.y, (lm.height || 9) / size.y];
+      g.scene.traverse(function (o) {
+        if (o.isMesh && o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+        if (o.isMesh && !dk3dState.day && lm.emissive) {
+          o.material = o.material.clone();
+          o.material.emissive = new THREE.Color(lm.emissive);
+          o.material.emissiveIntensity = lm.ei || 0.3;
+        }
+      });
+      g.scene.scale.set(sc[0], sc[1], sc[2]);
+      g.scene.position.set(-(box.min.x + size.x / 2) * sc[0], -box.min.y * sc[1], -(box.min.z + size.z / 2) * sc[2]);
+      if (typeof lm.rotY === 'number') {
+        var wrap = new THREE.Group(); wrap.rotation.y = lm.rotY; wrap.add(g.scene); scene.add(wrap);
+      } else scene.add(g.scene);
       if (map) map.triggerRepaint();
     })
     .catch(function (e) { console.warn('[v311] glb:', e); });

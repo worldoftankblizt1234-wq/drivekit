@@ -12,7 +12,10 @@ export function dkLmBuild(three, dayVal, scene, id) {
     hienluong: buildHienLuong, ponagar: buildPonagar, gadalat: buildGaDaLat, cantho: buildCanTho,
     chuadong: buildChuaDong, denhung: buildDenHung, thanhnhaho: buildThanhNhaHo, langsen: buildLangSen,
     myson: buildMySon, thapdoi: buildThapDoi, baotangcaphe: buildBaoTangCaPhe, nhathonui: buildNhaThoNui,
-    tandinh: buildTanDinh, mythuan: buildMyThuan };
+    tandinh: buildTanDinh, mythuan: buildMyThuan,
+    butthap: buildButThap, chuadau: buildChuaDau, chuakeo: buildChuaKeo, phatdiem: buildPhatDiem,
+    huongtich: buildHuongTich, thapnhan: buildThapNhan, posahinu: buildPoSahInu,
+    vanmieu: buildVanMieuTranBien, haidang: buildHaiDangVungTau, nhacongtu: buildNhaCongTu };
   if (builders[id]) builders[id]();
 }
 // Mo hinh rieng tung dia danh: mat tien huong +z cuc bo, nhom xoay theo huong that.
@@ -4102,5 +4105,1212 @@ function buildMyThuan(){
     _cyl(g,0.1,7.5,x,deckY+3.75,sz*(halfW-1.1),'#334155',{seg:8});
     _sph(g,0.45,x,deckY+7.9,sz*(halfW-1.1),day?'#fff7d6':'#ffd166',
       {emissive:0xffb703,ei:day?0.25:2.3,noShadow:true});
+  }
+}
+
+/* [v335] Dia danh dot tiep theo dung bang ma, ti le that theo met. */
+function buildButThap(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const stone=day?'#9aa3a8':'#6b7280', stone2=day?'#7d868d':'#525a63',
+        wall=day?'#f3dfae':'#d9b878', wall2=day?'#fff3d6':'#f2ddae',
+        tile=day?'#8a4a38':'#6e3a30', wood=day?'#6e3b1f':'#54301c',
+        red=day?'#c0392b':'#a93226', grass=day?'#2fbf71':'#0b8f6e',
+        leaf=day?'#1e9e57':'#0b7a5c', gold='#f4b41a';
+  const glow={emissive:day?0:0xffb703,ei:day?0:0.55};
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=tile;x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<8;j++){
+      x.fillStyle=(i+j)%3?tile:day?'#a85a42':'#7d4536';
+      x.beginPath();x.arc(14+i*26,20+j*30,13,0,Math.PI);x.fill();}
+  },6,3);
+  const stoneTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=stone;x.fillRect(0,0,w,h);x.strokeStyle=stone2;x.lineWidth=5;
+    for(let j=0;j<=4;j++){x.beginPath();x.moveTo(0,j*64);x.lineTo(w,j*64);x.stroke();}
+    for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+      const ox=(j%2)*42+i*86;x.beginPath();x.moveTo(ox,j*64);x.lineTo(ox,j*64+64);x.stroke();}
+  },3,2);
+  const stoneMat=_mat('#ffffff',{map:stoneTex,rough:0.9});
+  // Mai ngoi hai doc truc x, dau dao cong len o bon goc.
+  const roof=(w,d,x,y,z,h)=>{
+    _gable(g,d,h,w,x,y,z,tile,{ry:Math.PI/2,mat:_mat('#ffffff',{map:tileTex,rough:0.85})});
+    _box(g,w*0.62,0.28,0.5,x,y+h/2+0.1,z,red);
+    for(const sx of[-1,1]){
+      _beam(g,[x+sx*w*0.3,y+h/2+0.15,z],[x+sx*(w*0.3+0.9),y+h/2+0.75,z],0.16,red);
+      _sph(g,0.24,x+sx*(w*0.3+1),y+h/2+0.82,z,gold,{emissive:0xffb703,ei:day?0.3:1.8});
+      for(const sz of[-1,1]){
+        _beam(g,[x+sx*(w/2-0.4),y-h/2+0.25,z+sz*(d/2-0.4)],
+                [x+sx*(w/2+0.55),y-h/2+1.0,z+sz*(d/2+0.55)],0.15,tile);
+        _sph(g,0.2,x+sx*(w/2+0.6),y-h/2+1.05,z+sz*(d/2+0.6),gold,
+          {emissive:0xffb703,ei:day?0.3:1.6});}}
+  };
+  // San, co, cay, den.
+  _box(g,64,0.4,52,0,0.2,2,grass,{noShadow:true});
+  _box(g,40,0.5,34,0,0.26,4,day?'#e9dfc8':'#453d58',{noShadow:true});
+  for(const[tx,tz,s]of[[-24,14,1],[24,-12,1.15],[-26,-10,0.9],[26,16,0.85],[-15,18,0.8]]){
+    _cyl(g,0.28*s,3.2*s,tx,1.6*s,tz,wood,{seg:8}).rotation.y=Math.PI/8;
+    _sph(g,2.6*s,tx,4.6*s,tz,leaf,{sy:0.78});
+    _sph(g,1.8*s,tx+1.6*s,3.8*s,tz+0.8,day?'#35c759':'#12a150',{sy:0.72});}
+  for(const lx of[-14,14])_lamp(g,lx,18,5);
+  // Chinh dien sau: 26 x 11 m, tuong cao 4,6 m, mai chong diem hai lop.
+  const hz=-8;
+  _box(g,27,0.8,12,0,0.65,hz,stone2);
+  _box(g,24,4.6,9.5,0,3.35,hz,wall);
+  _plane(g,24,4.6,0,3.35,hz+4.78,_archTex(wall2,day?'#4a2c14':'#ffd166',7,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(let i=0;i<8;i++)_cyl(g,0.3,4.6,-10.5+i*3,3.35,hz+5.4,wood,{seg:10});
+  _box(g,25.5,0.55,11,0,5.9,hz,wood);
+  roof(29,13.5,0,7.3,hz,2.7);
+  _box(g,17,1.7,7,0,9.15,hz,wall2);
+  _plane(g,17,1.7,0,9.15,hz+3.53,_archTex(wall,day?'#4a2c14':'#ffd166',5,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  roof(20,9,0,10.9,hz,2.2);
+  _sph(g,0.4,0,12.35,hz,gold,{sy:1.4,emissive:0xffb703,ei:day?0.35:2.0});
+  // Nha phu hai ben thap hon, mai ngoi mot lop.
+  for(const sx of[-1,1]){
+    const px=sx*19,pz=2;
+    _box(g,11,0.7,8,px,0.6,pz,stone2);
+    _box(g,10,3.6,6.5,px,2.75,pz,wall);
+    _plane(g,10,3.6,px,2.75,pz+3.28,_archTex(wall2,day?'#4a2c14':'#ffd166',3,1,!day),
+      {emissive:day?0:0xffb703,ei:day?0:0.45});
+    roof(12.5,8.5,px,6.0,pz,2.4);}
+  // Thap Bao Nghiem da xanh 13,05 m, 5 tang bat giac, dung truoc phai.
+  // Tang day 3,61 m moi chieu cao 2,64 m; bon tang tren canh 2 m
+  // (ban kinh ngoai tiep 2,61 m), cao 1,91 / 1,75 / 1,72 / 2,00 m; bup ngon ~3 m.
+  const tx=12.5,tz=9;
+  _cyl(g,3.4,0.7,tx,0.6,tz,stone2,{seg:8,rough:0.95}).rotation.y=Math.PI/8;
+  let y=0.7;
+  const tiers=[[2.55,2.64],[2.61,1.91],[2.55,1.75],[2.48,1.72],[2.4,2.0]];
+  tiers.forEach(([r,h],ti)=>{
+    _cyl(g,r,h,tx,y+h/2,tz,stone,{seg:8,mat:stoneMat}).rotation.y=Math.PI/8;
+    // Goc tang treo chuong nho vang.
+    for(let k=0;k<8;k++){
+      const a=Math.PI/8+k*Math.PI/4;
+      _sph(g,0.17,tx+Math.cos(a)*(r+0.28),y+h-0.25,tz+Math.sin(a)*(r+0.28),gold,
+        {sy:1.25,emissive:0xffb703,ei:day?0.35:1.9,noShadow:true});}
+    y+=h;
+    // Mai hien da nhô ra giua cac tang.
+    _cyl(g,r+0.55,0.34,tx,y-0.1,tz,stone2,{seg:8,rough:0.9}).rotation.y=Math.PI/8;
+    if(ti===0){ // Cua vom mat tien tang day.
+      _plane(g,2.2,2.5,tx,2.2,tz+2.42,
+        _archTex(stone,day?'#2a1c10':'#ffd166',1,1,!day),
+        {emissive:day?0:0xffb703,ei:day?0:0.6});}
+  });
+  // Bup ngon hinh ngon but: ba thot det, hai khoi cau det, bau co cao.
+  _cyl(g,1.5,0.32,tx,y+0.16,tz,stone2,{seg:16,rough:0.9});
+  _cyl(g,1.15,0.3,tx,y+0.45,tz,stone,{seg:16,mat:stoneMat});
+  _sph(g,0.85,tx,y+0.82,tz,stone,{sy:0.62,mat:stoneMat});
+  _sph(g,0.62,tx,y+1.18,tz,stone2,{sy:0.62,rough:0.9});
+  _cyl(g,0.34,0.65,tx,y+1.6,tz,stone,{seg:12,r2:0.16,mat:stoneMat});
+  _cone(g,0.3,0.75,tx,y+2.25,tz,gold,{seg:12,emissive:0xffb703,ei:day?0.4:2.2});
+  // Lan can da quanh chan thap va bac len.
+  for(let k=0;k<8;k++){
+    const a=k*Math.PI/4;
+    _box(g,0.32,1.0,0.32,tx+Math.cos(a)*4.1,1.0,tz+Math.sin(a)*4.1,stone2);}
+  for(let i=0;i<3;i++)_box(g,2.4,0.3,0.8,tx,0.35+i*0.28,tz+4.6-i*0.7,stone);
+  // Thap phu nho sau trai cho can doi khung hinh.
+  const ux=-13,uz=8;let uy=0.5;
+  _cyl(g,2.2,0.6,ux,0.55,uz,stone2,{seg:8,rough:0.95}).rotation.y=Math.PI/8;
+  for(const[r,h]of[[1.7,1.9],[1.6,1.7],[1.5,1.6],[1.4,1.5]]){
+    _cyl(g,r,h,ux,uy+h/2,uz,stone,{seg:8,mat:stoneMat}).rotation.y=Math.PI/8;
+    uy+=h;_cyl(g,r+0.4,0.28,ux,uy+0.14,uz,stone2,{seg:8,rough:0.9}).rotation.y=Math.PI/8;uy+=0.28;}
+  _cone(g,0.75,1.7,ux,uy+0.85,uz,gold,{seg:10,emissive:0xffb703,ei:day?0.35:1.9});
+}
+
+function buildChuaDau(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const brick=day?'#9c4a34':'#7c3a2c', brick2=day?'#7e3a28':'#5f2d22',
+        wall=day?'#f3dfae':'#d9b878', wall2=day?'#fff3d6':'#f2ddae',
+        tile=day?'#7a4a3a':'#5d3a34', wood=day?'#6e3b1f':'#54301c',
+        red=day?'#c0392b':'#a93226', grass=day?'#2fbf71':'#0b8f6e',
+        leaf=day?'#1e9e57':'#0b7a5c', gold='#f4b41a';
+  const brickTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=brick;x.fillRect(0,0,w,h);x.strokeStyle=brick2;x.lineWidth=4;
+    for(let j=0;j<=8;j++){x.beginPath();x.moveTo(0,j*32);x.lineTo(w,j*32);x.stroke();}
+    for(let j=0;j<8;j++)for(let i=0;i<4;i++){
+      const ox=(j%2)*32+i*64;x.beginPath();x.moveTo(ox,j*32);x.lineTo(ox,j*32+32);x.stroke();}
+  },4,3);
+  const brickMat=_mat('#ffffff',{map:brickTex,rough:0.92});
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=tile;x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<8;j++){
+      x.fillStyle=(i+j)%3?tile:day?'#96503c':'#74402f';
+      x.beginPath();x.arc(14+i*26,20+j*30,13,0,Math.PI);x.fill();}
+  },7,3);
+  const roof=(w,d,x,y,z,h)=>{
+    _gable(g,d,h,w,x,y,z,tile,{ry:Math.PI/2,mat:_mat('#ffffff',{map:tileTex,rough:0.85})});
+    _box(g,w*0.6,0.3,0.55,x,y+h/2+0.1,z,red);
+    for(const sx of[-1,1]){
+      _beam(g,[x+sx*w*0.29,y+h/2+0.15,z],[x+sx*(w*0.29+1.0),y+h/2+0.85,z],0.17,red);
+      _sph(g,0.26,x+sx*(w*0.29+1.1),y+h/2+0.92,z,gold,{emissive:0xffb703,ei:day?0.3:1.8});
+      for(const sz of[-1,1]){
+        _beam(g,[x+sx*(w/2-0.4),y-h/2+0.25,z+sz*(d/2-0.4)],
+                [x+sx*(w/2+0.6),y-h/2+1.1,z+sz*(d/2+0.6)],0.16,tile);
+        _sph(g,0.22,x+sx*(w/2+0.65),y-h/2+1.15,z+sz*(d/2+0.65),gold,
+          {emissive:0xffb703,ei:day?0.3:1.6});}}
+  };
+  // San gach rong, co hai ben, cay co thu, den.
+  _box(g,70,0.4,62,0,0.2,0,grass,{noShadow:true});
+  _box(g,44,0.5,46,0,0.26,2,day?'#d9b48c':'#4a3d55',{noShadow:true});
+  for(const[tx,tz,s]of[[-26,16,1.2],[26,14,1.05],[-27,-14,1],[27,-12,1.15],[-20,24,0.85],[21,25,0.9]]){
+    _cyl(g,0.34*s,3.6*s,tx,1.8*s,tz,wood,{seg:8}).rotation.y=Math.PI/8;
+    _sph(g,3.0*s,tx,5.2*s,tz,leaf,{sy:0.76});
+    _sph(g,2.0*s,tx+1.8*s,4.3*s,tz+0.9,day?'#35c759':'#12a150',{sy:0.7});}
+  for(const lx of[-11,11])_lamp(g,lx,20,5.5);
+  // Bai duong + phat dien sau thap: 32 x 12 m, mai chong diem.
+  const hz=-13;
+  _box(g,34,0.9,13,0,0.7,hz,brick2,{mat:brickMat});
+  _box(g,31,5.0,10.5,0,3.65,hz,wall);
+  _plane(g,31,5.0,0,3.65,hz+5.28,_archTex(wall2,day?'#4a2c14':'#ffd166',9,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(let i=0;i<10;i++)_cyl(g,0.32,5.0,-13.5+i*3,3.65,hz+6.0,wood,{seg:10});
+  _box(g,32.5,0.6,12,0,6.45,hz,wood);
+  roof(36,14.5,0,8.0,hz,2.9);
+  _box(g,20,1.9,8,0,10.05,hz,wall2);
+  _plane(g,20,1.9,0,10.05,hz+4.03,_archTex(wall,day?'#4a2c14':'#ffd166',6,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  roof(23.5,10,0,12.2,hz,2.4);
+  _sph(g,0.42,0,13.75,hz,gold,{sy:1.4,emissive:0xffb703,ei:day?0.35:2.0});
+  // Hanh lang hai ben san.
+  for(const sx of[-1,1]){
+    const px=sx*20.5;
+    _box(g,7,3.4,26,px,2.2,-2,wall);
+    _plane(g,26,3.4,px-sx*3.53,2.2,-2,_archTex(wall2,day?'#4a2c14':'#ffd166',7,1,!day),
+      {ry:-sx*Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.4});
+    _gable(g,8.6,2.2,28,px,5.0,-2,tile,
+      {mat:_mat('#ffffff',{map:tileTex,rough:0.85})});
+    for(const sz of[-1,1])for(const sxx of[-1,1])
+      _beam(g,[px+sxx*3.9,4.15,-2+sz*13.4],[px+sxx*4.7,5.0,-2+sz*14.2],0.14,tile);}
+  // Thap Hoa Phong giua san: gach nung gia, 3 tang, cao 15 m.
+  // Tang 1 canh 6,75 m cao 4,5 m; tang 2 canh 6,15 m cao 4 m, bon mat cua vom;
+  // tang 3 vom mai khum nhu long dinh, dinh bau cam lo.
+  const tz=6;
+  _box(g,9.2,0.7,9.2,0,0.7,tz,brick2,{mat:brickMat});
+  _box(g,6.75,4.5,6.75,0,3.3,tz,brick,{mat:brickMat});
+  _box(g,7.5,0.55,7.5,0,5.82,tz,brick2,{mat:brickMat});
+  _box(g,6.15,4.0,6.15,0,8.1,tz,brick,{mat:brickMat});
+  _box(g,6.9,0.55,6.9,0,10.37,tz,brick2,{mat:brickMat});
+  // Cua vom bon mat hai tang, mat tien sang am ban dem.
+  const door1=_archTex(brick,day?'#2a1408':'#ffd166',1,1,!day);
+  const door2=_archTex(brick,day?'#2a1408':'#ffdf8a',1,1,!day);
+  for(let k=0;k<4;k++){
+    const a=k*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a);
+    _plane(g,2.4,3.9,dx*3.4,3.05,tz+dz*3.4,door1,
+      {ry:a,emissive:day?0:0xffb703,ei:day?0:0.55});
+    _plane(g,2.1,3.4,dx*3.1,7.95,tz+dz*3.1,door2,
+      {ry:a,emissive:day?0:0xffb703,ei:day?0:0.5});}
+  // Bang chu vang tren cua tang hai mat tien.
+  _box(g,2.6,0.85,0.18,0,9.75,tz+3.16,red);
+  _box(g,2.3,0.6,0.1,0,9.75,tz+3.28,gold,{emissive:0xffb703,ei:day?0.25:1.4});
+  // Tang ba: khoi vuong thon dan roi vom khum.
+  _cyl(g,3.9,1.5,0,11.4,tz,brick,{seg:4,r2:3.1,mat:brickMat}).rotation.y=Math.PI/4;
+  const dome=_sph(g,2.9,0,12.15,tz,brick2,{sy:0.78,mat:brickMat});
+  dome.scale.x=0.92;dome.scale.z=0.92;
+  _cyl(g,0.85,0.45,0,13.85,tz,brick2,{seg:14,mat:brickMat});
+  _sph(g,0.52,0,14.3,tz,gold,{sy:1.15,emissive:0xffb703,ei:day?0.4:2.1});
+  _cone(g,0.28,0.8,0,14.85,tz,gold,{seg:12,emissive:0xffb703,ei:day?0.4:2.2});
+  // Bac len cua thap va chuong dong treo truoc cua.
+  for(let i=0;i<3;i++)_box(g,2.6,0.32,0.85,0,0.4+i*0.3,tz+5.1-i*0.75,brick2);
+  _cyl(g,0.55,0.95,0,4.35,tz+3.75,day?'#8a5a2b':'#a06a33',
+    {seg:14,r2:0.36,metal:0.6,rough:0.4,emissive:day?0:0xffb703,ei:day?0:0.7});
+  // Tam quan thap truoc san, ba loi vom, mai ngoi.
+  const gz=24;
+  _box(g,16,4.2,2.6,0,2.55,gz,wall);
+  _plane(g,16,4.2,0,2.55,gz+1.33,_archTex(wall2,day?'#4a2c14':'#ffd166',3,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  _box(g,17,0.5,3.4,0,4.9,gz,wood);
+  roof(19,5,0,6.25,gz,2.2);
+  for(const sx of[-1,1]){
+    _box(g,0.9,5.6,0.9,sx*8.6,3.25,gz,red);
+    _sph(g,0.42,sx*8.6,6.35,gz,gold,{emissive:0xffb703,ei:day?0.35:1.9});}
+}
+
+function buildChuaKeo(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const wood=day?'#7a4a26':'#5d3a20', wood2=day?'#5d3a1c':'#45301c',
+        wall=day?'#f3dfae':'#d9b878', wall2=day?'#fff3d6':'#f2ddae',
+        tile=day?'#8a4a38':'#6e3a30', brick=day?'#9c4a34':'#7c3a2c',
+        red=day?'#c0392b':'#a93226', grass=day?'#2fbf71':'#0b8f6e',
+        leaf=day?'#1e9e57':'#0b7a5c', gold='#f4b41a',
+        bronze=day?'#8a5a2b':'#a06a33';
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=tile;x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<8;j++){
+      x.fillStyle=(i+j)%3?tile:day?'#a85a42':'#7d4536';
+      x.beginPath();x.arc(14+i*26,20+j*30,13,0,Math.PI);x.fill();}
+  },6,3);
+  const tileMat=_mat('#ffffff',{map:tileTex,rough:0.85});
+  const roof=(w,d,x,y,z,h)=>{
+    _gable(g,d,h,w,x,y,z,tile,{ry:Math.PI/2,mat:tileMat});
+    _box(g,w*0.6,0.3,0.55,x,y+h/2+0.1,z,red);
+    for(const sx of[-1,1]){
+      _beam(g,[x+sx*w*0.29,y+h/2+0.15,z],[x+sx*(w*0.29+1.0),y+h/2+0.85,z],0.17,red);
+      _sph(g,0.26,x+sx*(w*0.29+1.1),y+h/2+0.92,z,gold,{emissive:0xffb703,ei:day?0.3:1.8});
+      for(const sz of[-1,1]){
+        _beam(g,[x+sx*(w/2-0.4),y-h/2+0.25,z+sz*(d/2-0.4)],
+                [x+sx*(w/2+0.6),y-h/2+1.1,z+sz*(d/2+0.6)],0.16,tile);
+        _sph(g,0.22,x+sx*(w/2+0.65),y-h/2+1.15,z+sz*(d/2+0.65),gold,
+          {emissive:0xffb703,ei:day?0.3:1.6});}}
+  };
+  _box(g,66,0.4,60,0,0.2,0,grass,{noShadow:true});
+  _box(g,42,0.5,48,0,0.26,1,day?'#e9dfc8':'#453d58',{noShadow:true});
+  for(const[tx,tz,s]of[[-25,18,1.15],[25,16,1],[-26,-16,1.05],[26,-14,0.9],[-18,26,0.8],[19,26,0.85]]){
+    _cyl(g,0.34*s,3.6*s,tx,1.8*s,tz,wood2,{seg:8}).rotation.y=Math.PI/8;
+    _sph(g,3.0*s,tx,5.2*s,tz,leaf,{sy:0.76});
+    _sph(g,2.0*s,tx+1.8*s,4.3*s,tz+0.9,day?'#35c759':'#12a150',{sy:0.7});}
+  for(const lx of[-12,12])_lamp(g,lx,22,5.5);
+  // Thuong dien truoc gac chuong: 28 x 11 m, mai chong diem.
+  const hz=9;
+  _box(g,30,0.9,12.5,0,0.7,hz,brick);
+  _box(g,27,3.8,10,0,3.05,hz,wall);
+  _plane(g,27,3.8,0,3.05,hz+5.03,_archTex(wall2,day?'#4a2c14':'#ffd166',9,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(let i=0;i<10;i++)_cyl(g,0.32,3.8,-13.5+i*3,3.05,hz+5.7,wood2,{seg:10});
+  _box(g,28.5,0.6,11.5,0,5.2,hz,wood2);
+  roof(32,14,0,6.6,hz,2.4);
+  _box(g,18,1.7,7.5,0,8.15,hz,wall2);
+  _plane(g,18,1.7,0,8.15,hz+3.78,_archTex(wall,day?'#4a2c14':'#ffd166',6,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  roof(21.5,9.5,0,9.75,hz,1.9);
+  // Gac chuong go 11,04 m, 3 tang 12 mai, sau thuong dien.
+  // Nen gach vuong ~8,4 m; moi tang: cot go, dau cung chong lop, mai bon phia
+  // dao cong vut. Cot cai giua + cot quan quanh.
+  const bz=-10;
+  _box(g,9.6,0.6,9.6,0,0.5,bz,brick);
+  _box(g,8.4,0.7,8.4,0,1.1,bz,day?'#b45a3c':'#8a4630');
+  // Tang: [be rong cot, cao cot, be rong mai, cao mai, y chan cot]
+  const tiers=[[7.2,2.0,11.6,1.35,1.45],[5.9,1.8,10.0,1.25,4.35],[4.7,1.65,8.4,1.45,7.05]];
+  tiers.forEach(([cw,ch,rw,rh,y0],ti)=>{
+    const hw=cw/2;
+    // San go va lan can tang.
+    _box(g,cw+0.9,0.32,cw+0.9,0,y0+0.16,bz,wood2);
+    for(const sz of[-1,1]){
+      _box(g,cw+0.7,0.14,0.14,0,y0+1.05,bz+sz*(hw+0.35),wood);
+      _box(g,0.14,0.14,cw+0.7,sz*(hw+0.35),y0+1.05,bz,wood);}
+    // Bon cot cai giua va muoi hai cot quan quanh.
+    for(const sx of[-1,1])for(const sz of[-1,1])
+      _cyl(g,0.34,ch,sx*hw*0.55,y0+ch/2,bz+sz*hw*0.55,wood2,{seg:12});
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6+Math.PI/12;
+      const px=Math.max(-hw,Math.min(hw,Math.tan(a)*hw))*Math.sign(Math.sin(a)||1);
+      const pz=Math.max(-hw,Math.min(hw,hw/Math.max(0.2,Math.abs(Math.tan(a)))))*
+               Math.sign(Math.cos(a)||1);
+      _cyl(g,0.2,ch,k%3===0?px:Math.sin(a)*hw,y0+ch/2,
+        bz+(k%3===0?pz:Math.cos(a)*hw),wood,{seg:10});}
+    // Xa ngang bon mat tren dau cot.
+    for(const sz of[-1,1]){
+      _box(g,cw+0.5,0.34,0.3,0,y0+ch-0.1,bz+sz*hw,wood2);
+      _box(g,0.3,0.34,cw+0.5,sz*hw,y0+ch-0.1,bz,wood2);}
+    // Dau cung: ba lop hop go xep chong thu dan ra, do mai.
+    for(let i=0;i<3;i++){
+      const bw=cw+0.7+i*0.75;
+      _box(g,bw,0.3,bw,0,y0+ch+0.18+i*0.3,bz,i%2?wood:wood2);}
+    const ry=y0+ch+0.95+rh/2;
+    // Mai bon phia: chop vuong xoay 45 do, thu hep theo chieu sau.
+    const cone=_cone(g,rw*0.72,rh,0,ry,bz,tile,{seg:4,ry:Math.PI/4,mat:tileMat});
+    cone.scale.set(1,1,0.94);
+    _box(g,rw+0.5,0.22,rw*0.94+0.5,0,ry-rh/2+0.05,bz,tile);
+    // Muoi hai dau dao: bon goc moi tang cong vut len, dau vang.
+    for(const sx of[-1,1])for(const sz of[-1,1]){
+      _beam(g,[sx*(rw/2-0.5),ry-rh/2+0.35,bz+sz*(rw*0.47-0.5)],
+              [sx*(rw/2+0.75),ry-rh/2+1.35,bz+sz*(rw*0.47+0.75)],0.17,tile);
+      _sph(g,0.24,sx*(rw/2+0.82),ry-rh/2+1.42,bz+sz*(rw*0.47+0.82),gold,
+        {emissive:0xffb703,ei:day?0.35:1.9});}
+    // Chuong treo giua tang: tang hai chuong lon 1,3 m, tang ba chuong nho.
+    if(ti>0){
+      const br=ti===1?0.62:0.42,bh=ti===1?1.3:0.95;
+      _box(g,1.8,0.22,0.3,0,y0+ch-0.35,bz,wood2);
+      _cyl(g,br,bh,0,y0+ch-0.45-bh/2,bz,bronze,
+        {seg:16,r2:br*0.62,metal:0.62,rough:0.38,
+         emissive:day?0:0xffb703,ei:day?0:0.75});}
+    if(ti===0){ // Khanh da tang mot.
+      _box(g,0.28,1.2,1.5,0,y0+1.7,bz,day?'#9aa3a8':'#6b7280',{rough:0.9});
+      _box(g,1.9,0.2,0.28,0,y0+2.4,bz,wood2);}
+  });
+  // Dinh gac: bau vang tren chop mai tang ba, dinh mai ~11,1 m.
+  _cyl(g,0.5,0.4,0,11.25,bz,wood2,{seg:12});
+  _sph(g,0.5,0,11.75,bz,gold,{sy:1.2,emissive:0xffb703,ei:day?0.4:2.1});
+  _cone(g,0.26,0.75,0,12.45,bz,gold,{seg:12,emissive:0xffb703,ei:day?0.4:2.2});
+  // Cot co truoc san.
+  _cyl(g,0.16,17,-16,8.5,20,wood2,{seg:10});
+  _box(g,3.4,2.0,0.12,-14.2,15.6,20,red,{emissive:day?0:0xa93226,ei:day?0:0.6});
+  _box(g,3.4,0.65,0.14,-14.2,15.6,20,gold,{emissive:0xffb703,ei:day?0.25:1.2});
+}
+
+function buildPhatDiem(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const stone=day?'#a8adb2':'#767c85', stone2=day?'#878d94':'#5b616a',
+        stone3=day?'#c3c8cc':'#979ea6', tile=day?'#6e4a3c':'#54382f',
+        wood=day?'#6e3b1f':'#54301c', red=day?'#c0392b':'#a93226',
+        grass=day?'#2fbf71':'#0b8f6e', leaf=day?'#1e9e57':'#0b7a5c',
+        gold='#f4b41a', bronze=day?'#8a5a2b':'#a06a33';
+  const stoneTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=stone;x.fillRect(0,0,w,h);x.strokeStyle=stone2;x.lineWidth=5;
+    for(let j=0;j<=4;j++){x.beginPath();x.moveTo(0,j*64);x.lineTo(w,j*64);x.stroke();}
+    for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+      const ox=(j%2)*42+i*86;x.beginPath();x.moveTo(ox,j*64);x.lineTo(ox,j*64+64);x.stroke();}
+  },8,3);
+  const stoneMat=_mat('#ffffff',{map:stoneTex,rough:0.92});
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=tile;x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<8;j++){
+      x.fillStyle=(i+j)%3?tile:day?'#84584a':'#68463a';
+      x.beginPath();x.arc(14+i*26,20+j*30,13,0,Math.PI);x.fill();}
+  },10,3);
+  const tileMat=_mat('#ffffff',{map:tileTex,rough:0.88});
+  // Mai cong kieu dinh: hai doc truc x, bon dau dao cong vut, bo noc da.
+  const roof=(w,d,x,y,z,h)=>{
+    _gable(g,d,h,w,x,y,z,tile,{ry:Math.PI/2,mat:tileMat});
+    _box(g,w*0.58,0.4,0.7,x,y+h/2+0.15,z,stone2);
+    for(const sx of[-1,1]){
+      _beam(g,[x+sx*w*0.28,y+h/2+0.2,z],[x+sx*(w*0.28+1.3),y+h/2+1.1,z],0.22,stone2);
+      _sph(g,0.34,x+sx*(w*0.28+1.45),y+h/2+1.2,z,gold,
+        {emissive:0xffb703,ei:day?0.3:1.8});
+      for(const sz of[-1,1]){
+        _beam(g,[x+sx*(w/2-0.5),y-h/2+0.3,z+sz*(d/2-0.5)],
+                [x+sx*(w/2+0.8),y-h/2+1.45,z+sz*(d/2+0.8)],0.2,tile);
+        _sph(g,0.28,x+sx*(w/2+0.88),y-h/2+1.52,z+sz*(d/2+0.88),gold,
+          {emissive:0xffb703,ei:day?0.3:1.6});}}
+  };
+  const cross=(x,y,z,s)=>{
+    _box(g,0.22*s,2.2*s,0.22*s,x,y+1.1*s,z,gold,
+      {emissive:0xffb703,ei:day?0.35:2.0});
+    _box(g,1.3*s,0.22*s,0.22*s,x,y+1.55*s,z,gold,
+      {emissive:0xffb703,ei:day?0.35:2.0});};
+  // San, ho nuoc truoc phuong dinh, cay, den.
+  _box(g,110,0.4,86,0,0.2,-2,grass,{noShadow:true});
+  _box(g,86,0.5,58,0,0.26,-6,day?'#e9dfc8':'#453d58',{noShadow:true});
+  _box(g,64,0.55,15,0,0.3,31,day?'#29b6f6':'#1565c0',
+    {rough:0.25,metal:0.1,emissive:day?0:0x0d47a1,ei:day?0:0.5,noShadow:true});
+  _box(g,66,0.7,1.2,0,0.4,23.2,stone2);
+  for(const[tx,tz,s]of[[-42,14,1.2],[42,12,1.05],[-44,-24,1.1],[44,-22,1.2],[-34,24,0.85],[35,25,0.9]]){
+    _cyl(g,0.36*s,3.8*s,tx,1.9*s,tz,wood,{seg:8}).rotation.y=Math.PI/8;
+    _sph(g,3.2*s,tx,5.6*s,tz,leaf,{sy:0.76});
+    _sph(g,2.1*s,tx+1.9*s,4.6*s,tz+0.9,day?'#35c759':'#12a150',{sy:0.7});}
+  for(const lx of[-18,18])_lamp(g,lx,21,6);
+  // Nha tho lon sau: dai 74 m, rong 21 m, cao 15 m, da xam, mai ngoi cong.
+  const cz=-22;
+  _box(g,76,1.0,23,0,0.75,cz,stone2);
+  _box(g,74,8.6,21,0,5.55,cz,stone,{mat:stoneMat});
+  // Nam loi vao vom da va cua so vom tren mat tien.
+  _plane(g,74,8.6,0,5.55,cz+10.53,
+    _archTex(stone3,day?'#33241a':'#ffd166',9,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(const sx of[-1,1])
+    _plane(g,21,8.6,sx*37.03,5.55,cz,
+      _archTex(stone3,day?'#33241a':'#ffdf8a',3,1,!day),
+      {ry:sx*Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.45});
+  // Cot da va goc tuong mat tien.
+  for(let i=0;i<10;i++)_box(g,1.1,8.6,0.7,-33.3+i*7.4,5.55,cz+10.7,stone2);
+  _box(g,75.5,0.8,22.5,0,10.25,cz,stone2);
+  roof(79,25,0,12.6,cz,4.2);
+  cross(0,14.85,cz,1.15);
+  // Hai nha tho nho hai ben, mai cong thap hon.
+  for(const sx of[-1,1]){
+    const px=sx*47,pz=-14;
+    _box(g,17,0.8,13,px,0.65,pz,stone2);
+    _box(g,15.3,5.2,10.5,px,3.65,pz,stone,{mat:stoneMat});
+    _plane(g,15.3,5.2,px,3.65,pz+5.28,
+      _archTex(stone3,day?'#33241a':'#ffd166',3,1,!day),
+      {emissive:day?0:0xffb703,ei:day?0:0.5});
+    _box(g,16.3,0.6,11.5,px,6.55,pz,stone2);
+    roof(18.5,13.5,px,8.3,pz,3.0);
+    cross(px,9.95,pz,0.8);}
+  // Phuong Dinh truoc: cao 25 m, rong 17 m, dai 24 m, ba tang da phien.
+  const pz=8;
+  _box(g,26,1.0,19,0,0.75,pz,stone2);
+  // Tang mot da xanh: ba vom cua lon mat tien.
+  _box(g,24,7.6,17,0,5.05,pz,stone,{mat:stoneMat});
+  _plane(g,24,7.6,0,5.05,pz+8.53,_archTex(stone3,day?'#2a1c10':'#ffd166',3,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.55});
+  for(const sx of[-1,1])
+    _plane(g,17,7.6,sx*12.03,5.05,pz,_archTex(stone3,day?'#2a1c10':'#ffdf8a',2,1,!day),
+      {ry:sx*Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.45});
+  for(const px of[-11,-4,4,11])_box(g,1.3,7.6,0.8,px,5.05,pz+8.65,stone2);
+  _box(g,25.5,0.8,18.5,0,9.25,pz,stone2);
+  roof(27.5,20.5,0,10.9,pz,2.6);
+  // Tang hai treo trong lon: khoi da thu nho, vom mo bon mat.
+  _box(g,17,4.6,12.5,0,13.6,pz,stone,{mat:stoneMat});
+  _plane(g,17,4.6,0,13.6,pz+6.28,_archTex(stone3,day?'#2a1c10':'#ffd166',3,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.55});
+  _cyl(g,1.5,1.1,0,13.4,pz+6.7,red,{seg:18,rx:0,emissive:day?0:0xa93226,ei:day?0:0.5})
+    .rotation.x=Math.PI/2;
+  _box(g,18.5,0.7,14,0,16.25,pz,stone2);
+  roof(20.5,15.5,0,17.75,pz,2.4);
+  // Tang ba treo chuong 1,4 m: lau chuong mo, bon goc tuong da nho.
+  _box(g,11,3.9,9,0,20.3,pz,stone,{mat:stoneMat});
+  _plane(g,11,3.9,0,20.3,pz+4.53,_archTex(stone3,day?'#2a1c10':'#ffd166',1,1,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.6});
+  _cyl(g,0.72,1.45,0,20.5,pz+5.0,bronze,
+    {seg:16,r2:0.46,metal:0.62,rough:0.38,emissive:day?0:0xffb703,ei:day?0:0.8});
+  for(const sx of[-1,1])for(const sz of[-1,1]){
+    const qx=sx*6.4,qz=pz+sz*5.2;
+    _box(g,1.0,2.4,1.0,qx,19.6,qz,stone3);
+    _sph(g,0.42,qx,21.15,qz,stone3,{sy:1.25});
+    const cap=_cone(g,1.35,1.1,qx,22.0,qz,tile,{seg:4,ry:Math.PI/4,mat:tileMat});
+    cap.scale.z=0.9;}
+  _box(g,12.5,0.7,10.5,0,22.6,pz,stone2);
+  roof(14.5,11.5,0,24.05,pz,2.3);
+  cross(0,25.35,pz,1.0);
+  // Bac da len phuong dinh tu phia ho.
+  for(let i=0;i<4;i++)_box(g,7-i*0.5,0.35,1.0,0,0.35+i*0.3,pz+11.6-i*0.85,stone);
+}
+
+function buildHuongTich(){
+  // Mat truoc huong dong nam, la ban khoang 135 do: rotation.y = 45 do.
+  const g=new THREE.Group();g.rotation.y=0.785;sceneRef.add(g);
+  const wall=day?'#f7e3b0':'#e0bd7e', wall2=day?'#fff3d6':'#f2ddae',
+        tile=day?'#8a4a34':'#6e3a30', tile2=day?'#a85a3c':'#84503c',
+        wood=day?'#6e3b1f':'#54301c', red=day?'#c0392b':'#a93226',
+        stone=day?'#a89a86':'#6d6878', stone2=day?'#7d7466':'#4e4a58',
+        grass=day?'#2fbf71':'#0b8f6e', leaf=day?'#1e9e57':'#0b7a5c',
+        pine=day?'#0e8a4d':'#076b52', gold='#f4b41a';
+  const glow={emissive:day?0:0xffb703,ei:day?0:0.55};
+  // Suon nui Hong Linh sau chua va hai cap san ke da; do cao 650 m chi ghi o
+  // chu thich vi dung ca nui se nuot cong trinh trong khung nhin gan.
+  const mtn=_cone(g,58,34,0,4,-38,grass,{seg:28,rough:0.95});
+  mtn.scale.z=0.72;
+  const mtn2=_cone(g,36,24,-30,0,-26,day?'#57cc7a':'#0b8a66',{seg:22,rough:0.95});
+  mtn2.scale.z=0.75;
+  _box(g,64,0.5,52,0,-0.25,2,grass,{noShadow:true});
+  _box(g,40,1.6,30,0,0.8,-6,stone2);           // cap san chua chinh
+  _box(g,40.6,0.35,30.6,0,1.75,-6,day?'#e9dfc8':'#453d58');
+  _box(g,26,1.4,16,-13,2.6,-24,stone2);        // cap san cao phia sau trai
+  _box(g,26.6,0.3,16.6,-13,3.45,-24,day?'#e9dfc8':'#453d58');
+  _box(g,7,0.45,34,0,0.05,20,day?'#d8c9a8':'#5a4d6e',{noShadow:true});
+  for(let i=0;i<7;i++)_box(g,7.5,0.34,1.5,0,0.25+i*0.24,13.5-i*1.25,stone);
+  // Tang da nui lon quanh san va cay co thu, dung dac diem anh that.
+  for(const[bx,bz,r]of[[-19,4,2.6],[18.5,-2,3.1],[-16,-16,2.2],[17,-18,2.7],
+      [-24,-8,3.4],[24,8,2.3],[12,10,1.5],[-11,11,1.3]]){
+    const b=_sph(g,r,bx,1.2+r*0.35,bz,stone2,{seg:9,sy:0.78,rough:0.95});
+    b.rotation.y=bx*0.37;
+  }
+  for(const[tx,tz,s]of[[-22,10,1.2],[22,12,1.1],[-25,-14,1.35],[25,-12,1.25],
+      [15,-24,1.15],[-4,-30,1.3],[8,16,0.9],[-9,17,0.85]]){
+    _cyl(g,0.32*s,4.8*s,tx,2.4*s,tz,'#5d4030',{seg:8});
+    _sph(g,3.2*s,tx,6.4*s,tz,leaf,{sy:0.82});
+    _sph(g,2.2*s,tx+1.7*s,5.2*s,tz+0.8,day?'#35c759':'#12a150',{sy:0.8});
+    _sph(g,1.8*s,tx-1.6*s,5.6*s,tz-0.6,pine,{sy:0.75});
+  }
+  for(const sx of[-1,1])for(const lz of[24,12])_lamp(g,sx*5.2,lz,5.2);
+  // Nha chua: tuong vang kem, cot go, cua do, mai ngoi hai doc dau dao cong.
+  const hall=(cx,cz,w,d,h,roofH,doors,baseY)=>{
+    _box(g,w+1.2,0.7,d+1.2,cx,baseY+0.35,cz,stone);
+    _box(g,w,h,d,cx,baseY+0.7+h/2,cz,wall);
+    const tex=_canvasTex(512,256,(x,cw,ch)=>{
+      x.fillStyle=wall;x.fillRect(0,0,cw,ch);
+      x.fillStyle=wall2;x.fillRect(0,0,cw,22);
+      for(let i=0;i<doors;i++){
+        const px=(i+0.5)*cw/doors;
+        x.fillStyle=day?'#5d2418':'#ffd166';
+        x.fillRect(px-40,66,80,ch-66);
+        x.strokeStyle=red;x.lineWidth=9;x.strokeRect(px-40,66,80,ch-66);
+        x.beginPath();x.moveTo(px,66);x.lineTo(px,ch);x.stroke();
+        x.fillStyle=gold;x.beginPath();
+        x.arc(px-12,168,7,0,7);x.arc(px+12,168,7,0,7);x.fill();
+      }
+      for(let i=0;i<=doors;i++){x.fillStyle=wood;x.fillRect(i*cw/doors-9,22,18,ch-22);}
+      x.fillStyle=red;x.fillRect(cw/2-92,26,184,34);
+      x.strokeStyle=gold;x.lineWidth=5;x.strokeRect(cw/2-92,26,184,34);
+      x.fillStyle='#fff3d6';x.font='bold 25px Georgia,serif';x.textAlign='center';
+      x.fillText('HUONG TICH',cw/2,51);
+    });
+    _plane(g,w,h,cx,baseY+0.7+h/2,cz+d/2+0.06,tex,glow);
+    for(const sx of[-1,1])
+      _plane(g,d,h,cx+sx*(w/2+0.06),baseY+0.7+h/2,cz,
+        _archTex(wall,day?'#3a2412':'#ffd166',2,1,!day),
+        {ry:sx*Math.PI/2,...glow});
+    const ey=baseY+0.7+h;
+    _box(g,w+1.8,0.32,d+1.8,cx,ey+0.16,cz,tile);
+    _gable(g,d+1.8,roofH,w+1.8,cx,ey+0.32+roofH/2,cz,tile,{ry:Math.PI/2});
+    _box(g,w+1.0,0.26,0.45,cx,ey+0.4+roofH,cz,tile2);
+    for(const sx of[-1,1])for(const sz of[-1,1]){
+      _beam(g,[cx+sx*(w/2+0.7),ey+0.35,cz+sz*(d/2+0.7)],
+        [cx+sx*(w/2+1.35),ey+1.05,cz+sz*(d/2+1.2)],0.13,tile2);
+      _sph(g,0.2,cx+sx*(w/2+1.42),ey+1.12,cz+sz*(d/2+1.26),gold,
+        {emissive:0xffb703,ei:day?0.3:1.8});
+    }
+    for(const sx of[-1,1]){
+      _beam(g,[cx+sx*(w/2-0.4),ey+0.42+roofH,cz],
+        [cx+sx*(w/2+0.35),ey+0.95+roofH,cz],0.13,tile2);
+      _sph(g,0.2,cx+sx*(w/2+0.42),ey+1.0+roofH,cz,gold,
+        {emissive:0xffb703,ei:day?0.3:1.8});
+    }
+    return ey+0.55+roofH;
+  };
+  // Tam Bao uoc luong 16 x 10 m cao noc khoang 8 m (khong co so cong bo);
+  // am phu ben phai nho hon, cung cap san.
+  hall(0,-9,16,10,4.2,2.6,5,1.9);
+  hall(14.5,-4,8.5,6.5,3.2,1.9,3,1.9);
+  // Tam quan truoc san: hai tru gach do, mai hai tang, cong vom giua.
+  const gz=9;
+  for(const sx of[-1,1]){
+    _box(g,1.3,5.2,1.6,sx*2.6,4.5,gz,red);
+    _box(g,1.6,0.5,1.9,sx*2.6,7.3,gz,wall2);
+    _box(g,0.9,3.6,1.2,sx*5.4,3.7,gz,wall);
+  }
+  _box(g,6.6,1.7,1.6,0,6.3,gz,wall);
+  _plane(g,6.6,1.7,0,6.3,gz+0.86,_archTex(wall,day?'#3a2412':'#ffd166',1,1,!day),glow);
+  _box(g,8.2,0.3,2.6,0,7.3,gz,tile);
+  _gable(g,2.6,1.2,8.2,0,8.05,gz,tile,{ry:Math.PI/2});
+  _box(g,4.6,1.0,1.3,0,8.9,gz,wall);
+  _box(g,5.8,0.26,2.1,0,9.5,gz,tile2);
+  _gable(g,2.1,0.95,5.8,0,10.1,gz,tile2,{ry:Math.PI/2});
+  _sph(g,0.34,0,10.75,gz,gold,{emissive:0xffb703,ei:day?0.35:2.2});
+  for(const sx of[-1,1]){
+    _gable(g,1.9,0.8,2.4,sx*5.4,5.9,gz,tile,{ry:Math.PI/2});
+    _sph(g,0.42,sx*2.6,5.6,gz+1.05,red,
+      {sy:1.2,emissive:0xda251d,ei:day?0.35:2.4,noShadow:true});
+  }
+  // Bao thap 13 tang tren cap san cao sau trai; cao uoc luong 24 m,
+  // than bat giac thu hep, moi tang mai ngoi do xoe va cua vom sang dem.
+  const tx=-13,tz=-24,tBase=3.6,tH=24,tierH=tH/13;
+  _cyl(g,4.6,1.0,tx,tBase+0.5,tz,stone,{seg:8});
+  for(let i=0;i<13;i++){
+    const t=i/12,r=3.1-(3.1-1.15)*t,y=tBase+1.0+i*tierH;
+    _cyl(g,r,tierH*0.72,tx,y+tierH*0.36,tz,i%2?wall2:wall,{seg:8});
+    const roof=_cone(g,r+0.85,tierH*0.42,tx,y+tierH*0.9,tz,tile,{seg:8});
+    roof.rotation.y=Math.PI/8;
+    _plane(g,r*0.62,tierH*0.52,tx,y+tierH*0.36,tz+r+0.04,
+      _archTex(i%2?wall2:wall,day?'#3a2412':'#ffd166',1,1,!day),glow);
+  }
+  _cyl(g,0.16,2.2,tx,tBase+1.0+tH+0.9,tz,gold,{seg:8,
+    emissive:0xffb703,ei:day?0.3:1.6});
+  _sph(g,0.5,tx,tBase+1.0+tH+2.1,tz,gold,
+    {sy:1.35,emissive:0xffb703,ei:day?0.4:2.6,noShadow:true});
+  // Chuong dong va den long do hai ben san truoc Tam Bao.
+  _box(g,2.6,0.3,2.2,-10.5,5.6,2,wood);
+  for(const sx of[-1,1])_box(g,0.32,3.6,0.32,-10.5+sx*1.05,3.7,2,wood);
+  _gable(g,2.6,0.9,3.2,-10.5,6.2,2,tile,{ry:Math.PI/2});
+  _cyl(g,0.62,1.15,-10.5,4.7,2,day?'#8a5a2b':'#c98d45',
+    {seg:14,r2:0.42,metal:0.6,rough:0.4,emissive:day?0:0xffb703,ei:day?0:0.9});
+  for(const sx of[-1,1])for(const lz of[4,-2]){
+    _cyl(g,0.09,3.4,sx*7.5,3.6,lz,wood,{seg:8});
+    _sph(g,0.44,sx*7.5,5.55,lz,red,
+      {sy:1.2,emissive:0xda251d,ei:day?0.35:2.6,noShadow:true});
+  }
+}
+
+function buildThapNhan(){
+  // Mat chinh huong dong, la ban 90 do: rotation.y = 90 do.
+  const g=new THREE.Group();g.rotation.y=Math.PI/2;sceneRef.add(g);
+  const brick=day?'#c65a3a':'#a84a34', brick2=day?'#a8432c':'#8a3a2c',
+        brick3=day?'#e07a4e':'#c96a44', stone=day?'#b8ab94':'#7d7668',
+        grass=day?'#2fbf71':'#0b8f6e', leaf=day?'#1e9e57':'#0b7a5c',
+        plaza=day?'#e9dfc8':'#453d58', gold='#f4b41a';
+  const flood={emissive:day?0:0xff8c42,ei:day?0:0.34};
+  // Doi Nhan cao 64 m, san thap khoang 56 m: chi dung phan tren doi de thap
+  // khong bi nuot, bac da va cay doc suon goi do cao.
+  const hill=_cone(g,42,24,0,-13,-4,grass,{seg:32,rough:0.95});
+  hill.scale.z=0.82;
+  const hill2=_cone(g,30,16,0,-8.5,-3,day?'#57cc7a':'#0b8a66',{seg:28,rough:0.95});
+  hill2.scale.z=0.82;
+  _cyl(g,17,1.1,0,-0.55,0,stone,{seg:32});
+  _cyl(g,15.2,0.45,0,0.18,0,plaza,{seg:32});
+  _box(g,9,0.5,30,0,0.05,25,plaza,{noShadow:true});
+  for(let i=0;i<8;i++)_box(g,6.5,0.4,1.6,0,-0.4-i*0.55,17.5+i*1.7,stone);
+  for(const sx of[-1,1]){
+    for(const[tx,tz,s]of[[13,10,1],[16,-4,1.2],[12,-13,1.1],[19,6,0.9]]){
+      _cyl(g,0.32*s,4.4*s,sx*tx,2.2*s,tz,'#5d4030',{seg:8});
+      _sph(g,3.1*s,sx*tx,5.9*s,tz,leaf,{sy:0.85});
+      _sph(g,2.1*s,sx*tx+1.6*s,4.8*s,tz+0.8,day?'#35c759':'#12a150',{sy:0.8});
+    }
+    for(const lz of[14,24])_lamp(g,sx*6.5,lz,5.2);
+    _box(g,0.9,0.9,0.9,sx*9.5,0.85,10,stone);
+    _sph(g,0.45,sx*9.5,1.65,10,day?'#fff3d6':'#ffd166',
+      {emissive:0xffb703,ei:day?0.3:2.8,noShadow:true});
+  }
+  // Mat gach nung xep khit: texture hang gach de it mesh ma van doc mach.
+  const brickTex=_canvasTex(512,512,(x,w,h)=>{
+    x.fillStyle=brick;x.fillRect(0,0,w,h);
+    const rows=18;
+    for(let r=0;r<rows;r++){
+      const y=r*h/rows,off=r%2?-42:0;
+      for(let i=-1;i<7;i++){
+        x.fillStyle=(r+i)%4?brick:brick3;
+        x.fillRect(off+i*86+3,y+3,80,h/rows-6);
+        x.strokeStyle='rgba(90,32,20,.65)';x.lineWidth=4;
+        x.strokeRect(off+i*86+3,y+3,80,h/rows-6);
+      }
+    }
+    x.fillStyle='rgba(70,40,28,.35)';
+    for(let i=0;i<40;i++)x.fillRect((i*97)%w,(i*61)%h,22,9);
+  },2,2);
+  const brickMat=_mat('#ffffff',{map:brickTex,rough:0.92,...flood});
+  const brickMat2=_mat(day?'#e8b09a':'#c98a72',{map:brickTex,rough:0.92,...flood});
+  // Tong cao khoang 24 m: de 3,3 m, than vuong 10,5 m cao 9,3 m, mai 4 lop.
+  _box(g,13.2,1.1,13.2,0,0.95,0,brick2,{mat:brickMat2});
+  _box(g,12.2,1.1,12.2,0,2.05,0,brick,{mat:brickMat});
+  _box(g,11.4,1.1,11.4,0,3.15,0,brick2,{mat:brickMat2});
+  const bodyY=3.7,bodyH=9.3,bodyW=10.5;
+  _box(g,bodyW,bodyH,bodyW,0,bodyY+bodyH/2,0,brick,{mat:brickMat});
+  // Tru ap goc va go chi ngang than, dac trung mat thap Cham.
+  for(const sx of[-1,1])for(const sz of[-1,1])
+    _box(g,1.15,bodyH,1.15,sx*(bodyW/2-0.35),bodyY+bodyH/2,sz*(bodyW/2-0.35),
+      brick2,{mat:brickMat2});
+  for(const gy of[bodyY+2.2,bodyY+5.4,bodyY+8.4]){
+    _box(g,bodyW+0.55,0.42,bodyW+0.55,0,gy,0,brick3,{mat:brickMat2});
+  }
+  // Cua vom mat dong rong hon 2 m, nen trong cao 1,8 m so voi san;
+  // ba mat con lai cua gia kin.
+  const doorTex=_canvasTex(512,512,(x,w,h)=>{
+    x.drawImage(brickTex.image,0,0,w,h);
+    const cx=w/2,dw=150,dh=330;
+    x.fillStyle=day?'#2a140c':'#ffd166';
+    x.beginPath();x.moveTo(cx-dw/2,h);x.lineTo(cx-dw/2,h-dh+dw/2);
+    x.arc(cx,h-dh+dw/2,dw/2,Math.PI,0);x.lineTo(cx+dw/2,h);x.closePath();x.fill();
+    x.strokeStyle=brick3;x.lineWidth=20;x.stroke();
+    x.strokeStyle=gold;x.lineWidth=6;x.stroke();
+    x.fillStyle=brick2;
+    x.fillRect(cx-118,h-dh-58,236,34);
+    x.beginPath();x.moveTo(cx-70,h-dh-58);x.lineTo(cx,h-dh-150);
+    x.lineTo(cx+70,h-dh-58);x.closePath();x.fill();
+    x.fillStyle=gold;x.beginPath();x.arc(cx,h-dh-92,20,0,7);x.fill();
+  });
+  _plane(g,bodyW,bodyH,0,bodyY+bodyH/2,bodyW/2+0.07,doorTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  const falseTex=_canvasTex(512,512,(x,w,h)=>{
+    x.drawImage(brickTex.image,0,0,w,h);
+    const cx=w/2,dw=132,dh=300;
+    x.fillStyle=brick2;
+    x.beginPath();x.moveTo(cx-dw/2,h-40);x.lineTo(cx-dw/2,h-40-dh+dw/2);
+    x.arc(cx,h-40-dh+dw/2,dw/2,Math.PI,0);x.lineTo(cx+dw/2,h-40);
+    x.closePath();x.fill();
+    x.strokeStyle=brick3;x.lineWidth=16;x.stroke();
+    x.fillStyle='rgba(42,20,12,.5)';x.fillRect(cx-8,h-40-dh+70,16,dh-70);
+  });
+  for(const[px,pz,ry]of[[-bodyW/2-0.07,0,-Math.PI/2],[bodyW/2+0.07,0,Math.PI/2],
+      [0,-bodyW/2-0.07,Math.PI]])
+    _plane(g,bodyW,bodyH,px,bodyY+bodyH/2,pz,falseTex,
+      {ry,emissive:day?0:0xff8c42,ei:day?0:0.3});
+  for(let i=0;i<4;i++)_box(g,4.6-i*0.5,0.45,1.3,0,0.62+i*0.45,7.6-i*0.95,stone);
+  // Mai 4 lop thu hep, moi lop bon tai goc dang bup sen va go se-no nhô ra.
+  let y=bodyY+bodyH;
+  const tiers=[[11.3,1.9],[9.2,1.7],[7.1,1.55],[5.1,1.35]]; // tong mai 8,5 m
+  tiers.forEach(([tw,th],ti)=>{
+    _box(g,tw+0.9,0.5,tw+0.9,0,y+0.25,0,brick3,{mat:brickMat2});
+    _box(g,tw,th,tw,0,y+0.5+th/2,0,ti%2?brick2:brick,
+      {mat:ti%2?brickMat2:brickMat});
+    for(const sx of[-1,1])for(const sz of[-1,1]){
+      const bud=_cone(g,0.72-ti*0.1,1.55-ti*0.18,
+        sx*(tw/2+0.15),y+0.95,sz*(tw/2+0.15),brick3,{seg:10,...flood});
+      bud.rotation.z=-sx*0.16;bud.rotation.x=sz*0.16;
+      _sph(g,0.34-ti*0.04,sx*(tw/2+0.28),y+1.78-ti*0.18,sz*(tw/2+0.28),gold,
+        {emissive:0xffb703,ei:day?0.25:1.7,noShadow:true});
+    }
+    // Cua gia nho giua mat truoc moi lop mai.
+    _plane(g,tw*0.42,th*0.72,0,y+0.5+th/2,tw/2+0.07,
+      _archTex(ti%2?brick2:brick,day?'#2a140c':'#ffd166',1,1,!day),
+      {emissive:day?0:0xffb703,ei:day?0:0.45});
+    y+=0.5+th;
+  });
+  // Dinh linga da nguyen khoi day vuong, nhon dan bon phia, cao khoang 1,4 m.
+  _box(g,3.4,0.55,3.4,0,y+0.27,0,stone);
+  const linga=_cone(g,1.85,1.7,0,y+1.3,0,day?'#8d8578':'#a89a86',
+    {seg:4,ry:Math.PI/4,rough:0.85,emissive:day?0:0xffb703,ei:day?0:0.45});
+  linga.scale.z=1;
+  _sph(g,0.34,0,y+2.3,0,gold,
+    {sy:1.3,emissive:0xffb703,ei:day?0.35:2.2,noShadow:true});
+}
+
+function buildPoSahInu(){
+  // Cua thap huong dong, la ban 90 do: rotation.y = 90 do.
+  // Cuc bo +z la dong, +x la bac (thap B o phia bac thap A).
+  const g=new THREE.Group();g.rotation.y=Math.PI/2;sceneRef.add(g);
+  const brick=day?'#c65a3a':'#a84a34', brick2=day?'#a8432c':'#8a3a2c',
+        brick3=day?'#e07a4e':'#c96a44', stone=day?'#b8ab94':'#7d7668',
+        grass=day?'#2fbf71':'#0b8f6e', leaf=day?'#1e9e57':'#0b7a5c',
+        plaza=day?'#e9dfc8':'#453d58', sea=day?'#00b4d8':'#0077b6',
+        gold='#f4b41a';
+  const flood={emissive:day?0:0xff8c42,ei:day?0:0.34};
+  // Doi Ba Nai co xanh, san le Kate truoc thap B va bien phia dong (+z).
+  const hill=_cone(g,52,17,0,-8.5,-8,grass,{seg:32,rough:0.95});
+  hill.scale.z=0.78;
+  _box(g,86,0.5,64,0,-0.25,-2,grass,{noShadow:true});
+  _box(g,58,0.65,40,2,0.32,0,plaza,{noShadow:true});
+  _box(g,58.8,0.3,40.8,2,0.72,0,day?'#d8c9a8':'#5a4d6e',{noShadow:true});
+  _box(g,120,0.4,42,0,-1.6,52,sea,
+    {noShadow:true,rough:0.22,emissive:day?0x0077b6:0x00b4d8,ei:day?0.3:1.0});
+  _box(g,120,0.35,7,0,-1.25,32,day?'#f2ddae':'#8a7a5e',{noShadow:true});
+  for(let i=0;i<5;i++)
+    _box(g,18-i*2,0.16,0.8,-24+i*12,-1.3,37+i*2.4,day?'#ffffff':'#caf0f8',
+      {noShadow:true,emissive:day?0xffffff:0x90e0ef,ei:day?0.25:0.9});
+  _box(g,8,0.5,26,8,0.1,27,plaza,{noShadow:true});
+  for(const[tx,tz,s]of[[-24,12,1.1],[27,13,1.05],[-26,-14,1.25],[28,-13,1.15],
+      [-18,20,0.9],[22,21,0.9],[14,-18,1.0],[-12,-19,1.05]]){
+    _cyl(g,0.32*s,4.4*s,tx,2.2*s,tz,'#5d4030',{seg:8});
+    _sph(g,3.1*s,tx,5.9*s,tz,leaf,{sy:0.85});
+    _sph(g,2.1*s,tx+1.6*s,4.8*s,tz+0.8,day?'#35c759':'#12a150',{sy:0.8});
+  }
+  for(const sx of[-1,1])for(const lz of[16,26])_lamp(g,8+sx*6,lz,5.2);
+  // Mat gach do thoi gian: texture hang gach dung chung ba thap.
+  const brickTex=_canvasTex(512,512,(x,w,h)=>{
+    x.fillStyle=brick;x.fillRect(0,0,w,h);
+    const rows=18;
+    for(let r=0;r<rows;r++){
+      const y=r*h/rows,off=r%2?-42:0;
+      for(let i=-1;i<7;i++){
+        x.fillStyle=(r+i)%4?brick:brick3;
+        x.fillRect(off+i*86+3,y+3,80,h/rows-6);
+        x.strokeStyle='rgba(90,32,20,.65)';x.lineWidth=4;
+        x.strokeRect(off+i*86+3,y+3,80,h/rows-6);
+      }
+    }
+    x.fillStyle='rgba(70,40,28,.4)';
+    for(let i=0;i<46;i++)x.fillRect((i*89)%w,(i*67)%h,24,10);
+  },2,2);
+  const brickMat=_mat('#ffffff',{map:brickTex,rough:0.92,...flood});
+  const brickMat2=_mat(day?'#e8b09a':'#c98a72',{map:brickTex,rough:0.92,...flood});
+  // Mot thap Cham: de giat cap, than vuong, cac tang tren lap lai thu nho,
+  // tai goc bup sen, dinh linga da. baseW la uoc luong theo anh.
+  const tower=(cx,cz,totalH,baseW,tierCount)=>{
+    const baseY=0.85;
+    _box(g,baseW+1.7,0.8,baseW+1.7,cx,baseY+0.4,cz,brick2,{mat:brickMat2});
+    _box(g,baseW+0.9,0.7,baseW+0.9,cx,baseY+1.1,cz,brick,{mat:brickMat});
+    let y=baseY+1.45;
+    const avail=totalH-2.9-0.32*tierCount; // tru de, go tang va dinh
+    const weights=tierCount===1?[1]:[0.52,0.28,0.20];
+    for(let ti=0;ti<tierCount;ti++){
+      const th=avail*weights[ti],tw=baseW*(1-ti*0.24);
+      _box(g,tw,th,tw,cx,y+th/2,cz,ti%2?brick2:brick,
+        {mat:ti%2?brickMat2:brickMat});
+      for(const sx of[-1,1])for(const sz of[-1,1]){
+        _box(g,tw*0.13,th,tw*0.13,cx+sx*(tw/2-tw*0.05),y+th/2,
+          cz+sz*(tw/2-tw*0.05),brick2,{mat:brickMat2});
+        const bud=_cone(g,tw*0.085,th*0.34,cx+sx*(tw/2+0.12),y+th*0.82,
+          cz+sz*(tw/2+0.12),brick3,{seg:10,...flood});
+        bud.rotation.z=-sx*0.15;bud.rotation.x=sz*0.15;
+      }
+      _box(g,tw+0.65,0.42,tw+0.65,cx,y+th+0.1,cz,brick3,{mat:brickMat2});
+      // Cua vom mat dong tang duoi, cua gia cac mat va tang tren.
+      const doorW=tw*0.46,doorH=Math.min(th*0.78,4.6);
+      const mkTex=(open)=>_canvasTex(256,384,(x,w,h)=>{
+        x.drawImage(brickTex.image,0,0,w,h);
+        const px=w/2,dw=104,dh=292;
+        x.fillStyle=open?(day?'#2a140c':'#ffd166'):brick2;
+        x.beginPath();x.moveTo(px-dw/2,h);x.lineTo(px-dw/2,h-dh+dw/2);
+        x.arc(px,h-dh+dw/2,dw/2,Math.PI,0);x.lineTo(px+dw/2,h);
+        x.closePath();x.fill();
+        x.strokeStyle=brick3;x.lineWidth=15;x.stroke();
+        if(open){x.strokeStyle=gold;x.lineWidth=5;x.stroke();}
+        x.fillStyle=brick2;x.fillRect(px-82,h-dh-44,164,28);
+        x.beginPath();x.moveTo(px-48,h-dh-44);x.lineTo(px,h-dh-112);
+        x.lineTo(px+48,h-dh-44);x.closePath();x.fill();
+      });
+      _plane(g,doorW,doorH,cx,y+doorH/2,cz+tw/2+0.07,mkTex(ti===0),
+        {emissive:day?0:0xffb703,ei:day?0:0.5});
+      for(const[px,pz,ry]of[[cx-tw/2-0.07,cz,-Math.PI/2],
+          [cx+tw/2+0.07,cz,Math.PI/2],[cx,cz-tw/2-0.07,Math.PI]])
+        _plane(g,doorW,doorH,px,y+doorH/2,pz,mkTex(false),
+          {ry,emissive:day?0:0xff8c42,ei:day?0:0.28});
+      y+=th+0.32;
+    }
+    _box(g,baseW*0.34,0.45,baseW*0.34,cx,y+0.2,cz,stone);
+    _cone(g,baseW*0.2,1.35,cx,y+1.05,cz,day?'#8d8578':'#a89a86',
+      {seg:4,ry:Math.PI/4,rough:0.85,emissive:day?0:0xffb703,ei:day?0:0.45});
+    _sph(g,0.3,cx,y+1.85,cz,gold,
+      {sy:1.3,emissive:0xffb703,ei:day?0.35:2.2,noShadow:true});
+    for(let i=0;i<3;i++)
+      _box(g,3.6-i*0.4,0.42,1.15,cx,baseY+0.25+i*0.42,cz+baseW/2+1.9-i*0.8,stone);
+  };
+  // A chinh 16 m 3 tang, B 12 m 3 tang phia bac, C tho Lua 5 m canh gan 4 m
+  // 1 tang phia nam; canh day A/B uoc luong 8,6 / 7,4 m theo anh.
+  tower(0,-4,16,8.6,3);
+  tower(17,-4,12,7.4,3);
+  tower(-11.5,1,5,3.9,1);
+  // Den pha am truoc moi thap va trong Kate o san truoc thap B.
+  for(const[lx,lz]of[[0,7],[17,6.5],[-11.5,6.5]]){
+    _box(g,0.85,0.85,0.85,lx,1.25,lz,stone);
+    _sph(g,0.44,lx,2.05,lz,day?'#fff3d6':'#ffd166',
+      {emissive:0xffb703,ei:day?0.3:2.8,noShadow:true});
+  }
+  _cyl(g,0.55,0.5,17,1.1,11,brick2,{seg:14,...flood});
+  _sph(g,0.42,17,1.62,11,day?'#fff3d6':'#ffd166',
+    {sy:0.8,emissive:0xffb703,ei:day?0.3:2.4,noShadow:true});
+}
+
+function buildVanMieuTranBien(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const cream=day?'#fff1cf':'#e8cf9e',red=day?'#c22f2f':'#a31f2e',
+        wood=day?'#7a3b1e':'#5d2c16',gold='#f4b41a',
+        lawn=day?'#35b558':'#147a4d',stone=day?'#e8dcc0':'#9a8f7d',
+        leaf=day?'#1e9e57':'#0b7a5c',leaf2=day?'#57cc6e':'#12a150';
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=day?'#0e8f6e':'#0a6e5c';x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<9;j++){
+      x.fillStyle=(i+j)%3?(day?'#17b890':'#0f8a70'):(day?'#0b7a5c':'#085c4a');
+      x.beginPath();x.arc(13+i*26,16+j*29,13,0,Math.PI);x.fill();
+      x.strokeStyle='rgba(255,255,210,.35)';x.lineWidth=2;x.stroke();}
+  },4,2);
+  const tile={mat:_mat('#ffffff',{map:tileTex,rough:0.45,
+    emissive:day?0:0x063d30,ei:day?0:0.5})};
+  const glow={emissive:0xffb703,ei:day?0.3:2.4,noShadow:true};
+  // San vuon va truc than dao: cong z=30, Khuê Van cac + ho o giua, nha tho z=-22.
+  _box(g,96,0.3,116,0,-0.15,0,lawn);
+  _box(g,46,0.36,104,0,-0.05,0,stone);
+  _box(g,8,0.44,100,0,0,2,day?'#d9c9a3':'#8a7c66');
+  _box(g,20,0.5,13,0,0.02,7,day?'#17b8c9':'#0e6e8f',{rough:0.25,metal:0.15});
+  _box(g,21.4,0.42,14.4,0,-0.06,7,cream);
+  for(let i=0;i<14;i++)
+    _sph(g,0.32,-8.5+(i*1.35)%17,0.42,3.6+(i*2.3)%7,gold,glow);
+  for(const sx of[-1,1]){
+    _box(g,0.7,2.3,72,sx*33,1.15,-2,cream);
+    _box(g,1.15,0.35,72,sx*33,2.45,-2,red);
+    _box(g,24,2.3,0.7,sx*21,1.15,34,cream);
+    _box(g,24,0.35,1.15,sx*21,2.45,34,red);
+    for(let i=0;i<6;i++){
+      const tz=26-i*9;
+      _cyl(g,0.32,4.6,sx*20,2.3,tz,wood,{seg:8});
+      _sph(g,2.7,sx*20,6.6,tz,leaf,{sy:0.92});
+      _sph(g,1.9,sx*18.6,5.3,tz+1.2,leaf2,{sy:0.85});
+      _lamp(g,sx*6.4,tz-3,4.6);
+    }
+  }
+  // Cong tam quan hai tang mai ngoi luu ly xanh: rong uoc 19 m, cao uoc 14 m.
+  for(const px of[-7.6,-2.9,2.9,7.6])
+    _box(g,1.7,6.4,2.4,px,3.2,30,red);
+  for(const sx of[-1,1]){
+    _box(g,1.9,0.7,2.7,sx*7.6,0.35,30,stone);
+    _box(g,1.9,0.7,2.7,sx*2.9,0.35,30,stone);
+    _sph(g,0.42,sx*5.25,4.9,31.45,day?'#fff3d6':'#ffd166',glow);
+    _cyl(g,0.07,0.7,sx*5.25,5.55,31.45,wood,{seg:6});
+  }
+  _box(g,18.6,1.1,3.1,0,6.85,30,cream);
+  _box(g,16.4,2.7,2.7,0,8.7,30,red);
+  const gateTex=_canvasTex(512,128,(x,w,h)=>{
+    x.fillStyle=red;x.fillRect(0,0,w,h);
+    for(let i=0;i<7;i++){
+      x.fillStyle=day?'#2a1808':'#ffd166';
+      x.fillRect(28+i*68,24,42,80);
+      x.strokeStyle=gold;x.lineWidth=5;x.strokeRect(28+i*68,24,42,80);}
+  });
+  _plane(g,16.4,2.7,0,8.7,31.38,gateTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.55});
+  const plaque=_canvasTex(512,96,(x,w,h)=>{
+    x.fillStyle='#7a1414';x.fillRect(0,0,w,h);
+    x.strokeStyle=gold;x.lineWidth=8;x.strokeRect(6,6,w-12,h-12);
+    x.fillStyle=gold;x.font='bold 52px serif';x.textAlign='center';
+    x.fillText('VĂN MIẾU MÔN',w/2,66);
+  });
+  _plane(g,7.4,1.35,0,6.85,31.58,plaque,
+    {emissive:day?0:0xffb703,ei:day?0:0.7});
+  _gable(g,5.6,2.3,21,0,11.15,30,'#ffffff',{ry:Math.PI/2,...tile});
+  _box(g,8.6,1.7,3.4,0,12.35,30,cream);
+  _plane(g,8.6,1.7,0,12.35,31.73,gateTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.55});
+  _gable(g,4.6,1.9,11,0,14.1,30,'#ffffff',{ry:Math.PI/2,...tile});
+  _box(g,11.4,0.32,0.5,0,15.05,30,gold,glow);
+  for(const sx of[-1,1]){
+    _beam(g,[sx*9.8,10.25,31.9],[sx*11,11.15,32.7],0.17,gold,glow);
+    _beam(g,[sx*9.8,10.25,28.1],[sx*11,11.15,27.3],0.17,gold,glow);
+    _beam(g,[sx*5.2,13.35,31.8],[sx*6.2,14.15,32.5],0.14,gold,glow);
+    _sph(g,0.3,sx*5.9,15.25,30,gold,glow);
+  }
+  // Khue Van cac hai tang, cua tron, dung truoc ho Tinh Quang.
+  for(const sx of[-1,1])for(const sz of[-1,1])
+    _cyl(g,0.34,4.4,sx*3.4,2.2,17+sz*3.4,red,{seg:10});
+  _box(g,8.6,0.45,8.6,0,4.6,17,cream);
+  _box(g,7.4,2.9,7.4,0,6.25,17,red);
+  const roundTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=red;x.fillRect(0,0,w,h);
+    x.fillStyle=day?'#123a4a':'#ffd166';
+    x.beginPath();x.arc(128,128,74,0,7);x.fill();
+    x.strokeStyle=gold;x.lineWidth=12;x.stroke();
+    x.lineWidth=7;x.beginPath();
+    x.moveTo(54,128);x.lineTo(202,128);x.moveTo(128,54);x.lineTo(128,202);x.stroke();
+  });
+  _plane(g,5.6,2.9,0,6.25,20.73,roundTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  _gable(g,9.6,2.2,9.6,0,8.8,17,'#ffffff',{ry:Math.PI/2,...tile});
+  _box(g,4.6,1.5,4.6,0,10.15,17,cream);
+  const kvRoof=_cone(g,4.4,2.1,0,11.9,17,'#ffffff',
+    {seg:4,ry:Math.PI/4,...tile});
+  kvRoof.scale.set(1,1,1);
+  _sph(g,0.34,0,13.2,17,gold,glow);
+  // Nha tho chinh ba gian hai chai: than uoc 32 x 13 m, noc uoc 11,5 m.
+  _box(g,39,1,21,0,0.5,-22,stone);
+  for(let i=0;i<4;i++)_box(g,12-i*0.8,0.26,1,0,0.13+i*0.24,-10.6-i*0.55,cream);
+  _box(g,32,5.6,13,0,3.8,-22,cream);
+  const hallTex=_canvasTex(1024,256,(x,w,h)=>{
+    x.fillStyle=cream;x.fillRect(0,0,w,h);
+    x.fillStyle=red;x.fillRect(0,0,w,26);x.fillRect(0,h-18,w,18);
+    for(let i=0;i<7;i++){
+      const dx=52+i*138;
+      x.fillStyle=i===3?'#5d1414':(day?'#3a2412':'#ffd166');
+      x.fillRect(dx,52,92,h-70);
+      x.strokeStyle=gold;x.lineWidth=6;x.strokeRect(dx,52,92,h-70);
+      x.beginPath();x.moveTo(dx+46,52);x.lineTo(dx+46,h-18);x.stroke();
+      x.fillStyle=gold;x.beginPath();x.arc(dx+46,38,13,0,7);x.fill();}
+  });
+  _plane(g,32,5.6,0,3.8,-15.44,hallTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(const sx of[-1,1])
+    _plane(g,13,5.6,sx*16.06,3.8,-22,
+      _archTex(cream,day?'#3a2412':'#ffd166',3,1,!day),
+      {ry:sx*Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.45});
+  for(let i=0;i<9;i++){
+    const px=-16+i*4;
+    _cyl(g,0.36,5.6,px,3.8,-14.5,red,{seg:12});
+    _sph(g,0.4,px,5.9,-14.05,day?'#ff8fa3':'#ff5d73',glow);
+  }
+  _box(g,37,0.45,17.6,0,6.85,-22,red);
+  _gable(g,17.6,4.4,37,0,9.25,-22,'#ffffff',{ry:Math.PI/2,...tile});
+  for(const sx of[-1,1]){
+    _gable(g,15,2.6,10,sx*14.5,8,-22,'#ffffff',{ry:Math.PI/2,...tile});
+    _beam(g,[sx*17.8,7.3,-13.6],[sx*19.2,8.5,-12.4],0.2,gold,glow);
+    _beam(g,[sx*17.8,7.3,-30.4],[sx*19.2,8.5,-31.6],0.2,gold,glow);
+    _sph(g,0.42,sx*18.6,11.7,-22,gold,glow);
+    // Mieu nho hai ben san truoc nha tho.
+    _box(g,7.5,3.6,7,sx*25,2.3,-15,cream);
+    _plane(g,7.5,3.6,sx*25,2.3,-11.44,
+      _archTex(cream,day?'#3a2412':'#ffd166',3,1,!day),
+      {emissive:day?0:0xffb703,ei:day?0:0.5});
+    _gable(g,8.6,2.4,9.4,sx*25,5.3,-15,'#ffffff',{ry:Math.PI/2,...tile});
+    _sph(g,0.3,sx*25,6.8,-15,gold,glow);
+  }
+  _box(g,34,0.4,0.55,0,11.5,-22,gold,glow);
+  _sph(g,0.55,0,12,-22,gold,glow);
+}
+
+function buildHaiDangVungTau(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const white=day?'#ffffff':'#f2ead8',cream=day?'#fff3d6':'#e8cf9e',
+        roofC=day?'#d64533':'#b03024',dark=day?'#14505e':'#0d3a4a',
+        green=day?'#22a85c':'#0e7a4d',green2=day?'#57cc6e':'#12a150',
+        rock=day?'#9a8f7d':'#5d5a66',wood=day?'#7a3b1e':'#5d2c16';
+  const glow={emissive:0xffb703,ei:day?0.3:2.6,noShadow:true};
+  // Dinh nui Nho rut gon: cao 24 m mo phong (thuc te 170 m tren mat bien).
+  _box(g,340,0.4,150,0,-0.2,105,day?'#17b8c9':'#0e5e7a',
+    {rough:0.22,metal:0.18});
+  _box(g,340,0.5,60,0,-0.1,-95,day?'#3fae5a':'#166e46');
+  const hill=_cyl(g,62,24,0,12,-6,green,{r2:21,seg:30,rough:0.95});
+  hill.scale.z=0.82;
+  const hill2=_cone(g,34,17,-38,8.5,-26,green2,{seg:18,rough:0.95});
+  hill2.scale.z=0.8;
+  const hill3=_cone(g,28,14,42,7,-30,day?'#1e9e57':'#0b7a5c',
+    {seg:16,rough:0.95});
+  hill3.scale.z=0.8;
+  _cyl(g,22,0.7,0,24.2,-4,day?'#e8dcc0':'#8a7c66',{seg:28});
+  for(let i=0;i<16;i++){
+    const a=i*2.4,rr=30+(i*7)%26;
+    _cone(g,2.6+(i%3),3.4,Math.cos(a)*rr,15-(rr-30)*0.32,
+      -6+Math.sin(a)*rr*0.8,rock,{seg:7,rough:0.95});
+  }
+  // Duong len dinh uon theo suon truoc.
+  const roadPts=[];
+  for(let i=0;i<=10;i++){
+    const t=i/10,a=2.5-t*2.1,rr=56-t*34;
+    roadPts.push([Math.sin(a)*rr,1.2+t*23,-6+Math.cos(a)*rr*0.8]);
+  }
+  _tube(g,roadPts,1.7,day?'#e8dcc0':'#8a7c66',{seg:48,rough:0.9});
+  // Nha quan dang hai tang kieu Phap ke thap (kich thuoc uoc luong theo anh).
+  const house=new THREE.Group();house.position.set(-12.5,24.5,-6);
+  house.rotation.y=0.32;g.add(house);
+  _box(house,20,8.6,9.5,0,4.3,0,cream);
+  _plane(house,20,8.6,0,4.3,4.79,
+    _archTex(cream,day?'#14505e':'#ffd166',6,2,!day),
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  _plane(house,9.5,8.6,10.06,4.3,0,
+    _archTex(cream,day?'#14505e':'#ffd166',3,2,!day),
+    {ry:Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.45});
+  _box(house,21.2,0.45,10.7,0,8.85,0,white);
+  _gable(house,11.6,3.8,22,0,10.9,0,roofC,{ry:Math.PI/2,rough:0.6});
+  _box(house,20.5,0.35,0.5,0,12.85,0,day?'#a52a1e':'#7d1f16');
+  for(const sx of[-1,1]){
+    _box(house,1.1,2.6,1.1,sx*7.5,12.2,0,cream);
+    _box(house,1.5,0.35,1.5,sx*7.5,13.6,0,roofC);
+    _box(house,3.4,0.3,2,sx*5.5,4.55,5.6,white);
+    for(let i=0;i<5;i++)
+      _cyl(house,0.05,0.95,sx*5.5-1.5+i*0.75,5.15,6.5,dark,{seg:6});
+    _beam(house,[sx*5.5-1.6,5.65,6.5],[sx*5.5+1.6,5.65,6.5],0.06,dark);
+  }
+  // Thap trang hinh tru cao 18 m, duong kinh 3 m (so that).
+  const tx=9,tz=1,base=24.5;
+  _cyl(g,3.1,0.9,tx,base+0.45,tz,rock,{seg:24});
+  _cyl(g,1.5,13.4,tx,base+7.6,tz,white,{r2:1.28,seg:26,rough:0.55});
+  _cyl(g,1.72,0.55,tx,base+3.4,tz,cream,{seg:26});
+  _cyl(g,1.6,0.5,tx,base+8.2,tz,cream,{seg:26});
+  _cyl(g,2.05,0.6,tx,base+14.55,tz,cream,{seg:26});
+  _cyl(g,2.65,0.38,tx,base+15,tz,dark,{seg:28});
+  const railPts=[];
+  for(let i=0;i<=20;i++){
+    const a=i/20*Math.PI*2;
+    railPts.push([tx+Math.cos(a)*2.5,base+16.05,tz+Math.sin(a)*2.5]);
+    if(i<20)_cyl(g,0.045,0.9,tx+Math.cos(a)*2.5,base+15.6,
+      tz+Math.sin(a)*2.5,dark,{seg:6});
+  }
+  _tube(g,railPts,0.055,dark,{seg:60});
+  _cyl(g,1.38,2.15,tx,base+16.25,tz,day?'#bfe9f2':'#ffd166',
+    {seg:20,rough:0.2,metal:0.1,emissive:day?0:0xffb703,ei:day?0:2.8});
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    _beam(g,[tx+Math.cos(a)*1.4,base+15.2,tz+Math.sin(a)*1.4],
+      [tx+Math.cos(a)*1.4,base+17.3,tz+Math.sin(a)*1.4],0.07,dark);
+  }
+  _sph(g,0.85,tx,base+16.25,tz,day?'#fff7d6':'#fff3b0',glow);
+  _cone(g,1.95,1.7,tx,base+18.15,tz,dark,{seg:24,rough:0.45});
+  _sph(g,0.3,tx,base+19.25,tz,'#f4b41a',glow);
+  _cyl(g,0.05,1.1,tx,base+19.7,tz,dark,{seg:6});
+  // Cua ra vao va cua so nho xoan theo thang ben trong.
+  const doorTex=_canvasTex(128,256,(x,w,h)=>{
+    x.fillStyle=day?'#14505e':'#ffd166';x.fillRect(0,0,w,h);
+    x.strokeStyle='#f4b41a';x.lineWidth=10;x.strokeRect(8,8,w-16,h-16);
+    x.beginPath();x.moveTo(w/2,0);x.lineTo(w/2,h);x.stroke();
+  });
+  _plane(g,1.15,2.3,tx,base+2,tz+1.53,doorTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.6});
+  for(let i=0;i<5;i++){
+    const a=0.9+i*1.25,wy=base+4.6+i*2.15;
+    _plane(g,0.62,1,tx+Math.sin(a)*1.46,wy,tz+Math.cos(a)*1.46,doorTex,
+      {ry:a,emissive:day?0:0xffb703,ei:day?0:0.75});
+  }
+  // Tia den quay ban dem: hai chum doi xung, anh tinh nen khong xoay duoc.
+  if(!day){
+    const beamMat=_mat('#ffd166',{transparent:true,opacity:0.26,
+      emissive:0xffb703,ei:1.6,double:true,noShadow:true});
+    _cone(g,8,105,tx+52.5,base+16.25,tz,'#ffd166',
+      {seg:20,rz:Math.PI/2,mat:beamMat,noShadow:true});
+    _cone(g,8,105,tx-52.5,base+16.25,tz,'#ffd166',
+      {seg:20,rz:-Math.PI/2,mat:beamMat,noShadow:true});
+    const halo=_sph(g,3.4,tx,base+16.25,tz,'#ffd166',
+      {transparent:true,opacity:0.3,emissive:0xffb703,ei:1.8,noShadow:true});
+    halo.castShadow=false;
+  }
+  // Hoa su trang quanh dinh, den san va hang rao thap.
+  for(let i=0;i<10;i++){
+    const a=i*0.68+0.4,rr=15+(i%3)*3.4;
+    const px=Math.cos(a)*rr,pz=-4+Math.sin(a)*rr*0.78;
+    if(Math.abs(px-tx)<5&&Math.abs(pz-tz)<5)continue;
+    _cyl(g,0.24,2.3,px,25.6,pz,wood,{seg:7});
+    _sph(g,1.9,px,27.6,pz,green2,{sy:0.72});
+    _sph(g,1.25,px+0.9,28.3,pz+0.5,day?'#ffffff':'#ffe9f2',
+      {sy:0.65,emissive:day?0:0xffb7c5,ei:day?0:0.5});
+    _sph(g,0.95,px-1,27.1,pz-0.4,day?'#ffd6e8':'#ffb7c5',{sy:0.65});
+  }
+  for(const lp of[[-2,14],[17,12],[3,-16],[-21,7]]){
+    const lamp=new THREE.Group();lamp.position.set(lp[0],24.5,lp[1]);
+    g.add(lamp);_lamp(lamp,0,0,4.4);
+  }
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2;
+    _cyl(g,0.09,1.05,tx+Math.cos(a)*6.4,25,tz+Math.sin(a)*6.4,
+      white,{seg:7});
+  }
+}
+
+function buildNhaCongTu(){
+  const g=new THREE.Group();sceneRef.add(g);
+  const white=day?'#ffffff':'#f2ead8',cream=day?'#fff6e0':'#e8cf9e',
+        roofC=day?'#d64533':'#b03024',dark=day?'#14505e':'#0d3a4a',
+        green=day?'#1e9e57':'#0b7a5c',green2=day?'#57cc6e':'#12a150',
+        gold='#f4b41a',wood=day?'#7a3b1e':'#5d2c16';
+  const glow={emissive:0xffb703,ei:day?0.3:2.5,noShadow:true};
+  const tileTex=_canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle=day?'#c1442e':'#9c2f20';x.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++)for(let j=0;j<9;j++){
+      x.fillStyle=(i+j)%3?(day?'#e05238':'#b53a26'):(day?'#a52a1e':'#7d1f16');
+      x.beginPath();x.arc(13+i*26,16+j*29,13,0,Math.PI);x.fill();
+      x.strokeStyle='rgba(255,230,200,.3)';x.lineWidth=2;x.stroke();}
+  },5,3);
+  // San vuon truoc, hang rao va cong sat.
+  _box(g,74,0.3,64,0,-0.15,2,day?'#35b558':'#147a4d');
+  _box(g,34,0.38,30,0,-0.04,13,day?'#f2dfba':'#a8906a');
+  _box(g,7,0.46,26,0,0,12,day?'#e8d3a8':'#8a7c66');
+  for(const sx of[-1,1]){
+    _box(g,30,0.5,3.2,sx*18,0.12,16,day?'#ff8fa3':'#a94f6c');
+    for(let i=0;i<9;i++)
+      _sph(g,0.55,sx*(6+i*3),0.62,16,
+        ['#ff5d73','#ffd166','#ffffff','#ff8fa3'][i%4],glow);
+    _box(g,26,1.1,0.55,sx*20,0.55,25,cream);
+    for(let i=0;i<7;i++)
+      _cyl(g,0.16,2.5,sx*(8.5+i*4),1.25,25,white,{seg:8});
+    _beam(g,[sx*7,2.35,25],[sx*33,2.35,25],0.09,dark);
+    _box(g,1.1,3.6,1.1,sx*5.6,1.8,25,cream);
+    _sph(g,0.55,sx*5.6,3.95,25,gold,glow);
+    _lamp(g,sx*8.5,19,4.6);
+    _lamp(g,sx*15,4,4.6);
+  }
+  for(const sx of[-1,1]){
+    _beam(g,[sx*0.25,1.1,25],[sx*4.9,1.1,25],0.07,dark);
+    _beam(g,[sx*0.25,2.5,25],[sx*4.9,2.5,25],0.07,dark);
+    for(let i=0;i<6;i++)
+      _cyl(g,0.055,2.2,sx*(0.7+i*0.82),1.8,25,dark,{seg:6});
+  }
+  // Biet thu Phap hai tang: mat bang uoc 28 x 16 m, tran 4,4 m moi tang.
+  _box(g,30.5,0.9,18.5,0,0.45,-6,day?'#d9c9a3':'#8a7c66');
+  _box(g,28,8.8,16,0,5.3,-6,white,{rough:0.6});
+  const frontTex=_canvasTex(1024,384,(x,w,h)=>{
+    x.fillStyle=white;x.fillRect(0,0,w,h);
+    x.fillStyle=cream;x.fillRect(0,178,w,16);x.fillRect(0,0,w,20);
+    for(let i=0;i<7;i++){
+      const cx=78+i*145;
+      x.fillStyle=day?'#14505e':'#ffd166';
+      x.beginPath();x.moveTo(cx-42,h);x.lineTo(cx-42,268);
+      x.arc(cx,268,42,Math.PI,0);x.lineTo(cx+42,h);x.closePath();x.fill();
+      x.strokeStyle=gold;x.lineWidth=6;x.stroke();
+      x.fillStyle=day?'#2a6e8f':'#ffe29a';
+      x.fillRect(cx-34,58,68,104);
+      x.strokeStyle=dark;x.lineWidth=5;x.strokeRect(cx-34,58,68,104);
+      x.beginPath();x.moveTo(cx,58);x.lineTo(cx,162);
+      x.moveTo(cx-34,110);x.lineTo(cx+34,110);x.stroke();
+      x.fillStyle=green;x.fillRect(cx-58,58,18,104);x.fillRect(cx+40,58,18,104);
+      x.fillStyle=gold;x.beginPath();x.arc(cx,36,12,0,7);x.fill();}
+  });
+  _plane(g,28,8.8,0,5.3,2.06,frontTex,
+    {emissive:day?0:0xffb703,ei:day?0:0.5});
+  for(const sx of[-1,1])
+    _plane(g,16,8.8,sx*14.06,5.3,-6,
+      _archTex(white,day?'#14505e':'#ffd166',4,2,!day),
+      {ry:sx*Math.PI/2,emissive:day?0:0xffb703,ei:day?0:0.45});
+  _box(g,29.4,0.5,17.4,0,5.35,-6,cream);
+  _box(g,29.8,0.65,17.8,0,9.95,-6,cream);
+  for(let i=0;i<15;i++)
+    _sph(g,0.24,-13.3+i*1.9,9.45,2.85,gold,glow);
+  // Hien cot tang tret va ban cong giua tang tren.
+  for(const px of[-6,-2,2,6])
+    _cyl(g,0.34,4.5,px,3.15,4.6,white,{seg:14});
+  _box(g,15,0.45,3.6,0,5.55,4.1,cream);
+  _box(g,15,0.4,3.6,0,0.95,4.1,day?'#d9c9a3':'#8a7c66');
+  for(let i=0;i<4;i++)_box(g,9-i*0.7,0.24,0.9,0,0.12+i*0.22,6.6-i*0.5,cream);
+  for(let i=0;i<17;i++)
+    _cyl(g,0.055,1,-7+i*0.875,6.28,5.75,dark,{seg:6});
+  _beam(g,[-7.2,6.82,5.75],[7.2,6.82,5.75],0.08,dark);
+  for(const sx of[-1,1]){
+    _beam(g,[sx*7.2,6.82,2.6],[sx*7.2,6.82,5.75],0.08,dark);
+    _sph(g,0.42,sx*6.6,4.75,5.15,day?'#fff7d6':'#ffd166',glow);
+    _box(g,4.6,0.32,1.9,sx*10.4,5.5,3,cream);
+    _beam(g,[sx*8.3,6.5,3.9],[sx*12.5,6.5,3.9],0.07,dark);
+    for(let i=0;i<6;i++)
+      _cyl(g,0.05,0.95,sx*(8.5+i*0.8),6,3.9,dark,{seg:6});
+  }
+  // Mai ngoi do bon doc, cua so mai va ong khoi.
+  const roof=_cone(g,14,5.2,0,12.85,-6,'#ffffff',
+    {seg:4,ry:Math.PI/4,mat:_mat('#ffffff',{map:tileTex,rough:0.55,
+      emissive:day?0:0x5d1408,ei:day?0:0.45})});
+  roof.scale.set(1.56,1,0.94);
+  _box(g,17,0.4,0.6,0,15.5,-6,day?'#a52a1e':'#7d1f16');
+  for(const sx of[-1,1]){
+    _sph(g,0.42,sx*8.7,15.6,-6,gold,glow);
+    _box(g,1.2,3,1.2,sx*9.5,14.2,-8.5,cream);
+    _box(g,1.6,0.35,1.6,sx*9.5,15.85,-8.5,roofC);
+  }
+  for(const dx of[-8.5,0,8.5]){
+    _box(g,2.1,2.2,1.7,dx,11.6,1.15,white);
+    _plane(g,1.5,1.7,dx,11.6,2.03,
+      _archTex(white,day?'#14505e':'#ffd166',1,1,!day),
+      {emissive:day?0:0xffb703,ei:day?0:0.6});
+    _gable(g,2.5,1.15,2.5,dx,13.25,1.15,roofC,{ry:Math.PI/2});
+  }
+  // Cay co thu hai ben va chau hoa truoc hien.
+  for(const tp of[[-22,8,1.15],[22,8,1.15],[-25,-12,1.35],[25,-12,1.35],
+                   [-18,20,0.9],[18,20,0.9]]){
+    _cyl(g,0.42*tp[2],5*tp[2],tp[0],2.5*tp[2],tp[1],wood,{seg:8});
+    _sph(g,3.6*tp[2],tp[0],7*tp[2],tp[1],green,{sy:0.88});
+    _sph(g,2.5*tp[2],tp[0]+1.8*tp[2],5.7*tp[2],tp[1]+0.8,green2,{sy:0.85});
+    _sph(g,2.1*tp[2],tp[0]-1.9*tp[2],6.1*tp[2],tp[1]-0.6,green2,{sy:0.85});
+  }
+  for(const sx of[-1,1]){
+    _cyl(g,0.75,0.9,sx*8.6,0.45,5.6,roofC,{r2:0.58,seg:14});
+    _sph(g,0.85,sx*8.6,1.35,5.6,green2,{sy:0.8});
+    _sph(g,0.4,sx*8.6,1.95,5.6,'#ff5d73',glow);
   }
 }
