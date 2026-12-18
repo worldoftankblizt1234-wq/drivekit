@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v33';
+const SHELL_CACHE = 'drivekit-shell-v34';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -49,8 +49,12 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2').map((k) => caches.delete(k)))
-    ).then(() => clients.claim())
+      // [v340] Mô hình biển báo và gói đồ thị ngoại tuyến tốn băng thông tải lại nên phải sống qua các lần cập nhật vỏ ứng dụng.
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'drivekit-graph-v1').map((k) => caches.delete(k)))
+    ).then(() => {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      return clients.claim();
+    })
   );
 });
 
