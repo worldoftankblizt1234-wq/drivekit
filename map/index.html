@@ -1301,7 +1301,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
-  var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0;
+  var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkScanN=0, dkLastCamDets=[];
   var dkCanvas=null, dkInput=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
@@ -1436,7 +1436,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       sc.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js';
       sc.onload=function(){
         ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-        ort.env.wasm.numThreads=1;
+        ort.env.wasm.numThreads=Math.min(4,navigator.hardwareConcurrency||2);
         ort.env.wasm.proxy=true;
         resolve();
       };
@@ -1459,7 +1459,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     }catch(e){
       if(!buf) buf=await fetchModelWithProgress(url,totalBytes,label);
     }
-    var session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']}); buf=null;
+    var session=null; try{ session=await ort.InferenceSession.create(buf,{executionProviders:['webgpu','wasm']}); }catch(e3){ session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']}); } buf=null;
     return session;
   }
   function loadSignModel(){
@@ -1553,14 +1553,18 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         await loadBothModels();
         var input=frameInput(v);
         var _dkT0=Date.now();
-        var results=await Promise.allSettled([
+        dkScanN++;
+        var runCam=(dkScanN%2===1);
+        var results=await Promise.allSettled(runCam?[
           detectWith(ortSession,SIGN_CLASSES,0.6,input),
           detectWith(camSession,['traffic_camera'],0.45,input)
+        ]:[
+          detectWith(ortSession,SIGN_CLASSES,0.6,input)
         ]);
         if(window.dkPerfNoteInference) window.dkPerfNoteInference(Date.now()-_dkT0);
         var dets=results[0].status==='fulfilled'?results[0].value:[];
-        var camDets=results[1].status==='fulfilled'?results[1].value:[];
-        if(results[0].status!=='fulfilled'&&results[1].status!=='fulfilled') throw new Error('both models failed');
+        var camDets=runCam?(results[1]&&results[1].status==='fulfilled'?results[1].value:[]):dkLastCamDets; if(runCam) dkLastCamDets=camDets;
+        if(results[0].status!=='fulfilled'&&(!runCam||!results[1]||results[1].status!=='fulfilled')) throw new Error('both models failed');
         showDual(dets,camDets);
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/512);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
