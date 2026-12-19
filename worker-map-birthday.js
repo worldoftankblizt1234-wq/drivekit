@@ -1225,7 +1225,7 @@ async function handleHotels(p, env){
       const occ = { adults: n };
       if (c > 0) occ.children = Array(c).fill(8); // tuoi mac dinh 8
       occupancies.push(occ); remA -= n; remC -= c; } }
-  const limit = Math.min(20, Math.max(1, parseInt(p.get('limit'))||10));
+  const limit = Math.min(50, Math.max(1, parseInt(p.get('limit'))||20)); // 2026-12-19: lay nhieu khach san hon, xep gia re len dau de khong toan khach san cao cap
   const currency = 'VND';
   let nights = 0;
   if(checkin && checkout){
