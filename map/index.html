@@ -793,6 +793,8 @@
     <div class="voice-setting-row"><span class="voice-setting-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#3b82f6;"><path d="M4 20 V10 a2 2 0 0 1 2-2 h10"/><polyline points="14 4 20 8 14 12"/></svg> Dẫn đường</span><div class="segmented-control" id="seg-nav"><button class="seg-btn" onclick="setVoiceMode('nav', 'never')">Không</button><button class="seg-btn" onclick="setVoiceMode('nav', 'always')">Luôn</button><button class="seg-btn" onclick="setVoiceMode('nav', 'vibrate')">Rung</button></div></div>
     <div class="voice-setting-row"><span class="voice-setting-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><path d="M12 3.5 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.2" r="0.6"/></svg> Cảnh báo</span><div class="segmented-control" id="seg-warning"><button class="seg-btn" onclick="setVoiceMode('warning', 'never')">Không</button><button class="seg-btn" onclick="setVoiceMode('warning', 'always')">Luôn</button><button class="seg-btn" onclick="setVoiceMode('warning', 'vibrate')">Rung</button></div></div>
     <div class="voice-setting-row"><span class="voice-setting-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><path d="M5 21 V5 a2 2 0 0 1 2-2 h6 a2 2 0 0 1 2 2 v16"/><path d="M3 21 H21"/><path d="M15 9 h2 a2 2 0 0 1 2 2 v5 a1.5 1.5 0 0 0 3 0 V9"/><line x1="7.5" y1="8" x2="12.5" y2="8"/></svg> Trạm xăng / Dừng nghỉ</span><div class="segmented-control" id="seg-poi"><button class="seg-btn" onclick="setVoiceMode('poi', 'never')">Không</button><button class="seg-btn" onclick="setVoiceMode('poi', 'always')">Luôn</button><button class="seg-btn" onclick="setVoiceMode('poi', 'vibrate')">Rung</button></div></div>
+    <div class="voice-setting-row"><span class="voice-setting-title">Giọng miền</span><div class="segmented-control" id="seg-region"><button class="seg-btn" onclick="setVoiceRegion('bac')">Bắc</button><button class="seg-btn" onclick="setVoiceRegion('trung')">Trung</button><button class="seg-btn" onclick="setVoiceRegion('nam')">Nam</button></div></div>
+    <div style="font-size:0.75rem; color:var(--text-muted); line-height:1.5;">Giọng miền dùng cho dẫn đường, AI và đọc tin tức. Máy chưa có giọng đúng miền thì app dùng giọng tiếng Việt mặc định của máy.</div>
     <button class="btn-auth btn-email" style="margin-top:10px;" onclick="closeVoiceSettings()">Lưu & Đóng</button>
   </div>
 </div>
@@ -1708,6 +1710,17 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   <div class="dkn-reader-bar">
     <button class="dkn-back" onclick="dkNewsReaderClose()" aria-label="Quay lại"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg><span>Tin tức</span></button>
     <span class="dkn-reader-src" id="dkNewsReaderSrc"></span>
+  </div>
+  <div class="dkn-listen-bar">
+    <button type="button" class="dkn-listen-btn" id="dkNewsListenBtn" onclick="dkNewsListenToggle()" disabled>▶ Nghe tin</button>
+    <button type="button" class="dkn-stop-btn" id="dkNewsStopBtn" onclick="dkNewsTtsStop()" style="display:none;">Dừng</button>
+    <div class="dkn-region-group" role="group" aria-label="Giọng miền">
+      <button type="button" class="dkn-region-btn" data-region="bac" onclick="setVoiceRegion('bac')">Bắc</button>
+      <button type="button" class="dkn-region-btn" data-region="trung" onclick="setVoiceRegion('trung')">Trung</button>
+      <button type="button" class="dkn-region-btn" data-region="nam" onclick="setVoiceRegion('nam')">Nam</button>
+    </div>
+    <button type="button" class="dkn-speed-btn" id="dkNewsSpeedBtn" onclick="dkNewsSpeedCycle()" aria-label="Tốc độ đọc">1x</button>
+    <span class="dkn-voice-note" id="dkNewsVoiceNote"></span>
   </div>
   <div class="dkn-reader-scroll" id="dkNewsReaderScroll"></div>
 </div>
