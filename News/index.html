@@ -58,6 +58,15 @@ footer a{color:var(--accent2)}
 .dkr-fig figcaption{color:var(--dkr-muted);font-size:.85rem;line-height:1.55;margin-top:8px;text-align:center}
 .dkr-credit{color:var(--dkr-muted);font-size:.85rem;border-top:1px solid var(--dkr-line);padding-top:14px;margin-top:6px;line-height:1.6}
 .dkr-original{display:inline-block;margin-top:16px;background:var(--dkr-accent);color:var(--dkr-onaccent);font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px}
+.dkr-listen-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--dkr-bg);border-bottom:1px solid var(--dkr-line)}
+.dkr-listen-btn{background:var(--dkr-accent);color:var(--dkr-onaccent);border:none;font-weight:900;font-size:.92rem;padding:10px 16px;border-radius:999px;cursor:pointer;font-family:inherit}
+.dkr-listen-btn:disabled{background:#1c2433;color:#64748b;cursor:default}
+.dkr-stop-btn{background:#151b27;color:var(--dkr-text);border:1px solid var(--dkr-line);font-weight:800;font-size:.88rem;padding:10px 14px;border-radius:999px;cursor:pointer;font-family:inherit}
+.dkr-region-group{display:flex;background:var(--dkr-card);border:1px solid var(--dkr-line);border-radius:999px;padding:3px}
+.dkr-region-btn{background:none;border:none;color:var(--dkr-muted);font-weight:800;font-size:.86rem;padding:7px 12px;border-radius:999px;cursor:pointer;font-family:inherit}
+.dkr-region-btn.on{background:var(--dkr-accent);color:var(--dkr-onaccent)}
+.dkr-speed-btn{background:#151b27;color:var(--dkr-text);border:1px solid var(--dkr-line);font-weight:800;font-size:.88rem;padding:10px 12px;border-radius:999px;cursor:pointer;font-family:inherit;min-width:52px}
+.dkr-voice-note{flex:1 1 100%;color:var(--dkr-muted);font-size:.78rem;line-height:1.45}
 </style>
 </head>
 <body>
@@ -106,6 +115,14 @@ function dkrBuild(){
  var w=document.createElement('div');w.className='dkr-backdrop';w.hidden=true;
  w.innerHTML='<div class="dkr-panel" role="dialog" aria-modal="true" aria-label="Đọc tin">'
   +'<div class="dkr-bar"><button type="button" class="dkr-back">← Quay lại</button><span class="dkr-src"></span><button type="button" class="dkr-x" aria-label="Đóng">✕</button></div>'
+  +'<div class="dkr-listen-bar"><button type="button" class="dkr-listen-btn" disabled>▶ Nghe tin</button>'
+  +'<button type="button" class="dkr-stop-btn" style="display:none">Dừng</button>'
+  +'<div class="dkr-region-group" role="group" aria-label="Giọng miền">'
+  +'<button type="button" class="dkr-region-btn" data-region="bac">Bắc</button>'
+  +'<button type="button" class="dkr-region-btn" data-region="trung">Trung</button>'
+  +'<button type="button" class="dkr-region-btn" data-region="nam">Nam</button></div>'
+  +'<button type="button" class="dkr-speed-btn" aria-label="Tốc độ đọc">1x</button>'
+  +'<span class="dkr-voice-note"></span></div>'
   +'<div class="dkr-body"><h2 class="dkr-title"></h2><div class="dkr-meta"></div>'
   +'<img class="dkr-img" alt="" hidden><div class="dkr-content"></div>'
   +'<div class="dkr-credit"></div>'
@@ -114,13 +131,18 @@ function dkrBuild(){
  w.addEventListener('click',function(e){if(e.target===w)dkrClose()});
  w.querySelector('.dkr-back').onclick=dkrClose;
  w.querySelector('.dkr-x').onclick=dkrClose;
+ w.querySelector('.dkr-listen-btn').onclick=dkrListenToggle;
+ w.querySelector('.dkr-stop-btn').onclick=dkrTtsStop;
+ w.querySelector('.dkr-speed-btn').onclick=dkrSpeedCycle;
+ w.querySelectorAll('.dkr-region-btn').forEach(function(b){b.onclick=function(){dkrSetRegion(b.dataset.region)}});
  w.querySelector('.dkr-img').onerror=function(){this.hidden=true};
  dkrEl=w;return w;
 }
-function dkrClose(){if(!dkrEl)return;dkrEl.hidden=true;document.body.style.overflow=''}
+function dkrClose(){if(!dkrEl)return;dkrTtsStop();dkrEl.hidden=true;document.body.style.overflow=''}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')dkrClose()});
 function dkrOpen(it){
- if(!it)return;dkrItem=it;
+ if(!it)return;dkrItem=it;dkrTtsStop();
+ dkrArticleText=[decode(it.title),decode(it.summary)].filter(Boolean).join('. ');
  var w=dkrBuild();
  w.querySelector('.dkr-src').textContent=it.source||'';
  w.querySelector('.dkr-title').textContent=decode(it.title);
@@ -131,6 +153,7 @@ function dkrOpen(it){
  body.innerHTML=(it.summary?'<p>'+esc(decode(it.summary))+'</p>':'')+'<p class="dkr-note">Đang tải nội dung bài…</p>';
  w.querySelector('.dkr-credit').textContent='Nguồn: '+(it.source||'')+' — tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc.';
  var orig=w.querySelector('.dkr-original');orig.href=it.link;
+ dkrTtsSyncUI();
  w.hidden=false;document.body.style.overflow='hidden';
  w.querySelector('.dkr-body').scrollTop=0;
  fetch('/api/news-read?url='+encodeURIComponent(it.link),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
@@ -148,6 +171,11 @@ function dkrOpen(it){
    return '<p>'+esc(b.text)+'</p>'}).join('')}
   else html+=paras.map(function(p){return '<p>'+esc(p)+'</p>'}).join('');
   body.innerHTML=html||('<p>'+esc(decode(it.summary))+'</p>');
+  var _parts=[d.title||decode(it.title),d.description];
+  if(d.blocks&&d.blocks.length)d.blocks.forEach(function(b){if(b.type!=='img')_parts.push(b.text)});
+  else paras.forEach(function(p){_parts.push(p)});
+  dkrArticleText=_parts.filter(Boolean).join('. ');
+  dkrTtsSyncUI();
   if(d.originalUrl)orig.href=d.originalUrl;
  }).catch(function(){
   if(dkrItem!==it)return;
@@ -155,6 +183,115 @@ function dkrOpen(it){
    +'<p class="dkr-note">Chưa trích được nội dung đầy đủ tại đây. Bấm nút dưới để đọc bài gốc tại tòa soạn.</p>';
  });
 }
+/* Nghe tin: doc bai bang giong cua may, chon mien Bac/Trung/Nam (giong trong app).
+   May khong co giong dung mien thi doc bang giong tieng Viet mac dinh va bao ro. */
+var dkrArticleText='';
+var dkrTts={state:'idle',chunks:[],idx:0};
+var dkrVoiceSettings=(function(){try{return JSON.parse(localStorage.getItem('drivekit_voice_settings')||'null')}catch(e){return null}})()||{volume:100,region:'nam',newsRate:1};
+if(!dkrVoiceSettings.region)dkrVoiceSettings.region='nam';
+if(!dkrVoiceSettings.newsRate)dkrVoiceSettings.newsRate=1;
+function dkrVoiceSave(){try{localStorage.setItem('drivekit_voice_settings',JSON.stringify(dkrVoiceSettings))}catch(e){}}
+function dkrVoiceNorm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')}
+var DKR_REGION_KEYS={bac:['mien bac','northern','north','ha noi'],trung:['mien trung','central','hue','da nang','nghe an'],nam:['mien nam','southern','south','sai gon','ho chi minh']};
+function dkrPickVoice(region){
+ if(!window.speechSynthesis||!speechSynthesis.getVoices)return null;
+ var voices=speechSynthesis.getVoices().filter(function(v){return /^vi/i.test(v.lang||'')});
+ if(!voices.length)return null;
+ var keys=DKR_REGION_KEYS[region]||[];
+ for(var i=0;i<voices.length;i++){var n=dkrVoiceNorm(voices[i].name+' '+voices[i].lang);
+  for(var k=0;k<keys.length;k++)if(n.indexOf(keys[k])>=0)return voices[i]}
+ return voices.find(function(v){return v.default})||voices[0];
+}
+function dkrVoiceHasRegion(region){
+ if(!window.speechSynthesis||!speechSynthesis.getVoices)return false;
+ var keys=DKR_REGION_KEYS[region]||[];
+ return speechSynthesis.getVoices().some(function(v){
+  if(!/^vi/i.test(v.lang||''))return false;
+  var n=dkrVoiceNorm(v.name+' '+v.lang);
+  return keys.some(function(k){return n.indexOf(k)>=0});
+ });
+}
+function dkrTtsClean(t){
+ return String(t||'').replace(/https?:\/\/\S+/g,' ')
+  .replace(/\bkm\/h\b/gi,'ki-lô-mét trên giờ')
+  .replace(/(\d)\s*km\b/gi,'$1 ki-lô-mét')
+  .replace(/\s+/g,' ').trim();
+}
+function dkrTtsChunks(text){
+ var clean=dkrTtsClean(text);if(!clean)return[];
+ var sentences=clean.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g)||[clean];
+ var chunks=[],cur='';
+ sentences.forEach(function(s){s=s.trim();if(!s)return;
+  if(cur&&(cur.length+s.length+1)>220){chunks.push(cur);cur=s}
+  else cur=cur?cur+' '+s:s;
+  while(cur.length>260){var cut=cur.lastIndexOf(' ',240);if(cut<80)cut=240;
+   chunks.push(cur.slice(0,cut).trim());cur=cur.slice(cut).trim()}
+ });
+ if(cur)chunks.push(cur);
+ return chunks;
+}
+function dkrTtsSyncUI(){
+ if(!dkrEl)return;
+ var btn=dkrEl.querySelector('.dkr-listen-btn'),stopBtn=dkrEl.querySelector('.dkr-stop-btn'),
+     note=dkrEl.querySelector('.dkr-voice-note'),speedBtn=dkrEl.querySelector('.dkr-speed-btn');
+ if(btn){btn.disabled=!dkrArticleText;
+  btn.textContent=dkrTts.state==='playing'?'❚❚ Tạm dừng':dkrTts.state==='paused'?'▶ Nghe tiếp':'▶ Nghe tin'}
+ if(stopBtn)stopBtn.style.display=dkrTts.state==='idle'?'none':'';
+ if(speedBtn)speedBtn.textContent=String(dkrVoiceSettings.newsRate||1).replace('.',',')+'x';
+ dkrEl.querySelectorAll('.dkr-region-btn').forEach(function(b){b.classList.toggle('on',b.dataset.region===dkrVoiceSettings.region)});
+ if(note){
+  var label={bac:'miền Bắc',trung:'miền Trung',nam:'miền Nam'}[dkrVoiceSettings.region]||'';
+  if(!window.speechSynthesis)note.textContent='Máy này chưa hỗ trợ đọc bằng giọng.';
+  else if(dkrVoiceHasRegion(dkrVoiceSettings.region)){
+   var v=dkrPickVoice(dkrVoiceSettings.region);
+   note.textContent='Giọng '+label+(v?' · '+v.name:'');
+  }else{
+   var dv=dkrPickVoice(dkrVoiceSettings.region);
+   note.textContent='Máy chưa có giọng '+label+', đang dùng giọng mặc định'+(dv?' · '+dv.name:'')+'.';
+  }
+ }
+}
+function dkrTtsSpeakChunk(){
+ if(dkrTts.state!=='playing')return;
+ if(dkrTts.idx>=dkrTts.chunks.length){dkrTtsStop();return}
+ var u=new SpeechSynthesisUtterance(dkrTts.chunks[dkrTts.idx]);
+ u.lang='vi-VN';u.rate=dkrVoiceSettings.newsRate||1;
+ var v=dkrPickVoice(dkrVoiceSettings.region);if(v)u.voice=v;
+ u.volume=Math.min(Math.max((dkrVoiceSettings.volume||100)/100,0),1);
+ u.onend=function(){if(dkrTts.state!=='playing')return;dkrTts.idx++;dkrTtsSpeakChunk()};
+ u.onerror=function(){if(dkrTts.state!=='playing')return;dkrTts.idx++;dkrTtsSpeakChunk()};
+ speechSynthesis.speak(u);
+}
+function dkrTtsRestartChunk(){
+ if(dkrTts.state!=='playing'||!window.speechSynthesis)return;
+ speechSynthesis.cancel();setTimeout(dkrTtsSpeakChunk,60);
+}
+function dkrListenToggle(){
+ if(!window.speechSynthesis){dkrTtsSyncUI();return}
+ if(dkrTts.state==='playing'){dkrTts.state='paused';speechSynthesis.cancel();dkrTtsSyncUI();return}
+ if(dkrTts.state==='idle'){
+  dkrTts.chunks=dkrTtsChunks(dkrArticleText);dkrTts.idx=0;
+  if(!dkrTts.chunks.length)return;
+ }
+ dkrTts.state='playing';dkrTtsSyncUI();dkrTtsSpeakChunk();
+}
+function dkrTtsStop(){
+ dkrTts.state='idle';dkrTts.idx=0;dkrTts.chunks=[];
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ dkrTtsSyncUI();
+}
+function dkrSpeedCycle(){
+ var rates=[0.9,1,1.15,1.3];
+ var i=rates.indexOf(dkrVoiceSettings.newsRate||1);
+ dkrVoiceSettings.newsRate=rates[(i+1)%rates.length];
+ dkrVoiceSave();dkrTtsSyncUI();dkrTtsRestartChunk();
+}
+function dkrSetRegion(region){
+ if(['bac','trung','nam'].indexOf(region)<0)return;
+ dkrVoiceSettings.region=region;dkrVoiceSave();dkrTtsSyncUI();dkrTtsRestartChunk();
+}
+if(window.speechSynthesis&&speechSynthesis.addEventListener)
+ speechSynthesis.addEventListener('voiceschanged',function(){dkrTtsSyncUI()});
 document.addEventListener('click',function(e){
  var a=e.target.closest?e.target.closest('a.card,a.featured'):null;if(!a)return;
  if(e.button!==undefined&&e.button!==0)return;
