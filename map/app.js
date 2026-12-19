@@ -1953,6 +1953,28 @@ window.closeRouteSettings = function() {
   document.getElementById('settingsModal').classList.add('open');
 };
 
+/* [v342] Cau noi hieu nang: chi app.js cham duoc dvLayers, giao dien nam o index. */
+var dkPerfSuspended = null;
+window.dkPerfSuspendExtras = function(on) {
+  try {
+    if (typeof dvLayers === 'undefined') return;
+    if (on && !dkPerfSuspended) {
+      dkPerfSuspended = { building3d: !!dvLayers.building3d, waves: !!dvLayers.waves };
+      dvLayers.building3d = false; dvLayers.waves = false;
+      if (typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(true);
+      if (typeof window.dk3dApply === 'function') window.dk3dApply();
+      if (typeof dvSyncLayerTogglesUI === 'function') dvSyncLayerTogglesUI();
+    } else if (!on && dkPerfSuspended) {
+      dvLayers.building3d = dkPerfSuspended.building3d;
+      dvLayers.waves = dkPerfSuspended.waves;
+      dkPerfSuspended = null;
+      if (typeof window.dk3dApply === 'function') window.dk3dApply();
+      if (typeof dvSyncLayerTogglesUI === 'function') dvSyncLayerTogglesUI();
+    }
+  } catch (e) {}
+};
+try { setTimeout(function(){ if (window.__dkPerfWantSuspend) window.dkPerfSuspendExtras(true); }, 1500); } catch (e) {}
+
 /* ========== SETTINGS MODAL ========== */
 window.openSettings = function() {
   document.getElementById('profileModal').classList.remove('open');
@@ -9031,7 +9053,12 @@ function dvApplyLayerToggles() {
 }
 window.dvToggleLayer = function (key, on) {
   if (key === 'markets') { dvLayers.markets = true; return; } // [v177] Lop cho/sieu thi luon hien, khong co cong tac tat
-  dvLayers[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if (!on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(true); if (on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundToggle === 'function' && typeof dkWaveSoundPref === 'function' && dkWaveSoundPref()) window.dkWaveSoundToggle(true); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
+  if (on && (key === 'building3d' || key === 'waves') && window.__dkRamLow && typeof window.dkPerfConfirm3d === 'function') {
+    window.dkPerfConfirm3d(function(){ window.__dkRamLow = false; window.dvToggleLayer(key, true); });
+    if (typeof dvSyncLayerTogglesUI === 'function') dvSyncLayerTogglesUI();
+    return;
+  }
+  dvLayers[key] = !!on; if (typeof dkPerfSuspended !== 'undefined' && dkPerfSuspended && (key === 'building3d' || key === 'waves')) dkPerfSuspended[key] = !!on; dvSaveLayers(); dvApplyLayerToggles(); if (!on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundStop === 'function') window.dkWaveSoundStop(true); if (on && (key === 'building3d' || key === 'waves') && typeof window.dkWaveSoundToggle === 'function' && typeof dkWaveSoundPref === 'function' && dkWaveSoundPref()) window.dkWaveSoundToggle(true); if ((key === 'building3d' || key === 'waves') && typeof window.dk3dApply === 'function') window.dk3dApply();
 };
 // [v177] Bang Lop 2 nac: an/hien muc cong tac lop du lieu (mac dinh an).
 window.dvToggleLayerSection = function () {
