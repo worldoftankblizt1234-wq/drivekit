@@ -1301,7 +1301,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
-  var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkScanN=0, dkLastCamDets=[];
+  var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkScanN=0, dkLastCamDets=[], dkModelSize=512, dkSlowStreak=0, dkFastStreak=0;
   var dkCanvas=null, dkInput=null;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
@@ -1486,9 +1486,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     });
   }
   function frameInput(v){
-    var size=512, roiH=Math.round(v.videoHeight*0.78), scale=Math.min(size/v.videoWidth,size/roiH);
+    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78), scale=Math.min(size/v.videoWidth,size/roiH);
     var nw=Math.round(v.videoWidth*scale), nh=Math.round(roiH*scale);
-    if(!dkCanvas){ dkCanvas=document.createElement('canvas'); dkCanvas.width=size; dkCanvas.height=size; }
+    if(!dkCanvas){ dkCanvas=document.createElement('canvas'); } if(dkCanvas.width!==size){ dkCanvas.width=size; dkCanvas.height=size; dkInput=null; }
     var ctx=dkCanvas.getContext('2d',{willReadFrequently:true}); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
     ctx.drawImage(v,0,0,v.videoWidth,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
     var img=ctx.getImageData(0,0,size,size).data;
@@ -1499,8 +1499,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     return dkInput;
   }
   async function detectWith(session,classes,threshold,input){
-    var size=512;
-    var tensor=new ort.Tensor('float32',new Float32Array(input),[1,3,size,size]);
+    var size=dkModelSize;
+    var tensor=new ort.Tensor('float32',input,[1,3,size,size]);
     var out=await session.run({images:tensor});
     var outTensor=out[Object.keys(out)[0]];
     var data=outTensor.data, anchors=data.length/(4+classes.length), dets=[];
@@ -1561,12 +1561,16 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         ]:[
           detectWith(ortSession,SIGN_CLASSES,0.6,input)
         ]);
-        if(window.dkPerfNoteInference) window.dkPerfNoteInference(Date.now()-_dkT0);
+        var _dkMs=Date.now()-_dkT0;
+        if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
+        if(_dkMs>900){ dkSlowStreak++; dkFastStreak=0; if(dkSlowStreak>=3&&dkModelSize>416){ dkModelSize=416; dkSlowStreak=0; } }
+        else if(_dkMs<350){ dkFastStreak++; dkSlowStreak=0; if(dkFastStreak>=5&&dkModelSize<544){ dkModelSize=544; dkFastStreak=0; } }
+        else { dkSlowStreak=0; dkFastStreak=0; }
         var dets=results[0].status==='fulfilled'?results[0].value:[];
         var camDets=runCam?(results[1]&&results[1].status==='fulfilled'?results[1].value:[]):dkLastCamDets; if(runCam) dkLastCamDets=camDets;
         if(results[0].status!=='fulfilled'&&(!runCam||!results[1]||results[1].status!=='fulfilled')) throw new Error('both models failed');
         showDual(dets,camDets);
-        if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/512);
+        if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
           lastCamWarnAt=Date.now();
           try{ if(typeof showCustomToast==='function') showCustomToast('Phía trước có camera giao thông', 'warning'); }catch(e){}
@@ -1575,7 +1579,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
         if(fresh.length){
           fresh.forEach(function(d){ lastSignSent[d.sign]=now; });
-          var crop=''; try{ var d0=fresh[0], cc=document.createElement('canvas'); var sx=Math.max(0,(d0.x-d0.w)/512*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/512*v.videoHeight*0.78), sw=Math.min(v.videoWidth-sx,d0.w*2/512*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/512*v.videoHeight*0.78); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
+          var crop=''; try{ var d0=fresh[0], cc=document.createElement('canvas'); var sx=Math.max(0,(d0.x-d0.w)/dkModelSize*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/dkModelSize*v.videoHeight*0.78), sw=Math.min(v.videoWidth-sx,d0.w*2/dkModelSize*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/dkModelSize*v.videoHeight*0.78); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
           postSign({sign:fresh[0].sign,image:crop},function(j){
             status(j&&j.ok?('Máy đọc biển '+fresh[0].sign+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+fresh[0].sign+', máy chủ chưa nhận báo cáo.');
           });
