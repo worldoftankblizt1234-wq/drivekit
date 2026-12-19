@@ -282,7 +282,7 @@ async function doSearch(){
   currentCity = city; currentRooms = rooms;
   try{
     const url = WORKER + '/api/hotels?city=' + encodeURIComponent(city)
-      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&children=' + children + '&rooms=' + rooms + '&limit=' + 20;
+      + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults + '&children=' + children + '&rooms=' + rooms + '&limit=' + 50;
     const r = await fetch(url);
     const data = await r.json();
     if(!r.ok){ $('status').textContent = 'Lỗi: ' + (data.error || ('HTTP ' + r.status)); return; }
