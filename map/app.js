@@ -4733,17 +4733,68 @@ const CAMERA_ICON_NAMES = { speed: 'camera-icon-speed', violation: 'camera-icon-
 // speed_camera (OSM, ca 43 diem hien tai) dung icon toc do,
 // enforcement -> icon vi pham, ai -> icon AI.
 const CAMERA_TYPE_ICON = { speed_camera: 'speed', enforcement: 'violation', ai: 'ai' };
+/* [2026-12-19] 5 camera toc do QL28B/DT724 + 3 tru SOS deo Khanh Le (QL27C):
+   diem tinh theo moc km doc tuyen, doi chieu bao chi (sai so camera ~200-300m,
+   SOS ~500m-1km). Camera gop vao allCameras (pin + popup nhu camera OSM) va
+   canh bao giong noi khi dan duong qua dkCheckCctvProximity (warn:true).
+   SOS la lop rieng: vong do + chu SOS, bam mo popup, tim kiem duoc. */
+const DK_EXTRA_CAMERAS = [
+  { id: 'dk-cam-ql28b-km01610', lat: 11.204160, lon: 108.362486, name: 'Camera tốc độ QL28B Km01+610', note: 'Lương Sơn, hướng Phan Thiết đi Đà Lạt', warn: true },
+  { id: 'dk-cam-ql28b-km16900', lat: 11.326738, lon: 108.346304, name: 'Camera tốc độ QL28B Km16+900', note: 'Xã Phan Sơn, hướng Đà Lạt đi Phan Thiết', warn: true },
+  { id: 'dk-cam-ql28b-km18800', lat: 11.343166, lon: 108.349382, name: 'Camera tốc độ QL28B Km18+800', note: 'Xã Phan Sơn, hướng Phan Thiết đi Đà Lạt, gần chân đèo Đại Ninh', warn: true },
+  { id: 'dk-cam-ql28b-km57390', lat: 11.562313, lon: 108.345195, name: 'Camera tốc độ QL28B Km57+390', note: 'Nam Loan, xã Tà Hine, hướng Đà Lạt đi Phan Thiết', warn: true },
+  { id: 'dk-cam-dt724-km00780', lat: 11.685559, lon: 108.323866, name: 'Camera tốc độ ĐT724 Km0+780', note: "R'Chai 3, xã Đức Trọng, hướng từ QL20 đi Lâm Hà", warn: true }
+];
+const DK_SOS_POINTS = [
+  { id: 'dk-sos-ql27c-km36', lat: 12.268666, lon: 108.820269, name: 'Trụ SOS đèo Khánh Lê Km36', note: 'QL27C, xã Nam Khánh Vĩnh, Khánh Hòa' },
+  { id: 'dk-sos-ql27c-km51850', lat: 12.237648, lon: 108.769970, name: 'Trụ SOS đèo Khánh Lê Km51+850', note: 'QL27C, xã Nam Khánh Vĩnh, Khánh Hòa' },
+  { id: 'dk-sos-ql27c-km53650', lat: 12.224672, lon: 108.765455, name: 'Trụ SOS đèo Khánh Lê Km53+650', note: 'QL27C, xã Nam Khánh Vĩnh, Khánh Hòa' }
+];
+const SOS_SRC_ID = 'sos-pillars-src';
+const SOS_CIRCLE_LAYER = 'sos-pillars-circle';
+const SOS_LABEL_LAYER = 'sos-pillars-label';
+let sosLayerClickBound = false;
+let warnedSpeedCameras = new Set();
+function dkSosGeoJSON() {
+  return { type: 'FeatureCollection', features: DK_SOS_POINTS.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id, name: p.name, note: p.note, lat: p.lat, lon: p.lon } })) };
+}
+function dkSosPopupHtml(p) {
+  return `<div style="font-weight:700;color:#dc2626">Trụ SOS khẩn cấp</div><div style="font-size:0.8rem;font-weight:600">${escapeHtml(String(p.name || ''))}</div><div style="font-size:0.75rem;color:#666">${escapeHtml(String(p.note || ''))}</div><div style="font-size:0.8rem;margin-top:4px">Bấm nút trên trụ để gọi công an cứu hộ</div><div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`;
+}
+function addSosLayer() {
+  try {
+    if (!map) return;
+    if (!map.getSource(SOS_SRC_ID)) map.addSource(SOS_SRC_ID, { type: 'geojson', data: dkSosGeoJSON() });
+    else map.getSource(SOS_SRC_ID).setData(dkSosGeoJSON());
+    if (!map.getLayer(SOS_CIRCLE_LAYER)) {
+      map.addLayer({ id: SOS_CIRCLE_LAYER, type: 'circle', source: SOS_SRC_ID, minzoom: 10, paint: { 'circle-radius': 13, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+    }
+    if (!map.getLayer(SOS_LABEL_LAYER)) {
+      map.addLayer({ id: SOS_LABEL_LAYER, type: 'symbol', source: SOS_SRC_ID, minzoom: 10, layout: { 'text-field': 'SOS', 'text-size': 9, 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff' } });
+    }
+    if (!sosLayerClickBound) {
+      sosLayerClickBound = true;
+      map.on('click', SOS_CIRCLE_LAYER, (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        new maplibregl.Popup({ offset: 18 }).setLngLat(f.geometry.coordinates).setHTML(dkSosPopupHtml(f.properties || {})).addTo(map);
+      });
+    }
+  } catch (e) { console.warn('SOS layer:', e); }
+}
 async function loadCameras() {
   if (allCameras.length) { addCamerasLayer(); return; }
   try {
     const raw0 = await dkLoadDataGlobal('cameras.js', 'DRIVEKIT_CAMERAS');
     const raw = Array.isArray(raw0) ? raw0 : [];
     allCameras = raw.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number');
-    if (allCameras.length) addCamerasLayer();
   } catch (e) { console.warn('Speed cameras:', e); }
+  const _seenCam = new Set(allCameras.map(p => String(p.id || '')));
+  for (const p of DK_EXTRA_CAMERAS) if (!_seenCam.has(p.id)) allCameras.push(p);
+  addCamerasLayer();
 }
 function camerasGeoJSON() {
-  return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
+  return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', name: p.name || '', note: p.note || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
 }
 function loadCameraIcons() {
   // [v228d] Nap icon PNG (base64 trong camera-icons.js) KHONG qua map.loadImage
@@ -4781,7 +4832,9 @@ function loadCameraIcons() {
   });
 }
 function addCamerasLayer() {
-  if (!map || !allCameras.length) return;
+  if (!map) return;
+  addSosLayer();
+  if (!allCameras.length) return;
   try {
     if (!map.getSource(CAMERA_SRC_ID)) {
       map.addSource(CAMERA_SRC_ID, { type: 'geojson', data: camerasGeoJSON() });
@@ -4804,9 +4857,10 @@ function addCamerasLayer() {
         if (!coords) return;
         const limit = (p.maxspeed !== null && p.maxspeed !== undefined && p.maxspeed !== '') ? ('Giới hạn: ' + Number(p.maxspeed) + ' km/h') : 'Giới hạn: không rõ';
         const refLine = p.ref ? `<div style="font-size:0.75rem;color:#666">Mã: ${escapeHtml(String(p.ref))}</div>` : '';
+        const noteLine = p.note ? `<div style="font-size:0.75rem;color:#666">${escapeHtml(String(p.note))}</div>` : '';
         new maplibregl.Popup({ offset: 18 })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">Camera tốc độ</div><div style="font-size:0.75rem;color:#666">${limit}</div>${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(String(p.name || 'Camera tốc độ'))}</div><div style="font-size:0.75rem;color:#666">${limit}</div>${noteLine}${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
           .addTo(map);
       });
     }
@@ -4966,7 +5020,7 @@ function dkCheckCctvProximity(lat, lng) {
   try {
     const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
     if (!_isNav) return;
-    if (!allCctv.length || !currentRouteCoords || currentRouteCoords.length < 2) return;
+    if ((!allCctv.length && !allCameras.length) || !currentRouteCoords || currentRouteCoords.length < 2) return;
     if (typeof voiceSettings !== 'undefined' && voiceSettings.warning === 'never') return;
     const fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
     for (const p of allCctv) {
@@ -4977,6 +5031,17 @@ function dkCheckCctvProximity(lat, lng) {
       if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
         warnedCctv.add(p.id);
         speak('Chú ý, phía trước có camera', 'warning');
+        return;
+      }
+    }
+    for (const p of allCameras) {
+      if (!p.warn || warnedSpeedCameras.has(p.id)) continue;
+      if (calcDist(lat, lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
+      const rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
+      if (!rd) continue;
+      if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
+        warnedSpeedCameras.add(p.id);
+        speak('Chú ý, phía trước có camera tốc độ', 'warning');
         break;
       }
     }
@@ -6684,6 +6749,26 @@ async function doSearch(query) {
       const fn = normalizeVi(f);
       return fn.includes(qNorm) || fn.replace(/\s+/g, '').includes(qNoSpace);
     });
+  });
+  /* [2026-12-19] Tru SOS + camera QL28B/DT724: tim theo ten/khu vuc, khong dau. */
+  DK_SOS_POINTS.concat(DK_EXTRA_CAMERAS).forEach(place => {
+    const fields = [place.name, place.note || ''];
+    const hit = fields.some(f => { const fn = normalizeVi(f); return fn.includes(qNorm) || fn.replace(/\s+/g, '').includes(qNoSpace); });
+    if (!hit) return;
+    mergedItems.push({ render: () => {
+      const isSos = place.id.indexOf('dk-sos-') === 0;
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      const distTxt = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function')
+        ? ' • ' + (calcDist(lastUserPos.lat, lastUserPos.lng, place.lat, place.lon) / 1000).toFixed(1) + ' km' : '';
+      div.innerHTML = `<div style="width:30px;height:30px;border-radius:50%;background:${isSos ? '#dc2626' : '#e11d48'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:${isSos ? '0.55rem' : '0.8rem'};font-weight:800;flex:none;">${isSos ? 'SOS' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'}</div><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(place.name)}</div><div style="font-size:0.7rem;color:${isSos ? '#dc2626' : '#e11d48'};font-weight:700;margin-top:2px;">${isSos ? 'Trụ SOS khẩn cấp' : 'Camera tốc độ'}${distTxt}</div></div>`;
+      div.onclick = () => {
+        closeSearch();
+        map.flyTo({ center: [place.lon, place.lat], zoom: 16 });
+        setTimeout(() => { try { new maplibregl.Popup({ offset: 18 }).setLngLat([place.lon, place.lat]).setHTML(isSos ? dkSosPopupHtml(place) : `<div style="font-weight:700">${escapeHtml(place.name)}</div><div style="font-size:0.75rem;color:#666">${escapeHtml(place.note || '')}</div>`).addTo(map); } catch (e) {} }, 600);
+      };
+      return div;
+    }});
   });
   mandatoryMatches.forEach(place => mergedItems.push({ render: () => {
     const div = document.createElement('div');
@@ -12233,7 +12318,7 @@ window.endTrip = async function(save) {
   });
   currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null;
   voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; try{ if(typeof hideOffRoutePopup==='function') hideOffRoutePopup(); offRouteDeclinedUntil = 0; offRoutePendingPos = null; }catch(e){} // [MOI] Ket thuc chuyen -> tat popup lech huong
-  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear(); warnedCctv.clear();
+  tripStartTime = null; arrivalHandled = false; warnedReports.clear(); warnedPois.clear(); warnedCctv.clear(); if (typeof warnedSpeedCameras !== 'undefined') warnedSpeedCameras.clear();
   localStorage.removeItem('alternativeRoutes');
   document.body.classList.remove('navigating');
   document.body.classList.remove('google-nav');
@@ -14132,7 +14217,7 @@ try{
     try{ currentRouteCoords = []; currentRouteData = null; alternativeRoutesData = []; voiceRouteSteps = null; voiceStepIndex = 0; lastSnapIndex = 0; offRouteCount = 0; isRerouting = false; tripStartTime = null; arrivalHandled = false; }catch(e){}
     try{ if(typeof warnedReports !== 'undefined') warnedReports.clear(); }catch(e){}
     try{ if(typeof warnedPois !== 'undefined') warnedPois.clear(); }catch(e){}
-    try{ if(typeof warnedCctv !== 'undefined') warnedCctv.clear(); }catch(e){}
+    try{ if(typeof warnedCctv !== 'undefined') warnedCctv.clear(); if(typeof warnedSpeedCameras !== 'undefined') warnedSpeedCameras.clear(); }catch(e){}
     try{ localStorage.removeItem('alternativeRoutes'); }catch(e){}
     try{ document.body.classList.remove('navigating'); document.body.classList.remove('google-nav'); }catch(e){}
     // Ket thuc chuyen -> thoat han che do chi duong: tat Google HUD, tra map ve 2D, xoa mui ten trang / minimap
