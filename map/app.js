@@ -4102,20 +4102,28 @@ function dkTrafficSnapLine(line, grid){
   let prevFid = -1, snappedCount = 0, prevOut = null;
   for (const p of pts){
     const cx = Math.round(p[0] / DK_TR_CELL), cy = Math.round(p[1] / DK_TR_CELL);
-    let best = null, bestD = Infinity, bestSeg = null;
-    let same = null, sameD = Infinity, sameSeg = null;
+    let best = null, bestD = Infinity, bestSeg = null, bestScore = Infinity;
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++){
       const arr = grid[(cx + dx) + ':' + (cy + dy)];
       if (!arr) continue;
       for (const seg of arr){
         const r = dkTrafficClosestOnSeg(p, seg.a, seg.b);
-        if (r.d < bestD){ bestD = r.d; best = r.q; bestSeg = seg; }
-        if (seg.fid === prevFid && r.d < sameD){ sameD = r.d; same = r.q; sameSeg = seg; }
+        if (r.d > DK_TR_SNAP_R) continue;
+        // [2026-12-19] Cham diem theo do lien tuc thay vi chi gan nhat: diem nao
+        // nhay ngang xa khoi diem truoc (sang chieu nguoc lai / duong gom song
+        // song) bi phat nang, de ca vet bam mot chieu duong. Truoc day moi diem
+        // cach nhau 8m lai chon duong gan nhat rieng le nen vet zigzag qua lai.
+        let score = r.d;
+        if (prevOut){
+          const jump = dkTrafficDistM(prevOut, r.q);
+          if (jump > 14) score += (jump - 14) * 1.5;
+        }
+        if (seg.fid === prevFid) score -= 4;
+        if (score < bestScore){ bestScore = score; bestD = r.d; best = r.q; bestSeg = seg; }
       }
     }
-    if (same && sameD <= bestD + 6){ best = same; bestD = sameD; bestSeg = sameSeg; }
     let q;
-    if (best && bestD <= DK_TR_SNAP_R){ q = best; prevFid = bestSeg.fid; snappedCount++; }
+    if (best){ q = best; prevFid = bestSeg.fid; snappedCount++; }
     else { q = p; prevFid = -1; }
     if (prevOut && dkTrafficDistM(prevOut, q) > 150){
       if (out.length >= 2) return [dkTrafficFinishLine(out)];
@@ -4138,9 +4146,21 @@ function dkTrafficFinishLine(pts){
       sm[i] = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
     }
   }
+  // [2026-12-19] Lam muot 2 luot cua so 5 diem (trong so 1-2-3-2-1): diem nan
+  // cach nhau 8m nen cua so trai ~32m, du xoa rung ngang con sot ma khong
+  // cat cua cac doan cong lon. Loc gai o tren chi bat gai >18m nen hau nhu
+  // khong bao gio kich hoat voi diem cach nhau 8m.
+  for (let pass = 0; pass < 2; pass++){
+    const src = sm.map(q => [q[0], q[1]]);
+    for (let i = 1; i < n - 1; i++){
+      const a = src[Math.max(0, i - 2)], b = src[i - 1], c = src[i], d = src[i + 1], e = src[Math.min(n - 1, i + 2)];
+      sm[i] = [(a[0] + 2 * b[0] + 3 * c[0] + 2 * d[0] + e[0]) / 9,
+               (a[1] + 2 * b[1] + 3 * c[1] + 2 * d[1] + e[1]) / 9];
+    }
+  }
   const OFF = 3.2;
   return sm.map((p, i) => {
-    const p1 = sm[Math.max(0, i - 2)], p2 = sm[Math.min(n - 1, i + 2)];
+    const p1 = sm[Math.max(0, i - 4)], p2 = sm[Math.min(n - 1, i + 4)];
     const kx = 111320 * Math.cos(p[1] * Math.PI / 180);
     let dx = (p2[0] - p1[0]) * kx, dy = (p2[1] - p1[1]) * 111320;
     const len = Math.hypot(dx, dy);
