@@ -5,79 +5,106 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Chọn khách sạn — Đường Việt</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f0f2f5;color:#1f2430;min-height:100vh}
-  header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid #e3e6ea;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-  header .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  header h1{font-size:18px;color:#0b5ed7}
-  header p{font-size:12px;color:#6b7280;margin-top:2px}
-  .close-x{border:none;background:#f1f3f5;color:#1f2430;width:38px;height:38px;border-radius:50%;font-size:16px;font-weight:900;cursor:pointer;flex:none}
-  .wrap{max-width:860px;margin:0 auto;padding:12px 12px 130px}
-  .search{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* Giao diện khách sạn Đường Việt (2026-12-19): sạch kiểu Google,
+     xanh chủ đạo của app, sáng/tối theo máy. Chỉ đổi giao diện,
+     giữ nguyên logic tìm kiếm và chọn phòng. */
+  :root{
+    --bg:#f4f6f5; --card:#ffffff; --text:#17211c; --muted:#66736c;
+    --border:#e2e8e4; --primary:#0f766e; --primary-dark:#115e59;
+    --green:#10b981; --price:#d32f2f; --chip:#eef4f1; --shadow:0 1px 3px rgba(15,40,32,.08),0 4px 14px rgba(15,40,32,.05);
+    --header-bg:rgba(255,255,255,.92);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1512; --card:#17211c; --text:#edf4f0; --muted:#9db3a8;
+      --border:#26362e; --primary:#10b981; --primary-dark:#059669;
+      --green:#34d399; --price:#f87171; --chip:#1e2c25; --shadow:0 1px 3px rgba(0,0,0,.4);
+      --header-bg:rgba(13,21,18,.92);
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{position:sticky;top:0;z-index:10;background:var(--header-bg);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:12px 16px}
+  header .row{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:860px;margin:0 auto}
+  header h1{font-size:19px;font-weight:800;letter-spacing:-.02em}
+  header h1 span{color:var(--primary)}
+  header p{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .close-x{border:1px solid var(--border);background:var(--card);color:var(--text);width:38px;height:38px;border-radius:50%;font-size:15px;font-weight:900;cursor:pointer;flex:none}
+  .close-x:active{transform:scale(.94)}
+  .wrap{max-width:860px;margin:0 auto;padding:14px 12px 140px}
+  .search{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .search .full{grid-column:1/-1}
-  label{font-size:12px;color:#6b7280;display:block;margin-bottom:4px;font-weight:600}
-  input,select{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#1f2430;font-size:15px}
-  input:focus,select:focus{outline:2px solid #0b5ed7;border-color:#0b5ed7}
-  .btn{grid-column:1/-1;padding:12px;border:none;border-radius:10px;background:#0b5ed7;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px;font-weight:700}
+  input,select{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);font-size:15px;font-family:inherit}
+  input:focus,select:focus{outline:2px solid var(--primary);border-color:var(--primary);background:var(--card)}
+  .btn{grid-column:1/-1;padding:14px;border:none;border-radius:13px;background:var(--primary);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+  .btn:active{background:var(--primary-dark)}
   .btn:disabled{opacity:.6}
-  .hint{font-size:12px;color:#6b7280}
-  #status{padding:12px 2px 4px;color:#6b7280;font-size:13px;line-height:1.5}
-  .sortrow{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
-  .sortchip{border:1px solid #d1d5db;background:#fff;border-radius:20px;padding:7px 13px;font-size:13px;cursor:pointer;color:#1f2430}
-  .sortchip.on{background:#0b5ed7;border-color:#0b5ed7;color:#fff;font-weight:700}
-  #list{display:flex;flex-direction:column;gap:12px;margin-top:8px}
-  .card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden;cursor:pointer;display:flex}
-  .card img{width:170px;min-height:150px;object-fit:cover;flex:none;background:#e3e6ea}
-  .card .body{flex:1;padding:12px 14px;min-width:0}
-  .card h2{font-size:16px;line-height:1.3;color:#1f2430}
-  .meta{font-size:13px;color:#6b7280;margin-top:4px}
-  .stars{color:#f59e0b;letter-spacing:1px}
-  .score{display:inline-block;background:#0b5ed7;color:#fff;font-weight:800;border-radius:6px;padding:2px 7px;font-size:13px;margin-right:4px}
-  .pricebox{flex:none;width:150px;padding:12px 14px 12px 0;text-align:right;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}
-  .pricebox .from{font-size:12px;color:#6b7280}
-  .pricebox .pr{color:#d32f2f;font-weight:800;font-size:19px;line-height:1.1}
-  .pricebox .per{font-size:12px;color:#6b7280}
-  .pricebox .avail{font-size:12px;font-weight:700;color:#15803d}
-  .pricebox .noavail{font-size:12px;font-weight:700;color:#6b7280}
-  .viewbtn{margin-top:6px;border:none;background:#0b5ed7;color:#fff;padding:8px 14px;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px}
-  .detail{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
-  .detail .gallery{display:flex;overflow-x:auto;gap:6px;padding:10px}
-  .detail .gallery img{width:240px;height:150px;object-fit:cover;border-radius:10px;flex:none}
-  .detail .body{padding:14px}
-  .detail h2{font-size:18px}
-  .detail p.desc{font-size:14px;color:#4b5563;line-height:1.55;margin-top:10px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  .chip{font-size:12px;background:#f0f2f5;border:1px solid #e3e6ea;border-radius:20px;padding:4px 10px;color:#4b5563}
-  .room{border-top:1px solid #e3e6ea;padding:12px 0}
-  .room .rname{font-weight:700;font-size:15px}
-  .room .rmeta{font-size:13px;color:#6b7280;margin-top:3px}
-  .room .rrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
-  .room .rprice{color:#d32f2f;font-weight:800;font-size:17px}
-  .room .rprice small{display:block;color:#6b7280;font-weight:400;font-size:12px}
-  .pick{border:none;background:#15803d;color:#fff;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:14px}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  #status{padding:14px 2px 2px;color:var(--muted);font-size:13.5px;line-height:1.55}
+  .sortrow{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
+  .sortchip{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;color:var(--text);font-weight:600}
+  .sortchip.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:800}
+  #list{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;cursor:pointer;display:flex}
+  .card:active{transform:scale(.995)}
+  .card img{width:150px;min-height:158px;object-fit:cover;flex:none;background:var(--chip)}
+  .card .body{flex:1;padding:13px 14px;min-width:0}
+  .card h2{font-size:16px;line-height:1.32;font-weight:800;letter-spacing:-.01em}
+  .meta{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .stars{color:#f59e0b;letter-spacing:1.5px;font-size:13px}
+  .score{display:inline-block;background:var(--primary);color:#fff;font-weight:800;border-radius:7px;padding:2px 7px;font-size:13px;margin-right:4px}
+  .pricebox{flex:none;width:148px;padding:13px 14px 13px 0;text-align:right;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:3px}
+  .pricebox .from{font-size:12px;color:var(--muted)}
+  .pricebox .pr{color:var(--price);font-weight:900;font-size:19px;line-height:1.12;letter-spacing:-.02em}
+  .pricebox .per{font-size:12px;color:var(--muted);line-height:1.4}
+  .pricebox .avail{font-size:12px;font-weight:800;color:var(--green)}
+  .pricebox .noavail{font-size:12px;font-weight:700;color:var(--muted)}
+  .viewbtn{margin-top:7px;border:none;background:var(--primary);color:#fff;padding:9px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:14px}
+  .detail{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .detail .gallery{display:flex;overflow-x:auto;gap:8px;padding:12px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .detail .gallery::-webkit-scrollbar{display:none}
+  .detail .gallery img{width:78%;max-width:340px;height:190px;object-fit:cover;border-radius:14px;flex:none;scroll-snap-align:start;background:var(--chip)}
+  .detail .body{padding:6px 16px 16px}
+  .detail h2{font-size:19px;font-weight:800;letter-spacing:-.02em}
+  .detail h3{font-size:16px;font-weight:800}
+  .detail p.desc{font-size:14px;color:var(--muted);line-height:1.6;margin-top:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{font-size:12px;background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:5px 11px;color:var(--text)}
+  .room{border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:10px;background:var(--bg)}
+  .room .rname{font-weight:800;font-size:15px}
+  .room .rmeta{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .room .rrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+  .room .rprice{color:var(--price);font-weight:900;font-size:17px;letter-spacing:-.01em}
+  .room .rprice small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px;line-height:1.4}
+  .pick{border:none;background:var(--primary);color:#fff;padding:11px 16px;border-radius:11px;font-weight:800;cursor:pointer;white-space:nowrap;font-size:14px}
   .pick.sel{background:#eab308;color:#111827}
-  #bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6ea;box-shadow:0 -2px 10px rgba(0,0,0,.1);padding:12px 14px;display:none;z-index:20}
+  #bar{position:fixed;left:0;right:0;bottom:0;background:var(--header-bg);backdrop-filter:blur(10px);border-top:1px solid var(--border);box-shadow:0 -4px 18px rgba(0,0,0,.10);padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:none;z-index:20}
   #bar .inner{max-width:860px;margin:0 auto}
-  #bar .sel{font-size:14px;line-height:1.45;color:#1f2430}
-  #bar .sel b{color:#15803d}
-  #bar button{width:100%;margin-top:8px;padding:13px;border:none;border-radius:10px;background:#15803d;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+  #bar .sel{font-size:14px;line-height:1.5;color:var(--text)}
+  #bar .sel b{color:var(--primary)}
+  #bar button{width:100%;margin-top:9px;padding:14px;border:none;border-radius:13px;background:var(--primary);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
   #bar button:disabled{opacity:.6}
-  #done{display:none;text-align:center;padding:50px 20px;background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-top:12px}
+  #done{display:none;text-align:center;padding:50px 20px;background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);margin-top:12px}
   #done .ok{font-size:48px}
-  #done h2{margin:10px 0;color:#15803d}
-  #done p{color:#6b7280;font-size:14px;line-height:1.55}
-  .back{border:1px solid #d1d5db;background:#fff;color:#1f2430;padding:9px 14px;border-radius:8px;cursor:pointer;margin-bottom:10px;font-size:14px}
+  #done h2{margin:10px 0;color:var(--primary)}
+  #done p{color:var(--muted);font-size:14px;line-height:1.6}
+  .back{border:1px solid var(--border);background:var(--card);color:var(--text);padding:9px 14px;border-radius:11px;cursor:pointer;margin-bottom:10px;font-size:14px;font-weight:700}
   @media (max-width:640px){
-    .card{flex-direction:column}
-    .card img{width:100%;height:180px;min-height:0}
-    .pricebox{width:auto;padding:0 14px 14px;text-align:left;align-items:flex-start}
+    .search{grid-template-columns:1fr 1fr;padding:14px}
+    .card img{width:118px;min-height:150px}
+    .card .body{padding:11px 12px}
+    .card h2{font-size:15px}
+    .pricebox{width:118px;padding:11px 12px 11px 0}
+    .pricebox .pr{font-size:16.5px}
+    .viewbtn{padding:8px 12px;font-size:13px}
   }
 </style>
 </head>
 <body>
 <header>
   <div class="row">
-    <div><h1>🏨 Chọn khách sạn</h1><p>Tìm theo thành phố · giá thật theo LiteAPI · chỉ khách sạn Việt Nam</p></div>
+    <div><h1>Chọn <span>khách sạn</span></h1><p>Tìm theo thành phố · giá thật · chỉ khách sạn Việt Nam</p></div>
     <button class="close-x" onclick="closePage()" title="Đóng">✕</button>
   </div>
 </header>
@@ -351,7 +378,7 @@ async function showDetail(id){
               <button class="pick" id="pick-${i}" onclick="pickRoom('${esc(h.id)}', ${i}, this)">Chọn phòng này</button>
             </div>
           </div>`; }).join('') : '<p class="meta" style="margin-top:8px">Hết phòng cho ngày đã chọn, thử đổi ngày khác.</p>'}
-        <div style="margin-top:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;font-size:14px;line-height:1.55">💡 Bạn có thể đặt khách sạn <b>${esc(h.name)}</b> ở Traveloka, Agoda hoặc các dịch vụ đặt khách sạn khác.</div>
+        <div style="margin-top:14px;background:var(--chip);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:14px;line-height:1.55">💡 Bạn có thể đặt khách sạn <b>${esc(h.name)}</b> ở Traveloka, Agoda hoặc các dịch vụ đặt khách sạn khác.</div>
       </div>
     </div>`;
   $('status').textContent = '';
