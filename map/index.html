@@ -1562,6 +1562,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var camDets=results[1].status==='fulfilled'?results[1].value:[];
         if(results[0].status!=='fulfilled'&&results[1].status!=='fulfilled') throw new Error('both models failed');
         showDual(dets,camDets);
+        if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/512);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
           lastCamWarnAt=Date.now();
           try{ if(typeof showCustomToast==='function') showCustomToast('Phía trước có camera giao thông', 'warning'); }catch(e){}
@@ -1724,5 +1725,179 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   </div>
   <div class="dkn-reader-scroll" id="dkNewsReaderScroll"></div>
 </div>
+<script>
+/* Đường Việt — góp ảnh biển báo kiểu Mapillary đơn giản.
+   Mỗi biển giữ tối đa 3 khung (xa/vừa/gần), mỗi khung kèm GPS + hướng nhìn
+   + thời gian; vị trí biển tính bằng giao các tia hướng nhìn.
+   Ảnh giữ tạm localStorage, CHỈ gửi khi bấm Gửi. Không GPS không nhận.
+   Điểm chờ duyệt, tỉ lệ đổi chưa chốt nên không hứa số. */
+(function () {
+  var UPLOAD_API = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/functions/v1/sign-upload';
+  var QKEY = 'dk_sign_photo_queue_v2', CKEY = 'dk_sign_photo_consent_v1';
+  function queue() { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } }
+  function saveQueue(q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-8))); } catch (e) {} }
+  function consented() { return localStorage.getItem(CKEY) === '1'; }
+
+  // GPS liên tục khi đã đồng ý, để khung hình nào cũng có vị trí + hướng.
+  var lastPos = null, watchId = null;
+  function startGps() {
+    if (watchId !== null || !navigator.geolocation) return;
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      lastPos = { lat: p.coords.latitude, lng: p.coords.longitude,
+                  heading: (p.coords.heading == null || isNaN(p.coords.heading)) ? null : p.coords.heading,
+                  speed: p.coords.speed || 0, ts: Date.now() };
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 2000 });
+  }
+  function stopGps() { if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+
+  // Giao các tia hướng nhìn (bình phương tối thiểu, hệ mét địa phương).
+  function triangulate(frames) {
+    var lat0 = frames[0].lat, lng0 = frames[0].lng;
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var A = [[0, 0], [0, 0]], b = [0, 0], used = 0;
+    frames.forEach(function (f) {
+      if (f.heading == null) return;
+      var brg = (f.heading + (f.bearingOffset || 0)) * Math.PI / 180;
+      var dx = Math.sin(brg), dy = Math.cos(brg); // hướng tia (đông, bắc)
+      var px = (f.lng - lng0) * kx, py = (f.lat - lat0) * ky;
+      // Ma trận chiếu vuông góc với tia: I - d d^T
+      var m00 = 1 - dx * dx, m01 = -dx * dy, m11 = 1 - dy * dy;
+      A[0][0] += m00; A[0][1] += m01; A[1][0] += m01; A[1][1] += m11;
+      b[0] += m00 * px + m01 * py; b[1] += m01 * px + m11 * py;
+      used++;
+    });
+    var det = A[0][0] * A[1][1] - A[0][1] * A[1][0];
+    if (used >= 2 && Math.abs(det) > 1e-6) {
+      var x = (b[0] * A[1][1] - b[1] * A[0][1]) / det;
+      var y = (A[0][0] * b[1] - A[1][0] * b[0]) / det;
+      var dist = Math.hypot(x, y);
+      if (dist > 3 && dist < 300) return { lat: lat0 + y / ky, lng: lng0 + x / kx, method: 'triangulation' };
+    }
+    // Dự phòng: biển phía trước khung cuối 30m theo hướng nhìn.
+    var f = frames[frames.length - 1];
+    if (f.heading != null) {
+      var brg2 = (f.heading + (f.bearingOffset || 0)) * Math.PI / 180;
+      return { lat: f.lat + Math.cos(brg2) * 30 / ky, lng: f.lng + Math.sin(brg2) * 30 / kx, method: 'ahead30' };
+    }
+    return { lat: f.lat, lng: f.lng, method: 'device' };
+  }
+  window.dkSignTriangulate = triangulate;
+
+  // Gom khung theo biển: xa -> vừa -> gần, cách nhau thời gian/kích thước.
+  var groups = {}; // sign -> {frames:[], lastSeen}
+  function finalize(sign) {
+    var g = groups[sign]; if (!g) return;
+    delete groups[sign];
+    if (!g.frames.length) return;
+    var pos = triangulate(g.frames);
+    var q = queue();
+    q.push({ sign: sign, conf: g.conf || null, ts: g.frames[g.frames.length - 1].ts,
+             lat: pos.lat, lng: pos.lng, posMethod: pos.method,
+             heading: g.frames[g.frames.length - 1].heading || 0,
+             image: g.frames[g.frames.length - 1].image, frames: g.frames });
+    saveQueue(q); render();
+  }
+  setInterval(function () {
+    var now = Date.now();
+    Object.keys(groups).forEach(function (s) { if (now - groups[s].lastSeen > 10000) finalize(s); });
+  }, 3000);
+
+  // Luồng đọc biển gọi mỗi lần thấy biển: dkSignPhotoFrame(sign, conf, cx)
+  // cx = vị trí ngang tâm biển trong khung 0..1 (để lệch hướng nhìn).
+  window.dkSignPhotoFrame = function (sign, conf, cx) {
+    if (!consented() || !sign) return false;
+    startGps();
+    if (!lastPos || Date.now() - lastPos.ts > 10000) return false; // chưa có GPS tươi
+    var v = document.getElementById('dkCamSignVideo');
+    if (!v || !v.videoWidth) return false;
+    var g = groups[sign] || (groups[sign] = { frames: [], lastSeen: 0, conf: conf });
+    g.lastSeen = Date.now(); g.conf = Math.max(g.conf || 0, conf || 0);
+    var last = g.frames[g.frames.length - 1];
+    if (last && Date.now() - last.ts < 2500) return true; // khung quá sát nhau
+    if (g.frames.length >= 3) return true;
+    var c = document.createElement('canvas');
+    var scale = Math.min(1, 800 / Math.max(v.videoWidth, 1));
+    c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    g.frames.push({ image: c.toDataURL('image/jpeg', 0.65),
+      lat: lastPos.lat, lng: lastPos.lng, heading: lastPos.heading,
+      bearingOffset: ((cx == null ? 0.5 : cx) - 0.5) * 60, ts: Date.now() });
+    if (g.frames.length >= 3) finalize(sign);
+    return true;
+  };
+
+  function build() {
+    var panel = document.getElementById('dkCamSignPanel');
+    if (!panel || document.getElementById('dkSignPhotoBox')) return !!panel;
+    var box = document.createElement('div');
+    box.id = 'dkSignPhotoBox';
+    box.style.cssText = 'margin-top:10px;border-top:1px solid var(--border,#334155);padding-top:8px';
+    box.innerHTML =
+      '<div style="font-size:.85rem;font-weight:800">Góp ảnh biển báo</div>' +
+      '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:.78rem;font-weight:700;line-height:1.45">' +
+      '<input id="dkSignPhotoConsent" type="checkbox" style="width:18px;height:18px;flex:none;margin-top:1px">' +
+      '<span>Tôi đồng ý gửi ảnh biển báo kèm vị trí GPS để Đường Việt huấn luyện AI đọc biển. Máy tự chụp 3 khung khi thấy biển, ảnh chỉ gửi khi tôi bấm Gửi, duyệt đạt sẽ được cộng điểm tích lũy (mức đổi gói/TC sẽ thông báo khi chốt).</span></label>' +
+      '<div id="dkSignPhotoStatus" style="font-size:.75rem;font-weight:700;opacity:.9;margin:6px 0"></div>' +
+      '<button id="dkSignPhotoSend" style="width:100%;padding:9px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-size:13px;font-weight:800">Gửi ảnh</button>';
+    panel.appendChild(box);
+    var tick = document.getElementById('dkSignPhotoConsent');
+    tick.checked = consented();
+    if (tick.checked) startGps();
+    tick.onchange = function () {
+      try { localStorage.setItem(CKEY, tick.checked ? '1' : '0'); } catch (e) {}
+      if (tick.checked) startGps(); else stopGps();
+      render();
+    };
+    document.getElementById('dkSignPhotoSend').onclick = sendAll;
+    render();
+    return true;
+  }
+  var tries = 0, iv = setInterval(function () { if (build() || ++tries > 40) clearInterval(iv); }, 500);
+
+  function render(msg) {
+    var el = document.getElementById('dkSignPhotoStatus'); if (!el) return;
+    var n = queue().length;
+    el.textContent = msg || (n
+      ? 'Đang giữ ' + n + ' biển trên máy này, chưa gửi. Bấm Gửi ảnh khi dừng xe và có mạng.'
+      : 'Chưa có biển nào đang chờ gửi. Bật camera, máy tự chụp khi thấy biển.');
+    var btn = document.getElementById('dkSignPhotoSend');
+    if (btn) btn.textContent = n ? 'Gửi ảnh (' + n + ')' : 'Gửi ảnh';
+  }
+
+  async function sendAll() {
+    var q = queue();
+    if (!q.length) { render('Chưa có ảnh nào để gửi.'); return; }
+    if (!consented()) { render('Hãy tích đồng ý gửi ảnh trước nhé.'); return; }
+    var idToken = '';
+    try { idToken = window.dkIdToken ? await window.dkIdToken() : ''; } catch (e) {}
+    if (!idToken) { render('Đăng nhập để gửi ảnh tích điểm.'); return; }
+    var left = [], sent = 0;
+    for (var i = 0; i < q.length; i++) {
+      var it = q[i];
+      if (!isFinite(it.lat) || !isFinite(it.lng) || (!it.lat && !it.lng)) continue;
+      try {
+        var r = await fetch(UPLOAD_API, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ consent: true, sign: it.sign, image: it.image,
+            lat: it.lat, lng: it.lng, heading: it.heading, conf: it.conf, ts: it.ts,
+            posMethod: it.posMethod,
+            frames: (it.frames || []).map(function (f) {
+              return { image: f.image, lat: f.lat, lng: f.lng, heading: f.heading,
+                       bearingOffset: f.bearingOffset, ts: f.ts };
+            }),
+            idToken: idToken })
+        });
+        var j = await r.json().catch(function () { return {}; });
+        if (r.ok && j.ok) sent++; else { left.push(it); if (j.message) render(j.message); }
+      } catch (e) { left.push(it); }
+    }
+    saveQueue(left);
+    render(sent
+      ? 'Đã gửi ' + sent + ' biển, đang chờ duyệt cộng điểm.' + (left.length ? ' Còn ' + left.length + ' biển chưa gửi được, giữ trên máy.' : '')
+      : 'Chưa gửi được biển nào, ảnh vẫn giữ trên máy này.');
+  }
+})();
+
+</script>
 </body>
 </html>
