@@ -24978,7 +24978,7 @@ var dkLmList = [
   { id: 'ngomon', lat: 16.46768, lng: 107.57918, zoom: 16 },
   { id: 'thienmu', lat: 16.45360, lng: 107.54481, zoom: 16 },
   { id: 'truongtien', lat: 16.46889, lng: 107.58861, zoom: 14.5 },
-  { id: 'caurong', lat: 16.06114, lng: 108.22746, zoom: 14, rotY: -0.17 },
+  { id: 'caurong', lat: 16.06114, lng: 108.22746, zoom: 14, glb: true, file: 'cau-rong', scale: [351, 112, 146], rotY: -0.17, emissive: 0xffb703, ei: 0.25 },
   { id: 'cauvang', lat: 15.99486, lng: 107.99625, zoom: 15.5 },
   { id: 'chuacau', lat: 15.87711, lng: 108.32603, zoom: 17.5 },
   { id: 'toathanh', lat: 11.30375, lng: 106.13372, zoom: 15.5 },

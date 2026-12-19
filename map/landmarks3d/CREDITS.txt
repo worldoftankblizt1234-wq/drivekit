@@ -4,3 +4,7 @@ Mo hinh AI tao tu mo ta, DriveKit giam luoi va to mau vat lieu.
 Mo hinh cau-hon, cong-to-vo:
 Model created with Fast3D - CC BY 4.0 License (https://creativecommons.org/licenses/by/4.0/)
 Mo hinh AI tao tu mo ta, DriveKit giam luoi va to mau vat lieu.
+
+Mo hinh cau-rong:
+Model created with Meshy - CC BY 4.0 License (https://creativecommons.org/licenses/by/4.0/)
+Mo hinh AI tao tu anh, DriveKit giam luoi va nen vat lieu.
