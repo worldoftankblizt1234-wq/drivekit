@@ -28,6 +28,10 @@
   var speakSeq = 0;
   var speakWaiters = {};
   var ensurePromise = null;
+  var buffersLoaded = false; /* bo dem tren trang chinh; worker san sang thi bo */
+  var idleTimer = null;
+  var speakQueue = [];
+  var speakRunning = false;
   var progressCb = null;
   var downloadedBytes = 0;
 
@@ -183,6 +187,10 @@
         if (msg.type === 'ready') {
           clearTimeout(timer);
           state = 'ready';
+          /* Worker da co ban sao rieng: bo bo dem tren trang chinh cho nhe RAM.
+             Can khoi dong lai thi nap lai tu Cache Storage, khong tai mang. */
+          buffers = {};
+          buffersLoaded = false;
           resolve(msg.sampleRate);
         } else if (msg.type === 'init-error') {
           clearTimeout(timer);
@@ -200,6 +208,8 @@
       worker.onerror = function (e) {
         clearTimeout(timer);
         state = 'unsupported';
+        try { worker.terminate(); } catch (e2) {}
+        worker = null;
         reject(new Error('voice-worker-error'));
       };
       var dec = new TextDecoder();
@@ -218,11 +228,16 @@
     return workerReady;
   }
 
-  /* Tai (hoac kiem tra cache) toan bo bo giong. Resolve khi tai xong;
-     worker khoi tao o nen, speak() se cho worker san sang. */
+  /* Tai (hoac kiem tra cache) toan bo bo giong o man hinh load nhu da chot.
+     Chi tai va kiem tra cache o day: worker chi khoi tao khi that su can doc,
+     khong giu mo hinh giong chay nen suot phien. */
   function ensure(onProgress) {
     if (onProgress) progressCb = onProgress;
-    if (state === 'ready' || state === 'downloaded') {
+    if (state === 'ready') {
+      emitProgress('ai');
+      return Promise.resolve(true);
+    }
+    if (state === 'downloaded' && buffersLoaded) {
       emitProgress('ai');
       return Promise.resolve(true);
     }
@@ -231,7 +246,8 @@
       state = 'unsupported';
       return Promise.reject(new Error('unsupported'));
     }
-    state = 'downloading';
+    var reloading = state === 'downloaded'; /* nap lai tu cache sau khi giai phong */
+    if (!reloading) state = 'downloading';
     downloadedBytes = 0;
     ensurePromise = caches.open(CACHE_NAME).then(function (cache) {
       var chain = Promise.resolve();
@@ -241,11 +257,12 @@
       return chain;
     }).then(function () {
       state = 'downloaded';
+      buffersLoaded = true;
+      ensurePromise = null;
       emitProgress('ai');
-      startWorker().catch(function () { /* giong may du phong */ });
       return true;
     }).catch(function (e) {
-      state = 'failed';
+      if (!reloading) state = 'failed';
       ensurePromise = null;
       throw e;
     });
@@ -302,19 +319,76 @@
       .trim();
   }
 
-  function speak(text, speed) {
-    return ensure().then(function () { return startWorker(); }).then(function () {
-      return new Promise(function (resolve, reject) {
-        var id = ++speakSeq;
-        speakWaiters[id] = { resolve: resolve, reject: reject };
-        worker.postMessage({ type: 'speak', id: id, text: normalizeText(text), speed: speed || 1 });
-      });
+  /* Giai phong worker giong khi ranh lau: tra RAM/CPU cho camera va ban do.
+     Bo giong van nam trong Cache Storage, lan doc sau nap lai tu cache. */
+  function release() {
+    if (speakRunning || speakQueue.length) return false;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    if (worker) { try { worker.terminate(); } catch (e) {} worker = null; }
+    workerReady = null;
+    buffers = {};
+    buffersLoaded = false;
+    if (state === 'ready') state = 'downloaded';
+    try { if (window.DKResource) window.DKResource.release('tts'); } catch (e) {}
+    return true;
+  }
+  function scheduleIdleRelease() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { idleTimer = null; release(); }, 90000);
+  }
+  /* Xep hang tong hop: mot cau mot luc, cau uu tien cao (canh bao/dan duong)
+     len truoc cau doc tin dang cho, khong cat cau dang tong hop. */
+  function pumpSpeak() {
+    if (speakRunning || !speakQueue.length) return;
+    speakRunning = true;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    var job = speakQueue.shift();
+    try { if (window.DKResource) window.DKResource.acquire('tts', 3); } catch (e) {}
+    ensure().then(function () { return startWorker(); }).then(function () {
+      var id = ++speakSeq;
+      speakWaiters[id] = {
+        resolve: function (v) { job.resolve(v); },
+        reject: function (e) { job.reject(e); }
+      };
+      worker.postMessage({ type: 'speak', id: id, text: normalizeText(job.text), speed: job.speed || 1 });
+    }).catch(function (e) {
+      job.reject(e); /* wrapper tu giam dem ban, day hang va hen giai phong */
+    });
+  }
+  function speak(text, speed, priority) {
+    return new Promise(function (resolve, reject) {
+      var job = {
+        text: text, speed: speed, priority: priority || 0,
+        resolve: function (v) {
+          speakRunning = false;
+          try { if (window.DKResource) window.DKResource.noteTtsBusy(-1); } catch (e) {}
+          resolve(v);
+          pumpSpeak();
+          if (!speakQueue.length && !speakRunning) scheduleIdleRelease();
+        },
+        reject: function (e) {
+          speakRunning = false;
+          try { if (window.DKResource) window.DKResource.noteTtsBusy(-1); } catch (e2) {}
+          reject(e);
+          pumpSpeak();
+          if (!speakQueue.length && !speakRunning) scheduleIdleRelease();
+        }
+      };
+      try { if (window.DKResource) window.DKResource.noteTtsBusy(1); } catch (e) {}
+      /* Chen theo uu tien, giu nguyen thu tu trong cung muc uu tien. */
+      var at = speakQueue.length;
+      for (var i = 0; i < speakQueue.length; i++) {
+        if (speakQueue[i].priority < job.priority) { at = i; break; }
+      }
+      speakQueue.splice(at, 0, job);
+      pumpSpeak();
     });
   }
 
   window.DKVoicePiper = {
     ensure: ensure,
     speak: speak,
+    release: release,
     normalizeText: normalizeText,
     get state() { return state; },
     get ready() { return state === 'ready'; },

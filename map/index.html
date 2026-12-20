@@ -963,8 +963,9 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script src="voice-piper.js?v=2026122001"></script>
-<script type="module" src="app.js?v=2026122001"></script>
+<script src="resource-router.js?v=2026122002"></script>
+<script src="voice-piper.js?v=2026122002"></script>
+<script type="module" src="app.js?v=2026122002"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1240,6 +1241,7 @@ window.dkPerfCameraActive = function(on) {
   dkPerfApply();
 };
 window.dkPerfNoteInference = function(ms) {
+  try { if (window.DKResource) window.DKResource.noteInference(ms); } catch (e) {}
   if (!dkPerfCameraOn) return;
   if (dkRamCheck()) { dkRamSetLow(true); return; }
   if (ms > 2500) { dkPerfSlowCount++; } else { dkPerfSlowCount = 0; if (dkRamLow && !dkRamCheck()) dkRamSetLow(false); return; }
@@ -1307,7 +1309,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
   var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkScanN=0, dkLastCamDets=[], dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
-  var dkCanvas=null, dkInput=null;
+  var dkCanvas=null, dkInput=null, dkReadingGen=0, dkLastCamAt=0;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
   var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)">Camera biển báo</button>');
@@ -1370,13 +1372,29 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     else b.style.display='none';
   }
   function stopActiveSource(){
-    if(timer) clearInterval(timer); timer=null;
+    dkReadingGen++;
+    if(timer) clearTimeout(timer); timer=null;
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var v=document.getElementById('dkCamSignVideo'); v.pause(); v.srcObject=null; v.removeAttribute('src');
   }
   function startReading(){
-    reportFrame(); if(timer) clearInterval(timer);
-    timer=setInterval(reportFrame,window.dkPerfCamIntervalMs?window.dkPerfCamIntervalMs():5000);
+    /* Vong quet tu dieu chinh nhip theo toc do xe, pin va do tre nhan dien
+       (DKResource). Chu ky tinh tu luc bat dau quet, tru thoi gian da chay
+       de dang chay nhanh van day nhip nhu truoc. */
+    var gen=++dkReadingGen;
+    try{ if(window.DKResource) window.DKResource.acquire('vision',2); }catch(e){}
+    if(timer) clearTimeout(timer);
+    (function loop(){
+      if(gen!==dkReadingGen) return;
+      var t0=Date.now();
+      Promise.resolve(reportFrame()).catch(function(){}).then(function(){
+        if(gen!==dkReadingGen) return;
+        var base=window.dkPerfCamIntervalMs?window.dkPerfCamIntervalMs():5000;
+        var period=window.DKResource?window.DKResource.visionPeriodMs(base):base;
+        var wait=Math.max(200,period-(Date.now()-t0));
+        timer=setTimeout(loop,wait);
+      });
+    })();
   }
   function modelLoadShow(pct,label){ var w=document.getElementById('dkCamModelLoad'); if(!w) return; w.style.display='block'; document.getElementById('dkCamModelLoadBar').style.width=pct+'%'; document.getElementById('dkCamModelLoadText').textContent='Đang tải '+(label||'mô hình')+' lần đầu: '+pct+'%'; }
   function modelLoadHide(){ var w=document.getElementById('dkCamModelLoad'); if(w) w.style.display='none'; }
@@ -1559,7 +1577,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var input=frameInput(v);
         var _dkT0=Date.now();
         dkScanN++;
-        var runCam=(dkScanN%2===1);
+        var camEvery=window.DKResource?window.DKResource.cameraModelEvery():2;
+        var runCam=((dkScanN-1)%camEvery===0);
         var results=await Promise.allSettled(runCam?[
           detectWith(ortSession,SIGN_CLASSES,0.6,input),
           detectWith(camSession,['traffic_camera'],0.45,input)
@@ -1570,7 +1589,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
         /* model co dinh 640, khong doi kich thuoc duoc */
         var dets=results[0].status==='fulfilled'?results[0].value:[];
-        var camDets=runCam?(results[1]&&results[1].status==='fulfilled'?results[1].value:[]):dkLastCamDets; if(runCam) dkLastCamDets=camDets;
+        var camDets=runCam?(results[1]&&results[1].status==='fulfilled'?results[1].value:[]):dkLastCamDets;
+        if(runCam){ dkLastCamDets=camDets; dkLastCamAt=Date.now(); if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen(); }
+        else if(Date.now()-dkLastCamAt>8000){ dkLastCamDets=[]; camDets=[]; } /* khong giu canh bao camera cu */
+        if(window.DKResource) window.DKResource.trackSign(dets);
         if(results[0].status!=='fulfilled'&&(!runCam||!results[1]||results[1].status!=='fulfilled')) throw new Error('both models failed');
         showDual(dets,camDets);
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
@@ -1588,7 +1610,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           });
         }else if(dets.length||camDets.length){
           status(camDets.length?'Đang quay nền, hai mô hình đang chạy song song.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
-        }else if(geminiOn()){
+        }else if(geminiOn()&&!(window.DKResource&&window.DKResource.trackedSignFresh(6000))){
+          /* Bien vua thay xong thi khong hoi Gemini lai cho cung mot bien */
           if(!(await reportGemini(v))) status('Đang quay nền, hai mô hình và Gemini chưa thấy chắc chắn.');
         }else{
           status('Đang quay nền, hai mô hình chưa thấy biển hay camera chắc chắn.');
@@ -1651,6 +1674,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   };
   document.getElementById('dkExtDisconnect').onclick=function(){
     stopActiveSource(); extSet('off');
+    try{ if(window.DKResource) window.DKResource.release('vision'); }catch(e){}
     status('Đã ngắt thiết bị ngoài.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(false);
   };
   document.getElementById('dkExtReconnect').onclick=function(){
@@ -1660,7 +1684,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   };
   extReconnectShow();
   document.getElementById('dkCamSignStop').onclick=function(){
-    if(timer) clearInterval(timer); timer=null;
+    dkReadingGen++;
+    if(timer) clearTimeout(timer); timer=null;
+    try{ if(window.DKResource) window.DKResource.release('vision'); }catch(e){}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
     if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; if(camSession&&camSession.release) camSession.release(); camSession=null; camLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};

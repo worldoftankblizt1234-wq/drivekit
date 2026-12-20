@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v36';
+const SHELL_CACHE = 'drivekit-shell-v37';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -16,6 +16,7 @@ const SHELL_FILES = [
   './prompt.js',
   './tutorial.js',
   './dictionary.js',
+  './resource-router.js',
   './voice-piper.js',
   './voice-worker.js',
   './poi-categories.js',

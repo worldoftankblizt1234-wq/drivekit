@@ -8930,6 +8930,7 @@ function startWatching() {
     _gpsLastAcceptedPos = { lat: newPos.lat, lng: newPos.lng, accuracy: newPos.accuracy };
     saveLastPos(newPos.lat, newPos.lng);
     smoothedSpeed = (0.2 * newPos.speed) + (0.8 * smoothedSpeed);
+    try{ if(window.DKResource) window.DKResource.noteGps(smoothedSpeed * 3.6, !!(typeof isNavigating !== 'undefined' && isNavigating)); }catch(e){}
     const hs = document.getElementById('hudSpeed');
     if (hs) hs.textContent = Math.round(smoothedSpeed * 3.6) + ' km/h';
     try{ dkNavSignChipTick(); }catch(e){}
@@ -9147,6 +9148,7 @@ function checkPoiProximity(lat, lng) {
   });
 }
 function speak(text, category = 'nav') {
+  try{ if(window.DKResource) window.DKResource.noteNavVoice(category); }catch(e){}
   const mode = voiceSettings[category];
   if (mode === 'never') return;
   if (mode === 'vibrate') { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); return; }
@@ -25428,6 +25430,17 @@ var dkPiperAudio = { ctx: null, source: null, gen: 0, nextPromise: null };
 function dkPiperAvailable() {
   return !!(window.DKVoicePiper && window.DKVoicePiper.downloaded);
 }
+/* Cau doc lap lai lay tu dem, khong tong hop lai; cau moi van tao san doan sau. */
+function dkPiperSpeakCached(text, speed) {
+  try{
+    if(window.DKResource){
+      var hit = window.DKResource.ttsCacheGet(text, speed);
+      if(hit) return hit;
+      return window.DKResource.ttsCachePut(text, speed, window.DKVoicePiper.speak(text, speed));
+    }
+  }catch(e){}
+  return window.DKVoicePiper.speak(text, speed);
+}
 function dkNewsTtsClean(t) {
   return String(t || '')
     .replace(/https?:\/\/\S+/g, ' ')
@@ -25492,7 +25505,7 @@ function dkPiperPlayChunk() {
   var speed = voiceSettings.newsRate || 1;
   var promise = (dkPiperAudio.nextPromise && dkPiperAudio.nextIdx === idx && dkPiperAudio.nextSpeed === speed)
     ? dkPiperAudio.nextPromise
-    : window.DKVoicePiper.speak(dkNewsTts.chunks[idx], speed);
+    : dkPiperSpeakCached(dkNewsTts.chunks[idx], speed);
   dkPiperAudio.nextPromise = null;
   promise.then(function (out) {
     if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
@@ -25511,7 +25524,7 @@ function dkPiperPlayChunk() {
     if (idx + 1 < dkNewsTts.chunks.length) {
       dkPiperAudio.nextIdx = idx + 1;
       dkPiperAudio.nextSpeed = speed;
-      dkPiperAudio.nextPromise = window.DKVoicePiper.speak(dkNewsTts.chunks[idx + 1], speed);
+      dkPiperAudio.nextPromise = dkPiperSpeakCached(dkNewsTts.chunks[idx + 1], speed);
       dkPiperAudio.nextPromise.catch(function () {});
     }
     src.onended = function () {
