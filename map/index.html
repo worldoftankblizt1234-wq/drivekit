@@ -1323,8 +1323,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
-  var ortSession=null, ortLoading=null, camSession=null, camLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkScanN=0, dkLastCamDets=[], dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
-  var dkCanvas=null, dkInput=null, dkReadingGen=0, dkLastCamAt=0;
+  var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
+  var dkCanvas=null, dkInput=null, dkReadingGen=0;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
   var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)">Camera biển báo</button>');
@@ -1346,7 +1346,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     +'<div id="dkCamGeminiBox" style="display:none;margin-top:6px"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
     +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
     +'<button id="dkCamGeminiDelete" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800">Xóa key</button></div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Hai mô hình chạy song song: biển báo 107 lớp và camera giao thông. Lần đầu tải cả hai khoảng 38,3 MB, tải xong lưu trên máy, lần sau không tải lại.</div>'
+    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Một mô hình gộp đọc cả biển báo 107 lớp và camera giao thông. Lần đầu tải khoảng 19,2 MB, tải xong lưu trên máy, lần sau không tải lại.</div>'
     +'<div id="dkCamDualResults" style="display:none;font-size:.78rem;font-weight:800;margin:6px 0;line-height:1.6"></div>'
     +'<div id="dkCamSignStatus" style="font-size:.75rem;font-weight:700;margin:6px 0">Chưa bật camera.</div>'
     +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
@@ -1500,33 +1500,23 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var session=null; try{ session=await ort.InferenceSession.create(buf,{executionProviders:['webgpu','wasm']}); }catch(e3){ session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']}); } buf=null;
     return session;
   }
-  function loadSignModel(){
+  function loadMergedModel(){
     if(ortSession) return Promise.resolve(ortSession);
     if(ortLoading) return ortLoading;
-    ortLoading=loadOneModel('dk-sign-model-v3','sign-model-fp16-bigmerge.onnx','https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign-model-fp16-bigmerge.onnx',19224553,'mô hình biển báo 107 lớp')
+    /* Mot mo hinh gop bien 107 lop + camera (lop Camera o vi tri 1).
+       Cache rieng dk-sign-model-v4 de khong dung nham file cu;
+       hai file cu tren may chu giu nguyen de quay lai khi can. */
+    ortLoading=loadOneModel('dk-sign-model-v4','sign107-camera-merged-v3-fp16.onnx','https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v3-fp16.onnx',19224568,'mô hình gộp biển báo và camera')
       .then(function(s){ ortSession=s; return s; })
       .catch(function(e){ ortLoading=null; throw e; });
     return ortLoading;
   }
-  function loadCameraModel(){
-    if(camSession) return Promise.resolve(camSession);
-    if(camLoading) return camLoading;
-    camLoading=loadOneModel('dk-camera-model-v1','camera-model-fp16-a.onnx','https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/camera-model-fp16-a.onnx',19140939,'mô hình camera giao thông')
-      .then(function(s){ camSession=s; return s; })
-      .catch(function(e){ camLoading=null; throw e; });
-    return camLoading;
-  }
-  function loadBothModels(){
+  function loadModelReady(){
     try{ if(window.DKResource) window.DKResource.claimResident('vision',95); }catch(e){}
-    /* May yeu: nap hai mo hinh lan luot de tranh dinh RAM/CPU cung luc.
-       May khac nap song song nhu cu. Dau vao 640 va nguong giu nguyen. */
-    var weak=false; try{ weak=!!(window.DKResource&&window.DKResource.tier()==='weak'); }catch(e){}
-    var chain=weak?loadSignModel().then(function(s){ return loadCameraModel().then(function(c){ return [s,c]; }); })
-      :Promise.all([loadSignModel(),loadCameraModel()]);
-    return chain.then(function(r){
+    return loadMergedModel().then(function(s){
       modelLoadHide();
-      status('Hai mô hình biển báo và camera đã sẵn sàng, chạy song song.');
-      return r;
+      status('Mô hình gộp biển báo và camera đã sẵn sàng.');
+      return s;
     });
   }
   function frameInput(v){
@@ -1594,27 +1584,20 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{
       do{
         framePending=false;
-        await loadBothModels();
+        await loadModelReady();
         var input=frameInput(v);
         var _dkT0=Date.now();
-        dkScanN++;
-        var camEvery=window.DKResource?window.DKResource.cameraModelEvery():2;
-        var runCam=((dkScanN-1)%camEvery===0);
-        var results=await Promise.allSettled(runCam?[
-          detectWith(ortSession,SIGN_CLASSES,0.6,input),
-          detectWith(camSession,['traffic_camera'],0.45,input)
-        ]:[
-          detectWith(ortSession,SIGN_CLASSES,0.6,input)
-        ]);
+        /* Mot lan quet cho ca bien lan camera: nguong camera 0.45,
+           nguong bien giu 0.6 nhu cu. Lop Camera tach rieng,
+           khong bao cao nhu bien bao. */
+        var allDets=await detectWith(ortSession,SIGN_CLASSES,0.45,input);
         var _dkMs=Date.now()-_dkT0;
         if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
         /* model co dinh 640, khong doi kich thuoc duoc */
-        var dets=results[0].status==='fulfilled'?results[0].value:[];
-        var camDets=runCam?(results[1]&&results[1].status==='fulfilled'?results[1].value:[]):dkLastCamDets;
-        if(runCam){ dkLastCamDets=camDets; dkLastCamAt=Date.now(); if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen(); }
-        else if(Date.now()-dkLastCamAt>8000){ dkLastCamDets=[]; camDets=[]; } /* khong giu canh bao camera cu */
+        var dets=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf>=0.6; });
+        var camDets=allDets.filter(function(d){ return d.sign==='Camera'; });
+        if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen();
         if(window.DKResource) window.DKResource.trackSign(dets);
-        if(results[0].status!=='fulfilled'&&(!runCam||!results[1]||results[1].status!=='fulfilled')) throw new Error('both models failed');
         showDual(dets,camDets);
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
@@ -1630,18 +1613,18 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
             status(j&&j.ok?('Máy đọc biển '+fresh[0].sign+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+fresh[0].sign+', máy chủ chưa nhận báo cáo.');
           });
         }else if(dets.length||camDets.length){
-          status(camDets.length?'Đang quay nền, hai mô hình đang chạy song song.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
+          status(camDets.length?'Đang quay nền, mô hình gộp đang chạy.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
         }else if(geminiOn()&&!(window.DKResource&&window.DKResource.trackedSignFresh(6000))){
           /* Bien vua thay xong thi khong hoi Gemini lai cho cung mot bien */
-          if(!(await reportGemini(v))) status('Đang quay nền, hai mô hình và Gemini chưa thấy chắc chắn.');
+          if(!(await reportGemini(v))) status('Đang quay nền, mô hình gộp và Gemini chưa thấy chắc chắn.');
         }else{
-          status('Đang quay nền, hai mô hình chưa thấy biển hay camera chắc chắn.');
+          status('Đang quay nền, mô hình gộp chưa thấy biển hay camera chắc chắn.');
         }
       }while(framePending&&!document.hidden&&v.videoWidth);
     }catch(e){
       var used=false;
       if(geminiOn()){ try{ used=await reportGemini(v); }catch(e2){} }
-      if(!used) status('Không tải được hai mô hình trên máy. Kiểm tra mạng rồi bật lại camera.');
+      if(!used) status('Không tải được mô hình gộp trên máy. Kiểm tra mạng rồi bật lại camera.');
     }finally{ signBusy=false; framePending=false; }
   }
   document.getElementById('dkCamSignStart').onclick=async function(){
@@ -1710,7 +1693,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{ if(window.DKResource){ window.DKResource.release('vision'); window.DKResource.releaseResident('vision'); } }catch(e){}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
-    if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; if(camSession&&camSession.release) camSession.release(); camSession=null; camLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};
+    if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};
     extSet('off');
     status('Đã tắt camera.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(false);
   };

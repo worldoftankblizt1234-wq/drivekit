@@ -93,7 +93,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       // [v340] Mô hình biển báo và gói đồ thị ngoại tuyến tốn băng thông tải lại nên phải sống qua các lần cập nhật vỏ ứng dụng.
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== FIREBASE_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'dk-camera-model-v1' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== FIREBASE_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'dk-sign-model-v4' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
     ).then(() => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       return clients.claim();
