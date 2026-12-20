@@ -4411,9 +4411,12 @@ function initMap() {
     pitch: 0, bearing: 0, attributionControl: true,
     touchZoomRotate: true, dragRotate: true,
     // [v294] Trong app: gioi han pixelRatio <=2 de giam tai GPU WebView (may yeu de treo khi ve tuyen).
-    pixelRatio: (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? Math.min(window.devicePixelRatio || 1, 2) : (window.devicePixelRatio || 1),
+    // Web cung gioi han: may 4GB man hinh net cao ve o DPR day du lam
+    // bo dem do hoa phinh gap nhieu lan, cong camera AI de sap trinh hien thi.
+    pixelRatio: Math.min(window.devicePixelRatio || 1, ((navigator.deviceMemory || 8) <= 4 ? 1.5 : 2)),
+    maxTileCacheSize: ((navigator.deviceMemory || 8) <= 4 ? 60 : 150),
     // [v295] Trong app: tat hieu ung mo dan cua tile (fade) de bot tai GPU khi doi zoom.
-    fadeDuration: (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 0 : 300,
+    fadeDuration: (((window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) || (navigator.deviceMemory || 8) <= 4) ? 0 : 300),
     // Giới hạn zoom xa + vùng di chuyển (user chốt 2026-12-04): thu xa nhất mức 4,
     // chỉ kéo trong VN + một phần Lào/Campuchia/nam TQ, bao hết Hoàng Sa + Trường Sa.
     minZoom: 4,

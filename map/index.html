@@ -973,8 +973,8 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script src="resource-router.js?v=2026122101"></script>
-<script type="module" src="app.js?v=2026122003"></script>
+<script src="resource-router.js?v=2026122102"></script>
+<script type="module" src="app.js?v=2026122102"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1232,7 +1232,7 @@ function dkPerfEffective() {
 }
 window.dkPerfCamIntervalMs = function() {
   var e = dkPerfEffective();
-  return e === 'weak' ? 2500 : (e === 'strong' ? 600 : 1200);
+  return e === 'weak' ? 5000 : (e === 'strong' ? 900 : 3000);
 };
 function dkPerfSuspendExtras(on) {
   window.__dkPerfWantSuspend = !!on;
@@ -1408,6 +1408,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     (function loop(){
       if(gen!==dkReadingGen) return;
       dkSyncCombinedLoad();
+      if(window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused()){
+        status('Máy đang thiếu RAM nên camera tạm nghỉ quét để giữ bản đồ và dẫn đường, sẽ tự quét lại khi máy ổn định.');
+        timer=setTimeout(loop,5000); return;
+      }
       var t0=Date.now();
       Promise.resolve(reportFrame()).catch(function(){}).then(function(){
         if(gen!==dkReadingGen) return;
@@ -1415,7 +1419,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var base=window.dkPerfCamIntervalMs?window.dkPerfCamIntervalMs():5000;
         var period=window.DKResource?window.DKResource.visionPeriodMs(base):base;
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-        var minIdle=eff==='strong'?350:Math.max(700,Math.round(elapsed*0.9));
+        var minIdle=eff==='strong'?500:Math.max(2500,Math.round(elapsed*2));
         var wait=Math.max(minIdle,period-elapsed);
         try{
           if(window.DKResource&&window.DKResource.combinedLoad&&window.DKResource.combinedLoad()===2&&wait>=2500){
@@ -1490,7 +1494,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       sc.onload=function(){
         ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
         ort.env.wasm.numThreads=(window.DKResource?window.DKResource.ortThreads():Math.min(4,navigator.hardwareConcurrency||2));
-        ort.env.wasm.proxy=true;
+        var _dkMem=(navigator&&navigator.deviceMemory)||null;
+        /* May <8GB: khong dung worker phu cua ORT (sao chep tensor vao/ra
+           moi luot + heap rieng), chay thang voi 1 luong va nghi dai giua
+           cac luot quet de ban do van muot. */
+        ort.env.wasm.proxy=!(_dkMem!==null&&_dkMem<8);
         resolve();
       };
       sc.onerror=function(){ ortReady=null; reject(new Error('ort load')); };
@@ -1517,8 +1525,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var mem=(navigator&&navigator.deviceMemory)||null;
     var useGpu=mem!==null&&mem>=8;
     var session=null;
-    try{ session=await ort.InferenceSession.create(buf,{executionProviders:useGpu?['webgpu','wasm']:['wasm']}); }
-    catch(e3){ session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']}); }
+    try{ session=await ort.InferenceSession.create(buf,{executionProviders:useGpu?['webgpu','wasm']:['wasm'],executionMode:'sequential',interOpNumThreads:1,intraOpNumThreads:useGpu?2:1,enableCpuMemArena:useGpu,enableMemPattern:useGpu,graphOptimizationLevel:useGpu?'all':'basic'}); }
+    catch(e3){ session=await ort.InferenceSession.create(buf,{executionProviders:['wasm'],executionMode:'sequential',interOpNumThreads:1,intraOpNumThreads:1,enableCpuMemArena:false,enableMemPattern:false,graphOptimizationLevel:'basic'}); }
     buf=null;
     return session;
   }
@@ -1548,11 +1556,17 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var nw=Math.round(v.videoWidth*scale), nh=Math.round(roiH*scale);
     if(!dkCanvas){ dkCanvas=document.createElement('canvas'); } if(dkCanvas.width!==size){ dkCanvas.width=size; dkCanvas.height=size; dkInput=null; }
     var ctx=dkCanvas.getContext('2d',{willReadFrequently:true}); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
-    ctx.drawImage(v,0,0,v.videoWidth,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
-    var img=ctx.getImageData(0,0,size,size).data;
-    if(!dkInput) dkInput=new Float32Array(3*size*size);
-    for(var i=0;i<size*size;i++){
-      var j=i*4; dkInput[i]=img[j]*0.0039215686; dkInput[size*size+i]=img[j+1]*0.0039215686; dkInput[2*size*size+i]=img[j+2]*0.0039215686;
+    var ox=Math.round((size-nw)/2), oy=Math.round((size-nh)/2);
+    ctx.drawImage(v,0,0,v.videoWidth,roiH,ox,oy,nw,nh);
+    if(!dkInput){ dkInput=new Float32Array(3*size*size); }
+    dkInput.fill(0.4470588); /* 114/255 cho vung dem */
+    var img=ctx.getImageData(ox,oy,nw,nh).data;
+    for(var y=0;y<nh;y++){
+      var rowIn=y*nw, rowOut=(oy+y)*size+ox;
+      for(var x=0;x<nw;x++){
+        var j=(rowIn+x)*4, i=rowOut+x;
+        dkInput[i]=img[j]*0.0039215686; dkInput[size*size+i]=img[j+1]*0.0039215686; dkInput[2*size*size+i]=img[j+2]*0.0039215686;
+      }
     }
     return dkInput;
   }
@@ -1674,7 +1688,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.getElementById('dkCamSignStart').onclick=async function(){
     try{
       stopActiveSource(); extSet('off');
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:960,max:960},height:{ideal:540,max:540},frameRate:{ideal:10,max:10}},audio:false});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:8,max:8}},audio:false});
       document.getElementById('dkCamSignVideo').srcObject=stream;
       status('Camera đang quay nền đọc biển báo.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
       startReading();
@@ -1708,7 +1722,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         b.onclick=async function(){
           try{
             stopActiveSource(); extSource='usb'; extSet('connecting',cam.label||'camera USB');
-            stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cam.deviceId},width:{ideal:960,max:960},height:{ideal:540,max:540},frameRate:{ideal:10,max:10}},audio:false});
+            stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cam.deviceId},width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:8,max:8}},audio:false});
             document.getElementById('dkCamSignVideo').srcObject=stream;
             list.style.display='none';
             extSet('connected',cam.label||'camera USB'); extSave('usb',cam.label||'camera USB','');

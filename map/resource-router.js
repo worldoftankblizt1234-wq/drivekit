@@ -11,12 +11,12 @@
   var BUDGETS = {
     weak: {
       ramMB: { mapCache: 45, vision: 95, navVoice: 70, textVoice: 70, audio: 6, totalHeavy: 190 },
-      cpu: { maxHeavy: 1, ortThreads: 2, visionFactor: 1.7, cameraEvery: 4, ttsChunkChars: 140, prefetchSentences: 0, voiceIdleMs: 45000 },
+      cpu: { maxHeavy: 1, ortThreads: 1, visionFactor: 1.7, cameraEvery: 4, ttsChunkChars: 140, prefetchSentences: 0, voiceIdleMs: 45000 },
       cache: { tts: 4, signImages: 32, tiles: 700 }
     },
     medium: {
       ramMB: { mapCache: 70, vision: 120, navVoice: 80, textVoice: 80, audio: 10, totalHeavy: 240 },
-      cpu: { maxHeavy: 2, ortThreads: 2, visionFactor: 1, cameraEvery: 2, ttsChunkChars: 220, prefetchSentences: 1, voiceIdleMs: 90000 },
+      cpu: { maxHeavy: 2, ortThreads: 1, visionFactor: 1.6, cameraEvery: 2, ttsChunkChars: 220, prefetchSentences: 1, voiceIdleMs: 90000 },
       cache: { tts: 8, signImages: 56, tiles: 1200 }
     },
     strong: {
@@ -106,16 +106,16 @@
      va dang sac hoac pin con nhieu: tranh nhip quet nhay qua lai. */
   function rawPressure() {
     var ema = state.inferenceEmaMs, heap = sampleHeap(), p = 0;
-    if ((ema !== null && ema > 1200) || (heap !== null && heap > 0.72) ||
+    if ((ema !== null && ema > 900) || (heap !== null && heap > 0.62) ||
         (state.frameEmaMs !== null && state.frameEmaMs > 70)) p = 1;
-    if ((ema !== null && ema > 2000) || (heap !== null && heap > 0.82) ||
+    if ((ema !== null && ema > 1500) || (heap !== null && heap > 0.75) ||
         (lowBattery() && ema !== null && ema > 1100)) p = 2;
     /* Chatbot + 3D + camera cung luc la tai kep: nang ap luc som de
        giam nhip quet truoc khi trinh duyet het RAM, ban do/dan duong
        khong bao gio bi chan. */
     if (state.loads.chat && state.loads.threeD) p = Math.max(p, 1);
     if (state.loads.chat && state.loads.threeD && isNavigating() &&
-        ((ema !== null && ema > 900) || (heap !== null && heap > 0.68))) p = 2;
+        ((ema !== null && ema > 700) || (heap !== null && heap > 0.60))) p = 2;
     if (lowBattery() && p === 0) p = 1;
     return p;
   }
@@ -129,7 +129,7 @@
       }
     } else if (raw < state.pressure) {
       state.pressureVotes = 0;
-      var coolEnough = t - state.pressureSince > 45000 &&
+      var coolEnough = t - state.pressureSince > 20000 &&
         (state.batteryCharging || state.batteryLevel === null || state.batteryLevel > 0.35);
       if (coolEnough) {
         state.pressure = raw; state.pressureSince = t;
@@ -238,7 +238,7 @@
   }
   function ortThreads() {
     var n = budget().cpu.ortThreads;
-    if (pressure() >= 2) n = Math.min(n, 2);
+    if (pressure() >= 1) n = 1;
     return clamp(n, 1, Math.min(4, navigator.hardwareConcurrency || 2));
   }
   function ttsChunkChars() {
@@ -276,12 +276,12 @@
     var combined = (state.loads.chat ? 1 : 0) + (state.loads.threeD ? 1 : 0);
     if (combined === 1) period *= 1.6;
     else if (combined === 2) period *= 2.4;
-    if (isNavigating() && v !== null && v >= 30) {
-      /* Dan duong uu tien nhat: van quet deu nhung khong de camera
-         chiem het may khi chat/3D dang chay cung. */
-      period = Math.min(period, base * (combined === 2 ? 3.2 : 1.8));
-    }
-    return Math.round(clamp(period, 700, 9000));
+    /* Dan duong la uu tien cao nhat: camera quet thua han khi dang di,
+       khong rut ngan chu ky chi vi xe chay nhanh. May 4GB da sap trinh
+       hien thi o nhip cu nen san chu ky tinh bang giay. */
+    var floor = tier() === 'strong' ? 1200 : (isNavigating() ? 4000 : 3000);
+    if (combined === 2 && tier() !== 'strong') floor = Math.max(floor, 6000);
+    return Math.round(clamp(Math.max(period, floor), 700, 10000));
   }
   function cameraModelEvery() {
     var v = speedKmh();
@@ -341,6 +341,14 @@
     return promise;
   }
 
+  /* Tam dung suy luan camera khi RAM/nhiet cang thang; ban do va dan
+     duong khong bao gio bi dung. Tu chay lai khi ap luc ha. */
+  function visionPaused() {
+    if (tier() === 'strong') return false;
+    var heap = sampleHeap();
+    return pressure() >= 2 && ((heap !== null && heap > 0.78) ||
+      (state.inferenceEmaMs !== null && state.inferenceEmaMs > 2200));
+  }
   function setLoad(name, on) {
     if (name !== 'chat' && name !== 'threeD') return;
     var v = !!on;
@@ -354,7 +362,7 @@
 
   window.DKResource = {
     PRIORITY: PRIORITY,
-    setLoad: setLoad, combinedLoad: combinedLoad,
+    setLoad: setLoad, combinedLoad: combinedLoad, visionPaused: visionPaused,
     tier: tier, budget: budget, pressure: pressure,
     noteGps: noteGps, noteInference: noteInference, noteFrame: noteFrame,
     noteTtsBusy: noteTtsBusy, noteNavVoice: noteNavVoice,
