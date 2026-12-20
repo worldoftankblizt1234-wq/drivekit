@@ -1,25 +1,4 @@
-/*
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
-  X-Content-Type-Options: nosniff
-  X-Frame-Options: SAMEORIGIN
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(), usb=()
-  Content-Security-Policy: upgrade-insecure-requests; frame-ancestors 'self'; object-src 'none'; base-uri 'self'
-
-/
-  Cache-Control: public, max-age=0, must-revalidate
-
-/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-
-/News/
-  Cache-Control: public, max-age=0, must-revalidate
-
-/News/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-
-/map/
-  Cache-Control: public, max-age=0, must-revalidate
-
-/map/index.html
-  Cache-Control: public, max-age=0, must-revalidate
+/test-donglao/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
