@@ -16,7 +16,7 @@
     },
     medium: {
       ramMB: { mapCache: 70, vision: 120, navVoice: 80, textVoice: 80, audio: 10, totalHeavy: 240 },
-      cpu: { maxHeavy: 2, ortThreads: 3, visionFactor: 1, cameraEvery: 2, ttsChunkChars: 220, prefetchSentences: 1, voiceIdleMs: 90000 },
+      cpu: { maxHeavy: 2, ortThreads: 2, visionFactor: 1, cameraEvery: 2, ttsChunkChars: 220, prefetchSentences: 1, voiceIdleMs: 90000 },
       cache: { tts: 8, signImages: 56, tiles: 1200 }
     },
     strong: {
@@ -33,7 +33,7 @@
     heapRatio: null, pressure: 0, pressureSince: Date.now(), pressureVotes: 0,
     ttsBusy: 0, navVoiceAt: 0, navVoiceCategory: '',
     trackedSign: null, trackedCameraAt: 0,
-    jobs: {}, residents: {}, voiceReleasers: {},
+    jobs: {}, residents: {}, voiceReleasers: {}, loads: { chat: false, threeD: false },
     metrics: { scans: 0, ttsJobs: 0, deferred: 0, releases: 0, pressureChanges: 0 }
   };
   var ttsCache = new Map();
@@ -106,10 +106,16 @@
      va dang sac hoac pin con nhieu: tranh nhip quet nhay qua lai. */
   function rawPressure() {
     var ema = state.inferenceEmaMs, heap = sampleHeap(), p = 0;
-    if ((ema !== null && ema > 1600) || (heap !== null && heap > 0.78) ||
-        (state.frameEmaMs !== null && state.frameEmaMs > 90)) p = 1;
-    if ((ema !== null && ema > 2500) || (heap !== null && heap > 0.88) ||
-        (lowBattery() && ema !== null && ema > 1400)) p = 2;
+    if ((ema !== null && ema > 1200) || (heap !== null && heap > 0.72) ||
+        (state.frameEmaMs !== null && state.frameEmaMs > 70)) p = 1;
+    if ((ema !== null && ema > 2000) || (heap !== null && heap > 0.82) ||
+        (lowBattery() && ema !== null && ema > 1100)) p = 2;
+    /* Chatbot + 3D + camera cung luc la tai kep: nang ap luc som de
+       giam nhip quet truoc khi trinh duyet het RAM, ban do/dan duong
+       khong bao gio bi chan. */
+    if (state.loads.chat && state.loads.threeD) p = Math.max(p, 1);
+    if (state.loads.chat && state.loads.threeD && isNavigating() &&
+        ((ema !== null && ema > 900) || (heap !== null && heap > 0.68))) p = 2;
     if (lowBattery() && p === 0) p = 1;
     return p;
   }
@@ -117,7 +123,7 @@
     var raw = rawPressure(), t = now();
     if (raw > state.pressure) {
       state.pressureVotes++;
-      if (state.pressureVotes >= 3) {
+      if (state.pressureVotes >= 2) {
         state.pressure = raw; state.pressureSince = t; state.pressureVotes = 0;
         state.metrics.pressureChanges++; pruneTtsCache();
       }
@@ -267,8 +273,15 @@
     if (state.ttsBusy > 0 && !(isNavigating() && v !== null && v >= 30)) {
       period *= tier() === 'weak' ? 2.2 : 1.5;
     }
-    if (isNavigating() && v !== null && v >= 30) period = Math.min(period, base * 1.8);
-    return Math.round(clamp(period, 450, 7000));
+    var combined = (state.loads.chat ? 1 : 0) + (state.loads.threeD ? 1 : 0);
+    if (combined === 1) period *= 1.6;
+    else if (combined === 2) period *= 2.4;
+    if (isNavigating() && v !== null && v >= 30) {
+      /* Dan duong uu tien nhat: van quet deu nhung khong de camera
+         chiem het may khi chat/3D dang chay cung. */
+      period = Math.min(period, base * (combined === 2 ? 3.2 : 1.8));
+    }
+    return Math.round(clamp(period, 700, 9000));
   }
   function cameraModelEvery() {
     var v = speedKmh();
@@ -328,8 +341,20 @@
     return promise;
   }
 
+  function setLoad(name, on) {
+    if (name !== 'chat' && name !== 'threeD') return;
+    var v = !!on;
+    if (state.loads[name] === v) return;
+    state.loads[name] = v;
+    updatePressure();
+  }
+  function combinedLoad() {
+    return (state.loads.chat ? 1 : 0) + (state.loads.threeD ? 1 : 0);
+  }
+
   window.DKResource = {
     PRIORITY: PRIORITY,
+    setLoad: setLoad, combinedLoad: combinedLoad,
     tier: tier, budget: budget, pressure: pressure,
     noteGps: noteGps, noteInference: noteInference, noteFrame: noteFrame,
     noteTtsBusy: noteTtsBusy, noteNavVoice: noteNavVoice,
@@ -353,7 +378,7 @@
         inferenceEmaMs: state.inferenceEmaMs, frameEmaMs: state.frameEmaMs,
         heapRatio: sampleHeap(), ttsBusy: state.ttsBusy,
         residentMB: residentMB(), residents: Object.keys(state.residents),
-        trackedSign: trackedSignFresh(), jobs: Object.keys(state.jobs),
+        trackedSign: trackedSignFresh(), jobs: Object.keys(state.jobs), loads: state.loads,
         metrics: state.metrics
       };
     }
