@@ -49,7 +49,7 @@ h2{font-size:clamp(26px,4vw,38px);font-weight:900;letter-spacing:-.01em}
 .sub{color:#a1a1aa;margin-top:10px;max-width:680px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:28px}
 .card{background:#18181b;border:1px solid #27272a;border-radius:20px;padding:22px}
-.card .ic{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:14px}
+.card .ic{width:44px;height:44px;border-radius:13px;background:#27272a;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
 .card h3{font-size:17px;font-weight:800;margin-bottom:6px}
 .card p{color:#a1a1aa;font-size:14.5px}
 .sos{background:linear-gradient(135deg,#450a0a,#18181b 60%);border:1px solid #7f1d1d;border-radius:24px;padding:34px;margin-top:28px}
@@ -105,6 +105,15 @@ footer a{color:#a1a1aa;margin-right:16px}
 .dkr-credit{color:var(--dkr-muted);font-size:.85rem;border-top:1px solid var(--dkr-line);padding-top:14px;margin-top:6px;line-height:1.6}
 .dkr-original{display:inline-block;margin-top:16px;background:var(--dkr-accent);color:var(--dkr-onaccent);font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px}
 
+
+.credits{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:28px}
+.credit{background:#18181b;border:1px solid #27272a;border-radius:16px;padding:14px 10px;text-align:center}
+.credit .plate{background:#fff;border-radius:10px;height:52px;display:flex;align-items:center;justify-content:center;padding:8px}
+.credit .plate img{max-height:34px;max-width:100%;object-fit:contain}
+.credit .wordmark{height:52px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fafafa}
+.credit span{display:block;margin-top:8px;font-size:13px;color:#a1a1aa}
+.credits-note{margin-top:16px;font-size:13px;color:#71717a;line-height:1.55}
+.credits-note a{color:#a1a1aa;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -116,7 +125,7 @@ footer a{color:#a1a1aa;margin-right:16px}
 <div class="wrap">
 <div class="hero">
 <h1>Bản đồ và dẫn đường<br>cho <em>tài xế Việt</em></h1>
-<p>Biển báo giao thông, SOS khẩn cấp, trạm dừng nghỉ, cảnh báo tốc độ, camera phạt nguội, thời tiết dọc tuyến và địa điểm cộng đồng — trên một trang web, làm riêng cho tài xế Việt. Không cần cài đặt, chạy trực tiếp trên trình duyệt.</p>
+<p>Bản đồ dẫn đường cho tài xế Việt: biển báo, SOS khẩn cấp, trạm dừng nghỉ, cảnh báo tốc độ, camera phạt nguội, thời tiết dọc tuyến. Mở trình duyệt là dùng, không cần cài đặt.</p>
 <div class="cta"><a class="btn" href="/map/">Mở bản đồ ngay</a><a class="btn ghost" href="#tinh-nang">Xem tính năng</a></div>
 <div class="stats">
 <div class="stat"><b>377</b><span>loại biển báo Việt Nam</span></div>
@@ -128,29 +137,29 @@ footer a{color:#a1a1aa;margin-right:16px}
 
 <section id="tinh-nang">
 <h2>Tính năng chính</h2>
-<p class="sub">Hỗ trợ lái xe đường dài và di chuyển trong thành phố — từ lúc chọn tuyến đến khi về tới nhà.</p>
+<p class="sub">Những thứ tài xế cần trên đường, gói trong một bản đồ.</p>
 <div class="grid">
-<div class="card"><div class="ic" style="background:#1e3a8a">🧭</div><h3>Chỉ đường</h3><p>Lộ trình riêng cho ô tô, xe máy, xe tải, xe buýt, đi bộ và xe đạp. Xem trước tối đa 5 tuyến, hướng dẫn rẽ bằng giọng nói tiếng Việt, tự tính lại khi lệch đường.</p></div>
-<div class="card"><div class="ic" style="background:#7f1d1d">⛔</div><h3>Biển báo giao thông</h3><p>377 loại biển báo Việt Nam hiện theo từng đoạn đường. Chạm vào biển để xem ảnh thực tế, tên và ý nghĩa.</p></div>
-<div class="card"><div class="ic" style="background:#713f12">⚠️</div><h3>Cảnh báo giao thông</h3><p>Giới hạn tốc độ theo từng đoạn, camera phạt nguội và điểm nguy hiểm do cộng đồng báo. Chủ động giảm tốc từ xa.</p></div>
-<div class="card"><div class="ic" style="background:#14532d">📍</div><h3>Tìm quanh đây</h3><p>888.939 địa điểm thuộc 41 loại — cây xăng, sạc xe điện, nhà thuốc, bệnh viện, sửa xe, ATM, bãi đỗ xe — tìm ngay trên máy, kể cả khi mất mạng.</p></div>
-<div class="card"><div class="ic" style="background:#164e63">🌦️</div><h3>Thời tiết dọc tuyến</h3><p>Khả năng mưa 3 giờ tới, dự báo 24 giờ và 5 ngày, cùng thời tiết tại điểm đến đúng lúc bạn tới nơi.</p></div>
-<div class="card"><div class="ic" style="background:#4a044e">🤖</div><h3>Trợ lý AI</h3><p>Hỏi đáp tiếng Việt, lập kế hoạch chuyến đi, phân tích tuyến đường, tìm khách sạn theo ngân sách.</p></div>
-<div class="card"><div class="ic" style="background:#3b0764">🎫</div><h3>Trạm thu phí</h3><p>Hơn 500 trạm thu phí, giá theo từng nhóm xe. Biết phí trước khi đi để chủ động chi phí.</p></div>
-<div class="card"><div class="ic" style="background:#052e16">👨‍👩‍👧</div><h3>Live Room</h3><p>Chia sẻ vị trí trực tiếp cho người nhà, gọi nhóm ngay trong phòng. Phút gọi chỉ trừ từ lúc bắt máy.</p></div>
-<div class="card"><div class="ic" style="background:#082f49">⬇️</div><h3>Ngoại tuyến</h3><p>Tải bản đồ theo vùng và gói chỉ đường theo 34 tỉnh, mất mạng vẫn định vị, tìm quanh đây và tìm đường được.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 18-7-4.5L5 21l7-18z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div><h3>Chỉ đường</h3><p>Lộ trình riêng cho ô tô, xe máy, xe tải, xe buýt, đi bộ và xe đạp. Xem trước tối đa 5 tuyến, hướng dẫn rẽ bằng giọng nói tiếng Việt, tự tính lại khi lệch đường.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="2.5"/><path d="M8 12h8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></div><h3>Biển báo giao thông</h3><p>377 loại biển báo Việt Nam hiện theo từng đoạn đường. Chạm vào biển để xem ảnh thực tế, tên và ý nghĩa.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 16H3l9-16z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="#fff"/></svg></div><h3>Cảnh báo giao thông</h3><p>Giới hạn tốc độ từng đoạn, camera phạt nguội và điểm nguy hiểm do tài xế khác báo. Thấy từ xa để kịp giảm tốc.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z" stroke="#fff" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="#fff"/></svg></div><h3>Tìm quanh đây</h3><p>888.939 địa điểm thuộc 41 loại: cây xăn, sạc xe điện, nhà thuốc, bệnh viện, sửa xe, ATM, bãi đỗ xe. Tìm ngay trên máy, mất mạng vẫn dùng được.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M17.5 15a4.5 4.5 0 0 0 .9-8.9 6 6 0 0 0-11.6-1.4A4 4 0 0 0 7 13.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8 17l-1 2.5M12.5 17l-1 2.5M17 17l-1 2.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><h3>Thời tiết dọc tuyến</h3><p>Khả năng mưa 3 giờ tới, dự báo 24 giờ và 5 ngày, cùng thời tiết tại điểm đến đúng lúc bạn tới nơi.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="11" r="1.3" fill="#fff"/><circle cx="12.5" cy="11" r="1.3" fill="#fff"/><circle cx="16.5" cy="11" r="1.3" fill="#fff"/></svg></div><h3>Trợ lý AI</h3><p>Hỏi đáp tiếng Việt, lập kế hoạch chuyến đi, phân tích tuyến đường, tìm khách sạn theo ngân sách.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="13" rx="2" stroke="#fff" stroke-width="2"/><path d="M3 10.5h18M7 15.5h4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><h3>Trạm thu phí</h3><p>515 trạm thu phí, 452 trạm đã có giá theo nhóm xe. Biết trước tiền phí rồi mới đi.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="12" r="2.5" stroke="#fff" stroke-width="2"/><circle cx="17" cy="5.5" r="2.5" stroke="#fff" stroke-width="2"/><circle cx="17" cy="18.5" r="2.5" stroke="#fff" stroke-width="2"/><path d="M8.2 10.8l6.6-4M8.2 13.2l6.6 4" stroke="#fff" stroke-width="2"/></svg></div><h3>Live Room</h3><p>Chia sẻ vị trí trực tiếp cho người nhà, gọi nhóm ngay trong phòng. Phút gọi chỉ trừ từ lúc bắt máy.</p></div>
+<div class="card"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3v10" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M7 8l5 5 5-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><h3>Ngoại tuyến</h3><p>Tải bản đồ theo vùng và gói chỉ đường theo 34 tỉnh, mất mạng vẫn định vị, tìm quanh đây và tìm đường được.</p></div>
 </div>
 
 <div class="sos">
-<h3>🆘 SOS khẩn cấp</h3>
-<p>Tai nạn, hỏng xe, hết xăng, cần kéo xe: một chạm gọi số khẩn cấp, cứu hộ xe, chia sẻ vị trí cho người thân — và phát tín hiệu tới tài xế trong 2,5 km tới giúp, không cần gói Connect.</p>
+<h3>SOS khẩn cấp</h3>
+<p>Tai nạn, hỏng xe, hết xăn, cần kéo xe: một chạm gọi số khẩn cấp, cứu hộ, chia sẻ vị trí cho người thân, và phát tín hiệu tới tài xế trong 2,5 km tới giúp. Không cần gói Connect.</p>
 <div class="nums"><span>115</span><span>113</span><span>114</span><span>112</span></div>
 </div>
 </section>
 
 <section>
 <h2>Bảng giá</h2>
-<p class="sub">Bản đồ và dẫn đường cơ bản mãi miễn phí. Nâng cấp khi cần thêm hạn mức. Không phí ẩn, không quảng cáo.</p>
+<p class="sub">Bản đồ và dẫn đường cơ bản miễn phí mãi. Trả phí chỉ để tăng hạn mức. Không phí ẩn, không quảng cáo.</p>
 <div class="price">
 <div class="plan"><h3>FREE</h3><div class="amt">0đ</div><div class="per">miễn phí</div>
 <ul><li>Trợ lý AI: 300 TC/tháng</li><li>Thời tiết 30 lượt/tháng</li><li>Truck routing 20 lượt/tháng</li><li>Live Room: 5 người/phòng</li></ul>
@@ -185,9 +194,18 @@ footer a{color:#a1a1aa;margin-right:16px}
 <div class="news-grid" id="landingNews"></div>
 <p style="margin-top:16px"><a class="btn ghost" href="/News/">Xem tất cả tin giao thông</a></p>
 </section>
+<div class="wrap">
+<section id="nguon">
+<h2>Dữ liệu mở và thư viện mã nguồn mở</h2>
+<p class="sub">Đường Việt dùng dữ liệu và thư viện từ các dự án dưới đây. Cảm ơn các cộng đồng và tác giả đã chia sẻ.</p>
+<div class="credits"><div class="credit"><div class="plate"><img src="contribution/logos/openstreetmap.svg" alt="Logo OpenStreetMap" loading="lazy"></div><span>OpenStreetMap</span></div><div class="credit"><div class="plate"><img src="contribution/logos/overture-maps.svg" alt="Logo Overture Maps" loading="lazy"></div><span>Overture Maps</span></div><div class="credit"><div class="plate"><img src="contribution/logos/maplibre.svg" alt="Logo MapLibre" loading="lazy"></div><span>MapLibre</span></div><div class="credit"><div class="plate"><img src="contribution/logos/mapillary.svg" alt="Logo Mapillary" loading="lazy"></div><span>Mapillary</span></div><div class="credit"><div class="plate"><img src="contribution/logos/wikipedia.svg" alt="Logo Wikipedia" loading="lazy"></div><span>Wikipedia</span></div><div class="credit"><div class="plate"><img src="contribution/logos/wikimediafoundation.svg" alt="Logo Wikimedia" loading="lazy"></div><span>Wikimedia</span></div><div class="credit"><div class="plate"><img src="contribution/logos/turf.svg" alt="Logo Turf.js" loading="lazy"></div><span>Turf.js</span></div><div class="credit"><div class="plate"><img src="contribution/logos/onnx.svg" alt="Logo ONNX Runtime" loading="lazy"></div><span>ONNX Runtime</span></div><div class="credit"><div class="plate"><img src="contribution/logos/donglao-tts.svg" alt="Logo DongLao-TTS" loading="lazy"></div><span>DongLao-TTS</span></div><div class="credit"><div class="plate"><img src="contribution/logos/fontawesome.svg" alt="Logo Font Awesome" loading="lazy"></div><span>Font Awesome</span></div><div class="credit"><div class="plate"><img src="contribution/logos/webrtc.svg" alt="Logo WebRTC" loading="lazy"></div><span>WebRTC</span></div><div class="credit"><div class="wordmark">Piper</div><span>Piper</span></div><div class="credit"><div class="wordmark">Sherpa-onnx</div><span>Sherpa-onnx</span></div><div class="credit"><div class="wordmark">VAIS-1000</div><span>VAIS-1000</span></div><div class="credit"><div class="wordmark">Hi-Fi TTS</div><span>Hi-Fi TTS</span></div><div class="credit"><div class="wordmark">eSpeak NG</div><span>eSpeak NG</span></div></div>
+<p class="credits-note">Tên và logo thuộc về chủ sở hữu tương ứng. Ghi nhận tại đây không có nghĩa các dự án trên tài trợ hay liên kết chính thức với Đường Việt. <a href="contribution/">Xem chi tiết ghi nhận nguồn</a></p>
+</section>
+</div>
+
 <footer><div class="wrap">
 <div>Đường Việt — dự án cá nhân cho tài xế Việt.<br>Liên hệ: <a href="mailto:worldoftrankblizt1234@gmail.com">worldoftrankblizt1234@gmail.com</a></div>
-<div><a href="/map/">Bản đồ</a><a href="/News/">Tin tức</a><a href="/term/">Điều khoản sử dụng</a><a href="/policy/">Chính sách bảo mật thông tin</a><a href="/refund/">Chính sách đổi trả &amp; hoàn tiền</a><a href="/payment/">Hình thức thanh toán</a><a href="/delivery/">Giao nhận dịch vụ</a></div>
+<div><a href="/map/">Bản đồ</a><a href="/News/">Tin tức</a><a href="/term/">Điều khoản sử dụng</a><a href="/policy/">Chính sách bảo mật thông tin</a><a href="/refund/">Chính sách đổi trả &amp; hoàn tiền</a><a href="/payment/">Hình thức thanh toán</a><a href="/delivery/">Giao nhận dịch vụ</a><a href="contribution/">Ghi nhận nguồn</a></div>
 </div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
