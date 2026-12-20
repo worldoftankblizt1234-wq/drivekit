@@ -31,9 +31,9 @@ function loadGlue() {
   })).then(function (parts) { var b64 = parts.join("");
     var bin = atob(b64.trim()), wasm = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) wasm[i] = bin.charCodeAt(i);
+    var wasmUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
     return DongLaoModule({
-    wasmBinary: wasm,
-    locateFile: function (path) { return path; },
+    locateFile: function (path) { return path.endsWith(".wasm") ? wasmUrl : path; },
     print: function (t) { console.log("[donglao]", t); },
     printErr: function (t) { console.warn("[donglao]", t); }
     });
