@@ -1,6 +1,8 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v37';
+const SHELL_CACHE = 'drivekit-shell-v38';
+const FIREBASE_CACHE = 'dk-firebase-v1';
+const TILE_CACHE_MAX = 1500;
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -38,14 +40,52 @@ const SHELL_FILES = [
 ];
 const REMOTE_BASE = 'https://drive-kit.pages.dev/map/';
 
+/* app.js import Firebase tu CDN gstatic. Mat mang ma chua co cac module
+   nay trong bo dem thi app.js khong chay, man hinh tai dung yen. Cai dat
+   khi co mang thi tai san ca module chinh lan module con no import. */
+const FIREBASE_ENTRY = [
+  'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js',
+  'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js',
+  'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js',
+  'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+];
+async function precacheFirebase() {
+  const cache = await caches.open(FIREBASE_CACHE);
+  const seen = new Set();
+  const queue = FIREBASE_ENTRY.slice();
+  while (queue.length && seen.size < 80) {
+    const url = queue.shift();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    try {
+      const hit = await cache.match(url);
+      const res = hit || await fetch(url, { cache: 'no-store' });
+      if (!res || !res.ok) continue;
+      const text = await res.clone().text();
+      if (!hit) await cache.put(url, res);
+      const re = /(?:from\s*|import\s*\(?\s*)["']([^"']+\.js)["']/g;
+      let m;
+      while ((m = re.exec(text))) {
+        try {
+          const next = new URL(m[1], url).href;
+          if (next.startsWith('https://www.gstatic.com/firebasejs/') && !seen.has(next)) queue.push(next);
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then(async (cache) => {
-      // Thêm từng file riêng để một file lỗi không làm hỏng cả lượt cài
-      await Promise.all(SHELL_FILES.map((f) =>
-        cache.add(new Request(f, { cache: 'reload' })).catch(() => {})
-      ));
-    }).then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        // Thêm từng file riêng để một file lỗi không làm hỏng cả lượt cài
+        await Promise.all(SHELL_FILES.map((f) =>
+          cache.add(new Request(f, { cache: 'reload' })).catch(() => {})
+        ));
+      }),
+      precacheFirebase().catch(() => {})
+    ]).then(() => self.skipWaiting())
   );
 });
 
@@ -53,7 +93,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       // [v340] Mô hình biển báo và gói đồ thị ngoại tuyến tốn băng thông tải lại nên phải sống qua các lần cập nhật vỏ ứng dụng.
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== FIREBASE_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'dk-camera-model-v1' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
     ).then(() => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       return clients.claim();
@@ -94,6 +134,24 @@ async function fetchShellFresh(url) {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
+  // Module Firebase tu CDN: bo dem truoc, co mang thi lam moi o nen.
+  if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
+    event.respondWith(
+      caches.open(FIREBASE_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        const revalidate = fetch(event.request).then((res) => {
+          if (res && res.ok) cache.put(event.request, res.clone());
+          return res;
+        }).catch(() => null);
+        if (cached) { event.waitUntil(revalidate); return cached; }
+        const fresh = await revalidate;
+        if (fresh) return fresh;
+        return new Response('', { status: 504, statusText: 'offline' });
+      })
+    );
+    return;
+  }
+
   // Tile bản đồ: cache 36 giờ như cũ
   if (MAP_HOSTS.some((host) => url.hostname.includes(host))) {
     event.respondWith(
@@ -118,7 +176,14 @@ self.addEventListener('fetch', (event) => {
               statusText: responseToCache.statusText,
               headers: headers
             });
-            cache.put(event.request, modifiedResponse);
+            cache.put(event.request, modifiedResponse).then(async () => {
+              try {
+                const keys = await cache.keys();
+                if (keys.length > TILE_CACHE_MAX) {
+                  await Promise.all(keys.slice(0, keys.length - TILE_CACHE_MAX).map((k) => cache.delete(k)));
+                }
+              } catch (e) {}
+            });
           }
           return networkResponse;
         });
@@ -146,17 +211,29 @@ self.addEventListener('fetch', (event) => {
         // ghi de bang HTML Live Room.
         const isIndexNav = isNav && (url.pathname.endsWith('/map/') || url.pathname.endsWith('/map/index.html'));
         const isLiveRoomNav = isNav && (url.pathname.endsWith('/live-room/') || url.pathname.endsWith('/live-room/index.html'));
+        /* Khoa bo dem chuan hoa bo ?v=...: vo ung dung luu file khong hau to,
+           trang lai xin file co hau to ban. Khong chuan hoa thi mat mang
+           la app.js/styles.css khong tim thay trong bo dem va dung man hinh tai. */
+        const cleanUrl = new URL(url.href); cleanUrl.search = '';
         const cacheKey = isIndexNav
           ? new Request(new URL('./index.html', self.location.href).href)
           : isLiveRoomNav
             ? new Request(new URL('../live-room/index.html', self.location.href).href)
-            : event.request;
-        let cached = await cache.match(cacheKey);
-        if (!cached && !url.search) cached = await cache.match(cacheKey, { ignoreSearch: true });
+            : new Request(cleanUrl.href);
+        let cached = await cache.match(cacheKey, { ignoreSearch: true });
+        /* Mat mang ma da co vo ung dung: vao ngay, khong cho mang treo. */
+        if (cached && self.navigator && self.navigator.onLine === false) return cached;
         const revalidate = fetchShellFresh(url)
           .then((fresh) => { if (fresh && fresh.status === 200) cache.put(cacheKey, fresh.clone()); return fresh; })
           .catch(() => null);
-        if (isNav) {
+        if (url.pathname.endsWith('/version.json')) {
+          const freshVersion = await Promise.race([
+            revalidate,
+            new Promise((r) => setTimeout(() => r(null), 1500))
+          ]);
+          if (freshVersion && freshVersion.status === 200) return freshVersion;
+          if (cached) return cached;
+        } else if (isNav) {
           // Mở app: ưu tiên bản mới từ mạng (chờ tối đa 2,5 giây) để lần mở
           // đầu tiên đã là bản mới nhất; mạng chậm hoặc mất mạng thì dùng
           // bản đã lưu.

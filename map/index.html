@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122001" />
+<link rel="stylesheet" href="styles.css?v=2026122003" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -815,12 +815,26 @@
     window.addEventListener('load', () => {
       // Khi ban moi cua bo nho dem vua nhan quyen dieu khien, tai lai trang
       // mot lan de dung ngay ban moi, tranh canh lan mo dau van la ban cu.
+      /* Chi tai lai mot lan khi ban bo dem MOI thay ban cu dang dieu khien.
+         Lan cai dau tien khong tai lai, va chan vong lap tai lai. */
+      const dkHadController = !!navigator.serviceWorker.controller;
       let dkSwReloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (dkSwReloaded) return; dkSwReloaded = true;
+        if (!dkHadController || dkSwReloaded) return;
+        try {
+          const last = +(sessionStorage.getItem('dk_sw_reload_at') || 0);
+          if (Date.now() - last < 30000) return;
+          sessionStorage.setItem('dk_sw_reload_at', String(Date.now()));
+        } catch(e){}
+        dkSwReloaded = true;
         try{ location.reload(); }catch(e){}
       });
-      navigator.serviceWorker.register('./sw.js').then((reg) => { try{ reg.update(); }catch(e){} }).catch(err => console.warn('SW error:', err));
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        const checkUpdate = () => { try{ reg.update(); }catch(e){} };
+        checkUpdate();
+        window.addEventListener('online', checkUpdate);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+      }).catch(err => console.warn('SW error:', err));
     });
   }
 </script>
@@ -963,9 +977,9 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script src="resource-router.js?v=2026122002"></script>
-<script src="voice-piper.js?v=2026122002"></script>
-<script type="module" src="app.js?v=2026122002"></script>
+<script src="resource-router.js?v=2026122003"></script>
+<script src="voice-piper.js?v=2026122003"></script>
+<script type="module" src="app.js?v=2026122003"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1215,6 +1229,7 @@ function dkPerfDetected() {
 function dkPerfEffective() {
   var saved = dkPerfSaved();
   if (saved !== 'auto') return saved;
+  try { if (window.DKResource) return window.DKResource.tier(); } catch (e) {}
   var d = dkPerfDetected();
   if ((d.mem !== null && d.mem <= 2) || (d.cores !== null && d.cores <= 2)) return 'weak';
   if (d.mem !== null && d.mem >= 8 && d.cores !== null && d.cores >= 8) return 'strong';
@@ -1459,7 +1474,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       sc.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js';
       sc.onload=function(){
         ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-        ort.env.wasm.numThreads=Math.min(4,navigator.hardwareConcurrency||2);
+        ort.env.wasm.numThreads=(window.DKResource?window.DKResource.ortThreads():Math.min(4,navigator.hardwareConcurrency||2));
         ort.env.wasm.proxy=true;
         resolve();
       };
@@ -1502,7 +1517,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     return camLoading;
   }
   function loadBothModels(){
-    return Promise.all([loadSignModel(),loadCameraModel()]).then(function(r){
+    try{ if(window.DKResource) window.DKResource.claimResident('vision',95); }catch(e){}
+    /* May yeu: nap hai mo hinh lan luot de tranh dinh RAM/CPU cung luc.
+       May khac nap song song nhu cu. Dau vao 640 va nguong giu nguyen. */
+    var weak=false; try{ weak=!!(window.DKResource&&window.DKResource.tier()==='weak'); }catch(e){}
+    var chain=weak?loadSignModel().then(function(s){ return loadCameraModel().then(function(c){ return [s,c]; }); })
+      :Promise.all([loadSignModel(),loadCameraModel()]);
+    return chain.then(function(r){
       modelLoadHide();
       status('Hai mô hình biển báo và camera đã sẵn sàng, chạy song song.');
       return r;
@@ -1674,7 +1695,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   };
   document.getElementById('dkExtDisconnect').onclick=function(){
     stopActiveSource(); extSet('off');
-    try{ if(window.DKResource) window.DKResource.release('vision'); }catch(e){}
+    try{ if(window.DKResource){ window.DKResource.release('vision'); window.DKResource.releaseResident('vision'); } }catch(e){}
     status('Đã ngắt thiết bị ngoài.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(false);
   };
   document.getElementById('dkExtReconnect').onclick=function(){
@@ -1686,7 +1707,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.getElementById('dkCamSignStop').onclick=function(){
     dkReadingGen++;
     if(timer) clearTimeout(timer); timer=null;
-    try{ if(window.DKResource) window.DKResource.release('vision'); }catch(e){}
+    try{ if(window.DKResource){ window.DKResource.release('vision'); window.DKResource.releaseResident('vision'); } }catch(e){}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
     if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; if(camSession&&camSession.release) camSession.release(); camSession=null; camLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};

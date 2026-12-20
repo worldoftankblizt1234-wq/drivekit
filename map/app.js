@@ -445,7 +445,8 @@ function signFrameGenerate(key, codes, sizeMul) {
         const id = 'dk-frame-' + key;
         const rec = { id: id, img: { width: c.width, height: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data }, pixelRatio: pr };
         _signFrameImgCache.set(key, rec);
-        if (_signFrameImgCache.size > 80) { const fk = _signFrameImgCache.keys().next().value; _signFrameImgCache.delete(fk); }
+        var _imgCap = 80; try { if (window.DKResource) _imgCap = window.DKResource.cacheCap('signImages', 80); } catch (e) {}
+        while (_signFrameImgCache.size > _imgCap) { const fk = _signFrameImgCache.keys().next().value; _signFrameImgCache.delete(fk); }
         try { if (map && !map.hasImage(id)) map.addImage(id, rec.img, { pixelRatio: pr }); } catch (e2) {}
         _signFrameImgPending.delete(key);
         refreshSignFramesSoon(60);
@@ -3231,6 +3232,26 @@ function dkVoiceLoadStart() {
   if (failBox) failBox.style.display = 'none';
   if (!window.DKVoicePiper) { loadVoiceSettled = true; checkLoadingComplete(); return; }
   updateLoadingProgress(56, 'Đang tải âm thanh…');
+  /* Mat mang: bo giong du trong may thi dung tiep, thieu thi vao ban do
+     ngay bang giong may. Khong de man hinh tai dung yen cho mang. */
+  if (navigator && navigator.onLine === false) {
+    window.DKVoicePiper.cachedReady().then(function (ok) {
+      if (ok) {
+        return window.DKVoicePiper.ensure().then(function () {
+          loadVoiceSettled = true;
+          updateLoadingProgress(98, 'AI giọng nói đã sẵn sàng');
+          checkLoadingComplete();
+        });
+      }
+      loadVoiceSettled = true;
+      updateLoadingProgress(98, 'Đang mở bản đồ…');
+      checkLoadingComplete();
+    }).catch(function () {
+      loadVoiceSettled = true;
+      checkLoadingComplete();
+    });
+    return;
+  }
   window.DKVoicePiper.ensure(function (frac, stage) {
     var pct = 56 + Math.round(frac * 42);
     updateLoadingProgress(pct, stage === 'ai' ? 'Đang tải AI…' : 'Đang tải âm thanh…');
@@ -25436,10 +25457,10 @@ function dkPiperSpeakCached(text, speed) {
     if(window.DKResource){
       var hit = window.DKResource.ttsCacheGet(text, speed);
       if(hit) return hit;
-      return window.DKResource.ttsCachePut(text, speed, window.DKVoicePiper.speak(text, speed));
+      return window.DKResource.ttsCachePut(text, speed, window.DKVoicePiper.speak(text, speed, 1));
     }
   }catch(e){}
-  return window.DKVoicePiper.speak(text, speed);
+  return window.DKVoicePiper.speak(text, speed, 1);
 }
 function dkNewsTtsClean(t) {
   return String(t || '')
@@ -25453,15 +25474,17 @@ function dkNewsTtsChunks(text) {
   var clean = dkNewsTtsClean(text);
   if (!clean) return [];
   var sentences = clean.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g) || [clean];
+  var maxChunk = 220;
+  try { if (window.DKResource) maxChunk = window.DKResource.ttsChunkChars(); } catch (e) {}
   var chunks = [], cur = '';
   sentences.forEach(function (s) {
     s = s.trim();
     if (!s) return;
-    if (cur && (cur.length + s.length + 1) > 220) { chunks.push(cur); cur = s; }
+    if (cur && (cur.length + s.length + 1) > maxChunk) { chunks.push(cur); cur = s; }
     else cur = cur ? cur + ' ' + s : s;
-    while (cur.length > 260) {
-      var cut = cur.lastIndexOf(' ', 240);
-      if (cut < 80) cut = 240;
+    while (cur.length > maxChunk + 40) {
+      var cut = cur.lastIndexOf(' ', maxChunk + 20);
+      if (cut < 80) cut = maxChunk + 20;
       chunks.push(cur.slice(0, cut).trim());
       cur = cur.slice(cut).trim();
     }
@@ -25520,8 +25543,11 @@ function dkPiperPlayChunk() {
     gain.gain.value = Math.min(Math.max((voiceSettings.volume || 100) / 100, 0), 1);
     src.connect(gain); gain.connect(ctx.destination);
     dkPiperAudio.source = src;
-    /* Tao san doan sau trong luc dang phat doan nay cho lien mach */
-    if (idx + 1 < dkNewsTts.chunks.length) {
+    /* Tao san doan sau trong luc dang phat, toi da mot doan va chi khi
+       bo dieu phoi cho phep (may yeu/nong thi khong chuan bi truoc). */
+    var canPrefetch = true;
+    try { if (window.DKResource) canPrefetch = window.DKResource.prefetchAllowed(); } catch (e) {}
+    if (canPrefetch && idx + 1 < dkNewsTts.chunks.length) {
       dkPiperAudio.nextIdx = idx + 1;
       dkPiperAudio.nextSpeed = speed;
       dkPiperAudio.nextPromise = dkPiperSpeakCached(dkNewsTts.chunks[idx + 1], speed);

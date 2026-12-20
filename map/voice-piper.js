@@ -176,6 +176,7 @@
 
   function startWorker() {
     if (workerReady) return workerReady;
+    try { if (window.DKResource) { window.DKResource.registerVoiceReleaser('navVoice', release); window.DKResource.claimResident('navVoice', 70); } } catch (e) {}
     workerReady = new Promise(function (resolve, reject) {
       try {
         var workerUrl = new URL('voice-worker.js', window.location.href).href;
@@ -329,12 +330,14 @@
     buffers = {};
     buffersLoaded = false;
     if (state === 'ready') state = 'downloaded';
-    try { if (window.DKResource) window.DKResource.release('tts'); } catch (e) {}
+    try { if (window.DKResource) { window.DKResource.release('tts'); window.DKResource.releaseResident('navVoice'); } } catch (e) {}
     return true;
   }
   function scheduleIdleRelease() {
     if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(function () { idleTimer = null; release(); }, 90000);
+    var idleMs = 90000;
+    try { if (window.DKResource) idleMs = window.DKResource.voiceIdleMs(); } catch (e) {}
+    idleTimer = setTimeout(function () { idleTimer = null; release(); }, idleMs);
   }
   /* Xep hang tong hop: mot cau mot luc, cau uu tien cao (canh bao/dan duong)
      len truoc cau doc tin dang cho, khong cat cau dang tong hop. */
@@ -385,8 +388,26 @@
     });
   }
 
+  /* Kiem tra bo giong da du trong Cache Storage chua, khong dung mang.
+     Dung khi mat mang: du thi doc bang Piper, thieu thi vao ban do ngay
+     bang giong may, khong khoa man hinh tai. */
+  function cachedReady() {
+    if (!window.caches) return Promise.resolve(false);
+    return caches.open(CACHE_NAME).then(function (cache) {
+      return Promise.all(ASSETS.map(function (asset) {
+        return cache.match(cacheKey(asset)).then(function (hit) {
+          if (!hit) return false;
+          return hit.arrayBuffer().then(function (buf) {
+            return asset.exact ? buf.byteLength === asset.size : buf.byteLength >= 100000;
+          });
+        });
+      })).then(function (oks) { return oks.every(Boolean); });
+    }).catch(function () { return false; });
+  }
+
   window.DKVoicePiper = {
     ensure: ensure,
+    cachedReady: cachedReady,
     speak: speak,
     release: release,
     normalizeText: normalizeText,
