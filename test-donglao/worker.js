@@ -24,9 +24,13 @@ globalThis.__dwPcm = function (ptr, n) {
 function loadGlue() {
   importScripts("donglao-" + variant + ".js");
   return Promise.all([0,1,2,3,4,5,6].map(function (i) {
-    return fetch("donglao-" + variant + ".wasm.b64." + i).then(function (r) {
-      if (!r.ok) throw new Error("tải WASM lỗi HTTP " + r.status);
+    return fetch("donglao-" + variant + ".wasm.b64." + i + "?r=3", { cache: "reload" }).then(function (r) {
+      if (!r.ok) throw new Error("tải WASM mảnh " + i + " lỗi HTTP " + r.status);
       return r.text();
+    }).then(function (t) {
+      t = t.trim();
+      if (!/^[A-Za-z0-9+/=]+$/.test(t)) throw new Error("mảnh WASM " + i + " không phải base64, đầu file: " + t.slice(0, 40));
+      return t;
     });
   })).then(function (parts) { var b64 = parts.join("");
     var bin = atob(b64.trim()), wasm = new Uint8Array(bin.length);
