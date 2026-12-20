@@ -2,14 +2,26 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contribution — Đường Việt</title>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f7f9;color:#111827}
-*{box-sizing:border-box}body{margin:0;padding:28px}main{max-width:1120px;margin:auto}h1{font-size:32px;margin:0 0 8px}.intro{color:#5b6472;line-height:1.55;margin:0 0 24px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;text-align:center;box-shadow:0 4px 18px #0000000d}.logo{height:86px;display:flex;align-items:center;justify-content:center;background:#f9fafb;border-radius:14px;padding:14px}.logo img{max-width:100%;max-height:58px;object-fit:contain}.wordmark{font-weight:800;font-size:22px;color:#111827}.card h2{font-size:17px;margin:14px 0 5px}.card p{font-size:14px;color:#667085;line-height:1.4;margin:0}.note{margin-top:24px;color:#667085;font-size:13px;line-height:1.55}
-@media(prefers-color-scheme:dark){:root{background:#0b1220;color:#f8fafc}.intro,.card p,.note{color:#a8b3c7}.card{background:#111827;border-color:#263244}.logo{background:#fff}.wordmark{color:#111827}}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#eef1f5;color:#111827}
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 28px}main{max-width:1120px;margin:auto}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}.intro{color:#5b6472;line-height:1.5;margin:0 0 18px;font-size:14.5px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr);gap:14px}body{padding:28px}h1{font-size:32px}}
+@media(min-width:960px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:#fff;border:1px solid #e2e6ec;border-radius:16px;padding:12px;text-align:center;box-shadow:0 2px 10px #0f172a0d}
+.logo{height:76px;display:flex;align-items:center;justify-content:center;background:#f4f6f8;border:1px solid #e8ecf1;border-radius:12px;padding:12px}
+.logo.dark{background:#0f172a;border-color:#0f172a}
+.logo img{max-width:100%;max-height:52px;object-fit:contain}
+.wordmark{font-weight:800;font-size:19px;color:#111827;letter-spacing:-.01em}
+.card h2{font-size:15.5px;margin:10px 0 3px;line-height:1.25}
+.card p{font-size:13px;color:#667085;line-height:1.35;margin:0}
+.note{margin-top:20px;color:#667085;font-size:12.5px;line-height:1.55}
+@media(prefers-color-scheme:dark){:root{background:#0b1220;color:#f8fafc}.intro,.card p,.note{color:#a8b3c7}.card{background:#111827;border-color:#263244;box-shadow:none}.logo{background:#fff;border-color:#fff}.logo.dark{background:#020617;border-color:#334155}.wordmark{color:#111827}}
 </style></head><body><main>
 <h1>Contribution — Đường Việt</h1>
 <p class="intro">Các hãng, dự án, dữ liệu, thư viện và dịch vụ Đường Việt đang dùng hoặc đang thử nghiệm.</p>
 <section class="grid"><article class="card"><div class="logo"><img src="logos/openstreetmap.svg" alt="Logo OpenStreetMap"></div><h2>OpenStreetMap</h2><p>Dữ liệu bản đồ mở</p></article>
-<article class="card"><div class="logo"><img src="logos/overture-maps.svg" alt="Logo Overture Maps"></div><h2>Overture Maps</h2><p>Địa điểm và tòa nhà</p></article>
+<article class="card"><div class="logo dark"><img src="logos/overture-maps.svg" alt="Logo Overture Maps"></div><h2>Overture Maps</h2><p>Địa điểm và tòa nhà</p></article>
 <article class="card"><div class="logo"><img src="logos/maplibre.svg" alt="Logo MapLibre"></div><h2>MapLibre</h2><p>Hiển thị bản đồ</p></article>
 <article class="card"><div class="logo"><img src="logos/maptiler.svg" alt="Logo MapTiler"></div><h2>MapTiler</h2><p>Lớp bản đồ</p></article>
 <article class="card"><div class="logo"><img src="logos/tomtom.svg" alt="Logo TomTom"></div><h2>TomTom</h2><p>Giao thông, định tuyến</p></article>
@@ -19,7 +31,7 @@
 <article class="card"><div class="logo"><img src="logos/wikipedia.svg" alt="Logo Wikipedia"></div><h2>Wikipedia</h2><p>Thông tin địa điểm</p></article>
 <article class="card"><div class="logo"><img src="logos/wikimediafoundation.svg" alt="Logo Wikimedia"></div><h2>Wikimedia</h2><p>Hình ảnh địa điểm</p></article>
 <article class="card"><div class="logo"><img src="logos/turf.svg" alt="Logo Turf.js"></div><h2>Turf.js</h2><p>Tính toán địa lý</p></article>
-<article class="card"><div class="logo"><img src="logos/openweather.svg" alt="Logo OpenWeather"></div><h2>OpenWeather</h2><p>Thời tiết</p></article>
+<article class="card"><div class="logo dark"><img src="logos/openweather.svg" alt="Logo OpenWeather"></div><h2>OpenWeather</h2><p>Thời tiết</p></article>
 <article class="card"><div class="logo"><img src="logos/ultralytics.svg" alt="Logo Ultralytics"></div><h2>Ultralytics</h2><p>Huấn luyện YOLO</p></article>
 <article class="card"><div class="logo"><img src="logos/onnx.svg" alt="Logo ONNX Runtime"></div><h2>ONNX Runtime</h2><p>Model trên thiết bị</p></article>
 <article class="card"><div class="logo"><img src="logos/huggingface.svg" alt="Logo Hugging Face"></div><h2>Hugging Face</h2><p>Dữ liệu và model</p></article>
@@ -39,7 +51,7 @@
 <article class="card"><div class="logo"><img src="logos/livekit.svg" alt="Logo LiveKit"></div><h2>LiveKit</h2><p>Phòng gọi, Live Room</p></article>
 <article class="card"><div class="logo"><img src="logos/ably.svg" alt="Logo Ably"></div><h2>Ably</h2><p>Tín hiệu realtime</p></article>
 <article class="card"><div class="logo"><img src="logos/webrtc.svg" alt="Logo WebRTC"></div><h2>WebRTC</h2><p>Âm thanh, video trực tiếp</p></article>
-<article class="card"><div class="logo"><img src="logos/expressturn.svg" alt="Logo ExpressTURN"></div><h2>ExpressTURN</h2><p>TURN 1.000 GB/tháng</p></article>
+<article class="card"><div class="logo dark"><img src="logos/expressturn.svg" alt="Logo ExpressTURN"></div><h2>ExpressTURN</h2><p>TURN 1.000 GB/tháng</p></article>
 <article class="card"><div class="logo"><img src="logos/sepay.svg" alt="Logo SePay"></div><h2>SePay</h2><p>Xác nhận chuyển khoản</p></article>
 <article class="card"><div class="logo"><img src="logos/vietqr.svg" alt="Logo VietQR"></div><h2>VietQR</h2><p>QR ngân hàng</p></article></section>
 <p class="note">Tên và logo thuộc về chủ sở hữu tương ứng. Trang này chỉ ghi nhận nguồn công nghệ/dữ liệu, không có nghĩa các hãng trên tài trợ, chứng thực hoặc liên kết chính thức với Đường Việt.</p>
