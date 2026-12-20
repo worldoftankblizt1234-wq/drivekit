@@ -3148,6 +3148,8 @@ let loadShown = 0;
 let loadTickTimer = null;
 let loadFinishing = false;
 let loadPrefetchStarted = false;
+let loadVoiceSettled = false;
+let loadVoiceStarted = false;
 let _appUIInitialized = false;
 
 function applyScreenState() {
@@ -3197,7 +3199,7 @@ function updateLoadingProgress(targetPercent, text) {
   if (text) { const tEl = document.getElementById('loadingText'); if (tEl) tEl.textContent = text; }
 }
 function checkLoadingComplete() {
-  if (isUserAuthChecked && loadGpsSettled && loadPrefetchDone && loadProgress >= 90 && !isAppReadyToShow) {
+  if (isUserAuthChecked && loadGpsSettled && loadPrefetchDone && loadVoiceSettled && loadProgress >= 55 && !isAppReadyToShow) {
     if (Date.now() < loadHoldUntil) {
       if (!loadHoldTimer) { loadHoldTimer = setTimeout(function(){ loadHoldTimer = null; checkLoadingComplete(); }, loadHoldUntil - Date.now()); }
       return;
@@ -3210,16 +3212,50 @@ function checkLoadingComplete() {
   }
 }
 function startFakeLoading() {
-  forceFinishTimer = setTimeout(() => {
-    if (!isAppReadyToShow) {
-      if (loadInterval) { clearInterval(loadInterval); loadInterval = null; }
-      loadProgress = 100; loadFinishing = true; loadStartTicker();
-    }
+  forceFinishTimer = setTimeout(function forceFinish() {
+    if (isAppReadyToShow) return;
+    /* Dang tai giong AI o man hinh load: khong cat ngang, cho tiep.
+       Tai loi thi nut Thu lai / Vao ban do se mo cong. */
+    if (loadVoiceStarted && !loadVoiceSettled) { forceFinishTimer = setTimeout(forceFinish, 8000); return; }
+    if (loadInterval) { clearInterval(loadInterval); loadInterval = null; }
+    loadProgress = 100; loadFinishing = true; loadStartTicker();
   }, 8000);
   // Progress now follows real milestones (auth, GPS, 360 prefetch);
   // nothing invents percentages any more. The 8s timer above
   // stays only as a safety net.
 }
+function dkVoiceLoadStart() {
+  if (loadVoiceStarted) return;
+  loadVoiceStarted = true;
+  var failBox = document.getElementById('dkVoiceFail');
+  if (failBox) failBox.style.display = 'none';
+  if (!window.DKVoicePiper) { loadVoiceSettled = true; checkLoadingComplete(); return; }
+  updateLoadingProgress(56, 'Đang tải âm thanh…');
+  window.DKVoicePiper.ensure(function (frac, stage) {
+    var pct = 56 + Math.round(frac * 42);
+    updateLoadingProgress(pct, stage === 'ai' ? 'Đang tải AI…' : 'Đang tải âm thanh…');
+  }).then(function () {
+    loadVoiceSettled = true;
+    updateLoadingProgress(98, 'AI giọng nói đã sẵn sàng');
+    checkLoadingComplete();
+  }).catch(function () {
+    /* Tai loi / mat mang: hien Thu lai + Vao ban do, khong khoa app */
+    var tEl = document.getElementById('loadingText');
+    if (tEl) tEl.textContent = 'Chưa tải được AI giọng nói. Kiểm tra mạng rồi thử lại, hoặc vào bản đồ dùng giọng máy.';
+    if (failBox) failBox.style.display = 'flex';
+  });
+}
+window.dkVoiceRetry = function () {
+  loadVoiceStarted = false;
+  dkVoiceLoadStart();
+};
+window.dkVoiceSkip = function () {
+  loadVoiceSettled = true;
+  var failBox = document.getElementById('dkVoiceFail');
+  if (failBox) failBox.style.display = 'none';
+  updateLoadingProgress(98, 'Đang mở bản đồ…');
+  checkLoadingComplete();
+};
 startFakeLoading();
 updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 
@@ -3253,14 +3289,16 @@ onAuthStateChanged(auth, (user) => {
     // [GPS-C 2026-11-27] GPS khong con chan man hinh tai: mo app ngay, vi tri
     // lay chay ngam trong dkAutoGpsOnLoad() (goi tu initAppUI). Khong bao loi
     // GPS o day nua; prefetch 360 doi co vi tri moi chay, khong doi o cua tai.
-    updateLoadingProgress(90, "Đang mở bản đồ...");
+    updateLoadingProgress(55, "Đang mở bản đồ...");
     loadGpsSettled = true;
     loadHoldUntil = 0;
     loadPrefetchDone = true;
+    dkVoiceLoadStart();
     checkLoadingComplete();
   } else {
     if (isAppReadyToShow && wasLoggedIn) { applyScreenState(); return; }
-    updateLoadingProgress(90, "Chưa đăng nhập..."); loadGpsSettled = true; loadHoldUntil = 0; loadPrefetchDone = true;
+    updateLoadingProgress(55, "Chưa đăng nhập..."); loadGpsSettled = true; loadHoldUntil = 0; loadPrefetchDone = true;
+    dkVoiceLoadStart();
     checkLoadingComplete();
   }
 });
@@ -18100,7 +18138,7 @@ function dk360Prefetch360(lng, lat){
     if (done) return; done = true;
     dk360Prefetched = { lng: lng, lat: lat, img: img || null, ok: !!ok };
     loadPrefetchDone = true;
-    try{ updateLoadingProgress(90, 'Đã tìm sẵn ảnh 360°...'); }catch(_){}
+    try{ updateLoadingProgress(55, 'Đã tìm sẵn ảnh 360°...'); }catch(_){}
     try{ checkLoadingComplete(); }catch(_){}
   };
   dk360SearchImage(lng, lat).then(function(img){
@@ -25385,7 +25423,11 @@ window.dkNewsReaderClose = function () {
 /* Nghe tin: doc bai bang giong cua may, chon mien Bac/Trung/Nam.
    May khong co giong dung mien thi doc bang giong tieng Viet mac dinh va bao ro tren giao dien. */
 var dkNewsArticleText = '';
-var dkNewsTts = { state: 'idle', chunks: [], idx: 0 };
+var dkNewsTts = { state: 'idle', chunks: [], idx: 0, engine: 'device' };
+var dkPiperAudio = { ctx: null, source: null, gen: 0, nextPromise: null };
+function dkPiperAvailable() {
+  return !!(window.DKVoicePiper && window.DKVoicePiper.downloaded);
+}
 function dkNewsTtsClean(t) {
   return String(t || '')
     .replace(/https?:\/\/\S+/g, ' ')
@@ -25431,7 +25473,8 @@ function dkNewsTtsSyncUI() {
   });
   if (note) {
     var label = { bac: 'miền Bắc', trung: 'miền Trung', nam: 'miền Nam' }[voiceSettings.region] || '';
-    if (!window.speechSynthesis) note.textContent = 'Máy này chưa hỗ trợ đọc bằng giọng.';
+    if (dkPiperAvailable()) note.textContent = 'Giọng Piper trong máy · dữ liệu VAIS-1000 (CC BY 4.0). Chọn miền áp dụng khi dùng giọng máy.';
+    else if (!window.speechSynthesis) note.textContent = 'Máy này chưa hỗ trợ đọc bằng giọng.';
     else if (dkVoiceHasRegion(voiceSettings.region)) {
       var v = dkPickVoice(voiceSettings.region);
       note.textContent = 'Giọng ' + label + (v ? ' · ' + v.name : '');
@@ -25439,6 +25482,58 @@ function dkNewsTtsSyncUI() {
       var dv = dkPickVoice(voiceSettings.region);
       note.textContent = 'Máy chưa có giọng ' + label + ', đang dùng giọng mặc định' + (dv ? ' · ' + dv.name : '') + '.';
     }
+  }
+}
+function dkPiperPlayChunk() {
+  if (dkNewsTts.state !== 'playing') return;
+  if (dkNewsTts.idx >= dkNewsTts.chunks.length) { dkNewsTtsStop(); return; }
+  var gen = dkPiperAudio.gen;
+  var idx = dkNewsTts.idx;
+  var speed = voiceSettings.newsRate || 1;
+  var promise = (dkPiperAudio.nextPromise && dkPiperAudio.nextIdx === idx && dkPiperAudio.nextSpeed === speed)
+    ? dkPiperAudio.nextPromise
+    : window.DKVoicePiper.speak(dkNewsTts.chunks[idx], speed);
+  dkPiperAudio.nextPromise = null;
+  promise.then(function (out) {
+    if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
+    if (!dkPiperAudio.ctx) dkPiperAudio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = dkPiperAudio.ctx;
+    if (ctx.state === 'suspended' && dkNewsTts.state === 'playing') ctx.resume();
+    var buf = ctx.createBuffer(1, out.samples.length, out.sampleRate);
+    buf.copyToChannel(out.samples, 0);
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var gain = ctx.createGain();
+    gain.gain.value = Math.min(Math.max((voiceSettings.volume || 100) / 100, 0), 1);
+    src.connect(gain); gain.connect(ctx.destination);
+    dkPiperAudio.source = src;
+    /* Tao san doan sau trong luc dang phat doan nay cho lien mach */
+    if (idx + 1 < dkNewsTts.chunks.length) {
+      dkPiperAudio.nextIdx = idx + 1;
+      dkPiperAudio.nextSpeed = speed;
+      dkPiperAudio.nextPromise = window.DKVoicePiper.speak(dkNewsTts.chunks[idx + 1], speed);
+      dkPiperAudio.nextPromise.catch(function () {});
+    }
+    src.onended = function () {
+      if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
+      dkNewsTts.idx++;
+      dkPiperPlayChunk();
+    };
+    src.start();
+  }).catch(function () {
+    if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
+    /* Piper loi giua chung: chuyen sang giong may tu doan nay */
+    dkNewsTts.engine = 'device';
+    dkNewsTtsSyncUI();
+    dkNewsTtsSpeakChunk();
+  });
+}
+function dkPiperStopAudio() {
+  dkPiperAudio.gen++;
+  dkPiperAudio.nextPromise = null;
+  if (dkPiperAudio.source) {
+    try { dkPiperAudio.source.onended = null; dkPiperAudio.source.stop(); } catch (e) {}
+    dkPiperAudio.source = null;
   }
 }
 function dkNewsTtsSpeakChunk() {
@@ -25464,34 +25559,51 @@ function dkNewsTtsSpeakChunk() {
   speechSynthesis.speak(u);
 }
 function dkNewsTtsRestartChunk() {
-  if (dkNewsTts.state !== 'playing' || !window.speechSynthesis) return;
+  if (dkNewsTts.state !== 'playing') return;
+  if (dkNewsTts.engine === 'piper') {
+    dkPiperStopAudio();
+    setTimeout(dkPiperPlayChunk, 60);
+    return;
+  }
+  if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   setTimeout(dkNewsTtsSpeakChunk, 60);
 }
 window.dkNewsListenToggle = function () {
-  if (!window.speechSynthesis) {
+  if (!dkPiperAvailable() && !window.speechSynthesis) {
     if (typeof showCustomToast === 'function') showCustomToast('Máy này chưa hỗ trợ đọc bằng giọng', 'info');
     return;
   }
   if (dkNewsTts.state === 'playing') {
     dkNewsTts.state = 'paused';
-    speechSynthesis.cancel();
+    if (dkNewsTts.engine === 'piper') {
+      if (dkPiperAudio.ctx) dkPiperAudio.ctx.suspend();
+    } else if (window.speechSynthesis) speechSynthesis.cancel();
     dkNewsTtsSyncUI();
     return;
   }
   if (dkNewsTts.state === 'idle') {
     dkNewsTts.chunks = dkNewsTtsChunks(dkNewsArticleText);
     dkNewsTts.idx = 0;
+    dkNewsTts.engine = dkPiperAvailable() ? 'piper' : 'device';
     if (!dkNewsTts.chunks.length) return;
   }
+  var wasPaused = dkNewsTts.state === 'paused';
   dkNewsTts.state = 'playing';
   dkNewsTtsSyncUI();
-  dkNewsTtsSpeakChunk();
+  if (dkNewsTts.engine === 'piper') {
+    if (wasPaused && dkPiperAudio.ctx && dkPiperAudio.source) dkPiperAudio.ctx.resume();
+    else dkPiperPlayChunk();
+  } else {
+    dkNewsTtsSpeakChunk();
+  }
 };
 window.dkNewsTtsStop = function () {
   dkNewsTts.state = 'idle';
   dkNewsTts.idx = 0;
   dkNewsTts.chunks = [];
+  dkPiperStopAudio();
+  if (dkPiperAudio.ctx && dkPiperAudio.ctx.state === 'suspended') dkPiperAudio.ctx.resume();
   if (window.speechSynthesis) speechSynthesis.cancel();
   dkNewsTtsSyncUI();
 };

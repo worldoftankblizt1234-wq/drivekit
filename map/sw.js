@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v35';
+const SHELL_CACHE = 'drivekit-shell-v36';
 const MAP_HOSTS = [
   'api.maptiler.com',
   'maps.track-asia.com'
@@ -16,6 +16,8 @@ const SHELL_FILES = [
   './prompt.js',
   './tutorial.js',
   './dictionary.js',
+  './voice-piper.js',
+  './voice-worker.js',
   './poi-categories.js',
   './noidung.html',
   './pricing-buy.html',
@@ -50,7 +52,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       // [v340] Mô hình biển báo và gói đồ thị ngoại tuyến tốn băng thông tải lại nên phải sống qua các lần cập nhật vỏ ứng dụng.
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'drivekit-graph-v1').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== 'dk-data-v2' && k !== 'dk-sign-model-v3' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
     ).then(() => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       return clients.claim();
@@ -131,7 +133,7 @@ self.addEventListener('fetch', (event) => {
   const inShellPath = url.pathname.includes('/map/') || url.pathname.includes('/live-room/') || url.pathname.endsWith('/weather.html') || url.pathname.endsWith('/weather-map.html');
   // File du lieu (khong con tren repo, ban that o Supabase): khong qua cache vo,
   // tranh pages.dev tra HTML trang chu roi bi luu thanh "du lieu" hong.
-  const DK_DATA_FILES = ['mandatory_places.json','toll_stations.json','hospital.js','market.js','pharmacy.js','vaccine.js','cameras.js','convenience.js','camera-icons.js'];
+  const DK_DATA_FILES = ['voice-lexicon-vi.txt','mandatory_places.json','toll_stations.json','hospital.js','market.js','pharmacy.js','vaccine.js','cameras.js','convenience.js','camera-icons.js'];
   if (DK_DATA_FILES.some((f) => url.pathname.endsWith('/' + f))) return;
   if (url.origin === self.location.origin && event.request.method === 'GET' && inShellPath) {
     const isNav = event.request.mode === 'navigate';

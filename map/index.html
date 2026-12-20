@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026121803" />
+<link rel="stylesheet" href="styles.css?v=2026122001" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -53,6 +53,10 @@
   <div class="loading-bottom">
     <div class="loading-bar"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
     <p class="loading-text"><span id="loadingText">Đang khởi tạo hệ thống...</span> <span class="loading-percent" id="loadingPercent">0%</span></p>
+    <div id="dkVoiceFail" style="display:none;gap:10px;justify-content:center;margin-top:14px">
+      <button type="button" onclick="dkVoiceRetry()" style="background:#111827;color:#fff;border:0;border-radius:999px;padding:10px 22px;font-weight:700;font-size:14px;cursor:pointer">Thử lại</button>
+      <button type="button" onclick="dkVoiceSkip()" style="background:#fff;color:#111827;border:1px solid #d1d5db;border-radius:999px;padding:10px 22px;font-weight:700;font-size:14px;cursor:pointer">Vào bản đồ</button>
+    </div>
   </div>
 </div>
 <div class="auth-screen hidden" id="authScreen">
@@ -959,7 +963,8 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script type="module" src="app.js?v=2026121904"></script>
+<script src="voice-piper.js?v=2026122001"></script>
+<script type="module" src="app.js?v=2026122001"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
