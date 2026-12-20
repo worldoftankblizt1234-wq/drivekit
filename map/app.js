@@ -25453,6 +25453,7 @@ function dkPiperAvailable() {
 }
 /* Cau doc lap lai lay tu dem, khong tong hop lai; cau moi van tao san doan sau. */
 function dkPiperSpeakCached(text, speed) {
+  speed = (speed || 1) * 0.93; /* nhịp văn bản đã duyệt: chậm hơn 7% */
   try{
     if(window.DKResource){
       var hit = window.DKResource.ttsCacheGet(text, speed);
@@ -25474,7 +25475,7 @@ function dkNewsTtsChunks(text) {
   var clean = dkNewsTtsClean(text);
   if (!clean) return [];
   var sentences = clean.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g) || [clean];
-  var maxChunk = 220;
+  var maxChunk = 180;
   try { if (window.DKResource) maxChunk = window.DKResource.ttsChunkChars(); } catch (e) {}
   var chunks = [], cur = '';
   sentences.forEach(function (s) {

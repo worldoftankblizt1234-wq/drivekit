@@ -306,16 +306,26 @@
   }
   function normalizeText(text) {
     return String(text || '')
-      .replace(/[đ₫]/g, ' đồng ')
-      .replace(/(\d)\/(\d)/g, '$1 tháng $2')
-      .replace(/(\d{1,3}(?:\.\d{3})+)(?!\d)/g, function (m) { return m.replace(/\./g, ''); })
-      .replace(/(\d+),(\d+)/g, function (_, a, b) {
-        return readNumber(parseInt(a, 10)) + ' phẩy ' + b.split('').map(function (d) { return DIGITS[+d]; }).join(' ');
-      })
+      .replace(/TP\.?\s*Hồ Chí Minh/g, 'thành phố Hồ Chí Minh')
+      .replace(/\bQL\s*(\d+)([A-Z])\b/g, function (_, n, c) { return 'quốc lộ ' + readNumber(parseInt(n, 10)) + ' ' + c; })
+      .replace(/\bQL\s*(\d+)\b/g, function (_, n) { return 'quốc lộ ' + readNumber(parseInt(n, 10)); })
+      .replace(/ĐT\s*(\d+)/g, function (_, n) { return 'đường tỉnh ' + readNumber(parseInt(n, 10)); })
+      .replace(/(\d{1,2}):(\d{2})/g, function (_, h, m) { return readNumber(parseInt(h, 10)) + ' giờ ' + readNumber(parseInt(m, 10)) + ' phút'; })
+      .replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g, function (_, d, m, y) { return 'ngày ' + readNumber(parseInt(d, 10)) + ' tháng ' + readNumber(parseInt(m, 10)) + ' năm ' + readNumber(parseInt(y, 10)); })
+      .replace(/(\d{1,2})\/(\d{1,2})/g, function (_, d, m) { return 'ngày ' + readNumber(parseInt(d, 10)) + ' tháng ' + readNumber(parseInt(m, 10)); })
+      .replace(/km\/h/gi, 'ki lô mét trên giờ')
+      .replace(/(\d+(?:[.,]\d+)?)\s*km\b/gi, '$1 ki lô mét')
+      .replace(/(\d+(?:[.,]\d+)?)\s*m\b/g, '$1 mét')
+      .replace(/(\d[\d.]*)\s*(?:đ|₫|vnđ|VND)(?![A-Za-zÀ-ỹ])/g, function (_, n) { return readNumber(parseInt(n.replace(/\./g, ''), 10)) + ' đồng'; })
+      .replace(/(\d+),(\d+)\s*%/g, function (_, a, b) { return readNumber(parseInt(a, 10)) + ' phẩy ' + b.split('').map(function (d) { return DIGITS[+d]; }).join(' ') + ' phần trăm'; })
       .replace(/(\d+)\s*%/g, function (_, a) { return readNumber(parseInt(a, 10)) + ' phần trăm'; })
-      .replace(/\d+/g, function (m) {
-        return m.length > 12 ? m.split('').map(function (d) { return DIGITS[+d]; }).join(' ') : readNumber(parseInt(m, 10));
-      })
+      .replace(/(\d{1,3}(?:\.\d{3})+)(?!\d)/g, function (m) { return m.replace(/\./g, ''); })
+      .replace(/(\d+),(\d+)/g, function (_, a, b) { return readNumber(parseInt(a, 10)) + ' phẩy ' + b.split('').map(function (d) { return DIGITS[+d]; }).join(' '); })
+      .replace(/(\d)([A-Z])\b/g, '$1 $2')
+      .replace(/camera/gi, 'ca mê ra')
+      .replace(/\bGPS\b/g, 'gê pê ét')
+      .replace(/\d+/g, function (m) { return m.length > 12 ? m.split('').map(function (d) { return DIGITS[+d]; }).join(' ') : readNumber(parseInt(m, 10)); })
+      .replace(/\b[Nn]gày ngày\b/g, 'Ngày')
       .replace(/\s+/g, ' ')
       .trim();
   }
