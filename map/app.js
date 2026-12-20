@@ -25363,6 +25363,7 @@ window.dkNewsRead = function (link, source) {
   if (!reader) { window.open(link, '_blank', 'noopener'); return; }
   if (typeof dkNewsTtsStop === 'function') dkNewsTtsStop();
   dkNewsArticleText = '';
+  dkNewsArticleLink = link || '';
   if (typeof dkNewsTtsSyncUI === 'function') dkNewsTtsSyncUI();
   src.textContent = source || '';
   reader.classList.add('open');
@@ -25412,10 +25413,13 @@ window.dkNewsReaderClose = function () {
   var reader = document.getElementById('dkNewsReader');
   if (reader) { reader.classList.remove('open'); reader.setAttribute('aria-hidden', 'true'); }
 };
-/* Nghe tin: doc bai bang giong cua may, chon mien Bac/Trung/Nam.
-   May khong co giong dung mien thi doc bang giong tieng Viet mac dinh va bao ro tren giao dien. */
+/* Nghe tin: giong Thanh Diep qua Worker Speechify, du phong giong may theo mien. */
 var dkNewsArticleText = '';
-var dkNewsTts = { state: 'idle', chunks: [], idx: 0 };
+var dkNewsArticleLink = '';
+/* Nghe tin: uu tien giong Thanh Diep qua Worker Speechify (tao 1 lan, luu file dung chung),
+   loi/ban/het quota/mat mang thi tu rot ve giong may theo mien Bac/Trung/Nam da chon. */
+var DK_TTS_WORKER = 'https://tts.minhadof1.workers.dev/tts';
+var dkNewsTts = { state: 'idle', chunks: [], idx: 0, mode: null, audio: null, blobUrl: '', gen: 0, abort: null, fallback: false };
 function dkNewsTtsClean(t) {
   return dkNormalizeSpeechText(String(t || '').replace(/https?:\/\/\S+/g, ' '));
 }
@@ -25447,8 +25451,9 @@ function dkNewsTtsSyncUI() {
   var note = document.getElementById('dkNewsVoiceNote');
   var speedBtn = document.getElementById('dkNewsSpeedBtn');
   if (btn) {
-    btn.disabled = !dkNewsArticleText;
-    btn.textContent = dkNewsTts.state === 'playing' ? '❚❚ Tạm dừng'
+    btn.disabled = !dkNewsArticleText || dkNewsTts.state === 'loading';
+    btn.textContent = dkNewsTts.state === 'loading' ? 'Đang tạo tiếng…'
+      : dkNewsTts.state === 'playing' ? '❚❚ Tạm dừng'
       : dkNewsTts.state === 'paused' ? '▶ Nghe tiếp' : '▶ Nghe tin';
   }
   if (stopBtn) stopBtn.style.display = dkNewsTts.state === 'idle' ? 'none' : '';
@@ -25458,18 +25463,25 @@ function dkNewsTtsSyncUI() {
   });
   if (note) {
     var label = { bac: 'miền Bắc', trung: 'miền Trung', nam: 'miền Nam' }[voiceSettings.region] || '';
-    if (!window.speechSynthesis) note.textContent = 'Máy này chưa hỗ trợ đọc bằng giọng.';
-    else if (dkVoiceHasRegion(voiceSettings.region)) {
+    if (dkNewsTts.state === 'loading') {
+      note.textContent = 'Đang tạo tiếng giọng Thanh Diệp…';
+    } else if (dkNewsTts.mode === 'speechify' && dkNewsTts.state !== 'idle') {
+      note.textContent = 'Giọng Thanh Diệp';
+    } else if (!window.speechSynthesis) {
+      note.textContent = 'Giọng Thanh Diệp · máy này chưa hỗ trợ giọng dự phòng.';
+    } else if (dkVoiceHasRegion(voiceSettings.region)) {
       var v = dkPickVoice(voiceSettings.region);
-      note.textContent = 'Giọng ' + label + (v ? ' · ' + v.name : '');
+      note.textContent = (dkNewsTts.fallback ? 'Giọng Thanh Diệp chưa sẵn sàng, đang đọc bằng giọng máy ' : 'Giọng Thanh Diệp · dự phòng giọng ')
+        + label + (v ? ' · ' + v.name : '');
     } else {
       var dv = dkPickVoice(voiceSettings.region);
-      note.textContent = 'Máy chưa có giọng ' + label + ', đang dùng giọng mặc định' + (dv ? ' · ' + dv.name : '') + '.';
+      note.textContent = (dkNewsTts.fallback ? 'Giọng Thanh Diệp chưa sẵn sàng, máy chưa có giọng ' : 'Giọng Thanh Diệp · máy chưa có giọng ')
+        + label + ', dự phòng giọng mặc định' + (dv ? ' · ' + dv.name : '') + '.';
     }
   }
 }
 function dkNewsTtsSpeakChunk() {
-  if (dkNewsTts.state !== 'playing') return;
+  if (dkNewsTts.state !== 'playing' || dkNewsTts.mode !== 'device') return;
   if (dkNewsTts.idx >= dkNewsTts.chunks.length) { dkNewsTtsStop(); return; }
   var u = new SpeechSynthesisUtterance(dkNewsTts.chunks[dkNewsTts.idx]);
   u.lang = 'vi-VN';
@@ -25479,47 +25491,122 @@ function dkNewsTtsSpeakChunk() {
   var vol = (voiceSettings.volume || 100) / 100;
   u.volume = Math.min(Math.max(vol, 0), 1);
   u.onend = function () {
-    if (dkNewsTts.state !== 'playing') return;
+    if (dkNewsTts.state !== 'playing' || dkNewsTts.mode !== 'device') return;
     dkNewsTts.idx++;
     dkNewsTtsSpeakChunk();
   };
   u.onerror = function () {
-    if (dkNewsTts.state !== 'playing') return;
+    if (dkNewsTts.state !== 'playing' || dkNewsTts.mode !== 'device') return;
     dkNewsTts.idx++;
     dkNewsTtsSpeakChunk();
   };
   speechSynthesis.speak(u);
 }
+function dkNewsTtsStartDevice() {
+  if (!window.speechSynthesis) {
+    dkNewsTtsStop();
+    if (typeof showCustomToast === 'function') showCustomToast('Chưa tạo được tiếng, máy này cũng chưa hỗ trợ giọng dự phòng', 'info');
+    return;
+  }
+  if (dkNewsTts.audio) { try { dkNewsTts.audio.pause(); } catch (e) {} }
+  dkNewsTts.mode = 'device';
+  dkNewsTts.fallback = true;
+  dkNewsTts.chunks = dkNewsTtsChunks(dkNewsArticleText);
+  dkNewsTts.idx = 0;
+  if (!dkNewsTts.chunks.length) { dkNewsTtsStop(); return; }
+  dkNewsTts.state = 'playing';
+  dkNewsTtsSyncUI();
+  speechSynthesis.cancel();
+  dkNewsTtsSpeakChunk();
+}
+function dkNewsTtsStartSpeechify() {
+  var gen = ++dkNewsTts.gen;
+  dkNewsTts.state = 'loading';
+  dkNewsTts.mode = 'speechify';
+  dkNewsTts.fallback = false;
+  dkNewsTtsSyncUI();
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  dkNewsTts.abort = ctrl;
+  var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 60000) : null;
+  fetch(DK_TTS_WORKER, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: dkNewsArticleLink || dkNewsArticleText.slice(0, 120), text: dkNewsTtsClean(dkNewsArticleText) }),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (r) {
+    var ct = (r.headers.get('content-type') || '').toLowerCase();
+    if (!r.ok || ct.indexOf('audio') < 0) throw new Error('tts_' + r.status);
+    return r.blob();
+  }).then(function (blob) {
+    if (timer) clearTimeout(timer);
+    if (gen !== dkNewsTts.gen || dkNewsTts.state !== 'loading') return;
+    if (!blob || blob.size < 100) throw new Error('tts_empty');
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    var url = URL.createObjectURL(blob);
+    dkNewsTts.blobUrl = url;
+    var audio = new Audio(url);
+    dkNewsTts.audio = audio;
+    audio.playbackRate = voiceSettings.newsRate || 1;
+    audio.volume = Math.min(Math.max((voiceSettings.volume || 100) / 100, 0), 1);
+    audio.onended = function () { if (gen === dkNewsTts.gen) dkNewsTtsStop(); };
+    audio.onerror = function () { if (gen === dkNewsTts.gen && dkNewsTts.mode === 'speechify') dkNewsTtsStartDevice(); };
+    dkNewsTts.state = 'playing';
+    dkNewsTtsSyncUI();
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () { if (gen === dkNewsTts.gen && dkNewsTts.mode === 'speechify') dkNewsTtsStartDevice(); });
+  }).catch(function () {
+    if (timer) clearTimeout(timer);
+    if (gen !== dkNewsTts.gen || dkNewsTts.state !== 'loading') return;
+    dkNewsTtsStartDevice();
+  });
+}
 function dkNewsTtsRestartChunk() {
   if (dkNewsTts.state !== 'playing') return;
+  if (dkNewsTts.mode === 'speechify') {
+    if (dkNewsTts.audio) dkNewsTts.audio.playbackRate = voiceSettings.newsRate || 1;
+    return;
+  }
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   setTimeout(dkNewsTtsSpeakChunk, 60);
 }
 window.dkNewsListenToggle = function () {
-  if (!window.speechSynthesis) {
-    if (typeof showCustomToast === 'function') showCustomToast('Máy này chưa hỗ trợ đọc bằng giọng', 'info');
-    return;
-  }
+  if (dkNewsTts.state === 'loading') return;
   if (dkNewsTts.state === 'playing') {
     dkNewsTts.state = 'paused';
-    speechSynthesis.cancel();
+    if (dkNewsTts.mode === 'speechify' && dkNewsTts.audio) dkNewsTts.audio.pause();
+    else if (window.speechSynthesis) speechSynthesis.cancel();
     dkNewsTtsSyncUI();
     return;
   }
-  if (dkNewsTts.state === 'idle') {
-    dkNewsTts.chunks = dkNewsTtsChunks(dkNewsArticleText);
-    dkNewsTts.idx = 0;
-    if (!dkNewsTts.chunks.length) return;
+  if (dkNewsTts.state === 'paused') {
+    dkNewsTts.state = 'playing';
+    dkNewsTtsSyncUI();
+    if (dkNewsTts.mode === 'speechify' && dkNewsTts.audio) {
+      dkNewsTts.audio.playbackRate = voiceSettings.newsRate || 1;
+      var p = dkNewsTts.audio.play();
+      if (p && p.catch) p.catch(function () { dkNewsTtsStartDevice(); });
+    } else {
+      dkNewsTtsSpeakChunk();
+    }
+    return;
   }
-  dkNewsTts.state = 'playing';
-  dkNewsTtsSyncUI();
-  dkNewsTtsSpeakChunk();
+  if (!dkNewsArticleText) return;
+  dkNewsTtsStartSpeechify();
 };
 window.dkNewsTtsStop = function () {
+  dkNewsTts.gen++;
   dkNewsTts.state = 'idle';
   dkNewsTts.idx = 0;
   dkNewsTts.chunks = [];
+  dkNewsTts.mode = null;
+  dkNewsTts.fallback = false;
+  if (dkNewsTts.abort) { try { dkNewsTts.abort.abort(); } catch (e) {} dkNewsTts.abort = null; }
+  if (dkNewsTts.audio) {
+    try { dkNewsTts.audio.pause(); dkNewsTts.audio.removeAttribute('src'); dkNewsTts.audio.load(); } catch (e) {}
+    dkNewsTts.audio = null;
+  }
+  if (dkNewsTts.blobUrl) { try { URL.revokeObjectURL(dkNewsTts.blobUrl); } catch (e) {} dkNewsTts.blobUrl = ''; }
   if (window.speechSynthesis) speechSynthesis.cancel();
   dkNewsTtsSyncUI();
 };
