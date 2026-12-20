@@ -288,6 +288,8 @@
   }
   function normalizeText(text) {
     return String(text || '')
+      .replace(/[đ₫]/g, ' đồng ')
+      .replace(/(\d)\/(\d)/g, '$1 tháng $2')
       .replace(/(\d{1,3}(?:\.\d{3})+)(?!\d)/g, function (m) { return m.replace(/\./g, ''); })
       .replace(/(\d+),(\d+)/g, function (_, a, b) {
         return readNumber(parseInt(a, 10)) + ' phẩy ' + b.split('').map(function (d) { return DIGITS[+d]; }).join(' ');
