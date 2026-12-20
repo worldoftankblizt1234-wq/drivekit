@@ -1499,9 +1499,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(ortSession) return Promise.resolve(ortSession);
     if(ortLoading) return ortLoading;
     /* Mot mo hinh gop bien 107 lop + camera (lop Camera o vi tri 1).
-       Cache rieng dk-sign-model-v4 de khong dung nham file cu;
+       Cache rieng dk-sign-model-v5 de khong dung nham file cu;
        hai file cu tren may chu giu nguyen de quay lai khi can. */
-    ortLoading=loadOneModel('dk-sign-model-v4','sign107-camera-merged-v3-fp16.onnx','https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v3-fp16.onnx',19224568,'mô hình gộp biển báo và camera')
+    ortLoading=loadOneModel('dk-sign-model-v5','sign107-camera-merged-v4-fp16.onnx','https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v4-fp16.onnx',19224539,'mô hình gộp biển báo và camera')
       .then(function(s){ ortSession=s; return s; })
       .catch(function(e){ ortLoading=null; throw e; });
     return ortLoading;
