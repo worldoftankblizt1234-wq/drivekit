@@ -1921,6 +1921,23 @@ window.setVoiceMode = function(category, mode) {
 function dkVoiceNorm(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 }
+function dkNormalizeSpeechText(text) {
+  return String(text || '')
+    .replace(/TP\.?\s*Hồ Chí Minh/g, 'thành phố Hồ Chí Minh')
+    .replace(/\bQL\s*(\d+)([A-Z])\b/g, 'quốc lộ $1 $2')
+    .replace(/\bQL\s*(\d+)\b/g, 'quốc lộ $1')
+    .replace(/ĐT\s*(\d+)/g, 'đường tỉnh $1')
+    .replace(/(\d{1,2}):(\d{2})/g, '$1 giờ $2 phút')
+    .replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g, 'ngày $1 tháng $2 năm $3')
+    .replace(/km\/h/gi, 'ki lô mét trên giờ')
+    .replace(/(\d+(?:[.,]\d+)?)\s*km\b/gi, '$1 ki lô mét')
+    .replace(/(\d+(?:[.,]\d+)?)\s*m\b/g, '$1 mét')
+    .replace(/(\d[\d.]*)\s*(?:đ|₫|vnđ|VND)(?![A-Za-zÀ-ỹ])/g, '$1 đồng')
+    .replace(/(\d+(?:,\d+)?)\s*%/g, '$1 phần trăm')
+    .replace(/camera/gi, 'ca mê ra')
+    .replace(/\bGPS\b/g, 'gê pê ét')
+    .replace(/\s+/g, ' ').trim();
+}
 function dkPickVoice(region) {
   if (!window.speechSynthesis || !speechSynthesis.getVoices) return null;
   var voices = speechSynthesis.getVoices().filter(function (v) { return /^vi/i.test(v.lang || ''); });
@@ -3215,9 +3232,6 @@ function checkLoadingComplete() {
 function startFakeLoading() {
   forceFinishTimer = setTimeout(function forceFinish() {
     if (isAppReadyToShow) return;
-    /* Dang tai giong AI o man hinh load: khong cat ngang, cho tiep.
-       Tai loi thi nut Thu lai / Vao ban do se mo cong. */
-    if (loadVoiceStarted && !loadVoiceSettled) { forceFinishTimer = setTimeout(forceFinish, 8000); return; }
     if (loadInterval) { clearInterval(loadInterval); loadInterval = null; }
     loadProgress = 100; loadFinishing = true; loadStartTicker();
   }, 8000);
@@ -3228,55 +3242,10 @@ function startFakeLoading() {
 function dkVoiceLoadStart() {
   if (loadVoiceStarted) return;
   loadVoiceStarted = true;
-  var failBox = document.getElementById('dkVoiceFail');
-  if (failBox) failBox.style.display = 'none';
-  if (!window.DKVoicePiper) { loadVoiceSettled = true; checkLoadingComplete(); return; }
-  updateLoadingProgress(56, 'Đang tải âm thanh…');
-  /* Mat mang: bo giong du trong may thi dung tiep, thieu thi vao ban do
-     ngay bang giong may. Khong de man hinh tai dung yen cho mang. */
-  if (navigator && navigator.onLine === false) {
-    window.DKVoicePiper.cachedReady().then(function (ok) {
-      if (ok) {
-        return window.DKVoicePiper.ensure().then(function () {
-          loadVoiceSettled = true;
-          updateLoadingProgress(98, 'AI giọng nói đã sẵn sàng');
-          checkLoadingComplete();
-        });
-      }
-      loadVoiceSettled = true;
-      updateLoadingProgress(98, 'Đang mở bản đồ…');
-      checkLoadingComplete();
-    }).catch(function () {
-      loadVoiceSettled = true;
-      checkLoadingComplete();
-    });
-    return;
-  }
-  window.DKVoicePiper.ensure(function (frac, stage) {
-    var pct = 56 + Math.round(frac * 42);
-    updateLoadingProgress(pct, stage === 'ai' ? 'Đang tải AI…' : 'Đang tải âm thanh…');
-  }).then(function () {
-    loadVoiceSettled = true;
-    updateLoadingProgress(98, 'AI giọng nói đã sẵn sàng');
-    checkLoadingComplete();
-  }).catch(function () {
-    /* Tai loi / mat mang: hien Thu lai + Vao ban do, khong khoa app */
-    var tEl = document.getElementById('loadingText');
-    if (tEl) tEl.textContent = 'Chưa tải được AI giọng nói. Kiểm tra mạng rồi thử lại, hoặc vào bản đồ dùng giọng máy.';
-    if (failBox) failBox.style.display = 'flex';
-  });
-}
-window.dkVoiceRetry = function () {
-  loadVoiceStarted = false;
-  dkVoiceLoadStart();
-};
-window.dkVoiceSkip = function () {
   loadVoiceSettled = true;
-  var failBox = document.getElementById('dkVoiceFail');
-  if (failBox) failBox.style.display = 'none';
   updateLoadingProgress(98, 'Đang mở bản đồ…');
   checkLoadingComplete();
-};
+}
 startFakeLoading();
 updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 
@@ -9178,7 +9147,7 @@ function speak(text, category = 'nav') {
   if (category !== 'warning') {
     speechSynthesis.cancel();
   }
-  const u = new SpeechSynthesisUtterance(text);
+  const u = new SpeechSynthesisUtterance(dkNormalizeSpeechText(text));
   u.lang = 'vi-VN';
   var _v = dkPickVoice(voiceSettings.region);
   if (_v) u.voice = _v;
@@ -21256,7 +21225,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
       if (!window.speechSynthesis) return;
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t);
+      const u = new SpeechSynthesisUtterance(dkNormalizeSpeechText(t));
       u.lang = 'vi-VN';
       var _av = (typeof dkPickVoice === 'function') ? dkPickVoice(voiceSettings.region) : null;
       if (_av) u.voice = _av;
@@ -25446,30 +25415,9 @@ window.dkNewsReaderClose = function () {
 /* Nghe tin: doc bai bang giong cua may, chon mien Bac/Trung/Nam.
    May khong co giong dung mien thi doc bang giong tieng Viet mac dinh va bao ro tren giao dien. */
 var dkNewsArticleText = '';
-var dkNewsTts = { state: 'idle', chunks: [], idx: 0, engine: 'device' };
-var dkPiperAudio = { ctx: null, source: null, gen: 0, nextPromise: null };
-function dkPiperAvailable() {
-  return !!(window.DKVoicePiper && window.DKVoicePiper.downloaded);
-}
-/* Cau doc lap lai lay tu dem, khong tong hop lai; cau moi van tao san doan sau. */
-function dkPiperSpeakCached(text, speed) {
-  speed = (speed || 1) * 0.93; /* nhịp văn bản đã duyệt: chậm hơn 7% */
-  try{
-    if(window.DKResource){
-      var hit = window.DKResource.ttsCacheGet(text, speed);
-      if(hit) return hit;
-      return window.DKResource.ttsCachePut(text, speed, window.DKVoicePiper.speak(text, speed, 1));
-    }
-  }catch(e){}
-  return window.DKVoicePiper.speak(text, speed, 1);
-}
+var dkNewsTts = { state: 'idle', chunks: [], idx: 0 };
 function dkNewsTtsClean(t) {
-  return String(t || '')
-    .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/\bkm\/h\b/gi, 'ki-lô-mét trên giờ')
-    .replace(/(\d)\s*km\b/gi, '$1 ki-lô-mét')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return dkNormalizeSpeechText(String(t || '').replace(/https?:\/\/\S+/g, ' '));
 }
 function dkNewsTtsChunks(text) {
   var clean = dkNewsTtsClean(text);
@@ -25510,8 +25458,7 @@ function dkNewsTtsSyncUI() {
   });
   if (note) {
     var label = { bac: 'miền Bắc', trung: 'miền Trung', nam: 'miền Nam' }[voiceSettings.region] || '';
-    if (dkPiperAvailable()) note.textContent = 'Giọng Piper trong máy · dữ liệu VAIS-1000 (CC BY 4.0). Chọn miền áp dụng khi dùng giọng máy.';
-    else if (!window.speechSynthesis) note.textContent = 'Máy này chưa hỗ trợ đọc bằng giọng.';
+    if (!window.speechSynthesis) note.textContent = 'Máy này chưa hỗ trợ đọc bằng giọng.';
     else if (dkVoiceHasRegion(voiceSettings.region)) {
       var v = dkPickVoice(voiceSettings.region);
       note.textContent = 'Giọng ' + label + (v ? ' · ' + v.name : '');
@@ -25519,61 +25466,6 @@ function dkNewsTtsSyncUI() {
       var dv = dkPickVoice(voiceSettings.region);
       note.textContent = 'Máy chưa có giọng ' + label + ', đang dùng giọng mặc định' + (dv ? ' · ' + dv.name : '') + '.';
     }
-  }
-}
-function dkPiperPlayChunk() {
-  if (dkNewsTts.state !== 'playing') return;
-  if (dkNewsTts.idx >= dkNewsTts.chunks.length) { dkNewsTtsStop(); return; }
-  var gen = dkPiperAudio.gen;
-  var idx = dkNewsTts.idx;
-  var speed = voiceSettings.newsRate || 1;
-  var promise = (dkPiperAudio.nextPromise && dkPiperAudio.nextIdx === idx && dkPiperAudio.nextSpeed === speed)
-    ? dkPiperAudio.nextPromise
-    : dkPiperSpeakCached(dkNewsTts.chunks[idx], speed);
-  dkPiperAudio.nextPromise = null;
-  promise.then(function (out) {
-    if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
-    if (!dkPiperAudio.ctx) dkPiperAudio.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    var ctx = dkPiperAudio.ctx;
-    if (ctx.state === 'suspended' && dkNewsTts.state === 'playing') ctx.resume();
-    var buf = ctx.createBuffer(1, out.samples.length, out.sampleRate);
-    buf.copyToChannel(out.samples, 0);
-    var src = ctx.createBufferSource();
-    src.buffer = buf;
-    var gain = ctx.createGain();
-    gain.gain.value = Math.min(Math.max((voiceSettings.volume || 100) / 100, 0), 1);
-    src.connect(gain); gain.connect(ctx.destination);
-    dkPiperAudio.source = src;
-    /* Tao san doan sau trong luc dang phat, toi da mot doan va chi khi
-       bo dieu phoi cho phep (may yeu/nong thi khong chuan bi truoc). */
-    var canPrefetch = true;
-    try { if (window.DKResource) canPrefetch = window.DKResource.prefetchAllowed(); } catch (e) {}
-    if (canPrefetch && idx + 1 < dkNewsTts.chunks.length) {
-      dkPiperAudio.nextIdx = idx + 1;
-      dkPiperAudio.nextSpeed = speed;
-      dkPiperAudio.nextPromise = dkPiperSpeakCached(dkNewsTts.chunks[idx + 1], speed);
-      dkPiperAudio.nextPromise.catch(function () {});
-    }
-    src.onended = function () {
-      if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
-      dkNewsTts.idx++;
-      dkPiperPlayChunk();
-    };
-    src.start();
-  }).catch(function () {
-    if (gen !== dkPiperAudio.gen || dkNewsTts.state !== 'playing') return;
-    /* Piper loi giua chung: chuyen sang giong may tu doan nay */
-    dkNewsTts.engine = 'device';
-    dkNewsTtsSyncUI();
-    dkNewsTtsSpeakChunk();
-  });
-}
-function dkPiperStopAudio() {
-  dkPiperAudio.gen++;
-  dkPiperAudio.nextPromise = null;
-  if (dkPiperAudio.source) {
-    try { dkPiperAudio.source.onended = null; dkPiperAudio.source.stop(); } catch (e) {}
-    dkPiperAudio.source = null;
   }
 }
 function dkNewsTtsSpeakChunk() {
@@ -25600,50 +25492,34 @@ function dkNewsTtsSpeakChunk() {
 }
 function dkNewsTtsRestartChunk() {
   if (dkNewsTts.state !== 'playing') return;
-  if (dkNewsTts.engine === 'piper') {
-    dkPiperStopAudio();
-    setTimeout(dkPiperPlayChunk, 60);
-    return;
-  }
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   setTimeout(dkNewsTtsSpeakChunk, 60);
 }
 window.dkNewsListenToggle = function () {
-  if (!dkPiperAvailable() && !window.speechSynthesis) {
+  if (!window.speechSynthesis) {
     if (typeof showCustomToast === 'function') showCustomToast('Máy này chưa hỗ trợ đọc bằng giọng', 'info');
     return;
   }
   if (dkNewsTts.state === 'playing') {
     dkNewsTts.state = 'paused';
-    if (dkNewsTts.engine === 'piper') {
-      if (dkPiperAudio.ctx) dkPiperAudio.ctx.suspend();
-    } else if (window.speechSynthesis) speechSynthesis.cancel();
+    speechSynthesis.cancel();
     dkNewsTtsSyncUI();
     return;
   }
   if (dkNewsTts.state === 'idle') {
     dkNewsTts.chunks = dkNewsTtsChunks(dkNewsArticleText);
     dkNewsTts.idx = 0;
-    dkNewsTts.engine = dkPiperAvailable() ? 'piper' : 'device';
     if (!dkNewsTts.chunks.length) return;
   }
-  var wasPaused = dkNewsTts.state === 'paused';
   dkNewsTts.state = 'playing';
   dkNewsTtsSyncUI();
-  if (dkNewsTts.engine === 'piper') {
-    if (wasPaused && dkPiperAudio.ctx && dkPiperAudio.source) dkPiperAudio.ctx.resume();
-    else dkPiperPlayChunk();
-  } else {
-    dkNewsTtsSpeakChunk();
-  }
+  dkNewsTtsSpeakChunk();
 };
 window.dkNewsTtsStop = function () {
   dkNewsTts.state = 'idle';
   dkNewsTts.idx = 0;
   dkNewsTts.chunks = [];
-  dkPiperStopAudio();
-  if (dkPiperAudio.ctx && dkPiperAudio.ctx.state === 'suspended') dkPiperAudio.ctx.resume();
   if (window.speechSynthesis) speechSynthesis.cancel();
   dkNewsTtsSyncUI();
 };
