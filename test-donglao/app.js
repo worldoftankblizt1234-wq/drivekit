@@ -378,7 +378,7 @@ function createWorker() {
     ? "mt" : "st";
   el("mVariant").textContent = variant === "mt"
     ? "đa luồng (2 luồng)" : "một luồng (trang chưa cross-origin isolated)";
-  worker = new Worker("worker.js?v=" + variant);
+  worker = new Worker("worker.js?v=" + variant + "&r=2");
   workerReady = false;
   worker.onmessage = function (ev) {
     var msg = ev.data || {};
