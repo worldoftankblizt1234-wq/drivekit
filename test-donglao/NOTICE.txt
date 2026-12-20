@@ -1,0 +1,10 @@
+Bản thử web DongLao-TTS cho Đường Việt (chưa phải bản chính).
+
+- Model: DongLao/DongLao-TTS-v1-q8_0-gguf (student-q8_0.gguf, 63.340.864 byte,
+  SHA-256 dc22ff332fc3a5dee5b451eb4a55c0fc7b074bd1cea3549dae7c210d86c32497),
+  tải từ Hugging Face khi bấm Đọc lần đầu.
+- Từ điển phiên âm: sea-g2p (Apache-2.0, xem LICENSE-sea-g2p.txt), bản cắt
+  Việt+Anh 50.090.973 byte từ duyquangnvx/vieneu-tts-web-models trên
+  Hugging Face, tải khi bấm Đọc lần đầu.
+- 25 giọng: gói voices.bin đi kèm trang.
+- ggml: MIT License (thư viện suy luận trong file WASM).

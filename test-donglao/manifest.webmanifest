@@ -1,0 +1,10 @@
+{
+  "name": "Thử giọng DongLao-TTS — Đường Việt",
+  "short_name": "DongLao thử",
+  "lang": "vi",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#000000"
+}

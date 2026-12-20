@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thử giọng DongLao-TTS trên web — Đường Việt</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: #fff; }
+  body {
+    margin: 0; padding: 16px 16px 40px;
+    background: #fff; color: #000;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 19px; line-height: 1.45;
+  }
+  h1 { font-size: 30px; line-height: 1.2; margin: 4px 0 6px; }
+  h2 { font-size: 23px; margin: 28px 0 10px; }
+  h3 { font-size: 20px; margin: 18px 0 8px; }
+  p { margin: 8px 0; }
+  .sub { font-size: 18px; margin: 0 0 4px; }
+  .box {
+    border: 2px solid #000; border-radius: 14px;
+    padding: 14px; margin: 14px 0; background: #fff;
+  }
+  .warn { border-width: 3px; font-size: 20px; font-weight: 700; }
+  .hidden { display: none !important; }
+  button {
+    font: inherit; font-weight: 700; cursor: pointer;
+    background: #000; color: #fff;
+    border: 2px solid #000; border-radius: 14px;
+    min-height: 60px; padding: 12px 16px;
+  }
+  button:disabled { background: #fff; color: #777; border-color: #999; cursor: default; }
+  button:active:not(:disabled) { background: #333; }
+  .samples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .samples button { font-size: 18px; }
+  textarea {
+    width: 100%; min-height: 170px; resize: vertical;
+    font: inherit; font-size: 20px; line-height: 1.5;
+    color: #000; background: #fff;
+    border: 2px solid #000; border-radius: 14px; padding: 14px;
+  }
+  .voices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .voice {
+    background: #fff; color: #000; text-align: left;
+    min-height: 64px; font-size: 19px; line-height: 1.25;
+  }
+  .voice small { display: block; font-weight: 400; font-size: 16px; margin-top: 2px; }
+  .voice.selected { background: #000; color: #fff; }
+  .voice:active:not(:disabled) { background: #ddd; }
+  .voice.selected:active { background: #333; }
+  #playBtn { width: 100%; min-height: 84px; font-size: 28px; margin-top: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .row2 button { min-height: 68px; font-size: 21px; }
+  #statusText { font-size: 22px; font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
+  .barWrap {
+    height: 26px; border: 2px solid #000; border-radius: 999px;
+    overflow: hidden; background: #fff; margin: 10px 0 4px;
+  }
+  #progressBar { height: 100%; width: 0%; background: #000; transition: width .2s linear; }
+  #progressText { font-size: 18px; margin: 4px 0 0; }
+  dl { margin: 0; }
+  .metric {
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 10px 0; border-bottom: 1px solid #bbb;
+  }
+  .metric:last-child { border-bottom: 0; }
+  dt { font-weight: 400; }
+  dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  #preview { font-size: 17px; }
+  #preview ol { margin: 8px 0 0; padding-left: 28px; }
+  #preview li { margin: 6px 0; overflow-wrap: anywhere; }
+  .note { font-size: 17px; border-top: 2px solid #000; padding-top: 14px; margin-top: 30px; }
+  @media (max-width: 380px) {
+    body { font-size: 18px; padding: 12px 12px 36px; }
+    .voices, .samples { grid-template-columns: 1fr; }
+    h1 { font-size: 27px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Thử giọng DongLao-TTS trên web</h1>
+<p class="sub">25 giọng Bắc / Trung / Nam cho Đường Việt. Chọn giọng, nhập chữ rồi bấm Đọc.</p>
+
+
+<div id="downloadNote" class="box warn">
+  Bản thử web chạy ngay trong trình duyệt. Lần đầu bấm Đọc, máy sẽ tải gói giọng 113,4 MB (model 63,3 MB + từ điển 50,1 MB) rồi lưu lại, lần sau không tải nữa. Nên dùng Wi-Fi.
+</div>
+
+<h2>1. Chọn giọng</h2>
+<p>Giọng đang chọn: <strong id="selectedVoiceName">An Duyên — Nam, nữ</strong></p>
+<div id="voiceGroups"></div>
+
+<h2>2. Nhập văn bản</h2>
+<div class="samples">
+  <button type="button" data-sample="tinDai">Tin dài</button>
+  <button type="button" data-sample="soLieu">Số liệu / địa danh</button>
+  <button type="button" data-sample="cauNgan">Câu ngắn</button>
+  <button type="button" data-sample="danDuong">Dẫn đường mô phỏng</button>
+</div>
+<textarea id="inputText" rows="7" aria-label="Văn bản cần đọc"></textarea>
+<div id="preview" class="box">
+  <strong id="previewTitle">Sẽ đọc 0 câu</strong>
+  <ol id="previewList"></ol>
+</div>
+
+<h2>3. Đọc thử</h2>
+<button type="button" id="playBtn">Đọc</button>
+<div class="row2">
+  <button type="button" id="stopBtn" disabled>Dừng</button>
+  <button type="button" id="releaseBtn">Nhả RAM</button>
+</div>
+
+<div class="box" aria-live="polite">
+  <p id="statusText">Chưa nạp bộ đọc. Chọn giọng rồi bấm Đọc.</p>
+  <div class="barWrap"><div id="progressBar"></div></div>
+  <p id="progressText"></p>
+</div>
+
+<h2>Số đo</h2>
+<div class="box">
+  <dl>
+    <div class="metric"><dt>Gói giọng</dt><dd id="mPack">—</dd></div>
+    <div class="metric"><dt>Tải lần này</dt><dd id="mDownload">—</dd></div>
+    <div class="metric"><dt>Bản WASM / luồng</dt><dd id="mVariant">—</dd></div>
+    <div class="metric"><dt>Offline</dt><dd id="mOffline">—</dd></div>
+    <div class="metric"><dt>Bộ đọc trong RAM</dt><dd id="mEngine">—</dd></div>
+    <div class="metric"><dt>RAM WASM (heap)</dt><dd id="mRam">—</dd></div>
+    <div class="metric"><dt>RAM JS trang (nếu đo được)</dt><dd id="mJsRam">—</dd></div>
+    <div class="metric"><dt>RAM trước / sau</dt><dd id="mRamCompare">—</dd></div>
+    <div class="metric"><dt>Câu đầu có tiếng sau</dt><dd id="mFirstAudio">—</dd></div>
+    <div class="metric"><dt>Tổng thời gian tạo tiếng</dt><dd id="mTotalGen">—</dd></div>
+    <div class="metric"><dt>Tổng thời gian audio</dt><dd id="mTotalAudio">—</dd></div>
+  </dl>
+</div>
+
+<p class="note">
+  Ghi chú: đây là bản thử web trong nhà, chưa phải bản chính, không đụng
+  drive-kit.pages.dev. Giọng chạy bằng WASM trong trình duyệt; bấm Dừng hoặc
+  Nhả RAM sẽ tắt bộ đọc để trả RAM. Sau lần tải đầu, trang và gói giọng được
+  lưu trên máy nên mở lại không cần mạng (nếu trình duyệt không xoá dữ liệu).
+  <br><a href="LICENSE-sea-g2p.txt">Giấy phép sea-g2p (Apache-2.0)</a> ·
+  <a href="NOTICE.txt">Nguồn model/từ điển</a>
+</p>
+
+<script src="app.js"></script>
+</body>
+</html>
