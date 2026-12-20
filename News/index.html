@@ -186,7 +186,8 @@ function dkrOpen(it){
 /* Nghe tin: doc bai bang giong cua may, chon mien Bac/Trung/Nam (giong trong app).
    May khong co giong dung mien thi doc bang giong tieng Viet mac dinh va bao ro. */
 var dkrArticleText='';
-var dkrTts={state:'idle',chunks:[],idx:0};
+var dkrTts={state:'idle',chunks:[],idx:0,engine:'piper',loading:false,fallback:false};
+var dkrPiper={ctx:null,source:null,gen:0,nextPromise:null,nextIdx:-1,nextSpeed:0,scriptPromise:null};
 var dkrVoiceSettings=(function(){try{return JSON.parse(localStorage.getItem('drivekit_voice_settings')||'null')}catch(e){return null}})()||{volume:100,region:'nam',newsRate:1};
 if(!dkrVoiceSettings.region)dkrVoiceSettings.region='nam';
 if(!dkrVoiceSettings.newsRate)dkrVoiceSettings.newsRate=1;
@@ -222,9 +223,9 @@ function dkrTtsChunks(text){
  var sentences=clean.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g)||[clean];
  var chunks=[],cur='';
  sentences.forEach(function(s){s=s.trim();if(!s)return;
-  if(cur&&(cur.length+s.length+1)>220){chunks.push(cur);cur=s}
+  if(cur&&(cur.length+s.length+1)>180){chunks.push(cur);cur=s}
   else cur=cur?cur+' '+s:s;
-  while(cur.length>260){var cut=cur.lastIndexOf(' ',240);if(cut<80)cut=240;
+  while(cur.length>180){var cut=cur.lastIndexOf(' ',180);if(cut<80)cut=180;
    chunks.push(cur.slice(0,cut).trim());cur=cur.slice(cut).trim()}
  });
  if(cur)chunks.push(cur);
@@ -235,13 +236,18 @@ function dkrTtsSyncUI(){
  var btn=dkrEl.querySelector('.dkr-listen-btn'),stopBtn=dkrEl.querySelector('.dkr-stop-btn'),
      note=dkrEl.querySelector('.dkr-voice-note'),speedBtn=dkrEl.querySelector('.dkr-speed-btn');
  if(btn){btn.disabled=!dkrArticleText;
-  btn.textContent=dkrTts.state==='playing'?'❚❚ Tạm dừng':dkrTts.state==='paused'?'▶ Nghe tiếp':'▶ Nghe tin'}
+  btn.textContent=dkrTts.loading?'Đang tải giọng Piper…':dkrTts.state==='playing'?'❚❚ Tạm dừng':dkrTts.state==='paused'?'▶ Nghe tiếp':'▶ Nghe tin'}
  if(stopBtn)stopBtn.style.display=dkrTts.state==='idle'?'none':'';
  if(speedBtn)speedBtn.textContent=String(dkrVoiceSettings.newsRate||1).replace('.',',')+'x';
  dkrEl.querySelectorAll('.dkr-region-btn').forEach(function(b){b.classList.toggle('on',b.dataset.region===dkrVoiceSettings.region)});
  if(note){
   var label={bac:'miền Bắc',trung:'miền Trung',nam:'miền Nam'}[dkrVoiceSettings.region]||'';
-  if(!window.speechSynthesis)note.textContent='Máy này chưa hỗ trợ đọc bằng giọng.';
+  if(dkrTts.loading)note.textContent='Đang tải/nạp giọng Piper trong máy, chỉ tải khi bấm Nghe tin.';
+  else if(dkrTts.fallback)note.textContent='Piper chưa đọc được, đang dùng giọng máy dự phòng.';
+  else if(dkrTts.state!=='idle'&&dkrTts.engine==='piper')note.textContent='Giọng Piper trong máy · dữ liệu VAIS-1000 (CC BY 4.0). Chọn miền áp dụng khi dùng giọng máy.';
+  else if(!window.speechSynthesis)note.textContent='Bấm Nghe tin để tải giọng Piper trong máy.';
+  else note.textContent='Bấm Nghe tin để dùng giọng Piper trong máy; lỗi sẽ tự chuyển giọng máy.';
+  if(false)note.textContent='';
   else if(dkrVoiceHasRegion(dkrVoiceSettings.region)){
    var v=dkrPickVoice(dkrVoiceSettings.region);
    note.textContent='Giọng '+label+(v?' · '+v.name:'');
@@ -250,6 +256,70 @@ function dkrTtsSyncUI(){
    note.textContent='Máy chưa có giọng '+label+', đang dùng giọng mặc định'+(dv?' · '+dv.name:'')+'.';
   }
  }
+}
+
+function dkrLoadPiperScript(){
+ if(window.DKVoicePiper)return Promise.resolve();
+ if(dkrPiper.scriptPromise)return dkrPiper.scriptPromise;
+ dkrPiper.scriptPromise=new Promise(function(resolve,reject){
+  var sc=document.createElement('script');sc.src='/map/voice-piper.js?v=2026122004';sc.async=true;
+  sc.onload=function(){window.DKVoicePiper?resolve():reject(new Error('piper-script'))};
+  sc.onerror=function(){dkrPiper.scriptPromise=null;reject(new Error('piper-script'))};
+  document.head.appendChild(sc);
+ });
+ return dkrPiper.scriptPromise;
+}
+function dkrPiperEnsure(){
+ return dkrLoadPiperScript().then(function(){
+  return window.DKVoicePiper.ensure(function(frac,stage){
+   var note=dkrEl&&dkrEl.querySelector('.dkr-voice-note');
+   if(note)note.textContent='Đang tải giọng Piper… '+Math.round(frac*100)+'%';
+  });
+ });
+}
+function dkrPiperSpeak(text){
+ return window.DKVoicePiper.speak(text,(dkrVoiceSettings.newsRate||1)*0.93,1);
+}
+function dkrPiperStopAudio(){
+ dkrPiper.gen++;dkrPiper.nextPromise=null;
+ if(dkrPiper.source){try{dkrPiper.source.onended=null;dkrPiper.source.stop()}catch(e){}dkrPiper.source=null}
+}
+function dkrPiperReleaseLater(){
+ setTimeout(function(){try{if(window.DKVoicePiper)window.DKVoicePiper.release()}catch(e){}},300);
+}
+function dkrPiperFallback(){
+ dkrTts.engine='device';dkrTts.fallback=true;dkrTts.loading=false;dkrTtsSyncUI();
+ if(window.speechSynthesis)dkrTtsSpeakChunk();
+ else{dkrTts.state='idle';dkrTtsSyncUI()}
+}
+function dkrPiperPlayChunk(){
+ if(dkrTts.state!=='playing')return;
+ if(dkrTts.idx>=dkrTts.chunks.length){dkrTtsStop();return}
+ var gen=dkrPiper.gen,idx=dkrTts.idx,speed=dkrVoiceSettings.newsRate||1;
+ var promise=(dkrPiper.nextPromise&&dkrPiper.nextIdx===idx&&dkrPiper.nextSpeed===speed)?dkrPiper.nextPromise:dkrPiperSpeak(dkrTts.chunks[idx]);
+ dkrPiper.nextPromise=null;
+ promise.then(function(out){
+  if(gen!==dkrPiper.gen||dkrTts.state!=='playing')return;
+  if(!dkrPiper.ctx)dkrPiper.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  var ctx=dkrPiper.ctx;if(ctx.state==='suspended')ctx.resume();
+  var buf=ctx.createBuffer(1,out.samples.length,out.sampleRate);buf.copyToChannel(out.samples,0);
+  var src=ctx.createBufferSource();src.buffer=buf;
+  var gain=ctx.createGain();gain.gain.value=Math.min(Math.max((dkrVoiceSettings.volume||100)/100,0),1);
+  src.connect(gain);gain.connect(ctx.destination);dkrPiper.source=src;
+  if(idx+1<dkrTts.chunks.length){
+   dkrPiper.nextIdx=idx+1;dkrPiper.nextSpeed=speed;
+   dkrPiper.nextPromise=dkrPiperSpeak(dkrTts.chunks[idx+1]);
+   dkrPiper.nextPromise.catch(function(){});
+  }
+  src.onended=function(){
+   if(gen!==dkrPiper.gen||dkrTts.state!=='playing')return;
+   dkrTts.idx++;dkrPiperPlayChunk();
+  };
+  src.start();
+ }).catch(function(){
+  if(gen!==dkrPiper.gen||dkrTts.state!=='playing')return;
+  dkrPiperFallback();
+ });
 }
 function dkrTtsSpeakChunk(){
  if(dkrTts.state!=='playing')return;
@@ -263,21 +333,41 @@ function dkrTtsSpeakChunk(){
  speechSynthesis.speak(u);
 }
 function dkrTtsRestartChunk(){
- if(dkrTts.state!=='playing'||!window.speechSynthesis)return;
+ if(dkrTts.state!=='playing')return;
+ if(dkrTts.engine==='piper'){dkrPiperStopAudio();setTimeout(dkrPiperPlayChunk,60);return}
+ if(!window.speechSynthesis)return;
  speechSynthesis.cancel();setTimeout(dkrTtsSpeakChunk,60);
 }
 function dkrListenToggle(){
- if(!window.speechSynthesis){dkrTtsSyncUI();return}
- if(dkrTts.state==='playing'){dkrTts.state='paused';speechSynthesis.cancel();dkrTtsSyncUI();return}
+ if(dkrTts.loading)return;
+ if(dkrTts.state==='playing'){
+  dkrTts.state='paused';
+  if(dkrTts.engine==='piper')dkrPiperStopAudio();
+  else if(window.speechSynthesis)speechSynthesis.cancel();
+  dkrTtsSyncUI();return;
+ }
  if(dkrTts.state==='idle'){
-  dkrTts.chunks=dkrTtsChunks(dkrArticleText);dkrTts.idx=0;
+  dkrTts.chunks=dkrTtsChunks(dkrArticleText);dkrTts.idx=0;dkrTts.fallback=false;
   if(!dkrTts.chunks.length)return;
  }
- dkrTts.state='playing';dkrTtsSyncUI();dkrTtsSpeakChunk();
+ dkrTts.state='playing';
+ if(dkrTts.engine==='device'&&dkrTts.fallback){dkrTtsSyncUI();dkrTtsSpeakChunk();return}
+ dkrTts.engine='piper';dkrTts.loading=true;dkrTtsSyncUI();
+ var gen=dkrPiper.gen;
+ dkrPiperEnsure().then(function(){
+  dkrTts.loading=false;
+  if(gen!==dkrPiper.gen||dkrTts.state!=='playing'){dkrTtsSyncUI();return}
+  dkrTtsSyncUI();dkrPiperPlayChunk();
+ }).catch(function(){
+  if(gen!==dkrPiper.gen||dkrTts.state!=='playing'){dkrTts.loading=false;dkrTtsSyncUI();return}
+  dkrPiperFallback();
+ });
 }
 function dkrTtsStop(){
- dkrTts.state='idle';dkrTts.idx=0;dkrTts.chunks=[];
+ dkrTts.state='idle';dkrTts.idx=0;dkrTts.chunks=[];dkrTts.loading=false;dkrTts.fallback=false;dkrTts.engine='piper';
+ dkrPiperStopAudio();
  if(window.speechSynthesis)speechSynthesis.cancel();
+ dkrPiperReleaseLater();
  dkrTtsSyncUI();
 }
 function dkrSpeedCycle(){

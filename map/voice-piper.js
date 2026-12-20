@@ -179,7 +179,7 @@
     try { if (window.DKResource) { window.DKResource.registerVoiceReleaser('navVoice', release); window.DKResource.claimResident('navVoice', 70); } } catch (e) {}
     workerReady = new Promise(function (resolve, reject) {
       try {
-        var workerUrl = new URL('voice-worker.js', window.location.href).href;
+        var workerUrl = new URL('/map/voice-worker.js', window.location.href).href;
         worker = new Worker(workerUrl);
       } catch (e) { reject(e); return; }
       var timer = setTimeout(function () { reject(new Error('voice-worker-timeout')); }, 120000);
