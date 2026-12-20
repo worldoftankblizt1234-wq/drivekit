@@ -1751,6 +1751,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   <div class="dkn-listen-bar">
     <button type="button" class="dkn-listen-btn" id="dkNewsListenBtn" onclick="dkNewsListenToggle()" disabled>▶ Nghe tin</button>
     <button type="button" class="dkn-stop-btn" id="dkNewsStopBtn" onclick="dkNewsTtsStop()" style="display:none;">Dừng</button>
+    <div class="dkn-region-group" role="group" aria-label="Giọng đọc">
+      <button type="button" class="dkn-region-btn dkn-voice-btn" data-voice="device" onclick="dkNewsSetVoice('device')">Giọng máy</button>
+      <button type="button" class="dkn-region-btn dkn-voice-btn" data-voice="thanh-diep" onclick="dkNewsSetVoice('thanh-diep')">Thanh Diệp</button>
+    </div>
     <div class="dkn-region-group" role="group" aria-label="Giọng miền">
       <button type="button" class="dkn-region-btn" data-region="bac" onclick="setVoiceRegion('bac')">Bắc</button>
       <button type="button" class="dkn-region-btn" data-region="trung" onclick="setVoiceRegion('trung')">Trung</button>
