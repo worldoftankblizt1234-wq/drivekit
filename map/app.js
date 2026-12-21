@@ -6794,14 +6794,57 @@ window.dkExtractShortMapsLink = function(text) {
   const m = String(text || '').match(/https?:\/\/(?:maps\.app\.goo\.gl\/[A-Za-z0-9_-]+|goo\.gl\/maps\/[A-Za-z0-9_-]+)/);
   return m ? m[0] : null;
 };
+/* Link dai khong toa do nhung co ten dia diem/dia chi (vd /place/Benh+vien+...):
+   trich ten de tra bang tim kiem dia diem san co. */
+window.dkPlaceNameFromMapsUrl = function(url) {
+  let s = String(url || '');
+  try { s = decodeURIComponent(s); } catch (e) {}
+  try { s = decodeURIComponent(s); } catch (e) {}
+  let m = s.match(/\/maps\/place\/([^/]+)/) || s.match(/\/place\/([^/]+)/);
+  if (m) return m[1].replace(/\+/g, ' ').trim();
+  m = s.match(/[?&](?:q|query|destination|daddr)=([^&]+)/);
+  if (m && !/^-?\d+\.?\d*,-?\d+\.?\d*$/.test(m[1].trim())) return m[1].replace(/\+/g, ' ').trim();
+  return null;
+};
+window.dkGeocodePlaceName = async function(name) {
+  let clean = String(name || '');
+  try { clean = decodeURIComponent(clean); } catch (e) {}
+  clean = clean.replace(/\+/g, ' ').trim();
+  if (!clean) return null;
+  const { results } = await apiSearch(clean);
+  if (!results || !results.length) return null;
+  const norm = (t) => { try { return normalizeVi(t); } catch (e) { return String(t).toLowerCase(); } };
+  const want = norm(clean.split(',')[0]);
+  let best = null, bestScore = -1;
+  for (const r of results) {
+    if (!r || !isFinite(r.lat) || !isFinite(r.lng)) continue;
+    const rn = norm(r.name || '');
+    let score = 0;
+    if (rn === want) score = 100;
+    else if (want.includes(rn) || rn.includes(want)) score = 80;
+    else {
+      const words = want.split(/\s+/).filter(w => w.length > 2);
+      score = words.filter(w => rn.includes(w)).length * 10;
+    }
+    if (score > bestScore) { bestScore = score; best = r; }
+  }
+  if (!best || bestScore < 20) return null;
+  return { lat: best.lat, lng: best.lng, name: clean.split(',')[0].trim() || best.name };
+};
 window.dkResolveShortMapsLink = async function(url) {
   const r = await fetch('https://dk-link.minhadof1.workers.dev/resolve', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: String(url).trim() })
   });
   const j = await r.json().catch(() => null);
-  if (!r.ok || !j || !j.ok) throw new Error((j && j.message) || 'Không mở được link rút gọn này.');
-  return j;
+  if (j && j.ok && isFinite(j.lat) && isFinite(j.lng)) return j;
+  // Link mo ra trang dia diem khong toa do: tra ten/dia chi bang tim kiem san co.
+  const name = (j && (j.name || window.dkPlaceNameFromMapsUrl(j.longUrl))) || null;
+  if (name) {
+    const hit = await window.dkGeocodePlaceName(name);
+    if (hit) return { ok: true, lat: hit.lat, lng: hit.lng, name: hit.name, longUrl: j.longUrl || null };
+  }
+  throw new Error((j && j.message) || 'Không mở được link rút gọn này.');
 };
 
 async function doSearch(query) {
@@ -6841,6 +6884,9 @@ async function doSearch(query) {
         if (_shortLink) {
           const j = await window.dkResolveShortMapsLink(_shortLink);
           coords = { lat: j.lat, lng: j.lng, name: j.name || 'Vị trí từ Google Maps' };
+        } else if (!coords) {
+          const placeName = window.dkPlaceNameFromMapsUrl(query);
+          if (placeName) coords = await window.dkGeocodePlaceName(placeName);
         }
         if (coords) {
           box.innerHTML = '';
@@ -20911,6 +20957,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (parsed && parsed.coords.length) {
         const c = parsed.coords[parsed.coords.length - 1];
         dest = { lat: c[1], lng: c[0], name: 'Vị trí từ Google Maps' };
+      } else if (m && window.dkPlaceNameFromMapsUrl) {
+        const placeName = window.dkPlaceNameFromMapsUrl(m[0]);
+        if (placeName) dest = await window.dkGeocodePlaceName(placeName);
       }
     }
     if (!dest) return false;

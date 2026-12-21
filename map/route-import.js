@@ -134,6 +134,8 @@
   function isShortLink(url) { return /https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/.test(String(url || '')); }
   var LINK_WORKER = 'https://dk-link.minhadof1.workers.dev/resolve';
   function resolveShortLink(url) {
+    // Uu tien ham chung cua app.js: link khong toa do thi tra ten dia diem.
+    if (typeof window !== 'undefined' && window.dkResolveShortMapsLink) return window.dkResolveShortMapsLink(url);
     return fetch(LINK_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: String(url).trim() }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error((j && j.message) || 'Không mở được link rút gọn.'); return j; }); });
@@ -275,9 +277,16 @@
     }
     var bare = coordPair(raw);
     if (bare) { drawRoute([bare], 'Điểm đến từ tọa độ'); return; }
-    info(parsed.namesOnly
-      ? 'Link này chỉ chứa tên địa điểm, không có tọa độ nên app chưa đặt điểm được. Dán link dài có tọa độ, hoặc tọa độ dạng <b>10.7769, 106.7009</b>.'
-      : 'Không thấy tọa độ trong link này. Dán link dài Google Maps / Apple Maps, hoặc tọa độ dạng <b>10.7769, 106.7009</b>.');
+    var placeName = (typeof window !== 'undefined' && window.dkPlaceNameFromMapsUrl) ? window.dkPlaceNameFromMapsUrl(raw) : null;
+    if (placeName && window.dkGeocodePlaceName) {
+      info('Link không có tọa độ, đang tra địa điểm <b>' + placeName.replace(/</g, '&lt;') + '</b>…');
+      window.dkGeocodePlaceName(placeName).then(function (hit) {
+        if (hit) drawRoute([[hit.lng, hit.lat]], 'Điểm đến: ' + hit.name);
+        else info('Không tra được địa điểm từ link này. Dán tọa độ dạng <b>10.7769, 106.7009</b> nhé.');
+      }).catch(function () { info('Không tra được địa điểm từ link này. Dán tọa độ dạng <b>10.7769, 106.7009</b> nhé.'); });
+      return;
+    }
+    info('Không thấy tọa độ trong link này. Dán link dài Google Maps / Apple Maps, hoặc tọa độ dạng <b>10.7769, 106.7009</b>.');
   }
 
   function mount() {
