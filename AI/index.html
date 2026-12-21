@@ -60,11 +60,45 @@ footer a{color:var(--muted)}
 .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
 .reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.scanline,.detbox{animation:none}html{scroll-behavior:auto}}
+
+/* Lumivision map + road scene: dark green/black panels, own layout */
+.panel{background:#07130c;border:1px solid #14532d;border-radius:26px;padding:26px 20px;margin-top:24px;color:#ecfdf5;overflow:hidden}
+.panel h3{color:#fff;margin:0 0 8px;font-size:21px}
+.panel p{color:#bbf7d0;font-size:15px}
+.mapgrid{display:grid;grid-template-columns:1fr;gap:18px;align-items:center}
+@media(min-width:760px){.mapgrid{grid-template-columns:1.15fr .85fr}}
+.vnmap{width:100%;height:auto;display:block}
+.vnmap .land{fill:#0b2e1a;stroke:#22c55e;stroke-width:2;stroke-linejoin:round}
+.vnmap .dot{fill:#4ade80;opacity:.75}
+.vnmap .city{fill:#fff}
+.vnmap .ring{fill:none;stroke:#22c55e;stroke-width:2;transform-origin:center;transform-box:fill-box;animation:ringpulse 2.6s ease-out infinite}
+@keyframes ringpulse{0%{transform:scale(.35);opacity:.95}100%{transform:scale(2.6);opacity:0}}
+.vnmap text{fill:#ecfdf5;font-weight:800}
+.vnmap .sea{fill:#86efac;letter-spacing:.35em;font-weight:700}
+.mapnote{list-style:none;margin-top:14px;display:grid;gap:9px}
+.mapnote li{color:#d1fae5;font-size:14.5px;padding-left:22px;position:relative}
+.mapnote li::before{content:"";position:absolute;left:0;top:7px;width:10px;height:10px;border-radius:50%;background:#22c55e}
+.roadscene{position:relative;background:linear-gradient(#0a1f12,#07130c);border-radius:20px;min-height:230px;overflow:hidden;margin-top:18px}
+.roadscene .lane{position:absolute;left:0;right:0;bottom:52px;height:6px;background:repeating-linear-gradient(90deg,#f8fafc 0 34px,transparent 34px 64px);animation:lane 1.1s linear infinite;opacity:.85}
+@keyframes lane{to{background-position-x:-64px}}
+.roadscene .ground{position:absolute;left:0;right:0;bottom:0;height:44px;background:#052e16}
+.carwrap{position:absolute;bottom:34px;left:6%;width:150px;animation:drive 7s ease-in-out infinite alternate}
+@keyframes drive{from{transform:translateX(0)}to{transform:translateX(min(46vw,340px))}}
+.alertcard{position:absolute;top:16px;right:14px;width:min(230px,62vw);background:#052e16;border:1px solid #22c55e;border-left:6px solid #22c55e;border-radius:14px;padding:11px 13px;color:#ecfdf5;opacity:0;transform:translateX(24px);animation:alertcycle 9s ease-in-out infinite}
+.alertcard b{display:block;color:#fff;font-size:15px}
+.alertcard span{color:#bbf7d0;font-size:13px}
+.alertcard.a2{animation-delay:3s}.alertcard.a3{animation-delay:6s}
+@keyframes alertcycle{0%{opacity:0;transform:translateX(24px)}6%,28%{opacity:1;transform:none}34%,100%{opacity:0;transform:translateX(-14px)}}
+.signchip{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;font-weight:900;border:4px solid #dc2626;margin-bottom:6px;font-size:14px}
+.signchip.cam{border-radius:9px;border-color:#22c55e;background:#052e16;color:#4ade80}
+.signchip.ban{background:#dc2626;color:#fff;border-color:#fff}
+.scenenote{color:#86efac;font-size:13px;margin-top:12px}
+@media(prefers-reduced-motion:reduce){.vnmap .ring,.roadscene .lane,.carwrap,.alertcard{animation:none}.alertcard{position:static;opacity:1;transform:none;margin:10px}.roadscene{padding-top:8px}}
 </style></head><body>
 <header><div class="wrap"><a href="/">← Đường Việt</a></div></header>
 <div class="wrap">
 <div class="hero reveal"><h1>Lumi<span>vision</span></h1>
-<p>AI đọc biển báo giao thông và camera phạt nguội Việt Nam, do Đường Việt tự huấn luyện. Lumi là ánh sáng, Vision là thị giác — nhìn đường và đọc biển thay tài xế.</p></div>
+<p>Model đọc biển báo và camera phạt nguội của Đường Việt, tự huấn luyện từ tháng 12/2026. Lumi là ánh sáng. Vision là thị giác.</p></div>
 <div class="stats reveal">
 <div class="stat"><b data-count="107">0</b><span>loại biển và camera</span></div>
 <div class="stat"><b><span data-count="16">0</span>/30</b><span>biển đọc đúng trên ảnh đường thật, bản cũ 3/30</span></div>
@@ -76,10 +110,10 @@ footer a{color:var(--muted)}
 <div class="scanline"></div>
 <div class="detbox" style="left:69.3%;top:50.3%;width:13%;height:16.1%"><span class="detlabel" style="left:-3px;top:-3px">P.123b Cấm rẽ phải · 0,83</span></div>
 </div>
-<figcaption>Ảnh đường thật chụp ngày 21/12/2026: khung xanh là biển cấm rẽ phải P.123b Lumivision đọc được, độ chắc chắn 0,83. Không phải ảnh dựng.</figcaption></figure>
+<figcaption>Ảnh chụp ngoài đường ngày 21/12/2026. Khung xanh khoanh biển cấm rẽ phải P.123b, model đọc với độ chắc chắn 0,83.</figcaption></figure>
 
 <section class="reveal"><h2>Giới thiệu</h2>
-<p class="lead">Lumivision là model thị giác máy tính của Đường Việt, huấn luyện riêng cho biển báo Việt Nam theo quy chuẩn QCVN 41:2024. Model nhìn qua camera điện thoại, nhận ra biển cấm, biển nguy hiểm, biển hiệu lệnh, biển chỉ dẫn, giới hạn tốc độ, camera phạt nguội và đèn giao thông, rồi cảnh báo cho tài xế bằng tên biển cụ thể. Model chạy được ngay trên điện thoại khi mất mạng và chạy trên máy chủ khi có mạng để nhẹ máy.</p>
+<p class="lead">Lumivision nhìn qua camera điện thoại và đọc biển báo Việt Nam theo quy chuẩn QCVN 41:2024. Thấy biển nào, nó báo đúng tên biển đó: cấm rẽ phải, giới hạn 50, giao nhau với đường không ưu tiên. Nó cũng nhận ra camera phạt nguội và đèn giao thông. Có mạng thì máy chủ đọc. Mất mạng, bản trong điện thoại đọc tiếp.</p>
 <div class="gauge reveal">
 <svg id="gauge" viewBox="0 0 340 212" role="img" aria-label="Đồng hồ tốc độ hình parabol">
 <path d="M30 182 A140 140 0 0 1 310 182" fill="none" stroke="var(--track)" stroke-width="17" stroke-linecap="round"/>
@@ -89,38 +123,83 @@ footer a{color:var(--muted)}
 <circle cx="170" cy="182" r="10" fill="var(--ink)"/>
 </svg>
 <div class="num" id="speednum"><span id="speed">0</span> km/h</div>
-<div class="lim">Lumivision đọc biển giới hạn 50 km/h — vượt giới hạn, vòng cung chuyển đỏ</div>
+<div class="lim">Đọc được biển giới hạn 50. Chạy quá 50, vòng cung chuyển đỏ.</div>
 </div></section>
 
-<section class="reveal"><h2>Lịch sử phát triển</h2><div class="timeline">
-<div class="mile reveal"><div class="date">17/12/2026</div><h3>Khởi đầu huấn luyện</h3><p>Bắt đầu huấn luyện model nhận diện biển báo từ nền YOLO26s trên dữ liệu biển Việt Nam.</p>
-<details><summary>Xem thêm</summary><p>Model đầu tiên chỉ đọc biển báo, chưa đọc camera. Mục tiêu đặt ra từ đầu là biển Việt Nam thật ngoài đường, không phải biển mẫu trong phòng.</p></details></div>
-<div class="mile reveal"><div class="date">19/12/2026</div><h3>Thử thách ảnh khó</h3><p>Kiểm tra trên ảnh thật khó: biển nhỏ, xa, nghiêng, bị che, chụp đêm. Biển cấm và biển hiệu lệnh đứng riêng đọc tốt; biển tốc độ trên giá long môn, đèn giao thông và biển nhỏ xa còn yếu.</p>
-<details><summary>Xem thêm</summary><p>Bài kiểm tra ảnh khó trở thành thước đo cố định: bản mới chỉ được thay bản đang chạy khi đọc ảnh khó ít nhất ngang bản cũ, không khoe bằng ảnh dễ.</p></details></div>
-<div class="mile reveal"><div class="date">20/12/2026</div><h3>Gộp biển và camera thành một model</h3><p>Gộp nhận diện biển báo và camera phạt nguội vào một model duy nhất 107 loại để nhẹ RAM, nhẹ pin, đỡ nóng máy. Hai vòng huấn luyện trong ngày, bản đang chạy trong ứng dụng là kết quả của ngày này.</p>
-<details><summary>Xem thêm</summary><p>Dữ liệu huấn luyện khoảng 19 nghìn ảnh. Ngưỡng cảnh báo trong ứng dụng: biển báo 0,6 và camera 0,45 độ chắc chắn. Bản trước vẫn được giữ để quay lại nếu bản mới kém hơn trên điện thoại thật.</p></details></div>
-<div class="mile reveal"><div class="date">21/12/2026</div><h3>102 ảnh đường thật và sửa nhãn</h3><p>Chụp 42 rồi 60 ảnh thật ngoài đường để kiểm tra. Phát hiện một lỗi nhãn: biển nơi qua đường cho người đi bộ I.423a bị dạy nhầm thành I.420, đã sửa 33 nhãn sai và huấn luyện lại. Bản mới đọc đúng 16/30 biển trên ảnh thật, bản đang chạy 3/30.</p>
-<details><summary>Xem thêm</summary><p>Biển W.207 giao nhau với đường không ưu tiên đọc đúng độ chắc chắn 0,79–0,87 kể cả ở xa. Biển cấm xe tải đạt 0,98. Điểm còn yếu được ghi nhận thẳng: biển nhỏ xa, biển ban đêm, camera vòm và đèn xanh còn dưới ngưỡng cảnh báo. Bản mới chưa thay vào ứng dụng cho tới khi qua đủ cổng chất lượng ảnh khó.</p></details></div>
-<div class="mile reveal"><div class="date">21/12/2026</div><h3>Lên máy chủ 3 lớp</h3><p>Lumivision chạy thêm trên máy chủ 3 lớp dự phòng lẫn nhau, miễn phí cho mọi khách. Điện thoại yếu không còn phải gánh toàn bộ việc nhận diện.</p>
-<details><summary>Xem thêm</summary><p>Máy chủ đọc một ảnh khoảng 1,6–2 giây khi đang thức. Lớp này hỏng thì tự chuyển lớp khác, hỏng hết thì quay về model trong máy. Ảnh quét trực tiếp không được lưu lại.</p></details></div>
+
+<section class="reveal"><h2>Lumivision trên khắp Việt Nam</h2>
+<div class="panel"><div class="mapgrid">
+<svg class="vnmap" viewBox="0 0 360 420" role="img" aria-label="Bản đồ minh họa Việt Nam gồm Hoàng Sa và Trường Sa">
+<path class="land" d="M62 58 L96 34 L138 30 L172 52 L162 82 L148 108 L140 142 L134 178 L144 212 L150 248 L166 282 L178 316 L162 352 L128 378 L92 386 L66 360 L58 324 L74 294 L86 260 L80 224 L70 190 L58 150 L44 114 L48 80 Z"/>
+<circle class="dot" cx="80" cy="60" r="2.4"/><circle class="dot" cx="105" cy="45" r="2.4"/><circle class="dot" cx="135" cy="60" r="2.4"/><circle class="dot" cx="95" cy="85" r="2.4"/><circle class="dot" cx="120" cy="95" r="2.4"/><circle class="dot" cx="145" cy="90" r="2.4"/><circle class="dot" cx="85" cy="115" r="2.4"/><circle class="dot" cx="110" cy="125" r="2.4"/><circle class="dot" cx="130" cy="140" r="2.4"/><circle class="dot" cx="100" cy="155" r="2.4"/><circle class="dot" cx="122" cy="168" r="2.4"/><circle class="dot" cx="112" cy="190" r="2.4"/><circle class="dot" cx="128" cy="215" r="2.4"/><circle class="dot" cx="138" cy="238" r="2.4"/><circle class="dot" cx="120" cy="255" r="2.4"/><circle class="dot" cx="142" cy="268" r="2.4"/><circle class="dot" cx="128" cy="288" r="2.4"/><circle class="dot" cx="150" cy="300" r="2.4"/><circle class="dot" cx="118" cy="312" r="2.4"/><circle class="dot" cx="138" cy="322" r="2.4"/><circle class="dot" cx="105" cy="335" r="2.4"/><circle class="dot" cx="125" cy="350" r="2.4"/><circle class="dot" cx="95" cy="360" r="2.4"/><circle class="dot" cx="150" cy="345" r="2.4"/><circle class="dot" cx="85" cy="330" r="2.4"/><circle class="dot" cx="70" cy="300" r="2.4"/><circle class="dot" cx="90" cy="275" r="2.4"/><circle class="dot" cx="78" cy="240" r="2.4"/><circle class="dot" cx="88" cy="210" r="2.4"/><circle class="dot" cx="72" cy="180" r="2.4"/><circle class="dot" cx="66" cy="145" r="2.4"/><circle class="dot" cx="58" cy="110" r="2.4"/><circle class="dot" cx="160" cy="120" r="2.4"/><circle class="dot" cx="155" cy="180" r="2.4"/><circle class="dot" cx="162" cy="250" r="2.4"/><circle class="dot" cx="168" cy="320" r="2.4"/><circle class="ring" cx="128" cy="72" r="9"/><circle class="city" cx="128" cy="72" r="4.5"/><text x="140" y="76" font-size="13">Hà Nội</text><circle class="ring" cx="148" cy="208" r="9"/><circle class="city" cx="148" cy="208" r="4.5"/><text x="160" y="212" font-size="13">Đà Nẵng</text><circle class="ring" cx="142" cy="338" r="9"/><circle class="city" cx="142" cy="338" r="4.5"/><text x="154" y="342" font-size="13">TP.HCM</text><circle class="ring" cx="112" cy="366" r="9"/><circle class="city" cx="112" cy="366" r="4.5"/><text x="124" y="370" font-size="13">Cần Thơ</text><circle class="dot" cx="268" cy="150" r="3"/><circle class="dot" cx="288" cy="138" r="3"/><circle class="dot" cx="306" cy="152" r="3"/><circle class="dot" cx="282" cy="166" r="3"/><circle class="dot" cx="300" cy="172" r="3"/><circle class="dot" cx="272" cy="318" r="3"/><circle class="dot" cx="296" cy="306" r="3"/><circle class="dot" cx="318" cy="322" r="3"/><circle class="dot" cx="288" cy="336" r="3"/><circle class="dot" cx="312" cy="344" r="3"/>
+<text x="238" y="128" font-size="14">QĐ. Hoàng Sa</text>
+<text x="238" y="292" font-size="14">QĐ. Trường Sa</text>
+<text class="sea" x="322" y="230" font-size="13" transform="rotate(90 322 230)">BIỂN ĐÔNG</text>
+</svg>
+<div><h3>Đọc biển Việt Nam, ở mọi miền</h3>
+<p>Biển báo ở Việt Nam dùng chung một quy chuẩn, QCVN 41:2024. Lumivision học đúng hệ biển đó. Đi tỉnh nào, model cũng đọc theo cùng một bộ tên biển.</p>
+<ul class="mapnote">
+<li>Vòng sáng là các đô thị lớn: Hà Nội, Đà Nẵng, TP.HCM, Cần Thơ.</li>
+<li>Chấm xanh là các đô thị trên khắp cả nước, gồm cả Hoàng Sa và Trường Sa.</li>
+<li>Có mạng thì máy chủ đọc thay. Mất mạng, model trong điện thoại đọc tiếp.</li>
+</ul></div></div></div></section>
+
+<section class="reveal"><h2>Trên đường, Lumivision cảnh báo thế này</h2>
+<div class="panel"><h3>Cảnh báo trước khi xe tới biển</h3>
+<p>Camera nhìn phía trước. Thấy biển, Lumivision đọc đúng tên biển đó rồi mới cảnh báo. Không kêu chung chung kiểu "có biển phía trước".</p>
+<div class="roadscene" role="img" aria-label="Minh họa xe chạy và thẻ cảnh báo biển báo của Lumivision">
+<div class="alertcard a1"><span class="signchip">50</span><b>Giới hạn tốc độ 50 km/h</b><span>Đang chạy nhanh hơn giới hạn phía trước.</span></div>
+<div class="alertcard a2"><span class="signchip cam">◉</span><b>Camera phạt nguội phía trước</b><span>Giữ tốc độ và đúng làn khi qua điểm camera.</span></div>
+<div class="alertcard a3"><span class="signchip ban">✕</span><b>Cấm rẽ phải ở ngã tư tới</b><span>Biển P.123b, đi thẳng hoặc rẽ trái.</span></div>
+<div class="carwrap"><svg viewBox="0 0 160 70" aria-hidden="true"><path d="M8 52 L22 34 Q26 28 38 27 L58 12 Q63 8 74 8 L104 8 Q114 8 124 20 L142 30 Q154 34 154 44 L154 52 Q154 56 148 56 L136 56 A15 15 0 0 0 106 56 L56 56 A15 15 0 0 0 26 56 L14 56 Q8 56 8 52 Z" fill="#16a34a"/><path d="M62 26 L76 14 L100 14 L114 26 Z" fill="#052e16"/><circle cx="41" cy="56" r="11" fill="#111"/><circle cx="41" cy="56" r="5" fill="#e5e7eb"/><circle cx="121" cy="56" r="11" fill="#111"/><circle cx="121" cy="56" r="5" fill="#e5e7eb"/><rect x="146" y="40" width="8" height="6" rx="2" fill="#fef08a"/></svg></div>
+<div class="lane"></div><div class="ground"></div></div>
+<p class="scenenote">Cảnh vẽ minh họa cách Lumivision cảnh báo trên đường, không phải hình ảnh nhận diện trực tiếp. Ảnh nhận diện thật nằm ở đầu trang.</p>
+</div></section>
+
+<section class="reveal"><h2>Lịch sử phát triển</h2>
+<p class="lead">Lumivision làm trong 5 ngày, từ 17 đến 21/12/2026. Mỗi ngày sửa một chỗ yếu nhìn thấy được trên ảnh thật. Ghi lại đúng những gì đã làm, kể cả phần chưa tốt.</p>
+<div class="timeline">
+<div class="mile reveal"><div class="date">17/12/2026</div><h3>Ngày đầu: dạy model đọc biển Việt Nam</h3>
+<p>Bắt đầu huấn luyện từ nền YOLO26s, dùng dữ liệu biển báo Việt Nam. Lúc này model chỉ đọc biển, chưa biết camera phạt nguội là gì.</p>
+<details><summary>Xem thêm</summary><p>Ngay từ đầu đã chốt cách kiểm tra: lấy ảnh chụp ngoài đường để chấm, không lấy ảnh biển mẫu sạch đẹp. Biển ngoài đường bị nghiêng, bị che, ngược sáng, chụp từ xa. Model đọc được những ảnh đó mới tính. Đọc ảnh mẫu thì model nào cũng đọc được.</p></details></div>
+
+<div class="mile reveal"><div class="date">19/12/2026</div><h3>Đem ra ảnh khó, lộ điểm yếu</h3>
+<p>Chấm model trên bộ ảnh khó: biển nhỏ, biển xa, biển nghiêng, biển bị cây che, ảnh chụp đêm. Biển cấm và biển hiệu lệnh đứng riêng đọc khá tốt. Ba chỗ yếu hiện rõ: biển tốc độ treo trên giá long môn, đèn giao thông, và biển ở xa chỉ còn vài chục điểm ảnh.</p>
+<details><summary>Xem thêm</summary><p>Camera phạt nguội lúc đó là một model riêng. Nó bắt được hộp camera vuông nhìn thẳng, nhưng trượt camera dạng vòm và camera treo trên giá long môn. Từ hôm này đặt ra luật: bản mới muốn thay bản đang chạy thì phải đọc ảnh khó ít nhất ngang bản cũ. Không đạt thì giữ bản cũ, dù điểm trên bộ kiểm tra trong phòng có cao hơn.</p></details></div>
+
+<div class="mile reveal"><div class="date">20/12/2026</div><h3>Gộp biển và camera vào một model</h3>
+<p>Trước đây điện thoại phải chạy hai model cùng lúc, tốn RAM và nóng máy. Ngày 20/12 gộp cả hai thành một model 107 loại, huấn luyện trên khoảng 19 nghìn ảnh. Trong ngày chạy hai vòng huấn luyện. Bản thứ hai được đưa vào ứng dụng và vẫn đang chạy tới giờ.</p>
+<details><summary>Xem thêm</summary><p>Ngưỡng cảnh báo trong ứng dụng: biển báo phải đạt độ chắc chắn 0,6 mới báo, camera 0,45. Dưới ngưỡng thì im lặng, thà bỏ sót còn hơn báo sai làm tài xế giật mình. Cái giá của việc gộp cũng thấy ngay: camera dạng vòm yếu đi so với model camera riêng trước đó. Bản cũ vẫn được giữ lại để quay về nếu bản gộp chạy kém trên điện thoại thật.</p></details></div>
+
+<div class="mile reveal"><div class="date">21/12/2026 — buổi sáng</div><h3>42 ảnh tự chụp, phát hiện dạy nhầm một biển</h3>
+<p>Chụp 42 ảnh thật quanh một ngã tư rồi cho model đọc. Biển W.207 giao nhau với đường không ưu tiên đọc đúng 9 ảnh, độ chắc chắn 0,79 đến 0,88. Nhưng biển I.423a nơi qua đường cho người đi bộ thì model đọc thành I.420, có ảnh chắc chắn tới 0,84. Đọc sai mà còn chắc chắn như vậy là nguy hiểm nhất.</p>
+<details><summary>Xem thêm</summary><p>Kiểm tra lại dữ liệu mới thấy nguyên nhân: 33 ảnh biển người đi bộ trong bộ huấn luyện bị gắn nhãn I.420. Model không sai, nó học đúng cái được dạy, chỉ là người dạy gắn nhầm tên. Cùng đợt ảnh này còn thấy model nghi ngờ cột cờ là camera với độ chắc chắn 0,56, trong khi một camera vòm thật chỉ được 0,11. Hai lỗi đó ghi vào danh sách phải sửa: thêm ảnh cột cờ, đèn sân bóng làm mẫu âm, và thêm ảnh camera vòm thật.</p></details></div>
+
+<div class="mile reveal"><div class="date">21/12/2026 — buổi chiều</div><h3>Sửa nhãn, huấn luyện lại, chấm trên ảnh thật</h3>
+<p>Sửa 33 nhãn sai, thêm 505 ảnh mới, huấn luyện lại trong 51 phút. Chấm trên 30 biển trong ảnh đường thật: bản mới đọc đúng 16, bản đang chạy đọc đúng 3. Biển cấm xe tải đạt 0,98. Biển I.423a không còn bị đọc thành I.420 nữa.</p>
+<details><summary>Xem thêm</summary><p>Dù vậy bản mới chưa được đưa vào ứng dụng. Lý do ghi thẳng: trên bộ ảnh khó nó còn thua bản cũ một khung, có một ảnh không có camera mà nó báo camera, và đèn xanh chỉ đạt 0,32 đến 0,41, chưa qua ngưỡng cảnh báo. Luật đã đặt từ 19/12 thì phải giữ. Bản mới để đó, sửa tiếp rồi chấm lại. Buổi chiều cùng ngày chụp thêm 60 ảnh đường thật nữa để có thêm dữ liệu kiểm tra, trong đó biển cấm xe tải 2 tấn bị bỏ sót cả 6 ảnh, một lỗi nữa phải sửa ở vòng sau.</p></details></div>
+
+<div class="mile reveal"><div class="date">21/12/2026 — buổi tối</div><h3>Đưa lên máy chủ, điện thoại yếu cũng dùng được</h3>
+<p>Chạy model trên điện thoại 4GB RAM thì máy nóng và ứng dụng có lúc sập. Tối 21/12 đưa Lumivision lên máy chủ 3 lớp dự phòng lẫn nhau. Có mạng, ảnh gửi lên máy chủ đọc, điện thoại chỉ việc hiển thị. Phần này miễn phí cho mọi khách, không khóa theo gói.</p>
+<details><summary>Xem thêm</summary><p>Máy chủ đọc một ảnh khoảng 1,6 đến 2 giây khi đang thức. Lớp này bận hoặc hỏng thì tự chuyển sang lớp khác. Cả ba lớp đều hỏng, hoặc mất mạng, thì model trong điện thoại đọc tiếp. Khung hình gửi lên chỉ để nhận diện, đọc xong là bỏ, không lưu lại. Cùng tối đó model được đặt tên Lumivision.</p></details></div>
 </div></section>
 
 <section class="reveal"><h2>Cách hoạt động</h2><div class="steps">
-<div class="step reveal"><b>1. Camera quét</b><p>Camera điện thoại quét khung hình phía trước, Lumivision khoanh từng biển và camera trong khung.</p></div>
-<div class="step reveal"><b>2. Máy chủ 3 lớp</b><p>Có mạng thì ảnh được gửi lên máy chủ 3 lớp dự phòng để đọc, nhẹ máy và đỡ nóng.</p></div>
-<div class="step reveal"><b>3. Rớt về trên máy</b><p>Mất mạng hoặc máy chủ bận, model trong điện thoại tự đọc tiếp, không đứng hình.</p></div>
-<div class="step reveal"><b>4. Ảnh không lưu</b><p>Khung hình quét trực tiếp chỉ dùng để nhận diện rồi bỏ, không lưu lại trên máy chủ.</p></div>
+<div class="step reveal"><b>1. Camera nhìn phía trước</b><p>Điện thoại chụp khung hình phía trước xe. Lumivision khoanh từng biển và từng camera trong khung đó.</p></div>
+<div class="step reveal"><b>2. Máy chủ đọc thay</b><p>Có mạng, khung hình gửi lên máy chủ 3 lớp. Lớp này bận thì lớp khác đọc. Điện thoại đỡ nóng hơn hẳn.</p></div>
+<div class="step reveal"><b>3. Mất mạng vẫn đọc</b><p>Không có mạng, bản Lumivision trong điện thoại tự đọc. Chậm hơn máy chủ một chút nhưng không đứng hình.</p></div>
+<div class="step reveal"><b>4. Đọc xong là bỏ ảnh</b><p>Khung hình gửi lên máy chủ chỉ để nhận diện. Đọc xong không giữ lại.</p></div>
 </div></section>
 
 <section class="reveal"><h2>107 loại nhận diện được</h2>
-<p class="lead">Danh sách đầy đủ các loại biển và camera Lumivision đọc được, theo nhóm:</p>
+<p class="lead">Đủ 107 loại, chia theo nhóm biển. Mã biển ghi trước, tên biển ghi sau.</p>
 <h3>Biển cấm (43)</h3><ul class="signs"><li><b>P.102</b> Cấm đi ngược chiều</li><li><b>P.103a</b> Cấm ô tô</li><li><b>P.103b</b> Cấm ô tô rẽ phải</li><li><b>P.103c</b> Cấm xe ô tô rẽ trái</li><li><b>P.104</b> Cấm mô tô</li><li><b>P.106a</b> Cấm ô tô tải</li><li><b>P.107</b> Cấm ô tô khách và ô tô tải</li><li><b>P.111</b> P.111</li><li><b>P.117</b> Hạn chế chiều cao</li><li><b>P.122</b> P.122</li><li><b>P.123a</b> Cấm rẽ trái</li><li><b>P.123b</b> Cấm rẽ phải</li><li><b>P.124a</b> Cấm quay đầu xe</li><li><b>P.124b</b> Cấm ô tô quay đầu</li><li><b>P.124b1</b> P.124b1</li><li><b>P.124c</b> Cấm rẽ trái và quay đầu xe</li><li><b>P.124d</b> Cấm rẽ phải và quay đầu xe</li><li><b>P.125</b> Cấm vượt</li><li><b>P.127</b> Giới hạn tốc độ 10 km/h</li><li><b>P.127</b> Giới hạn tốc độ 100 km/h</li><li><b>P.127</b> Giới hạn tốc độ 110 km/h</li><li><b>P.127</b> Giới hạn tốc độ 120 km/h</li><li><b>P.127</b> Giới hạn tốc độ 20 km/h</li><li><b>P.127</b> Giới hạn tốc độ 30 km/h</li><li><b>P.127</b> Giới hạn tốc độ 40 km/h</li><li><b>P.127</b> Giới hạn tốc độ 50 km/h</li><li><b>P.127</b> Giới hạn tốc độ 60 km/h</li><li><b>P.127</b> Giới hạn tốc độ 70 km/h</li><li><b>P.127</b> Giới hạn tốc độ 80 km/h</li><li><b>P.127</b> Giới hạn tốc độ 90 km/h</li><li><b>P.128</b> Cấm bóp còi</li><li><b>P.129</b> Kiểm tra</li><li><b>P.130</b> Cấm dừng và đỗ xe</li><li><b>P.131a</b> Cấm đỗ xe</li><li><b>P.131b</b> Cấm đỗ xe ngày lẻ</li><li><b>P.131c</b> Cấm đỗ xe ngày chẵn</li><li><b>P.133</b> P.133</li><li><b>P.134</b> P.134</li><li><b>P.134</b> Hạn chế chiều cao 50</li><li><b>P.135</b> P.135</li><li><b>P.136</b> Cấm đi thẳng</li><li><b>P.137</b> Cấm rẽ trái và rẽ phải</li><li><b>P.139</b> Cấm đi thẳng và rẽ phải</li></ul><h3>Biển nguy hiểm và cảnh báo (33)</h3><ul class="signs"><li><b>W.201</b> W.201</li><li><b>W.201a</b> Chỗ ngoặt nguy hiểm bên trái</li><li><b>W.201b</b> Chỗ ngoặt nguy hiểm bên phải</li><li><b>W.202</b> W.202</li><li><b>W.202b</b> Nhiều chỗ ngoặt nguy hiểm liên tiếp</li><li><b>W.203</b> W.203</li><li><b>W.203a</b> Đường bị hẹp cả hai bên</li><li><b>W.203b</b> Đường bị hẹp bên trái</li><li><b>W.203c</b> Đường bị hẹp bên phải</li><li><b>W.205</b> W.205</li><li><b>W.205a</b> Nơi giao nhau của đường đồng cấp</li><li><b>W.205b</b> Nơi giao nhau của đường đồng cấp</li><li><b>W.205c</b> Nơi giao nhau của đường đồng cấp</li><li><b>W.207</b> Giao nhau với đường không ưu tiên</li><li><b>W.208</b> Giao nhau với đường ưu tiên</li><li><b>W.209</b> Giao nhau có tín hiệu đèn</li><li><b>W.210</b> Giao nhau với đường sắt có rào chắn</li><li><b>W.212</b> Cầu hẹp</li><li><b>W.220</b> Dốc lên nguy hiểm</li><li><b>W.221a</b> Đường ổ gà, sống trâu</li><li><b>W.221b</b> Đường có gồ giảm tốc</li><li><b>W.222a</b> Đường trơn</li><li><b>W.224</b> Đường người đi bộ cắt ngang</li><li><b>W.225</b> Trẻ em</li><li><b>W.227</b> Công trường</li><li><b>W.228a</b> Đá lở</li><li><b>W.233</b> Nguy hiểm khác</li><li><b>W.235</b> Đường đôi</li><li><b>W.239b</b> W.239b</li><li><b>W.244</b> Đoạn đường hay xảy ra tai nạn</li><li><b>W.245a</b> Đi chậm</li><li><b>W.246a</b> Chú ý chướng ngại vật: vòng tránh sang hai bên</li><li><b>W.246c</b> Chú ý chướng ngại vật: vòng tránh sang bên phải</li></ul><h3>Biển hiệu lệnh (9)</h3><ul class="signs"><li><b>R.301a</b> Các xe chỉ được đi thẳng</li><li><b>R.301b</b> Các xe chỉ được rẽ phải</li><li><b>R.301c</b> Các xe chỉ được rẽ trái</li><li><b>R.301d</b> Các xe chỉ được rẽ phải</li><li><b>R.301e</b> Hướng đi phải theo</li><li><b>R.302a</b> Hướng phải đi vòng chướng ngại vật</li><li><b>R.303</b> Nơi giao nhau chạy theo vòng xuyến</li><li><b>R.306</b> Tốc độ tối thiểu 60 km/h</li><li><b>R.415a</b> R.415a</li></ul><h3>Biển chỉ dẫn (11)</h3><ul class="signs"><li><b>I.407a</b> Đường một chiều</li><li><b>I.409</b> Chỗ quay xe</li><li><b>I.420</b> Bắt đầu khu đông dân cư</li><li><b>I.421</b> Hết khu đông dân cư</li><li><b>I.423a</b> Đường người đi bộ sang ngang</li><li><b>I.434a</b> Bến xe buýt</li><li><b>I.437</b> Đường cao tốc</li><li><b>I.438</b> Hết đường cao tốc</li><li><b>I.442</b> Chợ</li><li><b>I.443</b> Xe kéo rơ-moóc</li><li><b>I.408</b> Nơi đỗ xe</li></ul><h3>Biển phụ và làn đường (4)</h3><ul class="signs"><li><b>B.8a</b> Biển phụ B.8a</li><li><b>S.505a</b> Làn đường dành cho xe máy</li><li><b>S.505a</b> Làn đường dành cho xe tải</li><li><b>S.505a</b> Làn đường dành cho xe tải và công</li></ul><h3>Camera và đèn giao thông (3)</h3><ul class="signs"><li><b>Camera</b> Camera phạt nguội</li><li><b>DenDo</b> Đèn đỏ</li><li><b>DenXanh</b> Đèn xanh</li></ul><h3>Biển đặc biệt (4)</h3><ul class="signs"><li><b>HF10-chuong-ngai-vat</b> Chướng ngại vật phía trước</li><li><b>HF31-cam-xe-may-re</b> Cấm xe máy rẽ</li><li><b>HF44-cam-xe-buyt</b> Cấm xe buýt</li><li><b>HF71-cam-oto-quay-dau-re-trai</b> Cấm ô tô quay đầu, rẽ trái</li></ul>
 </section>
 
-<section class="reveal"><h2>Lộ trình sắp tới</h2>
-<p class="lead">Đây là kế hoạch, chưa làm xong: đọc biển nhỏ, xa và ban đêm tốt hơn; nhận diện camera phạt nguội dạng vòm và trên giá long môn chắc hơn; đèn giao thông rõ hơn. Mỗi bản mới vẫn phải qua cổng ảnh khó trước khi thay bản đang chạy.</p></section>
+<section class="reveal"><h2>Việc còn phải sửa</h2>
+<p class="lead">Chưa làm xong, ghi rõ để khỏi hiểu lầm là đã có: biển nhỏ và biển xa còn bỏ sót. Biển chụp ban đêm đọc kém hơn ban ngày. Camera vòm và camera trên giá long môn còn yếu. Đèn xanh chưa qua ngưỡng cảnh báo. Biển cấm xe tải 2 tấn bị bỏ sót trong đợt ảnh chiều 21/12. Mỗi vòng huấn luyện sau phải chấm lại trên ảnh khó và ảnh đường thật trước khi thay bản đang chạy.</p></section>
 </div>
-<footer><div class="wrap">Lumivision — AI của <a href="/">Đường Việt</a>. Số liệu trên trang là số đo thật trên ảnh đường thật, không làm tròn thành phần trăm quảng cáo.</div></footer>
+<footer><div class="wrap">Lumivision, AI của <a href="/">Đường Việt</a>. Số trên trang này đo trên ảnh chụp ngoài đường. Chỗ nào còn yếu đã ghi thẳng ở trên.</div></footer>
 <script>
 (function(){
 var reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
