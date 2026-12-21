@@ -1,14 +1,14 @@
 {
   "nextIndex": 63323,
   "total": 392309,
-  "runs": 19,
+  "runs": 20,
   "failed": [],
   "failReasons": {
     "error: Unimplemented type: 4": 77777,
     "invalid tile body": 22812
   },
   "failSamples": [],
-  "updatedAt": "2026-12-20T20:30:19.482Z",
+  "updatedAt": "2026-12-21T23:29:52.347Z",
   "tilesTotal": 63323,
   "rateLimited": false
 }
