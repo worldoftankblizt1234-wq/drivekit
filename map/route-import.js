@@ -121,19 +121,25 @@
       if (c2) coords.push(c2);
     }
     if (!coords.length) {
-      var at = decoded.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/);
-      if (at && valid(+at[2], +at[1])) coords.push([+at[2], +at[1]]);
-    }
-    if (!coords.length) {
       var d34 = decoded.match(/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);
       if (d34 && valid(+d34[2], +d34[1])) coords.push([+d34[2], +d34[1]]);
+    }
+    if (!coords.length) {
+      var at = decoded.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/);
+      if (at && valid(+at[2], +at[1])) coords.push([+at[2], +at[1]]);
     }
     var namesOnly = !coords.length && !!(q.q || q.daddr || q.destination || q.query);
     return { coords: coords, namesOnly: namesOnly };
   }
-  function isShortLink(url) { return /(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.apple\.com\/\?[^ ]*)$/.test(String(url).trim()) || /maps\.app\.goo\.gl|goo\.gl/.test(url); }
+  function isShortLink(url) { return /https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/.test(String(url || '')); }
+  var LINK_WORKER = 'https://dk-link.minhadof1.workers.dev/resolve';
+  function resolveShortLink(url) {
+    return fetch(LINK_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: String(url).trim() }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error((j && j.message) || 'Không mở được link rút gọn.'); return j; }); });
+  }
 
-  var api = { parseText: parseText, parseGpx: parseGpx, parseTcx: parseTcx, parseKml: parseKml, parseGeoJson: parseGeoJson, parseMapLink: parseMapLink, unzipKml: unzipKml, routeLength: routeLength, haversine: haversine };
+  var api = { resolveShortLink: resolveShortLink, isShortLink: isShortLink, parseText: parseText, parseGpx: parseGpx, parseTcx: parseTcx, parseKml: parseKml, parseGeoJson: parseGeoJson, parseMapLink: parseMapLink, unzipKml: unzipKml, routeLength: routeLength, haversine: haversine };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   window.DKRouteImport = api;
 
@@ -235,7 +241,7 @@
     });
   }
 
-  function handleFile(file) {
+  function handleFile(file, done) {
     if (!file) return;
     info('Đang đọc <b>' + file.name.replace(/</g, '&lt;') + '</b>…');
     var ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -244,9 +250,10 @@
       : file.text();
     read.then(function (text) {
       var coords = parseText(ext === 'kmz' ? 'route.kml' : file.name, text);
-      if (coords.length < 1) { info('Không đọc được điểm nào trong tệp này. Kiểm tra lại tệp có đúng định dạng tuyến không.'); return; }
+      if (coords.length < 1) { info('Không đọc được điểm nào trong tệp này. Kiểm tra lại tệp có đúng định dạng tuyến không.'); if (done) done(null); return; }
       drawRoute(coords, 'Tuyến từ tệp ' + file.name.replace(/</g, '&lt;'));
-    }).catch(function (e) { info('Đọc tệp lỗi: ' + String(e && e.message || e).replace(/</g, '&lt;')); });
+      if (done) done(coords);
+    }).catch(function (e) { info('Đọc tệp lỗi: ' + String(e && e.message || e).replace(/</g, '&lt;')); if (done) done(null); });
   }
 
   function handleLink() {
@@ -254,14 +261,15 @@
     if (!raw) { info('Dán link Google Maps hoặc Apple Maps vào ô trên trước đã.'); return; }
     var parsed = parseMapLink(raw);
     if (parsed.coords.length) { drawRoute(parsed.coords, parsed.coords.length > 1 ? 'Tuyến từ link Maps' : 'Điểm đến từ link Maps'); return; }
-    if (isShortLink(raw) && typeof fetch === 'function') {
-      info('Link rút gọn, đang thử mở để lấy tọa độ…');
-      fetch(raw, { redirect: 'follow' }).then(function (r) {
-        var p2 = parseMapLink(r.url || '');
-        if (p2.coords.length) drawRoute(p2.coords, 'Điểm đến từ link Maps');
-        else info('Link rút gọn này app không tự mở ra tọa độ được. Bạn mở link trong Google Maps, bấm Chia sẻ rồi dán <b>link dài</b> vào đây, hoặc dán thẳng tọa độ dạng <b>10.7769, 106.7009</b>.');
-      }).catch(function () {
-        info('Link rút gọn này app không tự mở ra tọa độ được. Bạn mở link trong Google Maps, bấm Chia sẻ rồi dán <b>link dài</b> vào đây, hoặc dán thẳng tọa độ dạng <b>10.7769, 106.7009</b>.');
+    if (isShortLink(raw)) {
+      info('Link rút gọn, đang mở để lấy tọa độ…');
+      resolveShortLink(raw).then(function (j) {
+        var coords = [];
+        if (j.origin) coords.push([j.origin.lng, j.origin.lat]);
+        coords.push([j.lng, j.lat]);
+        drawRoute(coords, coords.length > 1 ? 'Tuyến từ link Google Maps' : ('Điểm đến: ' + (j.name || 'từ link Google Maps')));
+      }).catch(function (e) {
+        info(String(e && e.message || 'Không mở được link rút gọn này.').replace(/</g, '&lt;') + ' Bạn có thể dán <b>link dài</b> Google Maps, hoặc tọa độ dạng <b>10.7769, 106.7009</b>.');
       });
       return;
     }
@@ -283,5 +291,7 @@
     sheet.querySelector('#dkRiLink').addEventListener('keydown', function (e) { if (e.key === 'Enter') handleLink(); });
     sheet.querySelector('#dkRiClear').addEventListener('click', function () { clearRoute(); info('Đã xóa tuyến đã nhập.'); });
   }
+  api.handleFileExternal = function (file, done) { mount(); handleFile(file, done); };
+  api.drawRouteExternal = function (coords, label) { mount(); drawRoute(coords, label); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

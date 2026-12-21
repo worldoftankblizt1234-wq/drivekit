@@ -6785,6 +6785,25 @@ function selectDriverService(place) {
   }
 }
 
+/* Mo link rut gon Google Maps qua Worker dk-link (trinh duyet bi chan CORS).
+   Tra {lat,lng,name,origin,destination,longUrl} hoac nem loi co message tieng Viet. */
+window.dkIsShortMapsLink = function(text) {
+  return /https?:\/\/(maps\.app\.goo\.gl\/[A-Za-z0-9_-]+|goo\.gl\/maps\/[A-Za-z0-9_-]+)/.test(String(text || ''));
+};
+window.dkExtractShortMapsLink = function(text) {
+  const m = String(text || '').match(/https?:\/\/(?:maps\.app\.goo\.gl\/[A-Za-z0-9_-]+|goo\.gl\/maps\/[A-Za-z0-9_-]+)/);
+  return m ? m[0] : null;
+};
+window.dkResolveShortMapsLink = async function(url) {
+  const r = await fetch('https://dk-link.minhadof1.workers.dev/resolve', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: String(url).trim() })
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.ok) throw new Error((j && j.message) || 'Không mở được link rút gọn này.');
+  return j;
+};
+
 async function doSearch(query) {
   const box = document.getElementById('suggestionsBox');
   // Go toa do vao o search -> hien dia diem luon (2026-12-01): tra nguoc
@@ -6812,18 +6831,30 @@ async function doSearch(query) {
     }
     return;
   }
-  if (query.startsWith('http://') || query.startsWith('https://')) {
-    if (query.includes('google.com/maps') || query.includes('goo.gl/maps')) {
-      const coords = parseGmapsUrl(query);
-      if (coords) {
-        box.innerHTML = '';
-        const div = document.createElement('div');
-        div.className = 'sug-item';
-        div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div>${escapeHtml(coords.name || 'Vị trí từ Google Maps')}</div>`;
-        div.onclick = () => selectLocation(coords.lat, coords.lng, coords.name || 'Vị trí từ Google Maps');
-        box.appendChild(div);
-      } else {
-        box.innerHTML = '<div class="sug-item" style="color:var(--danger);line-height:1.4;">Không đọc được toạ độ từ link rút gọn.</div>';
+  const _shortLink = window.dkExtractShortMapsLink(query);
+  if (_shortLink || query.startsWith('http://') || query.startsWith('https://')) {
+    if (_shortLink || query.includes('google.com/maps') || query.includes('goo.gl/maps')) {
+      box.innerHTML = '<div class="sug-item">Đang mở link Google Maps để lấy tọa độ…</div>';
+      box.classList.add('show');
+      try {
+        let coords = _shortLink ? null : parseGmapsUrl(query);
+        if (_shortLink) {
+          const j = await window.dkResolveShortMapsLink(_shortLink);
+          coords = { lat: j.lat, lng: j.lng, name: j.name || 'Vị trí từ Google Maps' };
+        }
+        if (coords) {
+          box.innerHTML = '';
+          const div = document.createElement('div');
+          div.className = 'sug-item';
+          div.innerHTML = `<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg><div style="flex:1;"><div style="font-weight:700;">${escapeHtml(coords.name || 'Vị trí từ Google Maps')}</div><div style="font-size:0.7rem;color:#64748b;font-weight:700;margin-top:2px;">Tọa độ ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)} · bấm để tới đây</div></div>`;
+          div.onclick = () => selectLocation(coords.lat, coords.lng, coords.name || 'Vị trí từ Google Maps');
+          box.appendChild(div);
+          selectLocation(coords.lat, coords.lng, coords.name || 'Vị trí từ Google Maps');
+        } else {
+          box.innerHTML = '<div class="sug-item" style="color:var(--danger);line-height:1.4;">Link này không chứa tọa độ. Dán link Google Maps có điểm đến, hoặc tọa độ dạng 10.7769, 106.7009.</div>';
+        }
+      } catch (e) {
+        box.innerHTML = '<div class="sug-item" style="color:var(--danger);line-height:1.4;">' + escapeHtml(e.message || 'Không mở được link rút gọn.') + '</div>';
       }
       box.classList.add('show');
       return;
@@ -20817,9 +20848,109 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       return txt;
     }catch(e){ return ''; }
   }
+  /* --- LINK GOOGLE MAPS + NHAP TUYEN TRONG CHAT AI (2026-12-21) ---
+     Dan link rut gon vao AI: mo ra toa do, tra loi kem nut "Toi day".
+     Hoi dua tuyen tu Google/file len app: hien khung nhap file ngay
+     trong khung chat, nhap xong ve tuyen tren ban do. Chay tren may,
+     khong tru TC. */
+  function aiWantsRouteImport(text){
+    const t = (text || '').toLowerCase();
+    if (/(gpx|kml|kmz|tcx|geojson)/.test(t)) return true;
+    return /(nhập|đưa|tải|import|gửi).{0,40}(tuyến|lộ trình|file|tệp)/.test(t)
+      || /(tuyến|lộ trình).{0,40}(google|file|tệp|nhập|đưa lên|tải lên)/.test(t);
+  }
+  function aiShowRouteImportFrame(){
+    const div = aiAddMsg('ai', 'Bạn chọn tệp tuyến (.gpx, .kml, .kmz, .tcx, .geojson) ngay trong khung này, tôi vẽ tuyến lên bản đồ cho. Tệp đọc ngay trên máy, không tải lên máy chủ. Hoặc dán link Google Maps vào ô chat cũng được.', 'Đường Việt');
+    if (!div) return;
+    const label = document.createElement('label');
+    label.style.cssText = 'display:block;margin-top:10px;background:#0f172a;color:#fff;text-align:center;border-radius:10px;padding:12px;font-weight:800;cursor:pointer';
+    label.textContent = 'Chọn tệp tuyến';
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.gpx,.kml,.kmz,.tcx,.geojson,.json';
+    input.style.display = 'none';
+    label.appendChild(input);
+    div.appendChild(label);
+    const list = aiEl('aiChatList'); if (list) list.scrollTop = list.scrollHeight;
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      label.textContent = 'Đang đọc ' + file.name + '…';
+      const done = (coords) => {
+        if (coords && coords.length) {
+          aiAddMsg('ai', 'Đã nhập tuyến từ tệp ' + file.name + ' (' + coords.length.toLocaleString('vi-VN') + ' điểm), tuyến đang hiện trên bản đồ.', 'Đường Việt');
+          try { closeAiSheet(); } catch(e){}
+        } else {
+          aiAddMsg('ai', 'Tôi không đọc được điểm nào trong tệp ' + file.name + '. Kiểm tra lại tệp có đúng định dạng tuyến .gpx, .kml, .kmz, .tcx hoặc .geojson không nhé.', 'Đường Việt');
+          label.textContent = 'Chọn tệp tuyến khác';
+        }
+      };
+      if (window.DKRouteImport && window.DKRouteImport.handleFileExternal) window.DKRouteImport.handleFileExternal(file, done);
+      else done(null);
+    });
+  }
+  async function aiHandleMapsLink(userText){
+    const short = window.dkExtractShortMapsLink ? window.dkExtractShortMapsLink(userText) : null;
+    let dest = null;
+    if (short) {
+      const typing = aiAddTyping();
+      try {
+        const j = await window.dkResolveShortMapsLink(short);
+        dest = { lat: j.lat, lng: j.lng, name: j.name || 'Vị trí từ Google Maps' };
+      } catch (e) {
+        if (typing) typing.remove();
+        aiAddMsg('ai', (e.message || 'Không mở được link rút gọn này.') + ' Bạn dán link dài Google Maps hoặc tọa độ dạng 10.7769, 106.7009 nhé.', 'Đường Việt');
+        return true;
+      }
+      if (typing) typing.remove();
+    } else if (/google\.[a-z.]+\/maps/.test(userText) && window.DKRouteImport && window.DKRouteImport.parseMapLink) {
+      const m = userText.match(/https?:\/\/[^\s]+/);
+      const parsed = m ? window.DKRouteImport.parseMapLink(m[0]) : null;
+      if (parsed && parsed.coords.length) {
+        const c = parsed.coords[parsed.coords.length - 1];
+        dest = { lat: c[1], lng: c[0], name: 'Vị trí từ Google Maps' };
+      }
+    }
+    if (!dest) return false;
+    const div = aiAddMsg('ai', 'Link này là ' + dest.name + ', tọa độ ' + dest.lat.toFixed(5) + ', ' + dest.lng.toFixed(5) + '. Bấm Tới đây để đặt làm điểm đến và chỉ đường tới đó.', 'Đường Việt');
+    if (div) {
+      const btn = document.createElement('button');
+      btn.textContent = 'Tới đây';
+      btn.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#1a73e8;color:#fff;font-weight:800;font-size:15px;cursor:pointer';
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = 'Đang chỉ đường…';
+        try { await aiNavigateWith(dest, (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving', null); }
+        catch (e) { btn.disabled = false; btn.textContent = 'Tới đây'; }
+      };
+      div.appendChild(btn);
+      const list = aiEl('aiChatList'); if (list) list.scrollTop = list.scrollHeight;
+    }
+    try { if (typeof map !== 'undefined' && map) map.flyTo({ center: [dest.lng, dest.lat], zoom: 15 }); } catch(e){}
+    return true;
+  }
+
   async function aiAsk(userText, action, systemExtra, opts){
     if (aiBusy) return;
     opts = opts || {};
+    // Link Google Maps / nhap tuyen: xu ly tren may truoc, khong tru TC.
+    if (!opts.isRetry && !aiPendingNav && (window.dkIsShortMapsLink(userText) || /google\.[a-z.]+\/maps/.test(userText) || aiWantsRouteImport(userText))) {
+      aiHideError();
+      aiAddMsg('user', userText);
+      aiHistory.push({ role: 'user', content: userText });
+      try { aiLogChat('user', userText); } catch(e){}
+      if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
+      aiBusy = true;
+      const sendBtnL = aiEl('aiSendBtn'); if (sendBtnL) sendBtnL.disabled = true;
+      try {
+        const handledLink = await aiHandleMapsLink(userText);
+        if (!handledLink) aiShowRouteImportFrame();
+      } finally {
+        aiBusy = false;
+        if (sendBtnL) sendBtnL.disabled = false;
+      }
+      return;
+    }
     if (!aiCheckTc(action || 'qa')){
       aiShowError('Bạn đã hết TC của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + ' trong chu kỳ này. Nâng cấp gói hoặc nạp thêm TC để dùng tiếp AI; lệnh trên máy như phóng to, về nhà, tìm cây xăn vẫn dùng miễn phí.');
       setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 800);
