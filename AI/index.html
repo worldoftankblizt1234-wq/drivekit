@@ -66,7 +66,7 @@ footer a{color:var(--muted)}
 .panel h3{color:#fff;margin:0 0 8px;font-size:21px}
 .panel p{color:#bbf7d0;font-size:15px}
 .mapgrid{display:grid;grid-template-columns:1fr;gap:18px;align-items:center}
-@media(min-width:760px){.mapgrid{grid-template-columns:1.15fr .85fr}}
+@media(min-width:760px){.mapgrid{grid-template-columns:1fr;max-width:560px;margin:0 auto}}
 .vnmap{width:100%;height:auto;display:block}
 .vnmap .prov{fill:#0b2e1a;stroke:#22c55e;stroke-width:1;stroke-linejoin:round}.vnmap .prov:hover{fill:#14532d}.vnmap .islebox{fill:none;stroke:#22c55e;stroke-width:1;stroke-dasharray:5 4;opacity:.7}
 .vnmap .dot{fill:#4ade80;opacity:.75}
@@ -176,15 +176,8 @@ footer a{color:var(--muted)}
 <text x="352" y="370" font-size="14">QĐ. Trường Sa</text>
 <text class="sea" x="398" y="320" font-size="13" text-anchor="middle">BIỂN ĐÔNG</text>
 </svg>
-<div><h3>Học hệ biển Việt Nam, dùng ở mọi miền</h3>
-<p>Biển báo ở Việt Nam dùng chung một quy chuẩn, QCVN 41:2024. Lumivision học đúng hệ biển đó, nên phạm vi nhận diện dự kiến là cả nước: tỉnh nào cũng cùng một bộ tên biển.</p>
-<ul class="mapnote">
-<li>Vòng sáng đánh dấu bốn thành phố lớn làm mốc: Hà Nội, Đà Nẵng, TP.HCM, Cần Thơ.</li>
-<li>Bản đồ vẽ theo ranh giới 34 tỉnh thành hiện nay, gồm cả Hoàng Sa và Trường Sa. Rê hoặc chạm vào từng tỉnh để xem tên.</li>
-<li>Bản đồ này chỉ phạm vi biển báo Lumivision hướng tới trên toàn quốc. Đường Việt chưa mở cho người dùng, đây không phải bản đồ người dùng hiện có.</li>
-<li>Có mạng thì máy chủ đọc thay. Mất mạng, model trong điện thoại đọc tiếp.</li>
-<li class="src">Dữ liệu ranh giới tỉnh thành: <a href="https://github.com/truongdinh018/vietnamese-provinces-database" rel="noopener">vietnamese-provinces-database</a>, giấy phép MIT.</li>
-</ul></div></div></div></section>
+<p class="src" style="font-size:12px;opacity:.75;margin:8px 0 0">Dữ liệu ranh giới tỉnh thành: <a href="https://github.com/truongdinh018/vietnamese-provinces-database" rel="noopener">vietnamese-provinces-database</a>, giấy phép MIT.</p>
+</div></div></section>
 
 <section class="reveal"><h2>Trên đường, Lumivision cảnh báo thế này</h2>
 <div class="panel"><h3>Cảnh báo trước khi xe tới biển</h3>
