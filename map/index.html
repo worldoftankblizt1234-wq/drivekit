@@ -1319,6 +1319,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
+  var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='';
   var dkCanvas=null, dkInput=null, dkReadingGen=0;
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
@@ -1341,7 +1342,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     +'<div id="dkCamGeminiBox" style="display:none;margin-top:6px"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
     +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
     +'<button id="dkCamGeminiDelete" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800">Xóa key</button></div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Một mô hình gộp đọc cả biển báo 107 lớp và camera giao thông. Lần đầu tải khoảng 19,2 MB, tải xong lưu trên máy, lần sau không tải lại.</div>'
+    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Nhận diện biển báo 107 lớp và camera giao thông chạy trên máy chủ khi có mạng. Mất mạng thì dùng mô hình trong máy, lần đầu tải khoảng 19,2 MB rồi lưu trên máy.</div>'
     +'<div id="dkCamDualResults" style="display:none;font-size:.78rem;font-weight:800;margin:6px 0;line-height:1.6"></div>'
     +'<div id="dkCamSignStatus" style="font-size:.75rem;font-weight:700;margin:6px 0">Chưa bật camera.</div>'
     +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
@@ -1636,19 +1637,53 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       }catch(e){ done(null); }
     },function(){ status('Đang quay, chưa có GPS.'); },{enableHighAccuracy:true,timeout:8000});
   }
+  /* May chu la duong chinh: gui khung 640 len router chia tai 4 hang
+     (Ultralytics, Roboflow, Cloady, Render). Loi/mat mang/het luot thi
+     roi ve mo hinh trong may. Anh chi xu ly roi bo, khong luu. */
+  async function cloudDetect(v){
+    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78), scale=Math.min(size/v.videoWidth,size/roiH);
+    var nw=Math.round(v.videoWidth*scale), nh=Math.round(roiH*scale);
+    var c=document.createElement('canvas'); c.width=size; c.height=size;
+    var ctx=c.getContext('2d'); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
+    ctx.drawImage(v,0,0,v.videoWidth,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
+    var blob=await new Promise(function(res){ c.toBlob(res,'image/jpeg',0.72); });
+    if(!blob) throw new Error('frame');
+    var form=new FormData(); form.append('file',blob,'frame.jpg');
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ ctl.abort(); },9000):null;
+    try{
+      var r=await fetch(SIGN_ROUTER,{method:'POST',body:form,signal:ctl?ctl.signal:undefined});
+      var j=await r.json().catch(function(){ return {}; });
+      if(!r.ok||!j.ok){
+        if(j.error==='capacity'){ dkCloudCapacityMsg=j.message||''; dkCloudDownUntil=Date.now()+60000; }
+        throw new Error('router '+(j.error||r.status));
+      }
+      return (j.detections||[]).map(function(d){
+        return {sign:d.sign,conf:d.conf,x:d.x*size,y:d.y*size,w:d.w*size,h:d.h*size};
+      }).filter(function(d){ return SIGN_CLASSES.indexOf(d.sign)>=0&&d.conf>=0.45; })
+        .sort(function(a,b){ return b.conf-a.conf; });
+    }finally{ if(timer) clearTimeout(timer); }
+  }
   async function reportFrame(){
     var v=document.getElementById('dkCamSignVideo'); if(document.hidden||!v.videoWidth) return;
     if(signBusy) return; /* bo khung thua, khong xep hang */
     signBusy=true;
     try{
       {
-        await loadModelReady();
-        var input=frameInput(v);
         var _dkT0=Date.now();
         /* Mot lan quet cho ca bien lan camera: nguong camera 0.45,
            nguong bien giu 0.6 nhu cu. Lop Camera tach rieng,
-           khong bao cao nhu bien bao. */
-        var allDets=await detectWith(ortSession,SIGN_CLASSES,0.45,input);
+           khong bao cao nhu bien bao. May chu truoc, trong may du phong. */
+        var allDets=null;
+        if(navigator.onLine&&Date.now()>=dkCloudDownUntil){
+          try{ allDets=await cloudDetect(v); }
+          catch(eCloud){ allDets=null; dkCloudDownUntil=Math.max(dkCloudDownUntil,Date.now()+15000); }
+        }
+        if(!allDets){
+          await loadModelReady();
+          var input=frameInput(v);
+          allDets=await detectWith(ortSession,SIGN_CLASSES,0.45,input);
+        }
         var _dkMs=Date.now()-_dkT0;
         if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
         /* model co dinh 640, khong doi kich thuoc duoc */
