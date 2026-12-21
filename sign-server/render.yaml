@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: duongviet-sign-server
+    runtime: docker
+    plan: free
+    rootDir: sign-server
+    healthCheckPath: /health
+    envVars:
+      - key: ORT_THREADS
+        value: "1"
