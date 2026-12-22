@@ -1,0 +1,288 @@
+/* [v346] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
+   Dang chi duong chi popup nho khong che ban do; chua chi duong phu toan
+   man hinh. Lenh he thong co san xu ly tai may, hoi AI ngoai he thong di
+   qua Worker AI hien co de tru TC o may chu. */
+(function () {
+  'use strict';
+  var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
+  var state = { rec: null, listening: false, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false };
+  function norm(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+  function customWake() {
+    try { var a = JSON.parse(localStorage.getItem('dk_lumi_wake_custom') || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function wakePhrases() { return DEFAULT_WAKE.concat(customWake().map(norm).filter(Boolean)); }
+  function enabled() { return localStorage.getItem('dk_lumi_enabled') === '1'; }
+  function navigating() {
+    return document.body.classList.contains('navigating') || document.body.classList.contains('google-nav');
+  }
+  function speak(text, done) {
+    if (!window.speechSynthesis) { if (done) done(); return; }
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(String(text || ''));
+    u.lang = 'vi-VN';
+    var vs = speechSynthesis.getVoices().filter(function (v) { return /^vi/i.test(v.lang || ''); });
+    if (vs.length) u.voice = vs[0];
+    u.onend = u.onerror = function () { if (done) done(); };
+    speechSynthesis.speak(u);
+  }
+  function stopSpeak() { if (window.speechSynthesis) speechSynthesis.cancel(); }
+
+  var ui = null;
+  function buildUI() {
+    if (ui) return ui;
+    var fab = document.createElement('button');
+    fab.type = 'button'; fab.id = 'dkLumiFab'; fab.textContent = 'Ê Lumi';
+    fab.setAttribute('aria-label', 'Gọi Lumi');
+    fab.onclick = function () { openLumi(); };
+    document.body.appendChild(fab);
+    var box = document.createElement('div');
+    box.id = 'dkLumiBox'; box.hidden = true;
+    box.innerHTML = '<div class="dk-lumi-orb"></div><div class="dk-lumi-main">'
+      + '<div class="dk-lumi-title">Lumi đang nghe…</div><div class="dk-lumi-text"></div>'
+      + '<div class="dk-lumi-list"></div><div class="dk-lumi-actions">'
+      + '<button type="button" data-a="news">Mở tin tức</button>'
+      + '<button type="button" data-a="finance">Tin tài chính</button>'
+      + '<button type="button" data-a="more">Xem thêm</button>'
+      + '<button type="button" data-a="stop">Dừng</button>'
+      + '<button type="button" data-a="close">Đóng</button></div></div>';
+    document.body.appendChild(box);
+    box.querySelector('[data-a="news"]').onclick = function () { readNews('traffic'); };
+    box.querySelector('[data-a="finance"]').onclick = function () { readNews('finance'); };
+    box.querySelector('[data-a="more"]').onclick = function () { state.page++; showPage(true); };
+    box.querySelector('[data-a="stop"]').onclick = function () { stopSpeak(); setText('Đã dừng đọc.'); };
+    box.querySelector('[data-a="close"]').onclick = closeLumi;
+    ui = { fab: fab, box: box };
+    return ui;
+  }
+  function setTitle(t) { buildUI().box.querySelector('.dk-lumi-title').textContent = t; }
+  function setText(t) { buildUI().box.querySelector('.dk-lumi-text').textContent = t || ''; }
+  function openLumi() {
+    var u = buildUI();
+    u.box.hidden = false;
+    u.box.classList.toggle('dk-lumi-full', !navigating());
+    u.box.classList.toggle('dk-lumi-mini', navigating());
+    setTitle('Lumi đang nghe…');
+    setText(navigating() ? 'Nói: mở tin tức, tin tài chính, hoặc hỏi Lumi.' : 'Nói: mở tin tức, tin tài chính, hoặc hỏi Lumi.');
+    u.box.querySelector('.dk-lumi-list').innerHTML = '';
+    listenCommand();
+  }
+  function closeLumi() {
+    stopSpeak();
+    if (ui) ui.box.hidden = true;
+    state.mode = 'wake';
+  }
+  window.dkLumiOpen = openLumi;
+  window.dkLumiClose = closeLumi;
+
+  function showPage(readAloud) {
+    var u = buildUI();
+    u.box.hidden = false;
+    u.box.classList.toggle('dk-lumi-full', !navigating());
+    u.box.classList.toggle('dk-lumi-mini', navigating());
+    var slice = state.items.slice(state.page * 5, state.page * 5 + 5);
+    if (!slice.length) { state.page = 0; slice = state.items.slice(0, 5); }
+    var list = u.box.querySelector('.dk-lumi-list');
+    if (navigating()) {
+      list.innerHTML = '';
+      setTitle('Đang đọc tin ' + (state.page * 5 + 1) + '–' + (state.page * 5 + slice.length));
+      setText(slice.length ? slice[0].title : 'Chưa có tin.');
+    } else {
+      setTitle(state.kind === 'finance' ? 'Tin tài chính' : 'Tin giao thông');
+      setText('Chọn tin muốn nghe, hoặc nói xem thêm.');
+      list.innerHTML = slice.map(function (it, i) {
+        return '<button type="button" class="dk-lumi-item" data-i="' + i + '"><b>' + (i + 1) + '.</b> '
+          + esc(it.title) + '<small>' + esc(it.source || '') + '</small></button>';
+      }).join('');
+      list.querySelectorAll('.dk-lumi-item').forEach(function (b) {
+        b.onclick = function () { chooseItem(slice[Number(b.dataset.i)]); };
+      });
+    }
+    if (readAloud && slice.length) {
+      var text = slice.map(function (it, i) { return 'Tin số ' + (i + 1) + ': ' + it.title; }).join('. ')
+        + '. Bạn muốn nghe tin số mấy, hay xem thêm?';
+      speak(text, listenCommand);
+    } else listenCommand();
+  }
+  function readNews(kind) {
+    state.kind = kind; state.page = 0;
+    setTitle('Đang tải tin…'); setText('');
+    var url = kind === 'finance' ? '/api/finance' : '/api/news';
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      state.items = (d && d.items) || [];
+      if (!state.items.length) { setText('Chưa tải được tin lúc này.'); speak('Chưa tải được tin lúc này.'); return; }
+      showPage(true);
+    }).catch(function () { setText('Chưa tải được tin lúc này.'); });
+  }
+  function chooseItem(it) {
+    if (!it) return;
+    if (navigating()) {
+      setTitle('Đang nghe bài này'); setText(it.title);
+      buildUI().box.querySelector('.dk-lumi-list').innerHTML = '';
+      speak(it.title + '. ' + (it.summary || ''), listenCommand);
+    } else {
+      closeLumi();
+      if (window.dkNewsRead) window.dkNewsRead(it.link, it.source);
+    }
+  }
+  function aiAsk(text) {
+    if (state.busy) return;
+    state.busy = true;
+    setTitle('Lumi đang trả lời…'); setText(text);
+    var ask = window.dkAiAskText;
+    if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
+    ask(text).then(function (reply) {
+      state.busy = false;
+      setTitle('Lumi'); setText(reply);
+      speak(reply, listenCommand);
+    }).catch(function (e) {
+      state.busy = false;
+      var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để hỏi AI.' : 'AI chưa trả lời được, thử lại sau.';
+      setText(msg); speak(msg);
+    });
+  }
+  function handleCommand(raw) {
+    var t = norm(raw);
+    if (!t) { listenCommand(); return; }
+    if (/(^| )(dong|tat|thoi)( |$)/.test(t)) { closeLumi(); return; }
+    if (t.indexOf('dung doc') >= 0 || t === 'dung') { stopSpeak(); setText('Đã dừng đọc.'); listenCommand(); return; }
+    if (t.indexOf('xem them') >= 0) { state.page++; showPage(true); return; }
+    var m = t.match(/tin so ([1-5])/);
+    if (m && state.items.length) {
+      chooseItem(state.items[state.page * 5 + Number(m[1]) - 1]); return;
+    }
+    if (t.indexOf('tai chinh') >= 0 || t.indexOf('gia vang') >= 0) { readNews('finance'); return; }
+    if (t.indexOf('tin tuc') >= 0 || t.indexOf('doc tin') >= 0 || t.indexOf('nghe tin') >= 0) {
+      if (!navigating() && t.indexOf('mo tin') >= 0 && window.dkNewsOpen) {
+        closeLumi(); window.dkNewsOpen(); return;
+      }
+      readNews('traffic'); return;
+    }
+    if (t.indexOf('tom tat') >= 0) { window.dkLumiSummarizeArticle(); return; }
+    aiAsk(raw);
+  }
+
+  function recognition() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    if (state.rec) return state.rec;
+    var rec = new SR();
+    rec.lang = 'vi-VN'; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = function (e) {
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        if (!e.results[i].isFinal) continue;
+        var raw = e.results[i][0].transcript || '';
+        var t = norm(raw);
+        if (state.mode === 'wake') {
+          var hit = wakePhrases().some(function (p) { return t === p || t.indexOf(p + ' ') === 0 || t.indexOf(' ' + p) >= 0; });
+          if (hit) {
+            var rest = t;
+            wakePhrases().forEach(function (p) { rest = rest.replace(p, '').trim(); });
+            openLumi();
+            if (rest) handleCommand(rest);
+          }
+        } else {
+          handleCommand(raw);
+        }
+      }
+    };
+    rec.onend = function () {
+      state.listening = false;
+      if (enabled() || state.mode === 'command') setTimeout(startListen, 400);
+    };
+    rec.onerror = function () { state.listening = false; };
+    state.rec = rec;
+    return rec;
+  }
+  function startListen() {
+    var rec = recognition();
+    if (!rec || state.listening) return;
+    try { rec.start(); state.listening = true; } catch (e) {}
+  }
+  function listenCommand() {
+    state.mode = 'command';
+    startListen();
+  }
+
+  /* My AI: bat nghe cau goi + cau goi tu chinh, luu tren may. */
+  function renderMyAI() {
+    var list = document.getElementById('dkLumiWakeList');
+    var sw = document.getElementById('dkLumiEnabled');
+    if (sw) sw.checked = enabled();
+    if (!list) return;
+    var custom = customWake();
+    list.innerHTML = DEFAULT_WAKE.map(function (p) {
+      return '<span class="dk-lumi-tag">' + esc(p.replace('chao', 'chào').replace('e lumi', 'ê lumi')) + '</span>';
+    }).join('') + custom.map(function (p, i) {
+      return '<span class="dk-lumi-tag dk-lumi-tag-custom">' + esc(p)
+        + ' <button type="button" data-del="' + i + '" aria-label="Xóa câu gọi">✕</button></span>';
+    }).join('');
+    list.querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () {
+        var a = customWake(); a.splice(Number(b.dataset.del), 1);
+        localStorage.setItem('dk_lumi_wake_custom', JSON.stringify(a));
+        renderMyAI();
+      };
+    });
+  }
+  window.dkLumiToggleEnabled = function (on) {
+    localStorage.setItem('dk_lumi_enabled', on ? '1' : '0');
+    if (on) { state.mode = 'wake'; startListen(); }
+    else if (state.rec) { try { state.rec.stop(); } catch (e) {} state.listening = false; }
+    renderMyAI();
+  };
+  window.dkLumiAddWake = function () {
+    var input = document.getElementById('dkLumiWakeInput');
+    if (!input) return;
+    var v = input.value.trim().slice(0, 40);
+    if (!v) return;
+    var a = customWake();
+    if (a.length >= 10) return;
+    if (a.map(norm).indexOf(norm(v)) < 0 && DEFAULT_WAKE.indexOf(norm(v)) < 0) a.push(v);
+    localStorage.setItem('dk_lumi_wake_custom', JSON.stringify(a));
+    input.value = '';
+    renderMyAI();
+  };
+
+  /* Trong bai viet: doc khi dang chi duong (he thong doc) + tom tat (AI). */
+  window.dkLumiReadArticle = function () {
+    var text = window.dkNewsArticleTextGet ? window.dkNewsArticleTextGet() : '';
+    if (navigating()) {
+      if (window.dkNewsReaderClose) window.dkNewsReaderClose();
+      if (window.dkNewsClose) window.dkNewsClose();
+      var u = buildUI();
+      u.box.hidden = false;
+      u.box.classList.remove('dk-lumi-full'); u.box.classList.add('dk-lumi-mini');
+      setTitle('Đang nghe bài này'); setText(text.slice(0, 120));
+      u.box.querySelector('.dk-lumi-list').innerHTML = '';
+    }
+    if (window.dkNewsListenToggle) window.dkNewsListenToggle();
+    else if (text) speak(text);
+  };
+  window.dkLumiSummarizeArticle = function () {
+    var text = window.dkNewsArticleTextGet ? window.dkNewsArticleTextGet() : '';
+    var box = document.getElementById('dkLumiSummary');
+    if (!text) { if (box) { box.hidden = false; box.textContent = 'Bài chưa tải xong, chờ một chút rồi thử lại.'; } return; }
+    if (box) { box.hidden = false; box.textContent = 'Lumi đang tóm tắt…'; }
+    if (!window.dkAiAskText) { if (box) box.textContent = 'AI chưa sẵn sàng, thử lại sau.'; return; }
+    window.dkAiAskText('Tóm tắt bài tin sau bằng tiếng Việt trong tối đa 5 câu, chỉ dùng nội dung bài:\n\n' + text.slice(0, 6000))
+      .then(function (reply) {
+        if (box) box.textContent = reply;
+        if (navigating()) { setTitle('Lumi tóm tắt'); setText(reply); }
+        speak(reply);
+      }).catch(function (e) {
+        var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để tóm tắt bằng AI.' : 'AI chưa tóm tắt được, thử lại sau.';
+        if (box) box.textContent = msg;
+      });
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    buildUI(); renderMyAI();
+    if (enabled()) startListen();
+  });
+  if (document.readyState !== 'loading') { buildUI(); renderMyAI(); if (enabled()) startListen(); }
+})();

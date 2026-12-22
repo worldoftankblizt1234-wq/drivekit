@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122206" />
+<link rel="stylesheet" href="styles.css?v=2026122207" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -446,6 +446,14 @@
       <h3><span><i class="fas fa-users" style="color:#10b981;font-size:1.1em;"></i> Live Room</span></h3>
       <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Chia sẻ vị trí theo thời gian thực với cả phòng.</div>
       <button class="profile-btn" onclick="openLiveRoomFrame()" style="background:var(--primary); color:white; border:none; justify-content:center; width:100%;"><span><i class="fas fa-users" style="font-size:1.1em;"></i> Mở Live Room</span></button>
+    </div>
+    <div class="profile-card" id="dkMyAiCard">
+      <h3><span>My AI — Lumi</span></h3>
+      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">Gọi “Hey Lumi”, “Hello Lumi”, “Chào Lumi”, “Hi Lumi” hoặc “Ê Lumi”. Thêm câu gọi riêng của bạn, lưu trên máy này. Chỉ nghe khi app đang mở và đã cấp quyền micro.</div>
+      <div class="profile-btn" style="cursor:default;"><span><b>Nghe câu gọi Lumi</b></span><label class="switch"><input type="checkbox" id="dkLumiEnabled" onchange="dkLumiToggleEnabled(this.checked)"><span class="slider"></span></label></div>
+      <div id="dkLumiWakeList" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
+      <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Câu gọi riêng, ví dụ: Lumi ơi" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
+      <button type="button" class="profile-btn" style="justify-content:center;width:100%;margin-top:10px;" onclick="dkLumiOpen()">Gọi Lumi ngay</button>
     </div>
     <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
@@ -974,8 +982,9 @@
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
-<script type="module" src="app.js?v=2026122206"></script>
-<script src="dk-finance-export-ref.js?v=2026122206"></script>
+<script type="module" src="app.js?v=2026122207"></script>
+<script src="dk-finance-export-ref.js?v=2026122207"></script>
+<script src="dk-lumi.js?v=2026122207"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1888,14 +1897,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       <button type="button" class="dkn-region-btn dkn-voice-btn" data-voice="device" onclick="dkNewsSetVoice('device')">Giọng máy</button>
       <button type="button" class="dkn-region-btn dkn-voice-btn" data-voice="thanh-diep" onclick="dkNewsSetVoice('thanh-diep')">Thanh Diệp</button>
     </div>
-    <div class="dkn-region-group" role="group" aria-label="Giọng miền">
-      <button type="button" class="dkn-region-btn" data-region="bac" onclick="setVoiceRegion('bac')">Bắc</button>
-      <button type="button" class="dkn-region-btn" data-region="trung" onclick="setVoiceRegion('trung')">Trung</button>
-      <button type="button" class="dkn-region-btn" data-region="nam" onclick="setVoiceRegion('nam')">Nam</button>
+    <div class="dk-lumi-article-actions">
+      <button type="button" class="dk-lumi-article-btn" onclick="dkLumiReadArticle()">🎧 Đọc khi đang chỉ đường</button>
+      <button type="button" class="dk-lumi-article-btn" onclick="dkLumiSummarizeArticle()">✨ Tóm tắt tin tức</button>
     </div>
     <button type="button" class="dkn-speed-btn" id="dkNewsSpeedBtn" onclick="dkNewsSpeedCycle()" aria-label="Tốc độ đọc">1x</button>
     <span class="dkn-voice-note" id="dkNewsVoiceNote"></span>
   </div>
+  <div id="dkLumiSummary" class="dk-lumi-summary" hidden></div>
   <div class="dkn-reader-scroll" id="dkNewsReaderScroll"></div>
 </div>
 <script>

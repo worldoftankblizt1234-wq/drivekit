@@ -19682,6 +19682,11 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
   }
 
+  /* [v346] Lumi goi AI ngoai he thong qua duong nay de tru TC o may chu. */
+  window.dkAiAskText = async function (text) {
+    var r = await aiCallWorker([{ role: 'user', content: String(text || '') }], [], { feature: 'lumi', maxTokens: 800 });
+    return (r && r.reply) || '';
+  };
   // Nut reload trong o loi: thu lai cau hoi cu, bo them 1 nha cung cap nua.
   function aiRetryWithNextProvider(){
     if (aiBusy || !aiLastRequest) return;
@@ -25161,6 +25166,7 @@ window.dkNewsRead = function (link, source) {
         + '<a class="dkn-original" href="' + dkNewsEsc(link) + '" target="_blank" rel="noopener">Mở bài gốc</a></div></div>';
     });
 };
+window.dkNewsArticleTextGet = function () { return dkNewsArticleText || ''; };
 window.dkNewsReaderClose = function () {
   if (typeof dkNewsTtsStop === 'function') dkNewsTtsStop();
   var reader = document.getElementById('dkNewsReader');

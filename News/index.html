@@ -76,6 +76,7 @@ footer a{color:var(--accent2)}
 .dkr-region-btn.on{background:var(--dkr-accent);color:var(--dkr-onaccent)}
 .dkr-speed-btn{background:#151b27;color:var(--dkr-text);border:1px solid var(--dkr-line);font-weight:800;font-size:.88rem;padding:10px 12px;border-radius:999px;cursor:pointer;font-family:inherit;min-width:52px}
 .dkr-voice-note{flex:1 1 100%;color:var(--dkr-muted);font-size:.78rem;line-height:1.45}
+.dkr-lumi-actions{display:flex;flex-direction:column;gap:6px}.dkr-lumi-btn{border:none;border-radius:10px;padding:9px 12px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;text-align:left}.dkr-lumi-summary{margin:10px 14px 0;padding:12px 14px;border-radius:14px;background:rgba(20,184,166,.14);border:1px solid rgba(20,184,166,.4);line-height:1.6;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -131,12 +132,11 @@ function dkrBuild(){
   +'<div class="dkr-region-group" role="group" aria-label="Giọng đọc">'
   +'<button type="button" class="dkr-region-btn dkr-voice-btn" data-voice="device">Giọng máy</button>'
   +'<button type="button" class="dkr-region-btn dkr-voice-btn" data-voice="thanh-diep">Thanh Diệp</button></div>'
-  +'<div class="dkr-region-group" role="group" aria-label="Giọng miền">'
-  +'<button type="button" class="dkr-region-btn" data-region="bac">Bắc</button>'
-  +'<button type="button" class="dkr-region-btn" data-region="trung">Trung</button>'
-  +'<button type="button" class="dkr-region-btn" data-region="nam">Nam</button></div>'
+  +'<div class="dkr-lumi-actions"><button type="button" class="dkr-lumi-btn dkr-lumi-read">🎧 Đọc khi đang chỉ đường</button>'
+  +'<button type="button" class="dkr-lumi-btn dkr-lumi-sum">✨ Tóm tắt tin tức</button></div>'
   +'<button type="button" class="dkr-speed-btn" aria-label="Tốc độ đọc">1x</button>'
   +'<span class="dkr-voice-note"></span></div>'
+  +'<div class="dkr-lumi-summary" hidden></div>'
   +'<div class="dkr-body"><h2 class="dkr-title"></h2><div class="dkr-meta"></div>'
   +'<img class="dkr-img" alt="" hidden><div class="dkr-content"></div>'
   +'<div class="dkr-credit"></div>'
@@ -148,10 +148,25 @@ function dkrBuild(){
  w.querySelector('.dkr-listen-btn').onclick=dkrListenToggle;
  w.querySelector('.dkr-stop-btn').onclick=dkrTtsStop;
  w.querySelector('.dkr-speed-btn').onclick=dkrSpeedCycle;
- w.querySelectorAll('.dkr-region-btn[data-region]').forEach(function(b){b.onclick=function(){dkrSetRegion(b.dataset.region)}});
+ w.querySelector('.dkr-lumi-read').onclick=function(){dkrListenToggle()};
+ w.querySelector('.dkr-lumi-sum').onclick=dkrLumiSummarize;
  w.querySelectorAll('.dkr-voice-btn').forEach(function(b){b.onclick=function(){dkrSetVoice(b.dataset.voice)}});
  w.querySelector('.dkr-img').onerror=function(){this.hidden=true};
  dkrEl=w;return w;
+}
+function dkrLumiSummarize(){
+ var box=dkrEl&&dkrEl.querySelector('.dkr-lumi-summary');if(!box)return;
+ box.hidden=false;box.textContent='Lumi đang tóm tắt…';
+ var text=(dkrArticleText||'').slice(0,6000);
+ if(!text){box.textContent='Bài chưa tải xong, chờ một chút rồi thử lại.';return}
+ fetch('https://ai.adofminh123.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({messages:[{role:'user',content:'Tóm tắt bài tin sau bằng tiếng Việt trong tối đa 5 câu, chỉ dùng nội dung bài:\n\n'+text}],max_tokens:800,temperature:0.7,feature:'lumi'})})
+ .then(function(r){return r.json()}).then(function(j){
+  if(!j||!j.reply)throw new Error('ai');
+  box.textContent=j.reply;
+ }).catch(function(){
+  box.textContent=text.split(/(?<=[.!?])\s+/).slice(0,3).join(' ');
+ });
 }
 function dkrClose(){if(!dkrEl)return;dkrTtsStop();dkrEl.hidden=true;document.body.style.overflow=''}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')dkrClose()});
