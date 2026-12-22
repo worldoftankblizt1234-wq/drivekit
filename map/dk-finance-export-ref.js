@@ -153,27 +153,39 @@
       html += card('🥇 ' + dkEsc(g.name), fmt(g.sell),
         '<span class="dk-pch ' + cls(g.change) + '">Mua ' + fmt(g.buy) + ' · Bán ' + fmt(g.sell) + '</span>');
     }
-    html += '</div><div class="dk-price-src">Vuốt ngang để xem các sàn khác · Chỉ số các sàn: '
-      + dkEsc(data.stockSource || '') + ', đóng cửa phiên gần nhất · Vàng: '
+    html += '</div><div class="dk-price-src">Vuốt ngang xem các sàn khác · Chỉ số: '
+      + dkEsc(data.stockSource || '') + ' · Vàng: '
       + dkEsc((data.gold && data.gold.source) || '') + '</div>';
     const sources = ['Tất cả', ...new Set((data.items || []).map((i) => i.source))];
-    html += '<div class="dk-finance-chips">' + sources.map((s) =>
-      '<button class="dk-chip' + (s === dkFinanceFilter ? ' on' : '') + '" data-src="' + dkEsc(s) + '">' + dkEsc(s) + '</button>'
-    ).join('') + '</div><div class="dk-finance-list">';
-    for (const it of (data.items || []).filter((i) => dkFinanceFilter === 'Tất cả' || i.source === dkFinanceFilter)) {
-      html += '<button class="dk-finance-card" data-link="' + dkEsc(it.link) + '" data-source="' + dkEsc(it.source) + '">'
-        + (it.image ? '<img src="' + dkEsc(it.image) + '" alt="" loading="lazy">' : '')
-        + '<span><b>' + dkEsc(it.title) + '</b><small>' + dkEsc(it.source) + '</small>'
-        + '<span>' + dkEsc(it.summary || '') + '</span></span></button>';
-    }
-    html += '</div>';
+    html += '<div class="dkn-chips" style="padding:4px 0 12px;min-height:0">' + sources.map((s) =>
+      '<button type="button" class="dkn-chip' + (s === dkFinanceFilter ? ' on' : '') + '" data-src="' + dkEsc(s) + '">' + dkEsc(s) + '</button>'
+    ).join('') + '</div>';
+    const ago = (iso) => {
+      if (!iso) return '';
+      const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+      if (m < 1) return 'vừa xong';
+      if (m < 60) return m + ' phút trước';
+      const h = Math.round(m / 60);
+      return h < 24 ? h + ' giờ trước' : Math.round(h / 24) + ' ngày trước';
+    };
+    const list = (data.items || []).filter((i) => dkFinanceFilter === 'Tất cả' || i.source === dkFinanceFilter);
+    if (!list.length) html += '<div class="dkn-empty">Chưa có tin nào từ nguồn này lúc này.<br>Chọn nguồn khác hoặc thử lại sau.</div>';
+    list.forEach((it, idx) => {
+      html += '<button type="button" class="dkn-card' + (idx === 0 ? ' dkn-featured' : '') + '" data-link="' + dkEsc(it.link) + '" data-source="' + dkEsc(it.source) + '">'
+        + (it.image ? '<img loading="lazy" onerror="this.remove()" src="' + dkEsc(it.image) + '" alt="">' : '')
+        + '<span class="dkn-pad"><span class="dkn-meta"><span class="dkn-src">' + dkEsc(it.source) + '</span><span>' + ago(it.published) + '</span></span>'
+        + '<span class="dkn-title">' + dkEsc(it.title) + '</span>'
+        + '<span class="dkn-sum">' + dkEsc(it.summary || '') + '</span></span></button>';
+    });
     mount.innerHTML = html;
-    mount.querySelectorAll('.dk-chip').forEach((b) => b.addEventListener('click', () => {
+    const up = document.getElementById('dkNewsUpdated');
+    if (up) up.textContent = 'Cập nhật ' + ago(data.updated) + ' · ' + (data.items || []).length + ' tin';
+    mount.querySelectorAll('.dkn-chip').forEach((b) => b.addEventListener('click', () => {
       dkFinanceFilter = b.dataset.src;
       window.dkFinanceRender(mount);
     }));
     // Đọc trong trang: dùng lại reader Tin tức hiện có (dkNewsRead).
-    mount.querySelectorAll('.dk-finance-card').forEach((b) => b.addEventListener('click', () => {
+    mount.querySelectorAll('.dkn-card').forEach((b) => b.addEventListener('click', () => {
       if (window.dkNewsRead) window.dkNewsRead(b.dataset.link, b.dataset.source);
     }));
   };

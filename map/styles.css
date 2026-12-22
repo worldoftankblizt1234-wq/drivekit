@@ -2327,16 +2327,7 @@ html body #dkNbDots span.on{background:#22c55e}
 .dk-pvl{font-weight:800;font-size:21px;line-height:1.15;white-space:nowrap;color:#f2f5fa}
 .dk-pch{font-size:12.5px;font-weight:700;white-space:nowrap;color:#9aa7ba}
 .dk-up{color:#22c55e}.dk-down{color:#f87171}
-.dk-price-src{color:#7d8aa0;font-size:.78rem;line-height:1.5;margin:0 0 10px}
-.dk-finance-chips{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;scrollbar-width:none}
-.dk-finance-chips::-webkit-scrollbar{display:none}
-.dk-chip{flex:none;border:1px solid #232b3a;background:#11151d;color:#9aa7ba;padding:8px 14px;border-radius:999px;font-weight:700;font-size:.84rem;cursor:pointer}
-.dk-chip.on{background:#22c55e;border-color:#22c55e;color:#04150a}
-.dk-finance-card{display:flex;gap:12px;width:100%;text-align:left;background:#11151d;border:1px solid #232b3a;border-radius:18px;overflow:hidden;margin:0 0 12px;padding:12px;color:#f2f5fa;cursor:pointer;font:inherit;box-sizing:border-box}
-.dk-finance-card img{width:96px;height:72px;object-fit:cover;border-radius:12px;flex:none;background:#171d29}
-.dk-finance-card b{display:block;line-height:1.4;margin-bottom:4px}
-.dk-finance-card small{display:block;color:#22c55e;font-weight:700;margin-bottom:4px}
-.dk-finance-card span span{color:#9aa7ba;font-size:.88rem;line-height:1.5}
+.dk-price-src{color:#7d8aa0;font-size:.78rem;line-height:1.5;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #authRefField{margin-top:12px}
 #authRefField label{display:block;font-weight:700;margin-bottom:6px}
 #authRefField input{width:100%;padding:12px;border-radius:12px;border:1px solid #334155;background:transparent;color:inherit;font-weight:800;letter-spacing:.04em;box-sizing:border-box}

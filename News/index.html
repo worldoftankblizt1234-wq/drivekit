@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tin giao thông — Đường Việt</title>
+<title>Tin tức — Đường Việt</title>
 <meta name="description" content="Tin giao thông mới nhất từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí, tổng hợp cho tài xế Việt.">
 <link rel="canonical" href="https://drive-kit.pages.dev/News/">
 <link rel="icon" href="/assets/icons/icon-192.png">
@@ -33,6 +33,15 @@ h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:14px 0 6px;line-height:1.12}
 .skel{border-radius:18px;background:linear-gradient(100deg,var(--card) 40%,var(--card2) 50%,var(--card) 60%);background-size:200% 100%;animation:sh 1.2s infinite;height:260px}
 @keyframes sh{to{background-position:-200% 0}}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;border:1px dashed var(--line);border-radius:18px;line-height:1.6}
+.modes{display:flex;gap:8px;padding:4px 2px 6px}
+.pricerow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x pan-y;overscroll-behavior-x:contain;padding:2px 2px 10px;scrollbar-width:none}
+.pricerow::-webkit-scrollbar{display:none}
+.pricecard{flex:0 0 172px;height:96px;scroll-snap-align:start;background:#111c30;border:1px solid #22314d;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.pnm{color:#93a4bb;font-weight:700;font-size:12.5px;white-space:nowrap}
+.pvl{font-weight:800;font-size:21px;line-height:1.15;white-space:nowrap}
+.pch{font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--muted)}
+.up{color:#22c55e}.down{color:#f87171}
+.pricesrc{color:#7d8aa0;font-size:.78rem;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 footer{color:var(--muted);font-size:.85rem;line-height:1.6;margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
 footer a{color:var(--accent2)}
 :root{--dkr-bg:#0b0f16;--dkr-card:#11151d;--dkr-line:#232b3a;--dkr-text:#f2f5fa;--dkr-muted:#9aa7ba;--dkr-accent:#22c55e;--dkr-onaccent:#04150a;--dkr-src:#38bdf8;--dkr-srcbg:rgba(56,189,248,.14)}
@@ -72,13 +81,15 @@ footer a{color:var(--accent2)}
 <body>
 <div class="wrap">
 <header><a class="logo" href="/">Đường <b>Việt</b></a><a class="btn" href="/map/">Mở bản đồ</a></header>
-<h1>Tin giao thông</h1>
-<p class="sub">Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc ngay tại đây.</p>
+<h1 id="pageTitle">Tin giao thông</h1>
+<p class="sub" id="pageSub">Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc ngay tại đây.</p>
+<div class="modes"><button type="button" class="chip on" id="modeTraffic">Giao thông</button><button type="button" class="chip" id="modeFinance">Tài chính</button></div>
+<div id="priceBox"></div>
 <div class="chips" id="chips"></div>
 <div id="featured"></div>
 <div class="grid" id="grid"></div>
 <div class="empty" id="empty" hidden>Chưa có tin nào từ nguồn này lúc này.<br>Kéo xuống làm mới hoặc chọn nguồn khác.</div>
-<footer>Tin được tổng hợp tự động từ RSS công khai của Báo Giao thông, Báo Nhân Dân, Báo Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc. <a href="/">Về trang chủ</a> · <a href="/map/">Mở DriveKit</a></footer>
+<footer id="pageFooter">Tin được tổng hợp tự động từ RSS công khai của Báo Giao thông, Báo Nhân Dân, Báo Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc. <a href="/">Về trang chủ</a> · <a href="/map/">Mở DriveKit</a></footer>
 </div>
 <script>
 (function(){
@@ -383,9 +394,44 @@ document.addEventListener('click',function(e){
 });
 grid.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
 function load(url){return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
-load('/api/news').catch(function(){return load('news.json')}).then(function(d){
- items=(d&&d.items)||[];renderChips();render();
-}).catch(function(){grid.innerHTML='';empty.hidden=false;empty.textContent='Không tải được tin lúc này. Kiểm tra mạng rồi thử lại.'});
+var mode='traffic',cache={traffic:null,finance:null};
+var FOOT={traffic:'Tin được tổng hợp tự động từ RSS công khai của Báo Giao thông, Báo Nhân Dân, Báo Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc. ',
+ finance:'Tin được tổng hợp tự động từ RSS công khai của VnEconomy, Vietstock và CafeF. Chỉ số các sàn: VNDirect, giá vàng: vang.today, chỉ để tham khảo. Tiêu đề, ảnh và nội dung thuộc về tòa soạn gốc. '};
+function renderPrices(d){
+ var box=document.getElementById('priceBox');
+ if(mode!=='finance'||!d){box.innerHTML='';return}
+ var fmt=function(n){return n==null?'—':Number(n).toLocaleString('vi-VN')};
+ var arrow=function(n){return n>0?'▲':n<0?'▼':'■'};
+ var cls=function(n){return n>0?'up':n<0?'down':''};
+ var names={VNINDEX:'VN-Index · HOSE',VN30:'VN30 · HOSE',HNXINDEX:'HNX-Index · HNX',UPCOMINDEX:'UPCoM-Index'};
+ var card=function(nm,vl,ch){return '<div class="pricecard"><span class="pnm">'+nm+'</span><span class="pvl">'+vl+'</span>'+ch+'</div>'};
+ var gold=(d.gold&&d.gold.items)||[],html='<div class="pricerow">';
+ if(gold[0])html+=card('🥇 Vàng SJC',fmt(gold[0].sell),'<span class="pch '+cls(gold[0].change)+'">Bán ra</span>');
+ (d.stocks||[]).forEach(function(st){html+=card(esc(names[st.symbol]||st.symbol),fmt(Math.round(st.price)),
+  '<span class="pch '+cls(st.change)+'">'+arrow(st.change)+' '+Math.abs(st.changePct).toFixed(2).replace('.',',')+'% hôm nay</span>')});
+ gold.slice(1).forEach(function(g){html+=card('🥇 '+esc(g.name),fmt(g.sell),
+  '<span class="pch '+cls(g.change)+'">Mua '+fmt(g.buy)+' · Bán '+fmt(g.sell)+'</span>')});
+ html+='</div><div class="pricesrc">Vuốt ngang xem các sàn khác · Chỉ số: '+esc(d.stockSource||'')+' · Vàng: '+esc((d.gold&&d.gold.source)||'')+'</div>';
+ box.innerHTML=html;
+}
+function setMode(m){
+ mode=m;filter='Tất cả';
+ document.getElementById('modeTraffic').classList.toggle('on',m==='traffic');
+ document.getElementById('modeFinance').classList.toggle('on',m==='finance');
+ document.getElementById('pageTitle').textContent=m==='finance'?'Tin tài chính':'Tin giao thông';
+ document.getElementById('pageSub').textContent=m==='finance'
+  ?'Giá vàng, chỉ số các sàn và tin tài chính từ VnEconomy, Vietstock, CafeF. Bấm vào tin để đọc ngay tại đây.'
+  :'Tin mới về giao thông, tai nạn, ùn tắc, cao tốc và phạt nguội từ các báo chính thống. Bấm vào tin để đọc ngay tại đây.';
+ document.getElementById('pageFooter').innerHTML=FOOT[m]+'<a href="/">Về trang chủ</a> · <a href="/map/">Mở DriveKit</a>';
+ if(cache[m]){items=cache[m].items||[];renderPrices(cache[m]);renderChips();render();return}
+ feat.innerHTML='';grid.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';chips.innerHTML='';renderPrices(null);
+ var req=m==='finance'?load('/api/finance'):load('/api/news').catch(function(){return load('news.json')});
+ req.then(function(d){cache[m]=d;if(mode!==m)return;items=(d&&d.items)||[];renderPrices(d);renderChips();render()})
+ .catch(function(){if(mode!==m)return;grid.innerHTML='';empty.hidden=false;empty.textContent='Không tải được tin lúc này. Kiểm tra mạng rồi thử lại.'});
+}
+document.getElementById('modeTraffic').onclick=function(){setMode('traffic')};
+document.getElementById('modeFinance').onclick=function(){setMode('finance')};
+setMode('traffic');
 })();
 </script>
 </body>
