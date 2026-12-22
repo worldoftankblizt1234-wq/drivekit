@@ -3114,12 +3114,16 @@ function dkNbInitSheetDrag(){
   bindDrag(handle); bindDrag(head);
   // Nested scroll: chua full ma keo len -> mo sheet truoc; dang o dinh danh sach ma keo xuong -> thu sheet.
   if (list) {
-    let lStartY = 0, lLastY = 0, lDragging = false;
-    list.addEventListener('touchstart', (e) => { lStartY = e.touches[0].clientY; lLastY = lStartY; lDragging = false; }, { passive: true });
+    let lStartY = 0, lLastY = 0, lStartX = 0, lDragging = false, lHorizontal = false;
+    list.addEventListener('touchstart', (e) => { lStartY = e.touches[0].clientY; lStartX = e.touches[0].clientX; lLastY = lStartY; lDragging = false; lHorizontal = false; }, { passive: true });
     list.addEventListener('touchmove', (e) => {
       const y = e.touches[0].clientY;
       const dy = y - lStartY;
+      // [v343] Cu chi ngang thuoc ve vung the: khong chan de trinh duyet cuon ngang tu nhien.
+      if (!lDragging && !lHorizontal && Math.abs(e.touches[0].clientX - lStartX) > 8 && Math.abs(e.touches[0].clientX - lStartX) > Math.abs(dy)) lHorizontal = true;
+      if (lHorizontal) return;
       if (!lDragging) {
+        if (Math.abs(dy) <= 6) return;
         if (dy > 6 && list.scrollTop <= 0) { begin(lStartY, true); lDragging = true; }
         else { e.preventDefault(); list.scrollTop -= (y - lLastY); lLastY = y; return; }
       }
