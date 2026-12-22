@@ -1432,11 +1432,11 @@ function dkTimeoutSignal(ms){
     return c.signal;
   }catch(e){ return undefined; }
 }
-async function fetchGeoapifyRouteFrontend(from, to, mode){
+async function fetchGeoapifyRouteFrontend(from, to, mode, variant = 'balanced'){
   const gMode=geoapifyRouteModeFrontend(mode);
   for(const key of GEOAPIFY_FRONTEND_KEYS){
     try{
-      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&apiKey=${encodeURIComponent(key)}`;
+      const u=`https://api.geoapify.com/v1/routing?waypoints=${from.lat},${from.lng}|${to.lat},${to.lng}&mode=${gMode}&type=${encodeURIComponent(variant)}&apiKey=${encodeURIComponent(key)}`;
       const r=await fetch(u, { headers:{ 'Accept':'application/json' }, signal:dkTimeoutSignal(8000) });
       if(!r.ok) continue;
       const j=await r.json();
@@ -1485,15 +1485,41 @@ async function fetchGeoapifyRouteFrontend(from, to, mode){
   return null;
 }
 
-async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
-  // [v149] Thu Geoapify tu frontend truoc (trinh duyet goi duoc, Worker bi chan 403).
-  // Neu duoc thi tiet kiem quota TomTom; neu loi thi roi xuong Worker nhu cu.
-  try{ window.dkPerfMark && window.dkPerfMark('apiRoute start'); }catch(e){}
-  try{
-    const gRoutes=await fetchGeoapifyRouteFrontend(origin, dest, mode);
-    try{ window.dkPerfMark && window.dkPerfMark('Geoapify done: ' + (gRoutes ? gRoutes.length : 0)); }catch(e){}
-    if(gRoutes && gRoutes.length) return gRoutes;
-  }catch(e){ /* roi xuong Worker */ }
+function dkRouteSignature(route) {
+  const coords = route?.geometry?.coordinates || [];
+  if (!coords.length) return '';
+  const sample = [];
+  const step = Math.max(1, Math.floor(coords.length / 12));
+  for (let i = 0; i < coords.length; i += step) {
+    sample.push(coords[i][0].toFixed(4) + ',' + coords[i][1].toFixed(4));
+  }
+  const last = coords[coords.length - 1];
+  sample.push(last[0].toFixed(4) + ',' + last[1].toFixed(4));
+  return sample.join('|');
+}
+function dkMergeRouteAlternatives(groups, limit = 5) {
+  const out = [], seen = new Set();
+  for (const group of groups || []) {
+    for (const route of group || []) {
+      if (!route || !(route.distance > 0) || !route.geometry?.coordinates?.length) continue;
+      const sig = dkRouteSignature(route);
+      if (!sig || seen.has(sig)) continue;
+      seen.add(sig);
+      out.push(route);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+async function fetchGeoapifyRouteVariants(from, to, mode) {
+  // Geoapify has no alternatives parameter: balanced/short/less_maneuvers
+  // are separate route variants. Dedupe identical geometry afterwards.
+  const variants = ['balanced', 'short', 'less_maneuvers'];
+  const groups = await Promise.all(variants.map((variant) =>
+    fetchGeoapifyRouteFrontend(from, to, mode, variant).catch(() => null)));
+  return dkMergeRouteAlternatives(groups, 5);
+}
+async function fetchWorkerRouteFrontend(origin, dest, mode, bypassCache = false, specs = null) {
   let url = `${WORKER_URL}/api/route?fromLat=${origin.lat}&fromLng=${origin.lng}&toLat=${dest.lat}&toLng=${dest.lng}&mode=${encodeURIComponent(mode)}`;
   if (specs) {
     if (specs.seats) url += `&seats=${specs.seats}`;
@@ -1532,6 +1558,33 @@ async function apiRoute(origin, dest, mode, bypassCache = false, specs = null) {
   try{ window.dkPerfMark && window.dkPerfMark('Worker route done: ' + ((j.routes || []).length)); }catch(e){}
   if (!j.routes) throw new Error('Không có tuyến đường trả về');
   return j.routes;
+}
+async function apiRoute(origin, dest, mode, bypassCache = false, specs = null, opts = null) {
+  try{ window.dkPerfMark && window.dkPerfMark('apiRoute start'); }catch(e){}
+  if (opts && opts.alternatives) {
+    // Route preview needs real alternatives. Geoapify frontend returns one
+    // route per request, so ask the Worker first (Valhalla/TomTom can return
+    // alternatives in one request). Only spend extra Geoapify variant calls
+    // when the Worker gives fewer than two distinct routes.
+    let workerRoutes = null, workerErr = null;
+    try {
+      workerRoutes = await fetchWorkerRouteFrontend(origin, dest, mode, bypassCache, specs);
+      const mergedWorker = dkMergeRouteAlternatives([workerRoutes], 5);
+      if (mergedWorker.length >= 2) return mergedWorker;
+      workerRoutes = mergedWorker;
+    } catch (e) { workerErr = e; }
+    const geoRoutes = await fetchGeoapifyRouteVariants(origin, dest, mode).catch(() => []);
+    const merged = dkMergeRouteAlternatives([workerRoutes, geoRoutes], 5);
+    if (merged.length) return merged;
+    if (workerErr) throw workerErr;
+    throw new Error('Không có tuyến đường trả về');
+  }
+  try{
+    const gRoutes=await fetchGeoapifyRouteFrontend(origin, dest, mode);
+    try{ window.dkPerfMark && window.dkPerfMark('Geoapify done: ' + (gRoutes ? gRoutes.length : 0)); }catch(e){}
+    if(gRoutes && gRoutes.length) return gRoutes;
+  }catch(e){ /* roi xuong Worker */ }
+  return fetchWorkerRouteFrontend(origin, dest, mode, bypassCache, specs);
 }
 
 async function apiReverseGeocode(lat, lng) {
@@ -2302,7 +2355,7 @@ window.fetchAndShowRouteOptions = async function() {
         throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
       }
       try {
-        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs());
+        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs(), { alternatives: true });
       } catch (apiErr) {
         const off = await dkGraphTryOffline(startPoint, endPoint, mode);
         if (off.routes) { routes = off.routes; dkGraphOfflineRoutes = routes; }
@@ -16405,7 +16458,7 @@ try{
           try {
             routes = (window._dkStops && window._dkStops.length && typeof window.dkChainedRoute === 'function')
               ? [await window.dkChainedRoute(startPoint, endPoint, mode, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null))]
-              : await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null));
+              : await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null), { alternatives: true });
           } catch (apiErr) {
             let dkOffDone = false;
             if (typeof dkGraphTryOffline === 'function') {
@@ -16438,7 +16491,7 @@ try{
           return;
         }
         routes.sort((a,b)=> (typeof currentSortMode !== 'undefined' && currentSortMode === 'shortest') ? a.distance - b.distance : a.duration - b.duration);
-        routes = routes.slice(0, 3); // Chi lay 3 tuyen de danh so 1 2 3 nhu Google Maps
+        routes = routes.slice(0, 5); // Hien toi da 5 tuyen khi nha cung cap tra ve du
         previewRoutes = routes;
         previewSelected = 0;
         try{ alternativeRoutesData = routes; }catch(e){}

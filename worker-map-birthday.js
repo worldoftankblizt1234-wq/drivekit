@@ -222,7 +222,7 @@ function buildCostingAndOptions(mode, specs={
     costing, costing_options:costingOptions
   };
 }
-async function fetchValhallaRoute(from, to, mode, env, alternatives=2, specs=null){
+async function fetchValhallaRoute(from, to, mode, env, alternatives=4, specs=null){
   const baseUrl=(env.VALHALLA_URL||DEFAULT_VALHALLA_URL).replace(/\/$/, '');
   const {
     costing, costing_options
@@ -375,7 +375,7 @@ async function fetchTomTomRouteWithKey(from, to, mode, key, specs=null){
   // (giong duong Valhalla), tranh truong hop TomTom khong ho tro vi-VN.
   u.searchParams.set('instructionsType', 'text');
   u.searchParams.set('language', 'en-US');
-  u.searchParams.set('maxAlternatives', '2');
+  u.searchParams.set('maxAlternatives', '4');
   const res=await fetch(u.toString(), {signal:AbortSignal.timeout(8000)});
   if(!res.ok) throw new Error(`TomTom HTTP ${res.status}`);
   const j=await res.json();
@@ -907,7 +907,7 @@ async function handleRoute(from, to, mode, env, nocache=false, specs=null){
   let provider='Valhalla';
   let lastErr=null;
   try{
-    const vRoutes=await fetchValhallaRoute(from, to, mode, env, 2, specs);
+    const vRoutes=await fetchValhallaRoute(from, to, mode, env, 4, specs);
     if(!vRoutes||!vRoutes.some(r=>r&&r.geometry&&Array.isArray(r.geometry.coordinates)&&r.geometry.coordinates.length>=2&&r.distance>0)) throw new Error('Valhalla returned no usable routes');
     routes=vRoutes;
   }catch(e){ lastErr=e; }

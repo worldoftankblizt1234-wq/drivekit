@@ -137,3 +137,22 @@ console.log('call quota helper tests passed');
   assert.equal(near.lat, 10.98068);
   console.log('geocode ambiguity tests passed');
 }
+
+// Route alternatives merge: duplicate geometry is removed, distinct routes
+// are kept up to five.
+{
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../map/app.js', import.meta.url), 'utf8');
+  const start = src.indexOf('function dkRouteSignature(route) {');
+  const end = src.indexOf('async function fetchGeoapifyRouteVariants', start);
+  assert.ok(start >= 0 && end > start);
+  eval(src.slice(start, end) + '\nglobalThis.dkMergeRouteAlternatives = dkMergeRouteAlternatives;');
+  const route = (offset) => ({
+    distance: 10000 + offset,
+    duration: 1200,
+    geometry: { coordinates: [[10, 106], [10.01 + offset / 1000, 106.01], [10.02, 106.02]] },
+  });
+  const merged = dkMergeRouteAlternatives([[route(0), route(0), route(1)], [route(2), route(3), route(4), route(5)]], 5);
+  assert.equal(merged.length, 5);
+  console.log('route alternatives merge tests passed');
+}
