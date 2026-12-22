@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122204" />
+<link rel="stylesheet" href="styles.css?v=2026122205" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -974,7 +974,8 @@
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
-<script type="module" src="app.js?v=2026122204"></script>
+<script type="module" src="app.js?v=2026122205"></script>
+<script src="dk-finance-export-ref.js?v=2026122205"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
@@ -1134,6 +1135,13 @@
       }catch(e){ codeMsg('Không gửi được mã, kiểm tra mạng rồi thử lại.', false); }
       submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
     };
+  };
+  window.dkRedeemCodeWith = async function(code){
+    if (!API || !code || !uid()) return;
+    try{
+      var res = await call({ action:'redeem', uid: uid(), code: code });
+      if (res.ok) { applyState(res.state, res.rewards); alert('Đã nhận thưởng giới thiệu: ' + (res.granted||[]).join(', ')); }
+    }catch(e){}
   };
   window.dkSyncRewardsState = async function(){
     if (!API || !uid()) return;
@@ -1862,8 +1870,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
 <div id="dkNewsBackdrop" onclick="dkNewsClose()" style="display:none; position:fixed; inset:0; z-index:2910; background:rgba(0,0,0,0.45);"></div>
 <div id="dkNewsSheet" aria-hidden="true">
   <div class="sheet-swipe-hint" onclick="dkNewsClose()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span></div></div>
-  <div class="dkn-head"><div><h3>Tin giao thông</h3><p id="dkNewsUpdated">Tin mới từ các báo chính thống</p></div>
+  <div class="dkn-head"><div><h3 id="dkNewsTitle">Tin giao thông</h3><p id="dkNewsUpdated">Tin mới từ các báo chính thống</p></div>
   <button class="dkn-close" onclick="dkNewsClose()" aria-label="Đóng"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
+  <div class="dkn-modes"><button type="button" class="dkn-chip on" id="dkNewsModeTraffic" onclick="dkNewsSetMode('traffic')">Giao thông</button><button type="button" class="dkn-chip" id="dkNewsModeFinance" onclick="dkNewsSetMode('finance')">Tài chính</button></div>
   <div class="dkn-chips" id="dkNewsChips"></div>
   <div class="dkn-scroll" id="dkNewsScroll"><div id="dkNewsList"></div></div>
 </div>

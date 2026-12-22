@@ -1,7 +1,8 @@
 // [v332] Doc bai trong app: trich doan, tieu de phu, anh trong bai kem chu thich; dem 6 gio, khong luu toan van lau dai.
 const ALLOWED_HOSTS = [
   'baogiaothong.vn', 'baoxaydung.vn', 'nhandan.vn', 'cand.com.vn', 'cand.vn',
-  'tuoitre.vn', 'thanhnien.vn', 'vnexpress.net', 'dantri.com.vn'
+  'tuoitre.vn', 'thanhnien.vn', 'vnexpress.net', 'dantri.com.vn',
+  'vneconomy.vn', 'vietstock.vn', 'cafef.vn'
 ];
 
 const NAMED_ENTITIES = { agrave:'à',aacute:'á',acirc:'â',atilde:'ã',auml:'ä',aring:'å',aelig:'æ',ccedil:'ç',egrave:'è',eacute:'é',ecirc:'ê',euml:'ë',igrave:'ì',iacute:'í',icirc:'î',iuml:'ï',ntilde:'ñ',ograve:'ò',oacute:'ó',ocirc:'ô',otilde:'õ',ouml:'ö',ugrave:'ù',uacute:'ú',ucirc:'û',uuml:'ü',yacute:'ý',yuml:'ÿ',Agrave:'À',Aacute:'Á',Acirc:'Â',Atilde:'Ã',Ccedil:'Ç',Egrave:'È',Eacute:'É',Ecirc:'Ê',Igrave:'Ì',Iacute:'Í',Ntilde:'Ñ',Ograve:'Ò',Oacute:'Ó',Ocirc:'Ô',Otilde:'Õ',Ugrave:'Ù',Uacute:'Ú',Yacute:'Ý',dstrok:'đ',Dstrok:'Đ',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“',hellip:'…',ndash:'–',mdash:'—',laquo:'«',raquo:'»',middot:'·',bull:'•' };

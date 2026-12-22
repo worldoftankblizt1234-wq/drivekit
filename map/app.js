@@ -3538,6 +3538,7 @@ if (btnSubmitAuth) {
     try {
       if (isRegisterMode) {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        try { sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
         try { await updateProfile(cred.user, { displayName: regName }); } catch (e) {}
         try { await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now() }, { merge: true }); } catch (e) {}
       } else await signInWithEmailAndPassword(auth, email, pass);
@@ -3557,12 +3558,14 @@ if (btnGoogleAuth) {
         const OP = dkOvPlugin();
         if (OP && OP.googleSignIn) {
           const r = await OP.googleSignIn();
-          await signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken));
+          const _gc = await signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken));
+          try { if (isRegisterMode && _gc.user && _gc.user.metadata.creationTime === _gc.user.metadata.lastSignInTime) sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
           return;
         }
         await signInWithRedirect(auth, provider); return;
       }
-      await signInWithPopup(auth, provider);
+      const _gp = await signInWithPopup(auth, provider);
+      try { if (isRegisterMode && _gp.user && _gp.user.metadata.creationTime === _gp.user.metadata.lastSignInTime) sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
     } catch (e) {
       if (!inApp && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request')) {
         try { await signInWithRedirect(auth, provider); return; } catch(e2){}
@@ -16129,6 +16132,9 @@ try{
         <button type="button" class="rp-action-btn" id="rpExitBtn">✕&nbsp;Thoát</button>
         <button type="button" class="rp-action-btn" id="rpAddStopBtn">📍&nbsp;Thêm điểm dừng</button>
         <button type="button" class="rp-action-btn" id="rpShareBtn2">↗&nbsp;Chia sẻ</button>
+        <button type="button" class="rp-action-btn" id="rpGpxBtn">⬇&nbsp;GPX</button>
+        <button type="button" class="rp-action-btn" id="rpKmlBtn">⬇&nbsp;KML</button>
+        <button type="button" class="rp-action-btn" id="rpLinkBtn">🔗&nbsp;Link tuyến</button>
       </div>
     `;
     document.body.appendChild(sheet);
@@ -16186,6 +16192,9 @@ try{
     };
     sheet.querySelector('#rpShareBtn').addEventListener('click', doShare);
     sheet.querySelector('#rpShareBtn2').addEventListener('click', doShare);
+    sheet.querySelector('#rpGpxBtn').addEventListener('click', ()=>{ if (window.dkExportRoute) window.dkExportRoute('gpx'); });
+    sheet.querySelector('#rpKmlBtn').addEventListener('click', ()=>{ if (window.dkExportRoute) window.dkExportRoute('kml'); });
+    sheet.querySelector('#rpLinkBtn').addEventListener('click', ()=>{ if (window.dkShareRouteLink) window.dkShareRouteLink(); });
     // Thêm điểm dừng -> mo dirSheet / goi ham goc neu co
     sheet.querySelector('#rpAddStopBtn').addEventListener('click', ()=>{
       try{
@@ -16498,6 +16507,7 @@ try{
         routes = routes.slice(0, 5); // Hien toi da 5 tuyen khi nha cung cap tra ve du
         previewRoutes = routes;
         previewSelected = 0;
+        try { var _ri = parseInt(new URLSearchParams(location.search).get('route'), 10); if (_ri > 0 && _ri < routes.length) previewSelected = _ri; } catch (e) {}
         try{ alternativeRoutesData = routes; }catch(e){}
         try{ window.dkPerfMark('routes fetched+filtered (' + routes.length + ')'); }catch(e){}
         // An modal cu (neu dang mo) de chi hien preview moi, khong chong 2 UI
@@ -16559,6 +16569,7 @@ try{
   window._previewRoutesV8 = ()=> previewRoutes;
   window._dkClearPreviewRoutes = ()=>{ previewRoutes = []; };
   window._previewSelectedV8 = ()=> previewSelected;
+  window._dkRouteState = ()=> ({ startPoint, endPoint, currentRouteData, currentRouteCoords });
 })();
 
 /* ================= V9 BO NUT BAT DAU O BUOC DAU ================= */
@@ -24999,7 +25010,23 @@ setInterval(function() { if (currentUser) { dkSosListen(); dkSosRefreshRoad(); }
 
 /* [v321] Nha 3D mien phi: khoi nha tu tile dang dung va song song bien.
 /* [v328] Tin giao thong: danh sach tu /api/news, doc bai ngay trong app qua /api/news-read. */
-var dkNewsItems = [], dkNewsFilter = 'Tất cả', dkNewsLoadedAt = 0;
+var dkNewsItems = [], dkNewsFilter = 'Tất cả', dkNewsLoadedAt = 0, dkNewsMode = 'traffic';
+window.dkNewsSetMode = function (mode) {
+  dkNewsMode = mode;
+  var bt = document.getElementById('dkNewsModeTraffic'), bf = document.getElementById('dkNewsModeFinance');
+  if (bt) bt.classList.toggle('on', mode === 'traffic');
+  if (bf) bf.classList.toggle('on', mode === 'finance');
+  var title = document.getElementById('dkNewsTitle');
+  if (title) title.textContent = mode === 'finance' ? 'Tin tài chính' : 'Tin giao thông';
+  var chips = document.getElementById('dkNewsChips');
+  if (chips) chips.style.display = mode === 'finance' ? 'none' : '';
+  var box = document.getElementById('dkNewsList');
+  if (mode === 'finance') {
+    box.innerHTML = '<div class="dkn-skel"></div><div class="dkn-skel"></div>';
+    if (window.dkFinanceRender) window.dkFinanceRender(box).catch(function () { box.innerHTML = '<div class="dkn-empty">Không tải được tin tài chính lúc này.<br>Kiểm tra mạng rồi thử lại.</div>'; });
+  } else if (dkNewsItems.length) { dkNewsRenderChips(); dkNewsRender(); }
+  else dkNewsLoad();
+};
 function dkNewsEsc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 function dkNewsDecode(s) { var t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; }
 function dkNewsAgo(iso) {
@@ -25070,7 +25097,8 @@ window.dkNewsOpen = function () {
   bd.style.display = 'block';
   sheet.classList.add('open');
   sheet.setAttribute('aria-hidden', 'false');
-  if (!dkNewsItems.length || Date.now() - dkNewsLoadedAt > 15 * 60 * 1000) dkNewsLoad();
+  if (dkNewsMode === 'finance') dkNewsSetMode('finance');
+  else if (!dkNewsItems.length || Date.now() - dkNewsLoadedAt > 15 * 60 * 1000) dkNewsLoad();
 };
 window.dkNewsClose = function () {
   if (typeof dkNewsTtsStop === 'function') dkNewsTtsStop();
