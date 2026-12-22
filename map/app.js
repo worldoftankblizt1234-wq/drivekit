@@ -6811,25 +6811,60 @@ window.dkGeocodePlaceName = async function(name) {
   try { clean = decodeURIComponent(clean); } catch (e) {}
   clean = clean.replace(/\+/g, ' ').trim();
   if (!clean) return null;
-  const { results } = await apiSearch(clean);
-  if (!results || !results.length) return null;
   const norm = (t) => { try { return normalizeVi(t); } catch (e) { return String(t).toLowerCase(); } };
   const want = norm(clean.split(',')[0]);
+  // Tu chung chung khong phan biet dia diem: "Nha Tho Ha Phat" va "Nha Tho
+  // Minh Phat" chi khac tu dac trung (ha/minh). Bat buoc khop het tu dac
+  // trung, khong chi dem tu khop (loi 2026-12-22: link Ha Phat ra toa do
+  // Minh Phat tren QL20 cach ~30km).
+  const GENERIC = new Set(['nha','tho','giao','xu','ho','chua','den','thanh','duong','pho','quan','huyen','tinh','thanhpho','tp','khu','pho','ap','xa','phuong','benh','vien','truong','hoc','cho','sieu','thi','cua','hang','cong','ty','trung','tam','khach','san','nha','nghi','tram','xang','dau','cay','xan','cafe','ca','phe','quan','an','nha','hang']);
+  const wantTokens = want.split(/\s+/).filter(Boolean);
+  const distinct = wantTokens.filter(w => w.length > 1 && !GENERIC.has(w));
+  const scoreName = (rawName) => {
+    const rn = norm(rawName || '');
+    if (!rn) return -1;
+    if (rn === want) return 100;
+    const rTokens = new Set(rn.split(/\s+/).filter(Boolean));
+    // Thieu bat ky tu dac trung nao -> khong phai dia diem nay.
+    for (const w of distinct) if (!rTokens.has(w)) return -1;
+    if (rn.includes(want) || want.includes(rn)) return 90;
+    const matched = wantTokens.filter(w => rTokens.has(w)).length;
+    return 50 + Math.round(40 * matched / Math.max(1, wantTokens.length));
+  };
+  let pos = null;
+  try {
+    if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) pos = { lat: lastUserPos.lat, lng: lastUserPos.lng };
+    else if (typeof map !== 'undefined' && map && map.getCenter) { const c = map.getCenter(); pos = { lat: c.lat, lng: c.lng }; }
+  } catch (e) {}
+  const distKm = (la, lo) => {
+    if (!pos) return 0;
+    const R = 6371, t = Math.PI / 180;
+    const a = Math.sin((la - pos.lat) * t / 2) ** 2 + Math.cos(pos.lat * t) * Math.cos(la * t) * Math.sin((lo - pos.lng) * t / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  };
   let best = null, bestScore = -1;
-  for (const r of results) {
-    if (!r || !isFinite(r.lat) || !isFinite(r.lng)) continue;
-    const rn = norm(r.name || '');
-    let score = 0;
-    if (rn === want) score = 100;
-    else if (want.includes(rn) || rn.includes(want)) score = 80;
-    else {
-      const words = want.split(/\s+/).filter(w => w.length > 2);
-      score = words.filter(w => rn.includes(w)).length * 10;
+  const consider = (la, lo, rawName) => {
+    if (!isFinite(la) || !isFinite(lo)) return;
+    const s = scoreName(rawName);
+    if (s < 50) return;
+    // Cung muc khop ten: gan nguoi dung thang. Diem tru theo khoang cach
+    // nhe de trung ten xa khong cuop cho trung ten gan.
+    const adj = s - Math.min(20, distKm(la, lo) / 10);
+    if (adj > bestScore) { bestScore = adj; best = { lat: la, lng: lo, name: clean.split(',')[0].trim() || rawName }; }
+  };
+  // 1) Goi dia diem noi bo truoc: co san ban ghi dung ten gan nguoi dung
+  //    (vd Giao Xu Ha Phat o Long Binh) ma TomTom khong tra ra.
+  try {
+    if (pos && typeof window.dkPlacesSearch === 'function') {
+      const hits = await window.dkPlacesSearch(clean.split(',')[0], pos.lat, pos.lng);
+      for (const h of (hits || [])) consider(h.lat, h.lon, h.name);
+      if (best && bestScore >= 85) return best;
     }
-    if (score > bestScore) { bestScore = score; best = r; }
-  }
-  if (!best || bestScore < 20) return null;
-  return { lat: best.lat, lng: best.lng, name: clean.split(',')[0].trim() || best.name };
+  } catch (e) {}
+  // 2) Tim kiem ngoai, kem vi tri de uu tien ket qua gan.
+  const { results } = await apiSearch(clean, pos ? pos.lat : null, pos ? pos.lng : null);
+  for (const r of (results || [])) consider(r.lat, r.lng, r.name);
+  return best;
 };
 window.dkResolveShortMapsLink = async function(url) {
   const r = await fetch('https://dk-link.minhadof1.workers.dev/resolve', {
@@ -7156,7 +7191,9 @@ async function doSearch(query) {
   loadingDiv.innerHTML = '<svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 a9 9 0 1 0 9 9"/></svg> Đang tìm địa điểm khác...';
   box.appendChild(loadingDiv);
   try {
-    const { results, counts } = await apiSearch(query);
+    const _extPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat) ? lastUserPos
+      : (map && map.getCenter ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
+    const { results, counts } = await apiSearch(query, _extPos ? _extPos.lat : null, _extPos ? _extPos.lng : null);
     loadingDiv.remove();
     // [v161] Moi muc hien toi da 20, vuot qua moi co nut "Hien them" — [v173] gio ap
     // cho TOAN BO danh sach gop: hien toi da 20, vuot qua thi 1 nut duy nhat.
