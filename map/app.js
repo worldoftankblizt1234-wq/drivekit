@@ -6817,14 +6817,19 @@ window.dkGeocodePlaceName = async function(name) {
   // Minh Phat" chi khac tu dac trung (ha/minh). Bat buoc khop het tu dac
   // trung, khong chi dem tu khop (loi 2026-12-22: link Ha Phat ra toa do
   // Minh Phat tren QL20 cach ~30km).
-  const GENERIC = new Set(['nha','tho','giao','xu','ho','chua','den','thanh','duong','pho','quan','huyen','tinh','thanhpho','tp','khu','pho','ap','xa','phuong','benh','vien','truong','hoc','cho','sieu','thi','cua','hang','cong','ty','trung','tam','khach','san','nha','nghi','tram','xang','dau','cay','xan','cafe','ca','phe','quan','an','nha','hang']);
-  const wantTokens = want.split(/\s+/).filter(Boolean);
-  const distinct = wantTokens.filter(w => w.length > 1 && !GENERIC.has(w));
+  const GENERIC = new Set(['nha','tho','giao','xu','ho','chua','den','thanh','duong','pho','quan','huyen','tinh','thanhpho','tp','khu','ap','xa','phuong','benh','vien','truong','hoc','cho','sieu','thi','cua','hang','cong','ty','trung','tam','khach','san','nghi','tram','xang','dau','cay','xan','cafe','ca','phe','an']);
+  const wantTokens = want.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+  const distinct = wantTokens.filter(w => !GENERIC.has(w));
   const scoreName = (rawName) => {
     const rn = norm(rawName || '');
     if (!rn) return -1;
     if (rn === want) return 100;
-    const rTokens = new Set(rn.split(/\s+/).filter(Boolean));
+    const rTokens = new Set(rn.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean));
+    // Ten chi gom tu chung chung (vd "Nha tho") khong du de nhan mot dia
+    // diem khac chi vi ten chua nhau; chi nhan khop dung toan bo ten.
+    if (!distinct.length) {
+      return wantTokens.length === rTokens.size && wantTokens.every(w => rTokens.has(w)) ? 95 : -1;
+    }
     // Thieu bat ky tu dac trung nao -> khong phai dia diem nay.
     for (const w of distinct) if (!rTokens.has(w)) return -1;
     if (rn.includes(want) || want.includes(rn)) return 90;
@@ -6843,6 +6848,7 @@ window.dkGeocodePlaceName = async function(name) {
     return 2 * R * Math.asin(Math.sqrt(a));
   };
   let best = null, bestScore = -1;
+  const candidates = [];
   const consider = (la, lo, rawName) => {
     if (!isFinite(la) || !isFinite(lo)) return;
     const s = scoreName(rawName);
@@ -6850,7 +6856,25 @@ window.dkGeocodePlaceName = async function(name) {
     // Cung muc khop ten: gan nguoi dung thang. Diem tru theo khoang cach
     // nhe de trung ten xa khong cuop cho trung ten gan.
     const adj = s - Math.min(20, distKm(la, lo) / 10);
-    if (adj > bestScore) { bestScore = adj; best = { lat: la, lng: lo, name: clean.split(',')[0].trim() || rawName }; }
+    const hit = { lat: la, lng: lo, name: clean.split(',')[0].trim() || rawName, _score: adj };
+    candidates.push(hit);
+    if (adj > bestScore) { bestScore = adj; best = hit; }
+  };
+  const pickBest = () => {
+    if (!best) return null;
+    if (!pos) {
+      // Khong co GPS/tam ban do thi hai dia diem trung ten o hai tinh co
+      // cung diem. Tra null de bao khong xac dinh duoc, khong lay ket qua
+      // dau tien mot cach may rui.
+      const tied = candidates.filter(c => Math.abs(c._score - bestScore) < 0.001);
+      const farApart = tied.some(c => {
+        const dLat = (c.lat - best.lat) * 111;
+        const dLng = (c.lng - best.lng) * 111 * Math.cos(best.lat * Math.PI / 180);
+        return Math.hypot(dLat, dLng) > 2;
+      });
+      if (farApart) return null;
+    }
+    return { lat: best.lat, lng: best.lng, name: best.name };
   };
   // 1) Goi dia diem noi bo truoc: co san ban ghi dung ten gan nguoi dung
   //    (vd Giao Xu Ha Phat o Long Binh) ma TomTom khong tra ra.
@@ -6858,13 +6882,13 @@ window.dkGeocodePlaceName = async function(name) {
     if (pos && typeof window.dkPlacesSearch === 'function') {
       const hits = await window.dkPlacesSearch(clean.split(',')[0], pos.lat, pos.lng);
       for (const h of (hits || [])) consider(h.lat, h.lon, h.name);
-      if (best && bestScore >= 85) return best;
+      if (best && bestScore >= 85) return pickBest();
     }
   } catch (e) {}
   // 2) Tim kiem ngoai, kem vi tri de uu tien ket qua gan.
   const { results } = await apiSearch(clean, pos ? pos.lat : null, pos ? pos.lng : null);
   for (const r of (results || [])) consider(r.lat, r.lng, r.name);
-  return best;
+  return pickBest();
 };
 window.dkResolveShortMapsLink = async function(url) {
   const r = await fetch('https://dk-link.minhadof1.workers.dev/resolve', {
@@ -10135,11 +10159,38 @@ async function dkCallApi(path, body) {
     });
   }
   var j = await r.json().catch(function(){ return {}; });
-  if (!r.ok) throw new Error(j.error || ('Lỗi máy chủ gọi ' + r.status));
+  if (!r.ok) { var e = new Error(j.error || ('Lỗi máy chủ gọi ' + r.status)); Object.assign(e, j); throw e; }
   return j;
 }
+function dkNewCallId() {
+  try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return 'call-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+function dkApplyServerCallQuota(st, t) {
+  if (!st || !t) return;
+  if (t.tier) st.tier = t.tier;
+  if ('quota_min' in t) st.sessionSec = t.quota_min ? t.quota_min * 60 : 0;
+  if (t.expires_at) st.serverExpiresAt = t.expires_at;
+}
+function dkCallStopHeartbeat(st) {
+  if (st && st.heartbeatInt) { clearInterval(st.heartbeatInt); st.heartbeatInt = null; }
+}
+function dkCallStartHeartbeat(st) {
+  dkCallStopHeartbeat(st);
+  st.heartbeatInt = setInterval(async function(){
+    if (dkCall !== st) { dkCallStopHeartbeat(st); return; }
+    try { await dkCallApi('/call-heartbeat', { call_id: st.callId }); }
+    catch (e) {
+      var msg = String((e && e.message) || e || '');
+      if (/call_session_expired|call_session_ended|call_quota_exceeded/.test(msg) && dkCall === st) {
+        dkCallHangup('Cuộc gọi đã hết hạn mức của gói');
+      }
+    }
+  }, 15000);
+}
 async function dkCallJoinAgora(st) {
-  var t = await dkCallApi('/agora-token', { channel: st.channel, uid: currentUser.uid });
+  var t = await dkCallApi('/agora-token', { channel: st.channel, call_id: st.callId });
+  dkApplyServerCallQuota(st, t);
   await dkCallLoadScript(DK_AGORA_SDK);
   var client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
   st.client = client;
@@ -10163,7 +10214,8 @@ async function dkCallJoinAgora(st) {
   if (st.role === 'caller' && !st.startedAt) { try { await track.setMuted(true); } catch (e) {} }
 }
 async function dkCallJoinLiveKit(st) {
-  var t = await dkCallApi('/livekit-token', { room: st.channel, identity: currentUser.uid, name: dkCallMyName() });
+  var t = await dkCallApi('/livekit-token', { room: st.channel, call_id: st.callId, name: dkCallMyName() });
+  dkApplyServerCallQuota(st, t);
   await dkCallLoadScript(DK_LIVEKIT_SDK);
   var room = new LivekitClient.Room();
   st.room = room;
@@ -10194,6 +10246,7 @@ async function dkCallJoin(st) {
     catch (e2) { throw new Error('Agora: ' + ((e1 && e1.message) || e1) + ' | LiveKit: ' + ((e2 && e2.message) || e2)); }
     st.provider = 'livekit';
   }
+  dkCallStartHeartbeat(st);
   dkCallBubbleRender();
 }
 function dkCallMicError(e) {
@@ -10336,6 +10389,8 @@ window.dkCallHangup = async function(toastMsg) {
   dkCallRingStop();
   if (!st) { dkCallBubbleRender(); return; }
   dkCall = null; st.ended = true;
+  dkCallStopHeartbeat(st);
+  if (st.callId) dkCallApi('/call-end', { call_id: st.callId }).catch(function(){});
   if (st.timerInt) clearInterval(st.timerInt);
   if (st.ringTimeout) clearTimeout(st.ringTimeout);
   if (st.inviteUnsub) { try { st.inviteUnsub(); } catch (e) {} }
@@ -10364,10 +10419,10 @@ window.dkDirectCallStart = async function(peerUid) {
   var channel = dkCallChannel(currentUser.uid, peerUid);
   var st = dkCall = {
     role: 'caller', peerUid: peerUid, peerName: peer.name, peerPhoto: peer.photo || null,
-    channel: channel, provider: null, client: null, room: null, localTrack: null,
+    channel: channel, callId: dkNewCallId(), provider: null, client: null, room: null, localTrack: null,
     audioEls: [], peers: new Set(), muted: false, minimized: false,
     ringingSince: Date.now(), startedAt: 0, sessionSec: DK_CALL_SESSION_MIN.FREE * 60,
-    timerInt: null, inviteUnsub: null, inviteTs: Date.now(), ringTimeout: null, ended: false
+    timerInt: null, heartbeatInt: null, inviteUnsub: null, inviteTs: Date.now(), ringTimeout: null, ended: false
   };
   window.dkRadarPersonSheetClose();
   dkCallPresenceSync();
@@ -10459,20 +10514,24 @@ window.dkIncomingAccept = async function() {
   }
   var st = dkCall = {
     role: 'callee', peerUid: inv.fromUid, peerName: inv.fromName, peerPhoto: inv.fromPhoto || null,
-    channel: inv.channel, provider: null, client: null, room: null, localTrack: null,
+    channel: inv.channel, callId: dkNewCallId(), provider: null, client: null, room: null, localTrack: null,
     audioEls: [], peers: new Set(), muted: false, minimized: false,
     ringingSince: inv.ts || Date.now(), startedAt: Date.now(),
     sessionSec: DK_CALL_SESSION_MIN.FREE * 60,
-    timerInt: null, inviteUnsub: null, inviteTs: inv.ts, ringTimeout: null, ended: false
+    timerInt: null, heartbeatInt: null, inviteUnsub: null, inviteTs: inv.ts, ringTimeout: null, ended: false
   };
   dkCallPresenceSync();
   dkCallBubbleRender();
   dkCallStartTimer(st);
-  try { await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'accepted' }); } catch (e) {}
   st.sessionSec = await dkCallSessionSec();
   if (dkCall !== st) return;
-  try { await dkCallJoin(st); }
-  catch (e) { if (dkCall === st) dkCallHangup(dkCallMicError(e)); }
+  try {
+    await dkCallJoin(st);
+    await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'accepted' });
+  } catch (e) {
+    try { await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'declined' }); } catch (e2) {}
+    if (dkCall === st) dkCallHangup(dkCallMicError(e));
+  }
 };
 function dkCallAuth(user) {
   if (dkCallInviteUnsub) { try { dkCallInviteUnsub(); } catch (e) {} dkCallInviteUnsub = null; }

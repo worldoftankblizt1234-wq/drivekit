@@ -10,7 +10,29 @@
 // token/ICE endpoints so strangers cannot burn call minutes.
 
 const FIREBASE_PROJECT = 'drivekit-c88ef';
-const TOKEN_TTL = 7200; // 2 hours
+const ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
+const JOIN_GRACE_MS = 60_000;
+export const CALL_PLANS = {
+  free: { tier: 'FREE', session_min: 40, calls_day: 15 },
+  plus: { tier: 'PLUS', session_min: 70, calls_day: 30 },
+  plus_year: { tier: 'PLUS', session_min: 70, calls_day: 30 },
+  premium: { tier: 'PREMIUM', session_min: 150, calls_day: 60 },
+  premium_year: { tier: 'PREMIUM', session_min: 150, calls_day: 60 },
+  connect: { tier: 'CONNECT', session_min: 290, calls_day: 90 },
+  connect_year: { tier: 'CONNECT', session_min: 290, calls_day: 90 },
+};
+export function callDayKey(now = Date.now()) {
+  const d = new Date(now + 7 * 3600_000); // Asia/Saigon, UTC+7 year-round
+  return d.toISOString().slice(0, 10);
+}
+export function callPlanForRow(row, now = Date.now()) {
+  if (row && CALL_PLANS[row.plan_key] && row.expires_at > now) return CALL_PLANS[row.plan_key];
+  if (row && CALL_PLANS[row.queued_plan_key] && row.queued_expires_at > now) return CALL_PLANS[row.queued_plan_key];
+  return CALL_PLANS.free;
+}
+export function callSessionExpiry(now, quotaMin) {
+  return quotaMin ? now + quotaMin * 60_000 + JOIN_GRACE_MS : now + 12 * 3600_000;
+}
 const ALLOWED_ORIGINS = [
   'https://drive-kit.pages.dev',
   'https://worldoftankblizt1234-wq.github.io',
@@ -103,11 +125,11 @@ async function hmacSha256(keyBytes, dataBytes) {
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, dataBytes));
 }
-async function agoraToken(env, channel, uid) {
+async function agoraToken(env, channel, uid, ttlSec) {
   const appId = env.AGORA_APP_ID, cert = env.AGORA_CERTIFICATE;
   const issueTs = Math.floor(Date.now() / 1000);
   const salt = 1 + Math.floor(Math.random() * 99999999);
-  const expire = TOKEN_TTL;
+  const expire = Math.max(60, Math.floor(ttlSec));
   // ServiceRtc: type 1, privileges join(1) + publish audio(2)
   const service = concat([
     packUint16(1),
@@ -136,7 +158,7 @@ function b64url(bytes) {
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-async function livekitToken(env, room, identity, name) {
+async function livekitToken(env, room, identity, name, ttlSec) {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
@@ -144,7 +166,7 @@ async function livekitToken(env, room, identity, name) {
     sub: identity,
     name: name || identity,
     nbf: now,
-    exp: now + TOKEN_TTL,
+    exp: now + Math.max(60, Math.floor(ttlSec)),
     video: {
       room, roomJoin: true,
       canPublish: true, canSubscribe: true, canPublishData: true,
@@ -155,6 +177,97 @@ async function livekitToken(env, room, identity, name) {
     b64url(enc.encode(JSON.stringify(payload)));
   const sig = await hmacSha256(enc.encode(env.LIVEKIT_API_SECRET), enc.encode(unsigned));
   return unsigned + '.' + b64url(sig);
+}
+
+/* ---------- Server-side call quota ----------
+   The same D1 database as the pay Worker is bound as DRIVEKIT_D1. A call
+   session is created when the first provider token is issued; asking the
+   fallback provider with the same call_id reuses that session instead of
+   counting a second call. Token identity is always the Firebase uid. */
+let callDbReady = false;
+async function ensureCallDb(db) {
+  if (callDbReady) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS pay_plans (uid TEXT PRIMARY KEY, plan_key TEXT, expires_at INTEGER, updated_at INTEGER)`).run();
+  const info = await db.prepare(`PRAGMA table_info(pay_plans)`).all();
+  const cols = new Set((info.results || []).map((r) => r.name));
+  if (!cols.has('queued_plan_key')) await db.prepare(`ALTER TABLE pay_plans ADD COLUMN queued_plan_key TEXT`).run();
+  if (!cols.has('queued_expires_at')) await db.prepare(`ALTER TABLE pay_plans ADD COLUMN queued_expires_at INTEGER`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS call_sessions (id TEXT PRIMARY KEY, uid TEXT, call_id TEXT, channel TEXT, provider TEXT, tier TEXT, quota_min INTEGER, day_key TEXT, started_at INTEGER, expires_at INTEGER, last_seen_at INTEGER, ended_at INTEGER)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_call_sessions_uid_day ON call_sessions(uid, day_key)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS idx_call_sessions_uid_seen ON call_sessions(uid, last_seen_at)`).run();
+  callDbReady = true;
+}
+
+function callError(message, status, extra = {}) {
+  const e = new Error(message);
+  e.status = status;
+  e.extra = extra;
+  return e;
+}
+
+export async function authorizeCallSession(env, uid, channel, callId, provider) {
+  const db = env.DRIVEKIT_D1;
+  if (!db) throw callError('call_quota_unavailable', 503);
+  await ensureCallDb(db);
+  const now = Date.now();
+  const id = uid + ':' + callId;
+  const existing = await db.prepare(`SELECT * FROM call_sessions WHERE id=?1`).bind(id).first();
+  if (existing) {
+    if (existing.channel !== channel) throw callError('call_session_channel_mismatch', 409);
+    if (existing.ended_at) throw callError('call_session_ended', 409);
+    if (existing.expires_at <= now) throw callError('call_session_expired', 410);
+    await db.prepare(`UPDATE call_sessions SET provider=?2, last_seen_at=?3 WHERE id=?1`).bind(id, provider, now).run();
+    return {
+      id, call_id: callId, tier: existing.tier, quota_min: existing.quota_min,
+      expires_at: existing.expires_at, ttl: Math.max(1, Math.ceil((existing.expires_at - now) / 1000)),
+    };
+  }
+
+  const isAdmin = uid === (env.ADMIN_UID || ADMIN_UID);
+  const planRow = isAdmin ? null : await db.prepare(`SELECT * FROM pay_plans WHERE uid=?1`).bind(uid).first();
+  const plan = isAdmin ? { tier: 'ADMIN', session_min: null, calls_day: 1000000 } : callPlanForRow(planRow, now);
+  const dayKey = callDayKey(now);
+  const expiresAt = callSessionExpiry(now, plan.session_min);
+  const inserted = await db.prepare(`
+    INSERT INTO call_sessions (id, uid, call_id, channel, provider, tier, quota_min, day_key, started_at, expires_at, last_seen_at, ended_at)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?9, NULL
+    WHERE (SELECT COUNT(*) FROM call_sessions WHERE uid=?2 AND day_key=?8) < ?11
+      AND NOT EXISTS (
+        SELECT 1 FROM call_sessions
+        WHERE uid=?2 AND id<>?1 AND ended_at IS NULL AND expires_at>?9 AND last_seen_at>?12
+      )`)
+    .bind(id, uid, callId, channel, provider, plan.tier, plan.session_min, dayKey, now, expiresAt, plan.calls_day, now - 45000)
+    .run();
+  if (!inserted.meta || inserted.meta.changes === 0) {
+    const usedRow = await db.prepare(`SELECT COUNT(*) AS n FROM call_sessions WHERE uid=?1 AND day_key=?2`).bind(uid, dayKey).first();
+    const used = usedRow ? Number(usedRow.n) || 0 : 0;
+    if (used >= plan.calls_day) {
+      throw callError('call_quota_exceeded', 429, { tier: plan.tier, calls_day: plan.calls_day, used });
+    }
+    throw callError('call_already_active', 409, { tier: plan.tier });
+  }
+  return {
+    id, call_id: callId, tier: plan.tier, quota_min: plan.session_min,
+    expires_at: expiresAt, ttl: Math.max(1, Math.ceil((expiresAt - now) / 1000)),
+  };
+}
+
+export async function touchCallSession(env, uid, callId, end = false) {
+  const db = env.DRIVEKIT_D1;
+  if (!db) throw callError('call_quota_unavailable', 503);
+  await ensureCallDb(db);
+  const now = Date.now();
+  const id = uid + ':' + callId;
+  const row = await db.prepare(`SELECT * FROM call_sessions WHERE id=?1`).bind(id).first();
+  if (!row) throw callError('call_session_not_found', 404);
+  if (end) {
+    await db.prepare(`UPDATE call_sessions SET ended_at=COALESCE(ended_at, ?2), last_seen_at=?2 WHERE id=?1`).bind(id, now).run();
+    return { ok: true, ended: true };
+  }
+  if (row.ended_at) throw callError('call_session_ended', 409);
+  if (row.expires_at <= now) throw callError('call_session_expired', 410);
+  await db.prepare(`UPDATE call_sessions SET last_seen_at=?2 WHERE id=?1`).bind(id, now).run();
+  return { ok: true, expires_at: row.expires_at, remaining_sec: Math.max(0, Math.ceil((row.expires_at - now) / 1000)) };
 }
 
 /* ---------- ICE servers: Google STUN + ExpressTURN + Turnix ---------- */
@@ -197,6 +310,7 @@ async function iceServers(env, req) {
 
 /* ---------- Router ---------- */
 const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const CALL_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -205,39 +319,61 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(req) });
     }
     if (path === '/' || path === '/health') {
-      return json(req, { ok: true, service: 'calltool' });
+      return json(req, { ok: true, service: 'calltool', quota: !!env.DRIVEKIT_D1 });
     }
     const user = await verifyFirebase(req);
     if (!user) return json(req, { error: 'unauthorized' }, 401);
 
     try {
-      if (path === '/agora-token' && req.method === 'POST') {
+      if ((path === '/agora-token' || path === '/livekit-token') && req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
-        const channel = String(body.channel || '');
-        const uid = String(body.uid || user.sub).slice(0, 64);
-        if (!NAME_RE.test(channel) || !NAME_RE.test(uid)) {
-          return json(req, { error: 'invalid channel or uid' }, 400);
+        const channel = String(body.channel || body.room || '');
+        let callId = String(body.call_id || '');
+        if (!NAME_RE.test(channel)) return json(req, { error: 'invalid channel or room' }, 400);
+        if (!callId) {
+          // Older installed clients do not send call_id yet. A short-lived
+          // deterministic id lets Agora->LiveKit fallback reuse one quota
+          // session during the rollout instead of breaking calls.
+          let h = 2166136261;
+          const seed = user.sub + '|' + channel + '|' + Math.floor(Date.now() / 120000);
+          for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+          callId = 'legacy-' + (h >>> 0).toString(36);
         }
-        const token = await agoraToken(env, channel, uid);
-        return json(req, { appId: env.AGORA_APP_ID, channel, uid, token, ttl: TOKEN_TTL });
+        if (!CALL_ID_RE.test(callId)) return json(req, { error: 'invalid call_id' }, 400);
+        const provider = path === '/agora-token' ? 'agora' : 'livekit';
+        const session = await authorizeCallSession(env, user.sub, channel, callId, provider);
+        if (provider === 'agora') {
+          const token = await agoraToken(env, channel, user.sub, session.ttl);
+          return json(req, {
+            appId: env.AGORA_APP_ID, channel, uid: user.sub, token,
+            ttl: session.ttl, call_id: callId, tier: session.tier,
+            quota_min: session.quota_min, expires_at: session.expires_at,
+          });
+        }
+        const name = String(body.name || user.name || user.email || user.sub).slice(0, 64);
+        const token = await livekitToken(env, channel, user.sub, name, session.ttl);
+        return json(req, {
+          url: env.LIVEKIT_URL, room: channel, identity: user.sub, token,
+          ttl: session.ttl, call_id: callId, tier: session.tier,
+          quota_min: session.quota_min, expires_at: session.expires_at,
+        });
       }
-      if (path === '/livekit-token' && req.method === 'POST') {
+      if ((path === '/call-heartbeat' || path === '/call-end') && req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
-        const room = String(body.room || '');
-        const identity = String(body.identity || user.sub).slice(0, 64);
-        const name = String(body.name || '').slice(0, 64);
-        if (!NAME_RE.test(room) || !NAME_RE.test(identity)) {
-          return json(req, { error: 'invalid room or identity' }, 400);
-        }
-        const token = await livekitToken(env, room, identity, name);
-        return json(req, { url: env.LIVEKIT_URL, room, identity, token, ttl: TOKEN_TTL });
+        const callId = String(body.call_id || '');
+        if (!CALL_ID_RE.test(callId)) return json(req, { error: 'invalid call_id' }, 400);
+        return json(req, await touchCallSession(env, user.sub, callId, path === '/call-end'));
       }
       if (path === '/ice' && req.method === 'GET') {
+        const callId = String(url.searchParams.get('call_id') || '');
+        if (!CALL_ID_RE.test(callId)) return json(req, { error: 'invalid call_id' }, 400);
+        await touchCallSession(env, user.sub, callId, false);
         return json(req, { iceServers: await iceServers(env, req) });
       }
       return json(req, { error: 'not found' }, 404);
     } catch (e) {
-      return json(req, { error: 'internal error' }, 500);
+      const status = e && e.status ? e.status : 500;
+      return json(req, { error: status === 500 ? 'internal error' : e.message, ...(e.extra || {}) }, status);
     }
   },
 };

@@ -67,27 +67,150 @@ export function vietQrUrl(env, order) {
    window after the QR expires. Returns {action, reason, new_total}. */
 export function decideWebhook(payload, order, now = Date.now()) {
   if (!payload || payload.transferType !== 'in') return { action: 'ignore', reason: 'not_incoming' };
-  if (!order) return { action: 'ignore', reason: 'unknown_order' };
-  if (order.status === 'paid') return { action: 'ignore', reason: 'already_paid' };
   const amt = Number(payload.transferAmount);
-  if (!Number.isFinite(amt) || amt <= 0) return { action: 'ignore', reason: 'bad_amount' };
+  if (!Number.isFinite(amt) || amt <= 0) return { action: 'review', reason: 'bad_amount' };
+  if (!order) return { action: 'review', reason: 'unknown_order' };
+  if (order.status === 'paid') return { action: 'review', reason: 'extra_payment_after_paid', new_total: (order.paid_total || 0) + amt };
+  if (order.status === 'activating') {
+    return order.activation_txn_id === Number(payload.id)
+      ? { action: 'activate', reason: 'resume_activation', new_total: order.paid_total || 0 }
+      : { action: 'busy', reason: 'activation_in_progress' };
+  }
+  if (order.status === 'needs_review' || order.status === 'expired') {
+    return { action: 'review', reason: 'payment_after_review_state', new_total: (order.paid_total || 0) + amt };
+  }
   const new_total = (order.paid_total || 0) + amt;
-  if (now > order.expires_at + ORDER_GRACE_MS) return { action: 'reject', reason: 'order_expired', new_total };
+  if (now > order.expires_at + ORDER_GRACE_MS) return { action: 'review', reason: 'paid_after_grace', new_total };
   if (new_total < order.amount) return { action: 'partial', reason: 'amount_too_small', new_total };
-  return { action: 'activate', reason: 'ok', new_total };
+  return { action: 'activate', reason: new_total > order.amount ? 'overpaid' : 'ok', new_total };
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
 export function extendExpiry(currentExpiresAt, now, days) {
   const base = Math.max(now, currentExpiresAt || 0);
-  return base + days * 24 * 60 * 60 * 1000;
+  return base + days * DAY_MS;
+}
+
+const TIER_RANK = { FREE: 0, PLUS: 1, PREMIUM: 2, CONNECT: 3 };
+function planRank(planKey) {
+  const plan = PLANS[planKey];
+  return plan ? (TIER_RANK[plan.tier] || 0) : 0;
+}
+function dailyValue(planKey) {
+  const plan = PLANS[planKey];
+  return plan ? plan.amount / plan.days : 0;
+}
+function convertedMs(fromPlanKey, durationMs, toPlanKey) {
+  const from = dailyValue(fromPlanKey), to = dailyValue(toPlanKey);
+  if (!from || !to || durationMs <= 0) return 0;
+  return Math.round(durationMs * from / to);
+}
+
+/* Effective plan at `now`, including a queued downgrade/renewal. */
+export function effectivePlanRow(planRow, now = Date.now()) {
+  if (!planRow) return null;
+  if (PLANS[planRow.plan_key] && planRow.expires_at > now) return planRow;
+  if (PLANS[planRow.queued_plan_key] && planRow.queued_expires_at > now) {
+    return {
+      uid: planRow.uid,
+      plan_key: planRow.queued_plan_key,
+      expires_at: planRow.queued_expires_at,
+      queued_plan_key: null,
+      queued_expires_at: null,
+      updated_at: planRow.updated_at,
+    };
+  }
+  return null;
+}
+
+/* Work out the stored plan after a paid order.
+   policy: 'convert' (default, preserve the money value of remaining days),
+   'carry' (add every remaining day to the new plan), or 'queue' (start the
+   bought plan after the current one). A downgrade is always queued so the
+   customer keeps the higher plan already paid for. */
+export function planAfterPayment(currentRow, boughtPlanKey, now = Date.now(), policy = 'convert') {
+  const bought = PLANS[boughtPlanKey];
+  if (!bought) throw new Error('unknown_plan');
+  const boughtMs = bought.days * DAY_MS;
+  const cur = effectivePlanRow(currentRow, now);
+  if (!cur) {
+    return { plan_key: boughtPlanKey, expires_at: now + boughtMs, queued_plan_key: null, queued_expires_at: null };
+  }
+
+  const curRank = planRank(cur.plan_key);
+  const boughtRank = planRank(boughtPlanKey);
+  const queuedKey = PLANS[cur.queued_plan_key] && cur.queued_expires_at > cur.expires_at ? cur.queued_plan_key : null;
+  const queuedMs = queuedKey ? Math.max(0, cur.queued_expires_at - cur.expires_at) : 0;
+
+  if (boughtRank === curRank) {
+    return {
+      plan_key: boughtPlanKey,
+      expires_at: cur.expires_at + boughtMs,
+      queued_plan_key: queuedKey,
+      queued_expires_at: queuedKey ? cur.queued_expires_at + boughtMs : null,
+    };
+  }
+
+  if (boughtRank > curRank && policy !== 'queue') {
+    let extraMs = 0;
+    if (policy === 'carry') {
+      extraMs = Math.max(0, cur.expires_at - now) + queuedMs;
+    } else {
+      extraMs = convertedMs(cur.plan_key, Math.max(0, cur.expires_at - now), boughtPlanKey);
+      if (queuedKey) extraMs += convertedMs(queuedKey, queuedMs, boughtPlanKey);
+    }
+    return {
+      plan_key: boughtPlanKey,
+      expires_at: now + boughtMs + extraMs,
+      queued_plan_key: null,
+      queued_expires_at: null,
+    };
+  }
+
+  // Downgrade, or an upgrade the owner chose to queue. Preserve any plan
+  // already queued by extending it or converting its value into the new one.
+  if (!queuedKey) {
+    return {
+      plan_key: cur.plan_key,
+      expires_at: cur.expires_at,
+      queued_plan_key: boughtPlanKey,
+      queued_expires_at: cur.expires_at + boughtMs,
+    };
+  }
+  if (planRank(queuedKey) === boughtRank) {
+    return {
+      plan_key: cur.plan_key,
+      expires_at: cur.expires_at,
+      queued_plan_key: boughtPlanKey,
+      queued_expires_at: cur.queued_expires_at + boughtMs,
+    };
+  }
+  if (boughtRank > planRank(queuedKey)) {
+    return {
+      plan_key: cur.plan_key,
+      expires_at: cur.expires_at,
+      queued_plan_key: boughtPlanKey,
+      queued_expires_at: cur.expires_at + boughtMs + convertedMs(queuedKey, queuedMs, boughtPlanKey),
+    };
+  }
+  return {
+    plan_key: cur.plan_key,
+    expires_at: cur.expires_at,
+    queued_plan_key: queuedKey,
+    queued_expires_at: cur.queued_expires_at + convertedMs(boughtPlanKey, boughtMs, queuedKey),
+  };
 }
 
 export function planView(planRow, now = Date.now()) {
-  if (planRow && planRow.expires_at > now && PLANS[planRow.plan_key]) {
-    const p = PLANS[planRow.plan_key];
-    return { tier: p.tier, plan_key: planRow.plan_key, expires_at: planRow.expires_at, limits: p.limits };
+  const effective = effectivePlanRow(planRow, now);
+  if (effective) {
+    const p = PLANS[effective.plan_key];
+    const queued = PLANS[effective.queued_plan_key] && effective.queued_expires_at > effective.expires_at
+      ? { tier: PLANS[effective.queued_plan_key].tier, plan_key: effective.queued_plan_key, starts_at: effective.expires_at, expires_at: effective.queued_expires_at }
+      : null;
+    return { tier: p.tier, plan_key: effective.plan_key, expires_at: effective.expires_at, limits: p.limits, queued };
   }
-  return { tier: 'FREE', plan_key: 'free', expires_at: null, limits: FREE_LIMITS };
+  return { tier: 'FREE', plan_key: 'free', expires_at: null, limits: FREE_LIMITS, queued: null };
 }
 
 export function monthKey(now = Date.now()) {
@@ -97,7 +220,19 @@ export function monthKey(now = Date.now()) {
 }
 
 /* ---------------- Store interface ----------------
-   D1Store for production; MemStore for tests. */
+   D1Store for production; MemStore for tests.
+   A SePay transaction is claimed before processing and only marked
+   processed in the same write that records its outcome. If a later write
+   fails, the claim is released and SePay's retry resumes the same
+   transaction instead of being mistaken for an already-handled duplicate. */
+async function ensureColumns(db, table, columns) {
+  const info = await db.prepare(`PRAGMA table_info(${table})`).all();
+  const existing = new Set((info.results || []).map((r) => r.name));
+  for (const [name, type] of Object.entries(columns)) {
+    if (!existing.has(name)) await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run();
+  }
+}
+
 export function d1Store(db) {
   return {
     async init() {
@@ -105,29 +240,103 @@ export function d1Store(db) {
       await db.prepare(`CREATE TABLE IF NOT EXISTS pay_txns (sepay_id INTEGER PRIMARY KEY, code TEXT, amount INTEGER, received_at INTEGER)`).run();
       await db.prepare(`CREATE TABLE IF NOT EXISTS pay_plans (uid TEXT PRIMARY KEY, plan_key TEXT, expires_at INTEGER, updated_at INTEGER)`).run();
       await db.prepare(`CREATE TABLE IF NOT EXISTS pay_usage (uid TEXT, kind TEXT, month TEXT, n INTEGER, PRIMARY KEY (uid, kind, month))`).run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS pay_order_payments (txn_id INTEGER PRIMARY KEY, order_code TEXT, amount INTEGER, first_seen_at INTEGER, counted INTEGER DEFAULT 0)`).run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS pay_plan_grants (order_code TEXT PRIMARY KEY, uid TEXT, plan_key TEXT, txn_id INTEGER, applied_at INTEGER, plan_key_after TEXT, expires_at_after INTEGER, queued_plan_key TEXT, queued_expires_at INTEGER)`).run();
+      await ensureColumns(db, 'pay_orders', {
+        review_reason: 'TEXT', excess_amount: 'INTEGER DEFAULT 0', updated_at: 'INTEGER', activation_txn_id: 'INTEGER', last_payment_txn_id: 'INTEGER',
+      });
+      await ensureColumns(db, 'pay_txns', {
+        content: 'TEXT', transfer_type: 'TEXT', gateway: 'TEXT', reference_code: 'TEXT',
+        outcome: 'TEXT', reason: 'TEXT', processed_at: 'INTEGER', attempts: 'INTEGER DEFAULT 0',
+        processing_at: 'INTEGER', claim_token: 'TEXT',
+      });
+      await ensureColumns(db, 'pay_plans', {
+        queued_plan_key: 'TEXT', queued_expires_at: 'INTEGER',
+      });
     },
     async createOrder(o) {
-      await db.prepare(`INSERT INTO pay_orders (code, uid, plan_key, amount, status, created_at, expires_at) VALUES (?1,?2,?3,?4,'pending',?5,?6)`).bind(o.code, o.uid, o.plan_key, o.amount, o.created_at, o.expires_at).run();
+      await db.prepare(`INSERT INTO pay_orders (code, uid, plan_key, amount, paid_total, excess_amount, status, created_at, expires_at, updated_at) VALUES (?1,?2,?3,?4,0,0,'pending',?5,?6,?5)`)
+        .bind(o.code, o.uid, o.plan_key, o.amount, o.created_at, o.expires_at).run();
       return o;
     },
     async getOrder(code) {
       return await db.prepare(`SELECT * FROM pay_orders WHERE code=?1`).bind(code).first();
     },
-    async recordTxn(sepayId, code, amount, at) {
-      const r = await db.prepare(`INSERT OR IGNORE INTO pay_txns (sepay_id, code, amount, received_at) VALUES (?1,?2,?3,?4)`).bind(sepayId, code, amount, at).run();
-      return r.meta && r.meta.changes > 0;
+    async claimTxn(txn, claimToken, now) {
+      await db.prepare(`INSERT OR IGNORE INTO pay_txns (sepay_id, code, amount, received_at, content, transfer_type, gateway, reference_code, attempts) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,0)`)
+        .bind(txn.id, txn.code || '', txn.amount || 0, now, txn.content || '', txn.transfer_type || '', txn.gateway || '', txn.reference_code || '').run();
+      const claimed = await db.prepare(`UPDATE pay_txns SET code=?2, amount=?3, content=?4, transfer_type=?5, gateway=?6, reference_code=?7, attempts=COALESCE(attempts,0)+1, processing_at=?8, claim_token=?9, outcome=NULL, reason=NULL WHERE sepay_id=?1 AND processed_at IS NULL AND (processing_at IS NULL OR processing_at<?10)`)
+        .bind(txn.id, txn.code || '', txn.amount || 0, txn.content || '', txn.transfer_type || '', txn.gateway || '', txn.reference_code || '', now, claimToken, now - 120000).run();
+      if (claimed.meta && claimed.meta.changes > 0) return { state: 'claimed' };
+      const row = await db.prepare(`SELECT processed_at, outcome, reason FROM pay_txns WHERE sepay_id=?1`).bind(txn.id).first();
+      return row && row.processed_at ? { state: 'processed', outcome: row.outcome, reason: row.reason } : { state: 'busy' };
     },
-    async markPaid(code, sepayId, at, total) {
-      await db.prepare(`UPDATE pay_orders SET status='paid', paid_at=?2, sepay_txn_id=?3, paid_total=?4 WHERE code=?1`).bind(code, at, sepayId, total).run();
+    async finishTxn(id, claimToken, outcome, reason, now) {
+      const r = await db.prepare(`UPDATE pay_txns SET outcome=?3, reason=?4, processed_at=?5, processing_at=NULL, claim_token=NULL WHERE sepay_id=?1 AND claim_token=?2 AND processed_at IS NULL`)
+        .bind(id, claimToken, outcome, reason || '', now).run();
+      return !!(r.meta && r.meta.changes > 0);
     },
-    async setPaidTotal(code, total) {
-      await db.prepare(`UPDATE pay_orders SET paid_total=?2 WHERE code=?1`).bind(code, total).run();
+    async releaseTxn(id, claimToken, reason) {
+      await db.prepare(`UPDATE pay_txns SET outcome='error', reason=?3, processing_at=NULL, claim_token=NULL WHERE sepay_id=?1 AND claim_token=?2 AND processed_at IS NULL`)
+        .bind(id, claimToken, reason || 'processing_error').run();
+    },
+    async getOrderPayment(txnId) {
+      return await db.prepare(`SELECT * FROM pay_order_payments WHERE txn_id=?1`).bind(txnId).first();
+    },
+    async applyOrderPayment(code, txnId, amount, now) {
+      const results = await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO pay_order_payments (txn_id, order_code, amount, first_seen_at, counted) VALUES (?1,?2,?3,?4,0)`)
+          .bind(txnId, code, amount, now),
+        db.prepare(`UPDATE pay_orders SET paid_total=COALESCE(paid_total,0)+?3, status=CASE WHEN COALESCE(paid_total,0)+?3>=amount THEN status ELSE 'partial' END, last_payment_txn_id=?2, updated_at=?4 WHERE code=?1 AND status IN ('pending','partial') AND EXISTS (SELECT 1 FROM pay_order_payments WHERE txn_id=?2 AND order_code=?1 AND counted=0)`)
+          .bind(code, txnId, amount, now),
+        db.prepare(`UPDATE pay_order_payments SET counted=1 WHERE txn_id=?1 AND order_code=?2 AND EXISTS (SELECT 1 FROM pay_orders WHERE code=?2 AND last_payment_txn_id=?1)`)
+          .bind(txnId, code),
+      ]);
+      const contribution = await db.prepare(`SELECT counted FROM pay_order_payments WHERE txn_id=?1 AND order_code=?2`).bind(txnId, code).first();
+      const order = await this.getOrder(code);
+      const appliedNow = !!(results[1] && results[1].meta && results[1].meta.changes > 0);
+      return { appliedNow, alreadyApplied: !!(contribution && contribution.counted), order };
+    },
+    async finishWithOrderReview({ code, txnId, claimToken, status, reason, excessDelta, now }) {
+      const results = await db.batch([
+        db.prepare(`UPDATE pay_orders SET status=CASE WHEN ?2 IS NULL THEN status ELSE ?2 END, review_reason=?3, excess_amount=COALESCE(excess_amount,0)+?4, updated_at=?5 WHERE code=?1`)
+          .bind(code, status, reason || '', excessDelta || 0, now),
+        db.prepare(`UPDATE pay_txns SET outcome='needs_review', reason=?3, processed_at=?4, processing_at=NULL, claim_token=NULL WHERE sepay_id=?1 AND claim_token=?2 AND processed_at IS NULL`)
+          .bind(txnId, claimToken, reason || '', now),
+      ]);
+      const last = results[results.length - 1];
+      return !!(last && last.meta && last.meta.changes > 0);
+    },
+    async claimActivation(code, txnId, now) {
+      const r = await db.prepare(`UPDATE pay_orders SET status='activating', activation_txn_id=?2, updated_at=?3 WHERE code=?1 AND ((status IN ('pending','partial') AND COALESCE(paid_total,0)>=amount) OR (status='activating' AND activation_txn_id=?2))`)
+        .bind(code, txnId, now).run();
+      return !!(r.meta && r.meta.changes > 0);
+    },
+    async completeActivation({ order, txnId, claimToken, planAfter, excessAmount, now }) {
+      const reviewReason = excessAmount > 0 ? 'overpaid' : '';
+      const results = await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO pay_plan_grants (order_code, uid, plan_key, txn_id, applied_at, plan_key_after, expires_at_after, queued_plan_key, queued_expires_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`)
+          .bind(order.code, order.uid, order.plan_key, txnId, now, planAfter.plan_key, planAfter.expires_at, planAfter.queued_plan_key, planAfter.queued_expires_at),
+        db.prepare(`INSERT INTO pay_plans (uid, plan_key, expires_at, queued_plan_key, queued_expires_at, updated_at) SELECT uid, plan_key_after, expires_at_after, queued_plan_key, queued_expires_at, applied_at FROM pay_plan_grants WHERE order_code=?1 ON CONFLICT(uid) DO UPDATE SET plan_key=excluded.plan_key, expires_at=excluded.expires_at, queued_plan_key=excluded.queued_plan_key, queued_expires_at=excluded.queued_expires_at, updated_at=excluded.updated_at`)
+          .bind(order.code),
+        db.prepare(`UPDATE pay_orders SET status='paid', paid_at=?2, sepay_txn_id=?3, excess_amount=?4, review_reason=?5, updated_at=?2 WHERE code=?1 AND status='activating' AND activation_txn_id=?3`)
+          .bind(order.code, now, txnId, excessAmount || 0, reviewReason),
+        db.prepare(`UPDATE pay_txns SET outcome='activated', reason=?4, processed_at=?5, processing_at=NULL, claim_token=NULL WHERE sepay_id=?1 AND claim_token=?2 AND processed_at IS NULL AND EXISTS (SELECT 1 FROM pay_orders WHERE code=?3 AND status='paid')`)
+          .bind(txnId, claimToken, order.code, reviewReason || 'ok', now),
+      ]);
+      const last = results[results.length - 1];
+      return !!(last && last.success !== false && last.meta && last.meta.changes > 0);
     },
     async getPlan(uid) {
       return await db.prepare(`SELECT * FROM pay_plans WHERE uid=?1`).bind(uid).first();
     },
     async setPlan(uid, plan_key, expires_at, at) {
       await db.prepare(`INSERT INTO pay_plans (uid, plan_key, expires_at, updated_at) VALUES (?1,?2,?3,?4) ON CONFLICT(uid) DO UPDATE SET plan_key=?2, expires_at=?3, updated_at=?4`).bind(uid, plan_key, expires_at, at).run();
+    },
+    async listReview(limit = 100) {
+      const txns = await db.prepare(`SELECT sepay_id, code, amount, received_at, content, gateway, reference_code, outcome, reason FROM pay_txns WHERE outcome='needs_review' ORDER BY received_at DESC LIMIT ?1`).bind(limit).all();
+      const orders = await db.prepare(`SELECT code, uid, plan_key, amount, paid_total, excess_amount, status, review_reason, created_at, expires_at, paid_at FROM pay_orders WHERE status='needs_review' OR COALESCE(review_reason,'')<>'' ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ?1`).bind(limit).all();
+      return { txns: txns.results || [], orders: orders.results || [] };
     },
     async getUsage(uid, kind, month) {
       const row = await db.prepare(`SELECT n FROM pay_usage WHERE uid=?1 AND kind=?2 AND month=?3`).bind(uid, kind, month).first();
@@ -142,16 +351,90 @@ export function d1Store(db) {
 }
 
 export function memStore() {
-  const orders = new Map(), txns = new Set(), plans = new Map(), usage = new Map();
+  const orders = new Map(), txns = new Map(), plans = new Map(), usage = new Map(), grants = new Map(), payments = new Map();
   return {
+    _orders: orders, _txns: txns, _plans: plans, _grants: grants, _payments: payments,
     async init() {},
-    async createOrder(o) { orders.set(o.code, { ...o, status: 'pending' }); return o; },
-    async getOrder(code) { return orders.get(code) || null; },
-    async recordTxn(id) { if (txns.has(id)) return false; txns.add(id); return true; },
-    async markPaid(code, sepayId, at, total) { const o = orders.get(code); if (o) { o.status = 'paid'; o.paid_at = at; o.sepay_txn_id = sepayId; o.paid_total = total; } },
-    async setPaidTotal(code, total) { const o = orders.get(code); if (o) o.paid_total = total; },
-    async getPlan(uid) { return plans.get(uid) || null; },
+    async createOrder(o) { orders.set(o.code, { ...o, paid_total: 0, excess_amount: 0, status: 'pending', updated_at: o.created_at }); return o; },
+    async getOrder(code) { const o = orders.get(code); return o ? { ...o } : null; },
+    async claimTxn(txn, claimToken, now) {
+      let row = txns.get(txn.id);
+      if (!row) {
+        row = { sepay_id: txn.id, code: txn.code || '', amount: txn.amount || 0, received_at: now, content: txn.content || '', transfer_type: txn.transfer_type || '', gateway: txn.gateway || '', reference_code: txn.reference_code || '', attempts: 0, processed_at: null, processing_at: null, claim_token: null };
+        txns.set(txn.id, row);
+      }
+      if (row.processed_at) return { state: 'processed', outcome: row.outcome, reason: row.reason };
+      if (row.processing_at && row.processing_at >= now - 120000 && row.claim_token !== claimToken) return { state: 'busy' };
+      Object.assign(row, { code: txn.code || '', amount: txn.amount || 0, content: txn.content || '', transfer_type: txn.transfer_type || '', gateway: txn.gateway || '', reference_code: txn.reference_code || '', attempts: (row.attempts || 0) + 1, processing_at: now, claim_token: claimToken, outcome: null, reason: null });
+      return { state: 'claimed' };
+    },
+    async finishTxn(id, claimToken, outcome, reason, now) {
+      const row = txns.get(id);
+      if (!row || row.claim_token !== claimToken || row.processed_at) return false;
+      Object.assign(row, { outcome, reason: reason || '', processed_at: now, processing_at: null, claim_token: null });
+      return true;
+    },
+    async releaseTxn(id, claimToken, reason) {
+      const row = txns.get(id);
+      if (row && row.claim_token === claimToken && !row.processed_at) Object.assign(row, { outcome: 'error', reason: reason || 'processing_error', processing_at: null, claim_token: null });
+    },
+    async getOrderPayment(txnId) { const r = payments.get(txnId); return r ? { ...r } : null; },
+    async applyOrderPayment(code, txnId, amount, now) {
+      const o = orders.get(code);
+      let contribution = payments.get(txnId);
+      if (!contribution) {
+        contribution = { txn_id: txnId, order_code: code, amount, first_seen_at: now, counted: 0 };
+        payments.set(txnId, contribution);
+      }
+      let appliedNow = false;
+      if (o && ['pending', 'partial'].includes(o.status) && contribution.order_code === code && !contribution.counted) {
+        o.paid_total = (o.paid_total || 0) + amount;
+        if (o.paid_total < o.amount) o.status = 'partial';
+        o.last_payment_txn_id = txnId;
+        o.updated_at = now;
+        contribution.counted = 1;
+        appliedNow = true;
+      }
+      return { appliedNow, alreadyApplied: !!contribution.counted, order: o ? { ...o } : null };
+    },
+    async finishWithOrderReview({ code, txnId, claimToken, status, reason, excessDelta, now }) {
+      const o = orders.get(code);
+      if (o) {
+        if (status) o.status = status;
+        o.review_reason = reason || '';
+        o.excess_amount = (o.excess_amount || 0) + (excessDelta || 0);
+        o.updated_at = now;
+      }
+      return await this.finishTxn(txnId, claimToken, 'needs_review', reason, now);
+    },
+    async claimActivation(code, txnId, now) {
+      const o = orders.get(code);
+      if (!o) return false;
+      const can = ((['pending', 'partial'].includes(o.status) && (o.paid_total || 0) >= o.amount) || (o.status === 'activating' && o.activation_txn_id === txnId));
+      if (!can) return false;
+      o.status = 'activating'; o.activation_txn_id = txnId; o.updated_at = now;
+      return true;
+    },
+    async completeActivation({ order, txnId, claimToken, planAfter, excessAmount, now }) {
+      const o = orders.get(order.code);
+      if (!o || o.status !== 'activating' || o.activation_txn_id !== txnId) return false;
+      if (!grants.has(order.code)) {
+        grants.set(order.code, { order_code: order.code, uid: order.uid, plan_key: order.plan_key, txn_id: txnId, applied_at: now, plan_key_after: planAfter.plan_key, expires_at_after: planAfter.expires_at, queued_plan_key: planAfter.queued_plan_key, queued_expires_at: planAfter.queued_expires_at });
+      }
+      const g = grants.get(order.code);
+      plans.set(order.uid, { uid: order.uid, plan_key: g.plan_key_after, expires_at: g.expires_at_after, queued_plan_key: g.queued_plan_key, queued_expires_at: g.queued_expires_at, updated_at: g.applied_at });
+      o.status = 'paid'; o.paid_at = now; o.sepay_txn_id = txnId; o.excess_amount = excessAmount || 0;
+      o.review_reason = excessAmount > 0 ? 'overpaid' : ''; o.updated_at = now;
+      return await this.finishTxn(txnId, claimToken, 'activated', o.review_reason || 'ok', now);
+    },
+    async getPlan(uid) { const p = plans.get(uid); return p ? { ...p } : null; },
     async setPlan(uid, plan_key, expires_at, at) { plans.set(uid, { uid, plan_key, expires_at, updated_at: at }); },
+    async listReview(limit = 100) {
+      return {
+        txns: [...txns.values()].filter((t) => t.outcome === 'needs_review').slice(-limit).reverse(),
+        orders: [...orders.values()].filter((o) => o.status === 'needs_review' || o.review_reason).slice(-limit).reverse(),
+      };
+    },
     async getUsage(uid, kind, month) { return usage.get(uid + '|' + kind + '|' + month) || 0; },
     async bumpUsage(uid, kind, month) { const k = uid + '|' + kind + '|' + month; const n = (usage.get(k) || 0) + 1; usage.set(k, n); return n; },
   };
@@ -228,8 +511,30 @@ export function makePayHandlers({ store, env, verifyToken }) {
       const code = new URL(req.url).searchParams.get('code') || '';
       const order = await store.getOrder(code.toUpperCase());
       if (!order || order.uid !== uid) return json({ ok: false, error: 'not_found' }, 404);
-      const view = planView(await store.getPlan(uid));
-      return json({ ok: true, status: order.status, code: order.code, amount: order.amount, plan: view });
+      const now = Date.now();
+      let status = order.status;
+      let reviewReason = order.review_reason || '';
+      if ((status === 'pending' || status === 'partial') && now > order.expires_at + ORDER_GRACE_MS) {
+        status = (order.paid_total || 0) > 0 ? 'needs_review' : 'expired';
+        reviewReason = (order.paid_total || 0) > 0 ? 'partial_payment_expired' : 'order_expired';
+      }
+      const view = planView(await store.getPlan(uid), now);
+      return json({
+        ok: true, status, code: order.code, amount: order.amount,
+        paid_total: order.paid_total || 0,
+        remaining: Math.max(0, order.amount - (order.paid_total || 0)),
+        excess_amount: order.excess_amount || 0,
+        review_reason: reviewReason,
+        expires_at: order.expires_at,
+        grace_expires_at: order.expires_at + ORDER_GRACE_MS,
+        plan: view,
+      });
+    },
+    async reviewQueue(req) {
+      const uid = await uidOf(req);
+      const adminUid = env.ADMIN_UID || 'mdK5T70AE2aixOtJPYjV5H9zul02';
+      if (!uid || uid !== adminUid) return json({ ok: false, error: 'admin_required' }, 403);
+      return json({ ok: true, ...(await store.listReview(100)) });
     },
     async sepayWebhook(req) {
       const auth = req.headers.get('Authorization') || '';
@@ -238,23 +543,103 @@ export function makePayHandlers({ store, env, verifyToken }) {
       if (auth !== 'Apikey ' + env.SEPAY_API_KEY) return json({ success: false }, 401);
       let payload = {};
       try { payload = await req.json(); } catch (e) { return json({ success: false }, 400); }
+      const txnId = Number(payload.id);
+      if (!Number.isFinite(txnId) || txnId <= 0) return json({ success: false, error: 'missing_transaction_id' }, 503);
+
       const now = Date.now();
       const code = extractOrderCode(payload);
-      const order = code ? await store.getOrder(code) : null;
-      const fresh = payload.id != null ? await store.recordTxn(Number(payload.id), code || '', Number(payload.transferAmount) || 0, now) : true;
-      if (!fresh) return json({ success: true }); // duplicate delivery; already handled
-      const d = decideWebhook(payload, order, now);
-      if (d.action === 'partial') {
-        await store.setPaidTotal(order.code, d.new_total);
+      const claimToken = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(now) + '-' + Math.random();
+      const claim = await store.claimTxn({
+        id: txnId,
+        code: code || '',
+        amount: Number(payload.transferAmount) || 0,
+        content: String(payload.content || payload.description || '').slice(0, 500),
+        transfer_type: String(payload.transferType || ''),
+        gateway: String(payload.gateway || '').slice(0, 80),
+        reference_code: String(payload.referenceCode || '').slice(0, 120),
+      }, claimToken, now);
+      if (claim.state === 'processed') return json({ success: true, duplicate: true, outcome: claim.outcome, reason: claim.reason });
+      if (claim.state === 'busy') return json({ success: false, error: 'transaction_processing' }, 503);
+
+      try {
+        if (payload.transferType !== 'in') {
+          await store.finishTxn(txnId, claimToken, 'ignored', 'not_incoming', now);
+          return json({ success: true, outcome: 'ignored' });
+        }
+        const amount = Number(payload.transferAmount);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          await store.finishTxn(txnId, claimToken, 'needs_review', 'bad_amount', now);
+          return json({ success: true, outcome: 'needs_review', reason: 'bad_amount' });
+        }
+        const order = code ? await store.getOrder(code) : null;
+        if (!order) {
+          const reason = code ? 'unknown_order' : 'no_order_code';
+          await store.finishTxn(txnId, claimToken, 'needs_review', reason, now);
+          return json({ success: true, outcome: 'needs_review', reason });
+        }
+
+        const priorPayment = await store.getOrderPayment(txnId);
+        const alreadyCounted = !!(priorPayment && priorPayment.counted && priorPayment.order_code === order.code);
+        if (order.status === 'paid' && alreadyCounted) {
+          await store.finishTxn(txnId, claimToken, 'activated', 'contributed_to_activation', now);
+          return json({ success: true, outcome: 'activated', reason: 'contributed_to_activation' });
+        }
+        if (order.status === 'paid') {
+          await store.finishWithOrderReview({ code: order.code, txnId, claimToken, status: null, reason: 'extra_payment_after_paid', excessDelta: amount, now });
+          return json({ success: true, outcome: 'needs_review', reason: 'extra_payment_after_paid' });
+        }
+        if (order.status === 'activating' && order.activation_txn_id !== txnId) {
+          await store.releaseTxn(txnId, claimToken, 'activation_in_progress');
+          return json({ success: false, error: 'activation_in_progress' }, 503);
+        }
+        if (order.status === 'needs_review' || order.status === 'expired') {
+          if (alreadyCounted) {
+            const reason = order.review_reason || 'payment_after_review_state';
+            await store.finishTxn(txnId, claimToken, 'needs_review', reason, now);
+            return json({ success: true, outcome: 'needs_review', reason });
+          }
+          await store.finishWithOrderReview({ code: order.code, txnId, claimToken, status: 'needs_review', reason: order.review_reason || 'payment_after_review_state', excessDelta: amount, now });
+          return json({ success: true, outcome: 'needs_review', reason: 'payment_after_review_state' });
+        }
+
+        let freshOrder = order;
+        const resuming = order.status === 'activating' && order.activation_txn_id === txnId;
+        if (!resuming && !alreadyCounted) {
+          const applied = await store.applyOrderPayment(order.code, txnId, amount, now);
+          if (!applied.alreadyApplied) {
+            await store.releaseTxn(txnId, claimToken, 'order_state_changed');
+            return json({ success: false, error: 'order_state_changed' }, 503);
+          }
+          freshOrder = applied.order || await store.getOrder(order.code);
+        }
+
+        if (now > freshOrder.expires_at + ORDER_GRACE_MS && !resuming) {
+          await store.finishWithOrderReview({ code: order.code, txnId, claimToken, status: 'needs_review', reason: 'paid_after_grace', excessDelta: freshOrder.paid_total || 0, now });
+          return json({ success: true, outcome: 'needs_review', reason: 'paid_after_grace' });
+        }
+        if ((freshOrder.paid_total || 0) < freshOrder.amount) {
+          await store.finishTxn(txnId, claimToken, 'partial', 'amount_too_small', now);
+          return json({ success: true, outcome: 'partial', remaining: freshOrder.amount - (freshOrder.paid_total || 0) });
+        }
+
+        const claimed = await store.claimActivation(order.code, txnId, now);
+        if (!claimed) {
+          await store.releaseTxn(txnId, claimToken, 'activation_claim_failed');
+          return json({ success: false, error: 'activation_claim_failed' }, 503);
+        }
+        freshOrder = await store.getOrder(order.code);
+        const policy = ['convert', 'carry', 'queue'].includes(env.PLAN_CHANGE_POLICY) ? env.PLAN_CHANGE_POLICY : 'convert';
+        const planAfter = planAfterPayment(await store.getPlan(freshOrder.uid), freshOrder.plan_key, now, policy);
+        const excessAmount = Math.max(0, (freshOrder.paid_total || 0) - freshOrder.amount);
+        const completed = await store.completeActivation({
+          order: freshOrder, txnId, claimToken, planAfter, excessAmount, now,
+        });
+        if (!completed) throw new Error('activation_completion_failed');
+        return json({ success: true, outcome: 'activated', excess_amount: excessAmount });
+      } catch (e) {
+        try { await store.releaseTxn(txnId, claimToken, String((e && e.message) || 'processing_error').slice(0, 160)); } catch (ignored) {}
+        return json({ success: false, error: 'processing_failed' }, 503);
       }
-      if (d.action === 'activate') {
-        await store.markPaid(order.code, Number(payload.id) || null, now, d.new_total);
-        const cur = await store.getPlan(order.uid);
-        const exp = extendExpiry(cur && cur.plan_key === order.plan_key ? cur.expires_at : 0, now, PLANS[order.plan_key].days);
-        await store.setPlan(order.uid, order.plan_key, exp, now);
-      }
-      // Always acknowledge with success so SePay stops retrying; rejects are logged via order state.
-      return json({ success: true });
     },
     async plan(req) {
       const uid = await uidOf(req);
@@ -335,6 +720,7 @@ export default {
     let res;
     if (path === '/api/pay/create-order' && request.method === 'POST') res = await pay.createOrder(request);
     else if (path === '/api/pay/order-status') res = await pay.orderStatus(request);
+    else if (path === '/api/pay/review-queue') res = await pay.reviewQueue(request);
     else if (path === '/api/pay/sepay-webhook' && request.method === 'POST') res = await pay.sepayWebhook(request);
     else if (path === '/api/pay/plan') res = await pay.plan(request);
     else if (path === '/api/pay/usage-state' && request.method === 'GET') res = await pay.usageState(request);

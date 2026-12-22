@@ -1960,7 +1960,7 @@ const LIVEKIT_SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client@2/dist/live
 let callState = null; // {provider, client, room, localTrack, channel, label, muted, peers:Set, startedAt, quotaMin, tier, warned}
 let pendingInvite = null, seenInviteTs = 0, seenGroupTs = 0, groupCallInfo = null;
 let callPresence = {}; // uid -> {channel,label,ts} tu live_rooms/<ma>/calls/presence
-let callTickTimer = null;
+let callTickTimer = null, callHeartbeatTimer = null, lastCallSignals = null;
 /* Nhac chuong (2026-12-13): dung chung file map/audio/ + khoa bat/tat
    drivekit_call_ringtone voi app chinh (cong tac o Ho so app chinh,
    mac dinh BAT; tat thi chi con rung khi co cuoc goi den). */
@@ -2085,9 +2085,43 @@ function lrRingAnswered() {
 }
 function lrMemberBusy(m) {
   if (!m || m.uid === currentUser?.uid) return false;
-  if (m.inCall) return true;
   const p = callPresence[m.uid];
-  return !!(p && Date.now() - (p.ts || 0) < 2 * 3600_000);
+  if (p && Date.now() - (p.ts || 0) < 90_000) return true;
+  // Presence has a 15s heartbeat. A stale presence node is not proof of a
+  // call; only trust the member flag when there is no presence node at all.
+  return !p && !!m.inCall;
+}
+function lrNewCallId() {
+  try { if (crypto?.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return 'call-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+function lrApplyServerCallQuota(t) {
+  if (!callState || !t) return;
+  if (t.tier) callState.tier = t.tier;
+  if ('quota_min' in t) callState.quotaMin = t.quota_min;
+  if (t.expires_at) callState.serverExpiresAt = t.expires_at;
+}
+function lrStopCallHeartbeat() {
+  if (callHeartbeatTimer) { clearInterval(callHeartbeatTimer); callHeartbeatTimer = null; }
+}
+function lrStartCallHeartbeat(st) {
+  lrStopCallHeartbeat();
+  const beat = async () => {
+    if (callState !== st) return;
+    try {
+      if (roomCode && currentUser) {
+        update(lrDbRef(`live_rooms/${roomCode}/calls/presence/${currentUser.uid}`), { ts: Date.now() }).catch(() => {});
+      }
+      await callApi('/call-heartbeat', { call_id: st.callId });
+    } catch (e) {
+      const msg = String(e?.message || e || '');
+      if (/call_session_expired|call_session_ended|call_quota_exceeded/.test(msg) && callState === st) {
+        await hangupCall(false).catch(() => {});
+        toast('Cuộc gọi đã hết hạn mức của gói ' + st.tier + '.', 6000);
+      }
+    }
+  };
+  callHeartbeatTimer = setInterval(beat, 15000);
 }
 function lrCallTick() {
   if (!callState) return;
@@ -2135,7 +2169,7 @@ async function callApi(path, body) {
     body: JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ('Lỗi máy chủ gọi ' + r.status));
+  if (!r.ok) { const e = new Error(j.error || ('Lỗi máy chủ gọi ' + r.status)); Object.assign(e, j); throw e; }
   return j;
 }
 function pairChannel(uidA, uidB) {
@@ -2194,8 +2228,14 @@ function friendlyCallError(e) {
       low.includes('unauthorized') || low.includes('invalid token') || low.includes('token')) {
     return 'Máy chủ gọi chưa xác thực được tài khoản. Hãy đăng nhập lại rồi gọi lại.';
   }
-  if (low.includes('quota') || low.includes('limit exceeded') || low.includes('hết hạn mức')) {
-    return 'Hạn mức gọi thoại đang hết. Hãy thử lại sau.';
+  if (low.includes('call_quota_exceeded')) {
+    return 'Đã hết số cuộc gọi hôm nay của gói ' + (e.tier || 'hiện tại') + '. Mai gọi tiếp hoặc nâng cấp gói nhé.';
+  }
+  if (low.includes('call_already_active')) {
+    return 'Tài khoản đang có một cuộc gọi khác chưa kết thúc. Hãy kết thúc cuộc gọi đó rồi thử lại.';
+  }
+  if (low.includes('call_quota_unavailable') || low.includes('quota') || low.includes('limit exceeded') || low.includes('hết hạn mức')) {
+    return 'Máy chủ hạn mức gọi đang chưa sẵn sàng. Hãy thử lại sau ít phút.';
   }
   if (low.includes('failed to fetch') || low.includes('network') || low.includes('offline') ||
       low.includes('timeout') || low.includes('timed out') || low.includes('connection')) {
@@ -2215,7 +2255,8 @@ async function cleanupCallAttempt() {
   callState.client = null; callState.room = null; callState.localTrack = null;
 }
 async function joinAgora(channel) {
-  const t = await callApi('/agora-token', { channel, uid: currentUser.uid });
+  const t = await callApi('/agora-token', { channel, call_id: callState.callId });
+  lrApplyServerCallQuota(t);
   await loadScriptOnce(AGORA_SDK_URL);
   const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
   callState.client = client;
@@ -2231,7 +2272,8 @@ async function joinAgora(channel) {
   await client.publish([track]);
 }
 async function joinLiveKit(channel) {
-  const t = await callApi('/livekit-token', { room: channel, identity: currentUser.uid, name: myName() });
+  const t = await callApi('/livekit-token', { room: channel, call_id: callState.callId, name: myName() });
+  lrApplyServerCallQuota(t);
   await loadScriptOnce(LIVEKIT_SDK_URL);
   const room = new LivekitClient.Room();
   callState.room = room;
@@ -2259,7 +2301,7 @@ async function joinCall(channel, label) {
   if (callState) await hangupCall(false);
   const plan = await lrPlan().catch(() => ({ tier: 'FREE' }));
   callState = { provider: null, client: null, room: null, localTrack: null,
-    channel, label, muted: false, peers: new Set(), connecting: true,
+    channel, label, callId: lrNewCallId(), muted: false, peers: new Set(), connecting: true,
     startedAt: Date.now(), answeredAt: null, tier: plan.tier || 'FREE', warned: false,
     quotaMin: lrIsAdmin() ? null : (LR_CALL_MINUTES[plan.tier] ?? LR_CALL_MINUTES.FREE) };
   lrPresence(true, true);
@@ -2274,7 +2316,9 @@ async function joinCall(channel, label) {
   } catch (e1) {
     if (isMicPermissionError(e1)) {
       await cleanupCallAttempt();
-      callState = null; lrStopCallTick(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
+      const failedCallId = callState?.callId;
+      callState = null; lrStopCallTick(); lrStopCallHeartbeat(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
+      if (failedCallId) callApi('/call-end', { call_id: failedCallId }).catch(() => {});
       if (lrRingMode === 'out') { lrRingStop(); lrOutgoingClear(); }
       toast(MIC_PERMISSION_MSG, 6000);
       return;
@@ -2286,7 +2330,9 @@ async function joinCall(channel, label) {
       callState.provider = 'livekit';
     } catch (e2) {
       await cleanupCallAttempt();
-      callState = null; lrStopCallTick(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
+      const failedCallId = callState?.callId;
+      callState = null; lrStopCallTick(); lrStopCallHeartbeat(); lrPresence(!!roomCode && !lrLeaving, false); callUiUpdate();
+      if (failedCallId) callApi('/call-end', { call_id: failedCallId }).catch(() => {});
       if (lrRingMode === 'out') { lrRingStop(); lrOutgoingClear(); }
       toast(friendlyCallError(e2), 6000);
       return;
@@ -2299,6 +2345,7 @@ async function joinCall(channel, label) {
     onDisconnect(pRef).remove();
     await set(pRef, { channel, label, name: myName(), ts: Date.now() });
   } catch (e) {}
+  if (callState) lrStartCallHeartbeat(callState);
 }
 async function hangupCall(notify = true) {
   /* Dang cho bat may ma ket thuc: rut loi moi de may ben kia tat chuong. */
@@ -2308,7 +2355,8 @@ async function hangupCall(notify = true) {
   lrRingStop(); lrOutgoingClear(); /* ke ca khi moi dang chuong, chua vao cuoc goi */
   if (!callState) return;
   const st = callState; callState = null;
-  lrStopCallTick();
+  lrStopCallTick(); lrStopCallHeartbeat();
+  if (st.callId) callApi('/call-end', { call_id: st.callId }).catch(() => {});
   lrPresence(!!roomCode && !lrLeaving, false);
   if (currentUser && roomCode && !lrLeaving) {
     try { update(lrDbRef(`live_rooms/${roomCode}/members/${currentUser.uid}`), { inCall: false }).catch(() => {}); } catch (e) {}
@@ -2321,6 +2369,7 @@ async function hangupCall(notify = true) {
   }
   callUiUpdate();
   if (notify) toast('Đã kết thúc cuộc gọi');
+  if (lastCallSignals) setTimeout(() => handleCallSignals(lastCallSignals), 0);
 }
 function renderCallPanel() {
   const btn = $('btnGroupCall');
@@ -2349,13 +2398,8 @@ function renderCallPanel() {
   }
 }
 async function lrCallGate() {
-  if (lrIsAdmin()) return true;
-  const plan = await lrPlan();
-  if (lrDayCount('drivekit_lr_calls') >= plan.limits.live_calls_day) {
-    toast('Đã hết ' + plan.limits.live_calls_day + ' cuộc gọi hôm nay của gói ' + plan.tier + '. Nâng cấp CONNECT để gọi 90 cuộc/ngày nhé.', 5000);
-    return false;
-  }
-  lrDayBump('drivekit_lr_calls');
+  // Daily call count and session length are enforced by calltool when it
+  // issues the provider token; a local counter can be reset by reloading.
   return true;
 }
 async function startGroupCall() {
@@ -2382,7 +2426,7 @@ async function startDirectCall(member) {
   const inviteTs = Date.now();
   try {
     await lrSetRoom(`live_rooms/${roomCode}/calls/invites/${member.uid}`,
-      { from: currentUser.uid, fromName: myName(), channel, ts: inviteTs });
+      { from: currentUser.uid, fromName: myName(), channel, ts: inviteTs, state: 'ringing' });
   } catch (e) {}
   toast('Đang gọi ' + (member.name || 'tài xế') + '…');
   lrRingOutStart(member.uid, channel, inviteTs); /* nhac cho den khi bat may/tu choi/het 45s */
@@ -2390,47 +2434,62 @@ async function startDirectCall(member) {
 }
 function handleCallSignals(calls) {
   if (!currentUser || !roomCode) return;
+  lastCallSignals = calls;
   callPresence = calls?.presence || {};
   if (!$('callPanel')?.classList.contains('hidden')) renderCallPanel();
+
   groupCallInfo = calls?.group && Date.now() - calls.group.ts < 4 * 3600_000 ? calls.group : null;
   if (groupCallInfo && groupCallInfo.by !== currentUser.uid &&
-      groupCallInfo.ts > seenGroupTs && !callState) {
+      groupCallInfo.ts > seenGroupTs && Date.now() - groupCallInfo.ts < 10 * 60_000 && !callState) {
     seenGroupTs = groupCallInfo.ts;
     $('groupCallText').textContent = (groupCallInfo.byName || 'Một tài xế') + ' đang gọi nhóm';
     $('groupCallPopup').classList.remove('hidden');
     lrRingInStart();
     setTimeout(() => { $('groupCallPopup').classList.add('hidden'); lrRingStop(); }, 45000);
   }
-  /* Dang goi di cho bat may: nguoi kia vao kenh (presence) = da bat may;
-     loi moi bi xoa sau khi da thay = ben kia bat may hoac tu choi (ca hai
-     deu tat nhac cho; han 45s van giu de tu ket thuc neu tu choi). */
+
   if (lrOutgoing) {
     const peerIn = Object.entries(callPresence).some(([uid, p]) =>
       uid !== currentUser.uid && p && p.channel === lrOutgoing.channel);
+    const outInv = calls?.invites?.[lrOutgoing.uid];
     if (peerIn) lrRingAnswered();
-    else {
-      const outInv = calls?.invites?.[lrOutgoing.uid];
-      if (outInv && outInv.ts === lrOutgoing.ts) lrOutgoing.seenInvite = true;
-      else if (lrOutgoing.seenInvite) lrRingStop();
-    }
+    else if (outInv && outInv.ts === lrOutgoing.ts && (outInv.state === 'busy' || outInv.state === 'declined')) {
+      const wasBusy = outInv.state === 'busy';
+      lrRingStop(); lrOutgoingClear();
+      hangupCall(false).catch(() => {});
+      toast(wasBusy ? 'Người kia đang bận trong cuộc gọi khác.' : 'Người kia đã từ chối cuộc gọi.', 5000);
+    } else if (outInv && outInv.ts === lrOutgoing.ts) lrOutgoing.seenInvite = true;
+    else if (lrOutgoing.seenInvite) lrRingStop();
   }
-  /* Loi moi den bi rut (ben goi huy): an the + tat chuong. */
+
   if (pendingInvite) {
     const myInv = calls?.invites?.[currentUser.uid];
-    if (!myInv || myInv.ts !== pendingInvite.ts) {
+    if (!myInv || myInv.ts !== pendingInvite.ts || myInv.state === 'busy' || myInv.state === 'declined') {
       pendingInvite = null; $('incomingCall').classList.add('hidden'); lrRingStop();
     }
   }
+
   const inv = calls?.invites?.[currentUser.uid];
-  if (inv && inv.ts > seenInviteTs && Date.now() - inv.ts < 60000 && !callState) {
+  if (inv && inv.from !== currentUser.uid && inv.ts > seenInviteTs && Date.now() - inv.ts < 60000 &&
+      (!inv.state || inv.state === 'ringing')) {
     seenInviteTs = inv.ts;
-    pendingInvite = inv;
-    $('incomingText').textContent = (inv.fromName || 'Một tài xế') + ' đang gọi cho bạn';
-    $('incomingCall').classList.remove('hidden');
-    lrRingInStart();
-    setTimeout(() => {
-      if (pendingInvite === inv) { pendingInvite = null; $('incomingCall').classList.add('hidden'); lrRingStop(); }
-    }, 45000);
+    if (callState) {
+      // Answer busy immediately instead of leaving the caller ringing.
+      // Simultaneous calls to each other still meet in the same pair channel
+      // because lrOutgoing/callState already points at that channel.
+      const simultaneous = lrOutgoing && lrOutgoing.uid === inv.from && lrOutgoing.channel === inv.channel;
+      if (!simultaneous) {
+        update(lrDbRef(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`), { state: 'busy' }).catch(() => {});
+      }
+    } else {
+      pendingInvite = inv;
+      $('incomingText').textContent = (inv.fromName || 'Một tài xế') + ' đang gọi cho bạn';
+      $('incomingCall').classList.remove('hidden');
+      lrRingInStart();
+      setTimeout(() => {
+        if (pendingInvite === inv) { pendingInvite = null; $('incomingCall').classList.add('hidden'); lrRingStop(); }
+      }, 45000);
+    }
   }
 }
 $('btnCall').addEventListener('click', () => {
@@ -2478,20 +2537,29 @@ $('btnJoinGroup').addEventListener('click', () => {
 $('btnDeclineGroup').addEventListener('click', () => {
   $('groupCallPopup').classList.add('hidden'); lrRingStop();
 });
-$('btnAcceptCall').addEventListener('click', () => {
+$('btnAcceptCall').addEventListener('click', async () => {
   lrRingStop();
   const inv = pendingInvite; pendingInvite = null;
   $('incomingCall').classList.add('hidden');
   if (!inv) return;
-  lrRemoveRoom(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`).catch(() => {});
-  joinCall(inv.channel, 'Gọi ' + (inv.fromName || 'tài xế'));
+  try {
+    await joinCall(inv.channel, 'Gọi ' + (inv.fromName || 'tài xế'));
+    if (callState && callState.channel === inv.channel) {
+      update(lrDbRef(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`), { state: 'accepted' }).catch(() => {});
+      setTimeout(() => lrRemoveRoom(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`).catch(() => {}), 1000);
+    } else {
+      update(lrDbRef(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`), { state: 'declined' }).catch(() => {});
+    }
+  } catch (e) {
+    update(lrDbRef(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`), { state: 'declined' }).catch(() => {});
+  }
 });
 $('btnDeclineCall').addEventListener('click', () => {
   lrRingStop();
   pendingInvite = null;
   $('incomingCall').classList.add('hidden');
   if (roomCode && currentUser) {
-    lrRemoveRoom(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`).catch(() => {});
+    update(lrDbRef(`live_rooms/${roomCode}/calls/invites/${currentUser.uid}`), { state: 'declined' }).catch(() => {});
   }
 });
 
