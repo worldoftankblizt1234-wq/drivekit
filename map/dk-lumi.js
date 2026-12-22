@@ -1,11 +1,13 @@
-/* [v347] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
+/* [v348] Lumi nghe cau goi: may nghe tieng Viet chep lech cau tieng Anh nen khop ca bien the nghe lech va transcript tam; loi micro hien trang thai trong My AI thay vi nuot im lang.
+   [v347] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
    Dang chi duong chi popup nho khong che ban do; chua chi duong phu toan
    man hinh. Lenh he thong co san xu ly tai may, hoi AI ngoai he thong di
    qua Worker AI hien co de tru TC o may chu. */
 (function () {
   'use strict';
   var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
-  var state = { rec: null, listening: false, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, speaking: false, idleTimer: null };
+  var WAKE_VARIANTS = ['he lumi', 'hai lumi', 'he lo lumi', 'lumi oi', 'alo lumi'];
+  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, speaking: false, idleTimer: null };
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -15,7 +17,26 @@
     try { var a = JSON.parse(localStorage.getItem('dk_lumi_wake_custom') || '[]'); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
   }
-  function wakePhrases() { return DEFAULT_WAKE.concat(customWake().map(norm).filter(Boolean)); }
+  function canon(s) { return norm(s).replace(/\blu mi\b/g, 'lumi').replace(/\blu my\b/g, 'lumi').replace(/\blu mie\b/g, 'lumi'); }
+  function wakePhrases() { return DEFAULT_WAKE.concat(WAKE_VARIANTS).concat(customWake().map(canon).filter(Boolean)); }
+  function setStatus(t) {
+    state.statusText = t || '';
+    var el = document.getElementById('dkLumiStatus');
+    if (el) el.textContent = state.statusText;
+  }
+  function matchWake(raw) {
+    var t = canon(raw);
+    var phrases = wakePhrases().slice().sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < phrases.length; i++) {
+      var ph = phrases[i];
+      if (t === ph) return { phrase: ph, rest: '' };
+      if (t.indexOf(ph + ' ') === 0) return { phrase: ph, rest: t.slice(ph.length).trim() };
+      var at = t.indexOf(' ' + ph + ' ');
+      if (at >= 0) return { phrase: ph, rest: t.slice(at + ph.length + 2).trim() };
+      if (t.slice(-(ph.length + 1)) === ' ' + ph) return { phrase: ph, rest: '' };
+    }
+    return null;
+  }
   function enabled() { return localStorage.getItem('dk_lumi_enabled') === '1'; }
   function navigating() {
     return document.body.classList.contains('navigating') || document.body.classList.contains('google-nav');
@@ -123,6 +144,7 @@
     stopSpeak();
     if (ui) ui.box.hidden = true;
     state.mode = 'wake';
+    if (!enabled() && state.rec) { try { state.rec.stop(); } catch (e) {} }
   }
   window.dkLumiOpen = openLumi;
   window.dkLumiClose = closeLumi;
@@ -225,48 +247,85 @@
     aiAsk(raw);
   }
 
+  function scheduleRestart() {
+    clearTimeout(state.restartTimer);
+    if (state.blocked || document.hidden) return;
+    if (!enabled() && state.mode !== 'command') return;
+    state.restartTimer = setTimeout(startListen, state.restartDelay);
+    state.restartDelay = Math.min(state.restartDelay * 2, 5000);
+  }
   function recognition() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return null;
+    if (!SR) { setStatus('Trình duyệt không hỗ trợ nghe câu gọi.'); return null; }
     if (state.rec) return state.rec;
     var rec = new SR();
-    rec.lang = 'vi-VN'; rec.continuous = true; rec.interimResults = true;
+    rec.lang = 'vi-VN'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
+    rec.onstart = function () {
+      state.listening = true; state.starting = false; state.restartDelay = 400;
+      if (state.mode === 'wake') setStatus('Đang nghe câu gọi… nói “Ê Lumi”.');
+    };
     rec.onresult = function (e) {
+      state.restartDelay = 400;
       for (var i = e.resultIndex; i < e.results.length; i++) {
-        if (!e.results[i].isFinal) {
-          if (state.mode === 'command' && ui && !ui.box.hidden) setHeard(e.results[i][0].transcript || '');
-          continue;
-        }
-        var raw = e.results[i][0].transcript || '';
-        var t = norm(raw);
+        var res = e.results[i];
         if (state.mode === 'wake') {
-          var hit = wakePhrases().some(function (p) { return t === p || t.indexOf(p + ' ') === 0 || t.indexOf(' ' + p) >= 0; });
-          if (hit) {
-            var rest = t;
-            wakePhrases().forEach(function (p) { rest = rest.replace(p, '').trim(); });
-            openLumi();
-            if (rest) handleCommand(rest);
+          for (var a = 0; a < res.length; a++) {
+            var hit = matchWake(res[a].transcript || '');
+            if (hit) {
+              state.wakeAt = Date.now();
+              openLumi();
+              if (hit.rest) handleCommand(hit.rest);
+              return;
+            }
           }
-        } else {
-          handleCommand(raw);
+        } else if (res.isFinal) {
+          if (Date.now() - state.wakeAt < 4000 && matchWake(res[0].transcript || '')) continue;
+          handleCommand(res[0].transcript || '');
+        } else if (ui && !ui.box.hidden) {
+          setHeard(res[0].transcript || '');
         }
       }
     };
     rec.onend = function () {
-      state.listening = false;
-      if (enabled() || state.mode === 'command') setTimeout(startListen, 400);
+      state.listening = false; state.starting = false;
+      scheduleRestart();
     };
-    rec.onerror = function () { state.listening = false; };
+    rec.onerror = function (e) {
+      state.listening = false; state.starting = false;
+      var err = e && e.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        state.blocked = true;
+        setStatus('Chưa cấp quyền micro. Chạm màn hình hoặc tắt rồi bật lại “Nghe câu gọi Lumi” và cho phép micro.');
+      } else if (err === 'audio-capture') {
+        state.blocked = true;
+        setStatus('Không tìm thấy micro trên máy này.');
+      } else if (err === 'network') {
+        setStatus('Mất kết nối nghe, đang thử lại…');
+      } else if (err === 'no-speech') {
+        if (state.mode === 'wake') setStatus('Đang nghe câu gọi… nói “Ê Lumi”.');
+      } else if (err && err !== 'aborted') {
+        setStatus('Nghe câu gọi bị gián đoạn, đang thử lại…');
+      }
+    };
     state.rec = rec;
     return rec;
   }
   function startListen() {
     var rec = recognition();
-    if (!rec || state.listening) return;
-    try { rec.start(); state.listening = true; } catch (e) {}
+    if (!rec || state.listening || state.starting || state.blocked) return;
+    try { state.starting = true; rec.start(); }
+    catch (e) { state.starting = false; scheduleRestart(); }
+  }
+  function retryListen() {
+    if (!enabled() || state.listening || state.starting) return;
+    if (state.blocked && Date.now() - state.lastRetry < 10000) return;
+    state.lastRetry = Date.now();
+    state.blocked = false; state.restartDelay = 400;
+    startListen();
   }
   function listenCommand() {
     state.mode = 'command';
+    state.blocked = false;
     startListen();
   }
 
@@ -275,6 +334,8 @@
     var list = document.getElementById('dkLumiWakeList');
     var sw = document.getElementById('dkLumiEnabled');
     if (sw) sw.checked = enabled();
+    var st = document.getElementById('dkLumiStatus');
+    if (st) st.textContent = state.statusText || (enabled() ? 'Đang nghe câu gọi… nói “Ê Lumi”.' : 'Đang tắt nghe câu gọi.');
     if (!list) return;
     var custom = customWake();
     list.innerHTML = DEFAULT_WAKE.map(function (p) {
@@ -293,8 +354,14 @@
   }
   window.dkLumiToggleEnabled = function (on) {
     localStorage.setItem('dk_lumi_enabled', on ? '1' : '0');
-    if (on) { state.mode = 'wake'; startListen(); }
-    else if (state.rec) { try { state.rec.stop(); } catch (e) {} state.listening = false; }
+    state.blocked = false; state.restartDelay = 400;
+    if (on) { state.mode = 'wake'; setStatus('Đang mở micro…'); startListen(); }
+    else {
+      clearTimeout(state.restartTimer);
+      if (state.rec) { try { state.rec.stop(); } catch (e) {} }
+      state.listening = false; state.starting = false;
+      setStatus('Đang tắt nghe câu gọi.');
+    }
     renderMyAI();
   };
   window.dkLumiAddWake = function () {
@@ -342,6 +409,8 @@
       });
   };
 
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) retryListen(); });
+  document.addEventListener('pointerdown', retryListen, { passive: true });
   document.addEventListener('DOMContentLoaded', function () {
     buildUI(); renderMyAI();
     if (enabled()) startListen();
