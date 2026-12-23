@@ -1,7 +1,7 @@
-/* [v351] Bo loc thi giac co dien: loc mau sac bac, hinh dang va cot
-   doc de chon khung gui may chu doc bien. WHY: khong chay mo hinh
-   than kinh tren dien thoai yeu; chi phan tich khung 320px va gui
-   mot khung khi vat lon dan du ro, nen tiet kiem pin va luot may chu. */
+/* [v353] Bo loc thi giac co dien: kenh bien theo mau sac bac/hinh dang
+   va kenh camera theo tay can tren cot. WHY: khong chay mo hinh than
+   kinh tren dien thoai yeu; chi phan tich khung 320px va gui mot khung
+   khi vat lon dan du ro de may chu phan loai, tiet kiem pin/quota. */
 (function(){
 'use strict';
 
@@ -261,7 +261,187 @@ class CvTrackerV2 {
   }
 }
 
+// --- v3 camera channel -------------------------------------------------
+// WHY: cameras are grey/white and colour-blind to the sign channel; the
+// specific context is a long straight arm (isolated thin line, free end,
+// pole at the other end) with a small low-saturation blob on it. This is
+// a trigger for the server recogniser, not a camera classifier: street
+// lights share the geometry and will sometimes fire.
+const CAMERA_PARAMS = { threshold: 6.5, topK: 3, minLen: 28 };
+
+function greyMaps(imageData) {
+  const { data, width: W, height: H } = imageData;
+  const val = new Float32Array(W * H), sat = new Float32Array(W * H);
+  for (let j = 0; j < W * H; j++) {
+    const r = data[j * 4] / 255, g = data[j * 4 + 1] / 255, b = data[j * 4 + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    val[j] = mx; sat[j] = mx > 0 ? (mx - mn) / mx : 0;
+  }
+  const edge = new Uint8Array(W * H), dark = new Float32Array(W * H),
+    bright = new Float32Array(W * H), grey = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = y * W + x;
+    const gx = x ? Math.abs(val[j] - val[j - 1]) : 0;
+    const gy = y ? Math.abs(val[j] - val[j - W]) : 0;
+    edge[j] = (gx + gy) > 0.10 ? 1 : 0;
+    dark[j] = val[j] < 0.35 ? 1 : 0;
+    bright[j] = (sat[j] < 0.25 && val[j] > 0.55) ? 1 : 0;
+    grey[j] = sat[j] < 0.30 ? 1 : 0;
+  }
+  const ii = {};
+  for (const [k, src] of Object.entries({ val, dark, bright, grey }))
+    ii[k] = integral(src, W, H);
+  ii.edge = integral(Float32Array.from(edge), W, H);
+  return { W, H, edge, ii };
+}
+
+function armSegments(m) {
+  const xs = [], ys = [];
+  for (let y = 0; y < m.H * 0.62; y++) for (let x = 0; x < m.W; x++)
+    if (m.edge[y * m.W + x]) { xs.push(x); ys.push(y); }
+  const out = [];
+  for (let deg = -40; deg <= 40; deg += 10) {
+    const th = deg * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
+    const bins = new Map();
+    for (let i = 0; i < xs.length; i++) {
+      const rho = Math.round((-sin * xs[i] + cos * ys[i]) / 2);
+      const t = cos * xs[i] + sin * ys[i];
+      if (!bins.has(rho)) bins.set(rho, []);
+      bins.get(rho).push(t);
+    }
+    for (const [rho, ts] of bins) {
+      if (ts.length < CAMERA_PARAMS.minLen * 0.45) continue;
+      ts.sort((a, b) => a - b);
+      let start = 0;
+      for (let i = 1; i <= ts.length; i++) {
+        if (i === ts.length || ts[i] - ts[i - 1] > 4) {
+          const len = ts[i - 1] - ts[start], density = (i - start) / Math.max(1, len);
+          if (len >= CAMERA_PARAMS.minLen && density >= 0.35) {
+            const r = rho * 2;
+            const pt = tv => [cos * tv - sin * r, sin * tv + cos * r];
+            out.push({ deg, len, density, p1: pt(ts[start]), p2: pt(ts[i - 1]) });
+          }
+          start = i;
+        }
+      }
+    }
+  }
+  out.sort((a, b) => b.len * b.density - a.len * a.density);
+  const chosen = [];
+  for (const s of out) {
+    const mx = (s.p1[0] + s.p2[0]) / 2, my = (s.p1[1] + s.p2[1]) / 2;
+    if (chosen.some(c => Math.abs(mx - (c.p1[0] + c.p2[0]) / 2) < 14 &&
+        Math.abs(my - (c.p1[1] + c.p2[1]) / 2) < 10 &&
+        Math.abs(s.deg - c.deg) <= 10)) continue;
+    chosen.push(s);
+    if (chosen.length >= 24) break;
+  }
+  return chosen;
+}
+
+function blobScore(m, cx, cy, w = 12) {
+  let best = 0;
+  for (const dy of [-2, 3, 8]) {
+    const cyy = cy + dy;
+    const centre = frac(m.ii.val, m.W, m.H, cx - w / 2 | 0, cyy - w / 3 | 0, cx + w / 2 | 0, cyy + w / 2 | 0);
+    const ring = frac(m.ii.val, m.W, m.H, cx - w | 0, cyy - w | 0, cx + w | 0, cyy + w | 0);
+    const dark = frac(m.ii.dark, m.W, m.H, cx - w / 4 | 0, cyy | 0, cx + w / 4 | 0, cyy + w / 2 | 0);
+    const bright = frac(m.ii.bright, m.W, m.H, cx - w / 2 | 0, cyy - w / 3 | 0, cx + w / 2 | 0, cyy | 0);
+    const grey = frac(m.ii.grey, m.W, m.H, cx - w / 2 | 0, cyy - w / 3 | 0, cx + w / 2 | 0, cyy + w / 2 | 0);
+    const edge = frac(m.ii.edge, m.W, m.H, cx - w / 2 | 0, cyy - w / 3 | 0, cx + w / 2 | 0, cyy + w / 2 | 0);
+    best = Math.max(best, 2.2 * Math.abs(centre - ring) + 0.9 * dark +
+      0.7 * bright + 0.5 * grey + 0.8 * edge);
+  }
+  return best;
+}
+
+function detectCameras(imageData, p = CAMERA_PARAMS) {
+  const m = greyMaps(imageData), cand = [];
+  for (const s of armSegments(m)) {
+    const ends = [[s.p1, s.p2], [s.p2, s.p1]];
+    for (const f of [0.62, 0.78, 0.9]) {
+      ends.push([[s.p1[0] + (s.p2[0] - s.p1[0]) * f,
+                  s.p1[1] + (s.p2[1] - s.p1[1]) * f], s.p1]);
+      ends.push([[s.p2[0] + (s.p1[0] - s.p2[0]) * f,
+                  s.p2[1] + (s.p1[1] - s.p2[1]) * f], s.p2]);
+    }
+    for (const [end, other] of ends) {
+      const [ex, ey] = end;
+      if (ey > m.H * 0.58 || ex < 6 || ex > m.W - 6) continue;
+      const blob = blobScore(m, ex, ey);
+      const pole = frac(m.ii.edge, m.W, m.H, other[0] - 2 | 0, other[1] | 0,
+                        other[0] + 3 | 0, other[1] + 70 | 0);
+      const th = s.deg * Math.PI / 180, nx = -Math.sin(th), ny = Math.cos(th);
+      let isoHits = 0, isoTot = 0;
+      for (let i = 0; i < 9; i++) {
+        const t = 0.15 + 0.7 * i / 8;
+        const px = s.p1[0] + (s.p2[0] - s.p1[0]) * t;
+        const py = s.p1[1] + (s.p2[1] - s.p1[1]) * t;
+        for (const off of [-9, 9]) {
+          const qx = Math.round(px + nx * off), qy = Math.round(py + ny * off);
+          if (qx < 0 || qx >= m.W || qy < 0 || qy >= m.H) continue;
+          isoTot++;
+          let hit = 0;
+          for (let yy = Math.max(0, qy - 2); yy <= Math.min(m.H - 1, qy + 2) && !hit; yy++)
+            for (let xx = Math.max(0, qx - 2); xx <= Math.min(m.W - 1, qx + 2); xx++)
+              if (m.edge[yy * m.W + xx]) { hit = 1; break; }
+          isoHits += hit;
+        }
+      }
+      const isolation = 1 - isoHits / Math.max(1, isoTot);
+      let dx = ex - other[0], dy = ey - other[1];
+      const norm = Math.max(1, Math.hypot(dx, dy)); dx /= norm; dy /= norm;
+      let cont = 0, tot = 0;
+      for (let t = 8; t < 26; t += 3) {
+        const qx = Math.round(ex + dx * t), qy = Math.round(ey + dy * t);
+        if (qx < 0 || qx >= m.W || qy < 0 || qy >= m.H) continue;
+        tot++;
+        if (m.edge[Math.max(0, qy - 1) * m.W + qx] || m.edge[qy * m.W + qx] ||
+            m.edge[Math.min(m.H - 1, qy + 1) * m.W + qx]) cont++;
+      }
+      const freeEnd = 1 - cont / Math.max(1, tot);
+      const lenScore = s.len <= 95 ? 1 : Math.max(0, 1 - (s.len - 95) / 120);
+      const score = 0.9 * blob + 1.6 * isolation + 1.2 * freeEnd +
+        0.9 * s.density + 0.9 * pole + 0.8 * lenScore;
+      if (score >= p.threshold)
+        // WHY: arm length grows as the vehicle approaches, so it is the
+        // distance proxy the tracker growth check needs for cameras.
+        cand.push({ colour: 'camera', kind: 'camera', score,
+          x: ex / m.W - 0.02, y: ey / m.H - 0.015,
+          w: Math.min(0.09, Math.max(0.02, s.len / m.W * 0.2)), h: 0.03,
+          armLen: s.len, cx: ex / m.W, cy: ey / m.H });
+    }
+  }
+  cand.sort((a, b) => b.score - a.score);
+  const chosen = [];
+  for (const b of cand) {
+    if (chosen.length >= p.topK) break;
+    if (chosen.some(c => Math.abs(b.cx - c.cx) < 0.05 &&
+        Math.abs(b.cy - c.cy) < 0.05)) continue;
+    chosen.push(b);
+  }
+  return chosen;
+}
+
+function detectAllV3(imageData, operatingPoint = 'balanced') {
+  return [...detectBoxes(imageData, operatingPoint),
+          ...detectCameras(imageData)];
+}
+
+// WHY: camera boxes are narrower than signs, so the trigger width and
+// distance object size differ; tracking/growth/dedupe logic is shared.
+class CvTrackerV3 extends CvTrackerV2 {
+  update(boxes, speedMps = null) {
+    const signs = boxes.filter(b => b.colour !== 'camera');
+    const cams = boxes.filter(b => b.colour === 'camera')
+      .map(b => ({ ...b, w: Math.max(b.w, 0.03) }));
+    return super.update([...signs, ...cams], speedMps);
+  }
+}
+
 window.DKCvTrigger={PARAMS:CV2_PARAMS,OPERATING_POINTS:OPERATING_POINTS,
-  detectBoxes:detectBoxes,extractCandidates:extractCandidates,
-  estimateDistanceM:estimateDistanceM,Tracker:CvTrackerV2};
+  CAMERA_PARAMS:CAMERA_PARAMS,detectBoxes:detectAllV3,
+  detectSigns:detectBoxes,detectCameras:detectCameras,
+  extractCandidates:extractCandidates,
+  estimateDistanceM:estimateDistanceM,Tracker:CvTrackerV3};
 })();

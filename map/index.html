@@ -983,7 +983,7 @@
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
-<script src="dk-cv-trigger.js?v=2026122304"></script>
+<script src="dk-cv-trigger.js?v=2026122305"></script>
 <script type="module" src="app.js?v=2026122302"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-lumi.js?v=2026122304"></script>
@@ -1343,9 +1343,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var dkCvTracker=null, dkCvTimer=null, dkCvCanvas=null, dkCvLastScanAt=0, dkCvErrors=0, dkCvOffUntil=0;
   function dkCvHealthy(){ return !!(window.DKCvTrigger&&Date.now()>=dkCvOffUntil); }
   function dkCvStop(){ if(dkCvTimer) clearTimeout(dkCvTimer); dkCvTimer=null; dkCvTracker=null; }
-  /* WHY: loc re tren khung 320px de chon dung luc bien du lon moi gui
-     may chu; loi lien tuc thi tat tam mot phut va vong quet dinh ky
-     cu van chay, nen khong mat duong doc bien hay camera. */
+  /* WHY: loc re tren khung 320px de chon dung luc bien/camera du lon
+     moi gui may chu phan loai; loi lien tuc thi tat tam mot phut va
+     vong quet dinh ky cu van chay, nen khong mat duong doc. */
   function dkCvStart(gen){
     dkCvStop();
     if(!window.DKCvTrigger) return;
