@@ -1,4 +1,5 @@
-/* [v348] Lumi nghe cau goi: may nghe tieng Viet chep lech cau tieng Anh nen khop ca bien the nghe lech va transcript tam; loi micro hien trang thai trong My AI thay vi nuot im lang.
+/* [v349] Im 3 giay thi tu gui cau da noi vi may nghe hay cham hoac khong tra ket qua cuoi; loc markdown khoi chu hien va giong doc de khong doc dau sao.
+   [v348] Lumi nghe cau goi: may nghe tieng Viet chep lech cau tieng Anh nen khop ca bien the nghe lech va transcript tam; loi micro hien trang thai trong My AI thay vi nuot im lang.
    [v347] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
    Dang chi duong chi popup nho khong che ban do; chua chi duong phu toan
    man hinh. Lenh he thong co san xu ly tai may, hoi AI ngoai he thong di
@@ -7,12 +8,25 @@
   'use strict';
   var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
   var WAKE_VARIANTS = ['he lumi', 'hai lumi', 'he lo lumi', 'lumi oi', 'alo lumi'];
-  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, speaking: false, idleTimer: null };
+  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, speaking: false, idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+  function cleanText(s) {
+    return String(s || '')
+      .replace(/```[a-z]*\n?/gi, '')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__)([\s\S]*?)\1/g, '$2')
+      .replace(/\b_([^_]+)_\b/g, '$1')
+      .replace(/[*#`~]/g, '')
+      .replace(/^\s*[-+>]\s+/gm, '')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+      .replace(/[ \t]+/g, ' ')
+      .trim();
+  }
   function customWake() {
     try { var a = JSON.parse(localStorage.getItem('dk_lumi_wake_custom') || '[]'); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
@@ -48,13 +62,13 @@
   }
   function armIdle() {
     clearTimeout(state.idleTimer);
-    state.idleTimer = setTimeout(function () { if (!state.speaking && !state.busy && !state.pending) closeLumi(); }, 14000);
+    state.idleTimer = setTimeout(function () { if (!state.speaking && !state.busy && !state.pending && !state.cmdTimer) closeLumi(); }, 14000);
   }
   function speak(text, done) {
     if (!window.speechSynthesis) { if (done) done(); return; }
     speechSynthesis.cancel();
     state.speaking = true; setWave('speaking');
-    var u = new SpeechSynthesisUtterance(String(text || ''));
+    var u = new SpeechSynthesisUtterance(cleanText(text).replace(/\s*\n\s*/g, ' '));
     u.lang = 'vi-VN';
     var vs = speechSynthesis.getVoices().filter(function (v) { return /^vi/i.test(v.lang || ''); });
     if (vs.length) u.voice = vs[0];
@@ -127,8 +141,9 @@
     }
   }
   function setTitle(t) { buildUI().box.querySelector('.dk-lumi-title').textContent = t; }
-  function setText(t) { buildUI().box.querySelector('.dk-lumi-text').textContent = t || ''; }
+  function setText(t) { buildUI().box.querySelector('.dk-lumi-text').textContent = cleanText(t); }
   function openLumi() {
+    clearCmd();
     var u = buildUI();
     u.box.hidden = false;
     u.box.classList.toggle('dk-lumi-full', !navigating());
@@ -140,7 +155,7 @@
     listenCommand();
   }
   function closeLumi() {
-    clearTimeout(state.idleTimer); state.pending = null;
+    clearTimeout(state.idleTimer); clearCmd(); state.pending = null;
     stopSpeak();
     if (ui) ui.box.hidden = true;
     state.mode = 'wake';
@@ -205,8 +220,11 @@
     setTitle('Lumi đang trả lời…'); setText(text);
     var ask = window.dkAiAskText;
     if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
-    ask(text).then(function (reply) {
+    var prompt = 'Bạn là Lumi, trợ lý giọng nói của DriveKit. Chỉ trả lời câu hỏi sau bằng tiếng Việt, ngắn gọn tối đa 3 câu, đúng trọng tâm. '
+      + 'Không nhập vai nhân vật nào, không tự giới thiệu, không dùng markdown, dấu sao hay emoji.\nCâu hỏi: ' + text;
+    ask(prompt).then(function (reply) {
       state.busy = false;
+      reply = cleanText(reply);
       setTitle('Lumi'); setText(reply);
       speak(reply, listenCommand);
     }).catch(function (e) {
@@ -214,6 +232,39 @@
       var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để hỏi AI.' : 'AI chưa trả lời được, thử lại sau.';
       setText(msg); speak(msg);
     });
+  }
+  function clearCmd() {
+    clearTimeout(state.cmdTimer); state.cmdTimer = null;
+    state.cmdFinal = ''; state.cmdInterim = '';
+  }
+  function submitCommand() {
+    state.cmdTimer = null;
+    var text = (state.cmdFinal + ' ' + state.cmdInterim).replace(/\s+/g, ' ').trim();
+    state.cmdFinal = ''; state.cmdInterim = '';
+    if (!text) return;
+    state.lastSent = { t: norm(text), at: Date.now() };
+    handleCommand(text);
+  }
+  function queueCommand(raw, isFinal) {
+    var text = String(raw || '').trim();
+    if (!text) return;
+    var hit = matchWake(text);
+    if (hit) { if (!hit.rest) return; text = hit.rest; }
+    var nt = norm(text);
+    if (state.speaking && !/^(dung|dong|tat)( |$)/.test(nt)) return;
+    if (state.lastSent && Date.now() - state.lastSent.at < 6000 && nt === state.lastSent.t) return;
+    if (isFinal) {
+      if (!(state.cmdFinal && norm(state.cmdFinal).slice(-nt.length) === nt)) {
+        state.cmdFinal = (state.cmdFinal + ' ' + text).trim();
+      }
+      state.cmdInterim = '';
+    } else {
+      state.cmdInterim = text;
+    }
+    setHeard((state.cmdFinal + ' ' + state.cmdInterim).replace(/\s+/g, ' ').trim());
+    armIdle();
+    clearTimeout(state.cmdTimer);
+    state.cmdTimer = setTimeout(submitCommand, 3000);
   }
   function handleCommand(raw) {
     var t = norm(raw);
@@ -229,7 +280,7 @@
       askConfirm('sos', 'Bạn có chắc muốn phát SOS kèm vị trí của bạn không? Nói xác nhận hoặc hủy.');
       return;
     }
-    if (/(^| )(dong|tat|thoi)( |$)/.test(t)) { closeLumi(); return; }
+    if (/^(dong|tat|thoi)( lai| di| nhe)?$/.test(t) || t.indexOf('dong lumi') >= 0 || t.indexOf('tat lumi') >= 0) { closeLumi(); return; }
     if (t.indexOf('dung doc') >= 0 || t === 'dung') { stopSpeak(); setText('Đã dừng đọc.'); listenCommand(); return; }
     if (t.indexOf('xem them') >= 0) { state.page++; showPage(true); return; }
     var m = t.match(/tin so ([1-5])/);
@@ -237,7 +288,9 @@
       chooseItem(state.items[state.page * 5 + Number(m[1]) - 1]); return;
     }
     if (t.indexOf('tai chinh') >= 0 || t.indexOf('gia vang') >= 0) { readNews('finance'); return; }
-    if (t.indexOf('tin tuc') >= 0 || t.indexOf('doc tin') >= 0 || t.indexOf('nghe tin') >= 0) {
+    if (/(^| )(tin|tinh) tuc( |$)/.test(t) || t.indexOf('doc tin') >= 0 || t.indexOf('nghe tin') >= 0
+      || t.indexOf('co tin gi') >= 0 || t.indexOf('tin gi hom nay') >= 0 || t.indexOf('tin hom nay') >= 0
+      || t.indexOf('tin moi nhat') >= 0 || t.indexOf('doc bao') >= 0) {
       if (!navigating() && t.indexOf('mo tin') >= 0 && window.dkNewsOpen) {
         closeLumi(); window.dkNewsOpen(); return;
       }
@@ -274,15 +327,12 @@
             if (hit) {
               state.wakeAt = Date.now();
               openLumi();
-              if (hit.rest) handleCommand(hit.rest);
+              if (hit.rest) queueCommand(hit.rest, false);
               return;
             }
           }
-        } else if (res.isFinal) {
-          if (Date.now() - state.wakeAt < 4000 && matchWake(res[0].transcript || '')) continue;
-          handleCommand(res[0].transcript || '');
         } else if (ui && !ui.box.hidden) {
-          setHeard(res[0].transcript || '');
+          queueCommand(res[0].transcript || '', res.isFinal);
         }
       }
     };
@@ -398,8 +448,9 @@
     if (!text) { if (box) { box.hidden = false; box.textContent = 'Bài chưa tải xong, chờ một chút rồi thử lại.'; } return; }
     if (box) { box.hidden = false; box.textContent = 'Lumi đang tóm tắt…'; }
     if (!window.dkAiAskText) { if (box) box.textContent = 'AI chưa sẵn sàng, thử lại sau.'; return; }
-    window.dkAiAskText('Tóm tắt bài tin sau bằng tiếng Việt trong tối đa 5 câu, chỉ dùng nội dung bài:\n\n' + text.slice(0, 6000))
+    window.dkAiAskText('Tóm tắt bài tin sau bằng tiếng Việt trong tối đa 5 câu, chỉ dùng nội dung bài. Không dùng markdown, dấu sao hay emoji:\n\n' + text.slice(0, 6000))
       .then(function (reply) {
+        reply = cleanText(reply);
         if (box) box.textContent = reply;
         if (navigating()) { setTitle('Lumi tóm tắt'); setText(reply); }
         speak(reply);
