@@ -983,6 +983,7 @@
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
+<script src="dk-cv-trigger.js?v=2026122304"></script>
 <script type="module" src="app.js?v=2026122302"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-lumi.js?v=2026122303"></script>
@@ -1339,6 +1340,47 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
   var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='';
   var dkCanvas=null, dkInput=null, dkReadingGen=0;
+  var dkCvTracker=null, dkCvTimer=null, dkCvCanvas=null, dkCvLastScanAt=0, dkCvErrors=0, dkCvOffUntil=0;
+  function dkCvHealthy(){ return !!(window.DKCvTrigger&&Date.now()>=dkCvOffUntil); }
+  function dkCvStop(){ if(dkCvTimer) clearTimeout(dkCvTimer); dkCvTimer=null; dkCvTracker=null; }
+  /* WHY: loc re tren khung 320px de chon dung luc bien du lon moi gui
+     may chu; loi lien tuc thi tat tam mot phut va vong quet dinh ky
+     cu van chay, nen khong mat duong doc bien hay camera. */
+  function dkCvStart(gen){
+    dkCvStop();
+    if(!window.DKCvTrigger) return;
+    dkCvTracker=new window.DKCvTrigger.Tracker();
+    (function tick(){
+      if(gen!==dkReadingGen) return;
+      var wait=200;
+      try{
+        var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
+        wait=eff==='weak'?334:200;
+        var v=document.getElementById('dkCamSignVideo');
+        var paused=window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused();
+        if(!document.hidden&&v&&v.videoWidth&&!signBusy&&!paused&&dkCvHealthy()){
+          var W=320, roiH=Math.round(v.videoHeight*0.78), H=Math.max(1,Math.round(W*roiH/v.videoWidth));
+          if(!dkCvCanvas) dkCvCanvas=document.createElement('canvas');
+          if(dkCvCanvas.width!==W||dkCvCanvas.height!==H){ dkCvCanvas.width=W; dkCvCanvas.height=H; }
+          var ctx=dkCvCanvas.getContext('2d',{willReadFrequently:true});
+          ctx.drawImage(v,0,0,v.videoWidth,roiH,0,0,W,H);
+          var boxes=window.DKCvTrigger.detectBoxes(ctx.getImageData(0,0,W,H),'balanced');
+          var speed=null;
+          try{ var snap=window.DKResource&&window.DKResource.snapshot?window.DKResource.snapshot():null; if(snap&&typeof snap.speedKmh==='number') speed=snap.speedKmh/3.6; }catch(e){}
+          var triggers=dkCvTracker.update(boxes,speed);
+          dkCvErrors=0;
+          if(triggers.length&&Date.now()-dkCvLastScanAt>=5000){
+            dkCvLastScanAt=Date.now();
+            Promise.resolve(reportFrame()).catch(function(){});
+          }
+        }
+      }catch(e){
+        dkCvErrors++;
+        if(dkCvErrors>=3){ dkCvOffUntil=Date.now()+60000; dkCvErrors=0; }
+      }
+      dkCvTimer=setTimeout(tick,wait);
+    })();
+  }
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
   var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none">Camera biển báo</button>');
@@ -1403,6 +1445,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   function stopActiveSource(){
     dkReadingGen++;
+    dkCvStop();
     if(timer) clearTimeout(timer); timer=null;
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var v=document.getElementById('dkCamSignVideo'); v.pause(); v.srcObject=null; v.removeAttribute('src');
@@ -1423,6 +1466,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
        khong xep hang cho quet don dap. */
     var gen=++dkReadingGen;
     try{ if(window.DKResource) window.DKResource.acquire('vision',window.DKResource.PRIORITY.vision); }catch(e){}
+    dkCvStart(gen);
     if(timer) clearTimeout(timer);
     (function loop(){
       if(gen!==dkReadingGen) return;
@@ -1440,6 +1484,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
         var minIdle=eff==='strong'?500:Math.max(2500,Math.round(elapsed*2));
         var wait=Math.max(minIdle,period-elapsed);
+        /* WHY: CV khoe thi quet dinh ky gian ra de tiet kiem luot may
+           chu, nhung van giu nhip thua cho bien trang va camera ma
+           loc mau khong bat tin cay. */
+        if(dkCvHealthy()) wait=Math.max(wait,12000);
         try{
           if(window.DKResource&&window.DKResource.combinedLoad&&window.DKResource.combinedLoad()===2&&wait>=2500){
             status('Đang chạy cùng chatbot và 3D nên camera quét chậm lại để giữ bản đồ và dẫn đường ổn định.');
@@ -1802,6 +1850,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   extReconnectShow();
   document.getElementById('dkCamSignStop').onclick=function(){
     dkReadingGen++;
+    dkCvStop();
     if(timer) clearTimeout(timer); timer=null;
     try{ if(window.DKResource){ window.DKResource.release('vision'); window.DKResource.releaseResident('vision'); } }catch(e){}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
