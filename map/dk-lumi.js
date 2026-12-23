@@ -1,4 +1,5 @@
-/* [v350] Lumi agent: lenh tren may chay thang khong tru TC, hoi AI ngoai he thong tru TC o may chu; bao im lang thi tat ngay khong qua AI.
+/* [v352] Lumi chi bat tinh nang trong danh sach cho phep da noi that; ngoai danh sach phai noi chua lam duoc de AI khong bia da mo.
+   [v350] Lumi agent: lenh tren may chay thang khong tru TC, hoi AI ngoai he thong tru TC o may chu; bao im lang thi tat ngay khong qua AI.
    [v349] Im 3 giay thi tu gui cau da noi vi may nghe hay cham hoac khong tra ket qua cuoi; loc markdown khoi chu hien va giong doc de khong doc dau sao.
    [v348] Lumi nghe cau goi: may nghe tieng Viet chep lech cau tieng Anh nen khop ca bien the nghe lech va transcript tam; loi micro hien trang thai trong My AI thay vi nuot im lang.
    [v347] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
@@ -107,6 +108,7 @@
       + '<div class="dk-lumi-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'
       + '<div class="dk-lumi-list"></div>'
       + '<div class="dk-lumi-confirm" hidden><button type="button" data-a="confirm">Xác nhận</button>'
+      + '<button type="button" data-a="alt" hidden></button>'
       + '<button type="button" data-a="cancel">Hủy</button></div>'
       + '<div class="dk-lumi-actions">'
       + '<button type="button" data-a="news">Mở tin tức</button>'
@@ -121,6 +123,7 @@
     box.querySelector('[data-a="stop"]').onclick = function () { stopSpeak(); setText('Đã dừng đọc.'); };
     box.querySelector('[data-a="close"]').onclick = closeLumi;
     box.querySelector('[data-a="confirm"]').onclick = function () { confirmPending(true); };
+    box.querySelector('[data-a="alt"]').onclick = function () { altPending(); };
     box.querySelector('[data-a="cancel"]').onclick = function () { confirmPending(false); };
     box.addEventListener('click', function (e) {
       if (box.classList.contains('dk-lumi-full') && e.target === box) closeLumi();
@@ -136,16 +139,73 @@
     return ui;
   }
   function setHeard(t) { buildUI().box.querySelector('.dk-lumi-heard').textContent = t || ''; }
-  function askConfirm(kind, question, data) {
+  function askConfirm(kind, question, data, labels) {
     state.pending = kind; state.pendingData = data || null;
     var u = buildUI();
     u.box.hidden = false;
     u.box.classList.toggle('dk-lumi-full', !navigating());
     u.box.classList.toggle('dk-lumi-mini', navigating());
     u.box.querySelector('.dk-lumi-confirm').hidden = false;
-    u.box.querySelector('[data-a="confirm"]').textContent = kind === 'sos' ? 'Xác nhận phát SOS' : 'Xác nhận';
+    u.box.querySelector('[data-a="confirm"]').textContent = (labels && labels.confirm) || (kind === 'sos' ? 'Xác nhận phát SOS' : 'Xác nhận');
+    var alt = u.box.querySelector('[data-a="alt"]');
+    alt.hidden = !(labels && labels.alt);
+    if (labels && labels.alt) alt.textContent = labels.alt;
+    u.box.querySelector('[data-a="cancel"]').textContent = (labels && labels.cancel) || 'Hủy';
     setTitle('Cần xác nhận'); setText(question);
     speak(question, listenCommand);
+  }
+  /* [v352] Mo tinh nang phai goi dung ham that cua app va kiem tra man hinh da mo, khong noi mieng la da mo. */
+  function openCallFeature() {
+    if (!window.dkNavCallOpen) { replySpeak('Tính năng cuộc gọi chưa sẵn sàng trong bản này.'); return; }
+    closeLumi(); window.dkNavCallOpen();
+  }
+  function openLiveRoom() {
+    if (!window.openLiveRoomFrame) { replySpeak('Live Room chưa sẵn sàng trong bản này.'); return; }
+    closeLumi(); window.openLiveRoomFrame();
+    var wrap = document.getElementById('liveRoomFrameWrap');
+    if (!wrap || wrap.style.display === 'none' || !wrap.style.display) {
+      openLumi(); replySpeak('Chưa mở được Live Room. Bạn đăng nhập rồi nói mở Live Room lại nhé.');
+    }
+  }
+  function askContacts(who) {
+    askConfirm('contacts', 'Tôi mở danh bạ để bạn chọn số' + (who ? ' của ' + who : ' người thân') + ' nhé? Trình duyệt sẽ hỏi cấp quyền, tôi không đọc ngầm danh bạ. Nói xác nhận hoặc hủy.', { who: who || '' }, { confirm: 'Mở danh bạ' });
+  }
+  function openContacts(data) {
+    if (!navigator.contacts || !navigator.contacts.select) {
+      replySpeak('Trình duyệt này không cho ứng dụng mở danh bạ. Bạn mở ứng dụng danh bạ của máy để gọi người thân, hoặc nói mở tính năng cuộc gọi để gọi tài xế gần đây.');
+      return;
+    }
+    setTitle('Lumi'); setText('Đang mở danh bạ, bạn chọn người muốn gọi…');
+    navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (list) {
+      var c = list && list[0];
+      var tel = c && c.tel && c.tel[0] ? String(c.tel[0]).replace(/[^0-9+]/g, '') : '';
+      var name = c && c.name && c.name[0] ? String(c.name[0]) : (data && data.who) || 'người thân';
+      if (!tel) { replySpeak('Chưa chọn được số nào trong danh bạ.'); return; }
+      askConfirm('call', 'Bạn có chắc muốn gọi ' + name + ' số ' + tel + ' không? Nói xác nhận hoặc hủy.', { phone: tel });
+    }).catch(function () {
+      if (data && data.tried) { replySpeak('Chưa mở được danh bạ. Bạn thử bấm nút Mở danh bạ trên màn hình nhé.'); return; }
+      askConfirm('contacts', 'Trình duyệt cần bạn chạm để cấp quyền danh bạ. Bấm nút Mở danh bạ trên màn hình nhé.', { who: (data && data.who) || '', tried: true }, { confirm: 'Mở danh bạ' });
+    });
+  }
+  function altPending() {
+    var kind = state.pending;
+    state.pending = null; state.pendingData = null;
+    if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
+    if (kind === 'incident') askContacts('');
+  }
+  function incidentGuide(t) {
+    var safe = 'Bạn tấp xe vào lề an toàn, bật đèn cảnh báo, ra khỏi xe ở phía xa dòng xe chạy nếu an toàn. ';
+    if (/(tai nan|va cham|bi thuong|chay mau|ngat|dau nguc|kho tho)/.test(t))
+      return safe + 'Nếu có người bị thương, gọi ngay 115 cấp cứu và 113 công an, không tự di chuyển người bị thương nặng. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
+    if (/(chay xe|xe chay|boc khoi|mui chay)/.test(t))
+      return 'Bạn dừng xe ngay nơi an toàn, tắt máy, mọi người ra khỏi xe và tránh xa xe. Gọi 114 cứu hỏa nếu cháy thật. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
+    if (/(thung lop|no lop|xep lop|vo lop)/.test(t))
+      return safe + 'Đặt biển cảnh báo sau xe rồi mới thay lốp dự phòng, hoặc gọi cứu hộ nếu không thay được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
+    if (/(het xang|het dien|het pin xe)/.test(t))
+      return safe + 'Bạn tìm cây xăng hoặc trạm sạc gần nhất, hoặc gọi cứu hộ kéo xe nếu không đi tiếp được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
+    if (/(xe hong|hong xe|chet may|khong no may|de khong no|xe khong chay|ngap nuoc|sa lay|mac ket tren duong|su co tren duong|gap su co|bi .+ tren duong|tren duong bi)/.test(t))
+      return safe + 'Đặt biển cảnh báo sau xe và gọi cứu hộ nếu xe không chạy tiếp được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
+    return null;
   }
   function confirmPending(ok) {
     var kind = state.pending; var data = state.pendingData;
@@ -160,6 +220,10 @@
       closeLumi();
       if (data && data.phone) window.location.href = 'tel:' + data.phone;
       else if (window.dkNavCallOpen) window.dkNavCallOpen();
+    } else if (kind === 'contacts') {
+      openContacts(data);
+    } else if (kind === 'incident') {
+      askConfirm('sos', 'Bạn có chắc muốn phát SOS kèm vị trí của bạn không? Nói xác nhận hoặc hủy.');
     } else if (kind === 'share_location') {
       closeLumi();
       if (!navigator.geolocation) return;
@@ -253,10 +317,14 @@
     var ask = window.dkAiAskText;
     if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
     var prompt = 'Bạn là Lumi, trợ lý giọng nói của DriveKit. Chỉ trả lời câu hỏi sau bằng tiếng Việt, ngắn gọn tối đa 3 câu, đúng trọng tâm. '
-      + 'Không nhập vai nhân vật nào, không tự giới thiệu, không dùng markdown, dấu sao hay emoji.\nCâu hỏi: ' + text;
+      + 'Không nhập vai nhân vật nào, không tự giới thiệu, không dùng markdown, dấu sao hay emoji. '
+      + 'Bạn không tự bật, mở hay gọi được tính năng nào; tuyệt đối không nói đã bật, đã mở, đã gọi hay đã kích hoạt. Nếu người dùng yêu cầu làm một việc trong ứng dụng, trả lời việc đó chưa làm được bằng giọng nói.\nCâu hỏi: ' + text;
     ask(prompt).then(function (reply) {
       state.busy = false;
       reply = cleanText(reply);
+      if (/(^|\s)(tôi|mình)?\s*(đã|vừa)\s+(bật|mở|kích hoạt|gọi|phát|chuyển)/i.test(reply)) {
+        reply = 'Việc đó tôi chưa làm được bằng giọng nói. Tôi làm được: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.';
+      }
       setTitle('Lumi'); setText(reply);
       speak(reply, listenCommand);
     }).catch(function (e) {
@@ -312,12 +380,31 @@
     setHeard(raw); armIdle();
     if (state.speaking) stopSpeak();
     if (state.pending) {
-      if (/(xac nhan|dong y|dung roi|phat di|gui di)/.test(t)) { confirmPending(true); return; }
-      if (/(huy|khong|thoi|dung)/.test(t)) { confirmPending(false); return; }
+      if (state.pending === 'incident' && /(danh ba|nguoi than|goi nguoi)/.test(t)) { altPending(); return; }
+      if (state.pending === 'incident' && /(^| )sos( |$)|bat sos|phat sos/.test(t)) { confirmPending(true); return; }
+      if (/(xac nhan|dong y|dung roi|phat di|gui di|mo di|mo danh ba)/.test(t)) { confirmPending(true); return; }
+      if (/(huy|khong can|khong|thoi|dung)/.test(t)) { confirmPending(false); return; }
       speak('Nói xác nhận để tiếp tục, hoặc hủy để bỏ.', listenCommand); return;
     }
     if (/(^| )(sos|cap cuu|cuu ho|phat sos)( |$)/.test(t) || t.indexOf('phat sos') >= 0) {
       askConfirm('sos', 'Bạn có chắc muốn phát SOS kèm vị trí của bạn không? Nói xác nhận hoặc hủy.');
+      return;
+    }
+    var guide = incidentGuide(t);
+    if (guide) {
+      askConfirm('incident', guide, null, { confirm: 'Bật SOS', alt: 'Mở danh bạ', cancel: 'Không cần' });
+      return;
+    }
+    if (/(live room|list room|phong live|phong truc tiep|tinh nang live|mo phong|vao phong|bat phong)/.test(t)) { openLiveRoom(); return; }
+    if (/(tinh nang cuoc goi|mo cuoc goi|bat cuoc goi|mo goi|bat goi|cuoc goi len)/.test(t)) { openCallFeature(); return; }
+    if (/(danh ba|so nguoi than|lien he nguoi than)/.test(t)) { askContacts(''); return; }
+    if (/(bat|mo) camera( bien bao)?/.test(t)) {
+      var sw = document.getElementById('dkMenuCamSwitch');
+      if (window.dkMenuCameraToggle && !(sw && sw.checked)) {
+        closeLumi(); window.dkMenuCameraToggle(true);
+        if (sw) sw.checked = true;
+      } else if (sw && sw.checked) replySpeak('Camera biển báo đang bật rồi.');
+      else replySpeak('Camera biển báo chưa sẵn sàng trong bản này.');
       return;
     }
     if (/^(dong|tat|thoi)( lai| di| nhe)?$/.test(t) || t.indexOf('dong lumi') >= 0 || t.indexOf('tat lumi') >= 0) { closeLumi(); return; }
@@ -346,8 +433,10 @@
       var who = t.replace(/^(goi dien|goi|dien)( cho| toi| den)? ?/, '').trim();
       if (digits.replace(/\D/g, '').length >= 9) {
         askConfirm('call', 'Bạn có chắc muốn gọi số ' + digits + ' không? Nói xác nhận hoặc hủy.', { phone: digits });
+      } else if (who) {
+        askContacts(who);
       } else {
-        askConfirm('call', 'Bạn có chắc muốn mở khung gọi' + (who ? ' cho ' + who : '') + ' không? Nói xác nhận hoặc hủy.', { name: who });
+        askConfirm('call', 'Bạn có chắc muốn mở khung gọi không? Nói xác nhận hoặc hủy.', {});
       }
       return;
     }
@@ -398,6 +487,10 @@
         setTitle('Lumi'); setText('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.');
         speak('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.', closeLumi);
       }).catch(function () { replySpeak('Chưa tìm được đường lúc này, bạn thử lại sau nhé.'); });
+      return;
+    }
+    if (/(^| )(mo|bat|kich hoat|vao|chuyen sang|su dung)( |$)/.test(t) && (t.indexOf('tinh nang') >= 0 || t.indexOf('che do') >= 0 || /(^| )(mo|bat) .+ len$/.test(t))) {
+      replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
       return;
     }
     aiAsk(raw);
