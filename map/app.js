@@ -19682,10 +19682,77 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
   }
 
-  /* [v346] Lumi goi AI ngoai he thong qua duong nay de tru TC o may chu. */
+  /* [v350] Lumi hoi AI ngoai he thong phai dang nhap de Worker tru TC theo tai khoan; khach chua dang nhap khong di duong nay. */
   window.dkAiAskText = async function (text) {
+    if (!currentUser || !currentUser.getIdToken) throw new Error('TC_LOGIN_REQUIRED');
     var r = await aiCallWorker([{ role: 'user', content: String(text || '') }], [], { feature: 'lumi', maxTokens: 800 });
     return (r && r.reply) || '';
+  };
+  /* [v350] Cau noi de Lumi chay lenh tren may va nhan cau tra loi ngan de doc, khong mo bang AI. */
+  window.dkLumiLocalCommand = function (text, replyCb) {
+    try {
+      var lc = (window.dkLocalCmd && typeof window.dkLocalCmd.classify === 'function') ? window.dkLocalCmd.classify(text) : null;
+      if (!lc) return null;
+      window._dkLumiSink = { cb: replyCb, at: Date.now() };
+      aiSpeakThisTurn = false;
+      aiRunLocalCmd(lc, text);
+      return lc.action;
+    } catch (e) { window._dkLumiSink = null; return null; }
+  };
+  /* [v350] Lumi dan duong bang cung duong tim diem den cua tro ly AI de khong lech ket qua tim kiem. */
+  window.dkLumiNavigate = async function (text) {
+    var dest = aiExtractNavDest(text);
+    if (!dest) return null;
+    var hit = await aiFindNavHit(dest);
+    if (!hit) return { found: false, dest: dest };
+    aiSpeakThisTurn = false;
+    await aiNavigateWith(hit, (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving', null);
+    return { found: true, name: hit.name };
+  };
+  /* [v350] Doi tuyen mo danh sach tuyen thay the san co de nguoi dung chon, khong tu doi khi dang lai. */
+  window.dkLumiChangeRoute = function () {
+    try {
+      if (typeof endPoint === 'undefined' || !endPoint) return false;
+      if (typeof window.openAlternativeRoutes === 'function') { window.openAlternativeRoutes(); return true; }
+      if (typeof window.fetchAndShowRouteOptions === 'function') { window.fetchAndShowRouteOptions(); return true; }
+    } catch (e) {}
+    return false;
+  };
+  /* [v350] Camera phia truoc doc tu du lieu camera cua app va GPS hien tai, khong doan khi thieu vi tri. */
+  window.dkLumiCameraAhead = function () {
+    try {
+      if (typeof lastUserPos === 'undefined' || !lastUserPos || typeof allCameras === 'undefined' || !allCameras.length) return null;
+      var heading = (typeof lastUserPos.heading === 'number' && isFinite(lastUserPos.heading)) ? lastUserPos.heading : null;
+      var best = null;
+      for (var i = 0; i < allCameras.length; i++) {
+        var c = allCameras[i];
+        var d = calcDist(lastUserPos.lat, lastUserPos.lng, c.lat, c.lon);
+        if (d > 3000) continue;
+        if (heading !== null && d > 80) {
+          var brg = (Math.atan2(c.lon - lastUserPos.lng, c.lat - lastUserPos.lat) * 180 / Math.PI + 360) % 360;
+          var diff = Math.abs(((brg - heading + 540) % 360) - 180);
+          if (diff > 75) continue;
+        }
+        if (!best || d < best.d) best = { d: d, cam: c };
+      }
+      if (!best) return { found: false };
+      return { found: true, distM: Math.round(best.d), maxspeed: (typeof best.cam.maxspeed === 'number' ? best.cam.maxspeed : null), name: best.cam.name || '' };
+    } catch (e) { return null; }
+  };
+  /* [v350] Luu cho hien tai dung cung duong luu dia diem cua app de dong bo tai khoan. */
+  window.dkLumiSaveHere = async function (type) {
+    try {
+      if (!currentUser) return 'login';
+      if (typeof lastUserPos === 'undefined' || !lastUserPos) return 'nogps';
+      tempPinLatLng = { lat: lastUserPos.lat, lng: lastUserPos.lng };
+      tempPinName = type === 'home' ? 'Nhà riêng' : type === 'company' ? 'Công ty' : 'Chỗ đã lưu';
+      try {
+        var raw = await apiReverseGeocode(lastUserPos.lat, lastUserPos.lng);
+        if (raw) tempPinName = String(raw).split(',').slice(0, 3).join(', ');
+      } catch (e) {}
+      await window.submitSavePlace(type || 'other');
+      return 'ok';
+    } catch (e) { return 'error'; }
   };
   // Nut reload trong o loi: thu lai cau hoi cu, bo them 1 nha cung cap nua.
   function aiRetryWithNextProvider(){
@@ -21545,6 +21612,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
   }
   function aiLocalReply(replyText){
+    /* [v350] Cau tra loi lenh tren may cua Lumi di ve popup Lumi thay vi bang AI. */
+    if (window._dkLumiSink && Date.now() - window._dkLumiSink.at < 20000) {
+      var _sink = window._dkLumiSink; window._dkLumiSink = null;
+      try { _sink.cb(replyText); } catch (e) {}
+      return;
+    }
+    window._dkLumiSink = null;
     aiAddMsg('ai', replyText, 'Đường Việt');
     aiHistory.push({ role: 'assistant', content: replyText });
     try{ aiLogChat('assistant', replyText, 'Đường Việt'); }catch(e){}

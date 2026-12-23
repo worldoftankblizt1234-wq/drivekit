@@ -1,4 +1,5 @@
-/* [v349] Im 3 giay thi tu gui cau da noi vi may nghe hay cham hoac khong tra ket qua cuoi; loc markdown khoi chu hien va giong doc de khong doc dau sao.
+/* [v350] Lumi agent: lenh tren may chay thang khong tru TC, hoi AI ngoai he thong tru TC o may chu; bao im lang thi tat ngay khong qua AI.
+   [v349] Im 3 giay thi tu gui cau da noi vi may nghe hay cham hoac khong tra ket qua cuoi; loc markdown khoi chu hien va giong doc de khong doc dau sao.
    [v348] Lumi nghe cau goi: may nghe tieng Viet chep lech cau tieng Anh nen khop ca bien the nghe lech va transcript tam; loi micro hien trang thai trong My AI thay vi nuot im lang.
    [v347] Lumi: cau goi mac dinh + cau tu chinh luu tren may (My AI).
    Dang chi duong chi popup nho khong che ban do; chua chi duong phu toan
@@ -8,7 +9,7 @@
   'use strict';
   var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
   var WAKE_VARIANTS = ['he lumi', 'hai lumi', 'he lo lumi', 'lumi oi', 'alo lumi'];
-  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, speaking: false, idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
+  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, pendingData: null, tcWarned: false, speaking: false, idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -76,6 +77,22 @@
     speechSynthesis.speak(u);
   }
   function stopSpeak() { state.speaking = false; if (window.speechSynthesis) speechSynthesis.cancel(); }
+  /* [v350] Cau bao im lang phai tat ngay ca khi dang doc, khong cho het cau va khong gui AI. */
+  function isSilence(raw) {
+    var t = norm(raw);
+    if (!t || t.length > 40) return false;
+    if (/(nghia la|la gi|tai sao|the nao)/.test(t)) return false;
+    return /(^| )(im lang|im di|im mom|im mieng|tat di|dung noi|thoi dung noi|dung doc nua|shut up|sat ap|sap ap|be quiet|stop talking|stop speaking|silence|quiet)( |$)/.test(t)
+      || t === 'im' || t === 'tat lumi di' || t === 'dong lumi di';
+  }
+  function silenceNow() {
+    clearTimeout(state.idleTimer); clearCmd();
+    state.pending = null; state.pendingData = null; state.busy = false;
+    stopSpeak();
+    if (ui) { ui.box.hidden = true; ui.box.querySelector('.dk-lumi-confirm').hidden = true; }
+    state.mode = 'wake';
+    if (!enabled() && state.rec) { try { state.rec.stop(); } catch (e) {} }
+  }
 
   var ui = null;
   function buildUI() {
@@ -119,8 +136,8 @@
     return ui;
   }
   function setHeard(t) { buildUI().box.querySelector('.dk-lumi-heard').textContent = t || ''; }
-  function askConfirm(kind, question) {
-    state.pending = kind;
+  function askConfirm(kind, question, data) {
+    state.pending = kind; state.pendingData = data || null;
     var u = buildUI();
     u.box.hidden = false;
     u.box.classList.toggle('dk-lumi-full', !navigating());
@@ -131,13 +148,26 @@
     speak(question, listenCommand);
   }
   function confirmPending(ok) {
-    var kind = state.pending; state.pending = null;
+    var kind = state.pending; var data = state.pendingData;
+    state.pending = null; state.pendingData = null;
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
     if (!ok) { setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return; }
     if (kind === 'sos') {
       closeLumi();
       if (window.dkSosStart) window.dkSosStart('other');
       else if (window.dkSosOpenAsk) window.dkSosOpenAsk();
+    } else if (kind === 'call') {
+      closeLumi();
+      if (data && data.phone) window.location.href = 'tel:' + data.phone;
+      else if (window.dkNavCallOpen) window.dkNavCallOpen();
+    } else if (kind === 'share_location') {
+      closeLumi();
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude, lng = pos.coords.longitude;
+        if (window.shareLocation) window.shareLocation(lat, lng, 'Vị trí của tôi');
+        else if (navigator.share) navigator.share({ title: 'Vị trí của tôi', url: 'https://www.google.com/maps?q=' + lat + ',' + lng }).catch(function () {});
+      }, function () {}, { timeout: 8000 });
     }
   }
   function setTitle(t) { buildUI().box.querySelector('.dk-lumi-title').textContent = t; }
@@ -150,18 +180,20 @@
     u.box.classList.toggle('dk-lumi-mini', navigating());
     setHeard(''); setWave('listening'); armIdle();
     setTitle('Lumi đang nghe…');
-    setText(navigating() ? 'Nói: mở tin tức, tin tài chính, hoặc hỏi Lumi.' : 'Nói: mở tin tức, tin tài chính, hoặc hỏi Lumi.');
+    setText('Nói: dẫn đường tới nơi, tìm cây xăng gần nhất, còn bao xa, thời tiết, mở tin tức, hoặc hỏi Lumi.');
     u.box.querySelector('.dk-lumi-list').innerHTML = '';
     listenCommand();
   }
   function closeLumi() {
-    clearTimeout(state.idleTimer); clearCmd(); state.pending = null;
+    clearTimeout(state.idleTimer); clearCmd(); state.pending = null; state.pendingData = null;
     stopSpeak();
     if (ui) ui.box.hidden = true;
     state.mode = 'wake';
     if (!enabled() && state.rec) { try { state.rec.stop(); } catch (e) {} }
   }
   window.dkLumiOpen = openLumi;
+  window.dkLumiHandleCommand = handleCommand;
+  window.dkLumiIsSilence = isSilence;
   window.dkLumiClose = closeLumi;
 
   function showPage(readAloud) {
@@ -229,8 +261,13 @@
       speak(reply, listenCommand);
     }).catch(function (e) {
       state.busy = false;
-      var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để hỏi AI.' : 'AI chưa trả lời được, thử lại sau.';
-      setText(msg); speak(msg);
+      var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để hỏi AI, lệnh trên máy vẫn dùng được.'
+        : e && e.message === 'TC_LOGIN_REQUIRED' ? 'Bạn đăng nhập để hỏi AI nhé, lệnh trên máy vẫn dùng được.'
+        : 'AI chưa trả lời được, thử lại sau.';
+      setText(msg);
+      if (e && e.message === 'TC_INSUFFICIENT' && state.tcWarned) { listenCommand(); return; }
+      if (e && e.message === 'TC_INSUFFICIENT') state.tcWarned = true;
+      speak(msg, listenCommand);
     });
   }
   function clearCmd() {
@@ -251,6 +288,7 @@
     var hit = matchWake(text);
     if (hit) { if (!hit.rest) return; text = hit.rest; }
     var nt = norm(text);
+    if (isSilence(text)) { silenceNow(); return; }
     if (state.speaking && !/^(dung|dong|tat)( |$)/.test(nt)) return;
     if (state.lastSent && Date.now() - state.lastSent.at < 6000 && nt === state.lastSent.t) return;
     if (isFinal) {
@@ -266,9 +304,11 @@
     clearTimeout(state.cmdTimer);
     state.cmdTimer = setTimeout(submitCommand, 3000);
   }
+  function replySpeak(msg) { setTitle('Lumi'); setText(msg); speak(msg, listenCommand); }
   function handleCommand(raw) {
     var t = norm(raw);
     if (!t) { listenCommand(); return; }
+    if (isSilence(raw)) { silenceNow(); return; }
     setHeard(raw); armIdle();
     if (state.speaking) stopSpeak();
     if (state.pending) {
@@ -297,6 +337,69 @@
       readNews('traffic'); return;
     }
     if (t.indexOf('tom tat') >= 0) { window.dkLumiSummarizeArticle(); return; }
+    if (/(gui|chia se) vi tri/.test(t)) {
+      askConfirm('share_location', 'Bạn có chắc muốn chia sẻ vị trí hiện tại của bạn không? Nói xác nhận hoặc hủy.');
+      return;
+    }
+    if (/^(goi|dien)( |$)/.test(t) || t.indexOf('goi dien') >= 0 || t.indexOf('goi cho') >= 0) {
+      var digits = String(raw || '').replace(/[^0-9+]/g, '');
+      var who = t.replace(/^(goi dien|goi|dien)( cho| toi| den)? ?/, '').trim();
+      if (digits.replace(/\D/g, '').length >= 9) {
+        askConfirm('call', 'Bạn có chắc muốn gọi số ' + digits + ' không? Nói xác nhận hoặc hủy.', { phone: digits });
+      } else {
+        askConfirm('call', 'Bạn có chắc muốn mở khung gọi' + (who ? ' cho ' + who : '') + ' không? Nói xác nhận hoặc hủy.', { name: who });
+      }
+      return;
+    }
+    if (t.indexOf('camera phia truoc') >= 0 || t.indexOf('co camera') >= 0 || t.indexOf('camera gan') >= 0) {
+      var cam = window.dkLumiCameraAhead ? window.dkLumiCameraAhead() : null;
+      if (!cam) replySpeak('Chưa có vị trí GPS hoặc dữ liệu camera nên tôi chưa kiểm tra được.');
+      else if (!cam.found) replySpeak('Phía trước trong 3 km không thấy camera nào trong dữ liệu của ứng dụng.');
+      else replySpeak('Phía trước khoảng ' + (cam.distM >= 1000 ? (cam.distM / 1000).toFixed(1) + ' km' : cam.distM + ' mét') + ' có camera' + (cam.maxspeed ? ', giới hạn ' + cam.maxspeed + ' km trên giờ' : '') + '.');
+      return;
+    }
+    if (/(doi tuyen|tuyen khac|duong khac|doi duong)/.test(t)) {
+      if (window.dkLumiChangeRoute && window.dkLumiChangeRoute()) {
+        setTitle('Lumi'); setText('Đã mở các tuyến khác, bạn chọn tuyến muốn đi.');
+        speak('Đã mở các tuyến khác, bạn chọn tuyến muốn đi.', closeLumi);
+      } else replySpeak('Chưa có điểm đến nên chưa đổi tuyến được. Bạn nói dẫn đường tới nơi muốn đi trước nhé.');
+      return;
+    }
+    if (/(luu cho|luu vi tri|danh dau cho|ghi nho cho)/.test(t)) {
+      var saveType = t.indexOf('nha') >= 0 ? 'home' : t.indexOf('cong ty') >= 0 ? 'company' : 'other';
+      var saveLabel = saveType === 'home' ? 'nhà riêng' : saveType === 'company' ? 'công ty' : 'chỗ đã lưu';
+      if (!window.dkLumiSaveHere) { replySpeak('Chưa lưu được lúc này, bạn thử lại sau nhé.'); return; }
+      setTitle('Lumi'); setText('Đang lưu chỗ này…');
+      window.dkLumiSaveHere(saveType).then(function (r) {
+        if (r === 'ok') replySpeak('Đã lưu chỗ này làm ' + saveLabel + '.');
+        else if (r === 'login') replySpeak('Bạn đăng nhập để lưu chỗ này nhé.');
+        else if (r === 'nogps') replySpeak('Chưa có vị trí GPS nên chưa lưu được.');
+        else replySpeak('Chưa lưu được lúc này, bạn thử lại sau nhé.');
+      });
+      return;
+    }
+    /* [v350] Lenh tren may chay truoc de khong tru TC; chi cau ngoai he thong moi qua AI. */
+    if (window.dkLumiLocalCommand) {
+      var replied = false;
+      var act = window.dkLumiLocalCommand(raw, function (reply) { replied = true; replySpeak(reply); });
+      if (act) {
+        if (!replied && (act === 'go_home' || act === 'go_company')) {
+          setTitle('Lumi'); setText('Đang chỉ đường, bạn xem tuyến trên bản đồ rồi bấm Bắt đầu.');
+          speak('Đang chỉ đường, bạn xem tuyến trên bản đồ rồi bấm Bắt đầu.', closeLumi);
+        }
+        return;
+      }
+    }
+    if (/(chi duong|dan duong|tim duong|di den|di toi|dua toi|cho toi den|cho toi toi)/.test(t) && window.dkLumiNavigate) {
+      setTitle('Lumi'); setText('Đang tìm nơi bạn muốn tới…'); setWave('thinking');
+      window.dkLumiNavigate(raw).then(function (r) {
+        if (!r) { aiAsk(raw); return; }
+        if (!r.found) { replySpeak('Tôi chưa tìm thấy ' + r.dest + ' trên bản đồ. Bạn nói tên cụ thể hơn nhé.'); return; }
+        setTitle('Lumi'); setText('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.');
+        speak('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.', closeLumi);
+      }).catch(function () { replySpeak('Chưa tìm được đường lúc này, bạn thử lại sau nhé.'); });
+      return;
+    }
     aiAsk(raw);
   }
 
@@ -322,6 +425,7 @@
       for (var i = e.resultIndex; i < e.results.length; i++) {
         var res = e.results[i];
         if (state.mode === 'wake') {
+          if (isSilence(res[0].transcript || '')) { silenceNow(); return; }
           for (var a = 0; a < res.length; a++) {
             var hit = matchWake(res[a].transcript || '');
             if (hit) {
@@ -455,7 +559,7 @@
         if (navigating()) { setTitle('Lumi tóm tắt'); setText(reply); }
         speak(reply);
       }).catch(function (e) {
-        var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để tóm tắt bằng AI.' : 'AI chưa tóm tắt được, thử lại sau.';
+        var msg = e && e.message === 'TC_INSUFFICIENT' ? 'Tài khoản chưa đủ TC để tóm tắt bằng AI.' : e && e.message === 'TC_LOGIN_REQUIRED' ? 'Bạn đăng nhập để tóm tắt bằng AI nhé.' : 'AI chưa tóm tắt được, thử lại sau.';
         if (box) box.textContent = msg;
       });
   };
