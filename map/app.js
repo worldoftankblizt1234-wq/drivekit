@@ -19683,6 +19683,22 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
 
   /* [v350] Lumi hoi AI ngoai he thong phai dang nhap de Worker tru TC theo tai khoan; khach chua dang nhap khong di duong nay. */
+  /* [v354] Search dung chung cho chat va Lumi: thuong doc RSS/doan trich, chuyen sau moi mo 1-3 link. */
+  window.dkAiSearchContext = async function (text, deep) {
+    try {
+      var r = await fetch('/api/ai-search', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: String(text || ''), mode: deep ? 'deep' : 'normal' }),
+        signal: AbortSignal.timeout(deep ? 30000 : 18000)
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
+  };
+  window.dkAiNeedsSearch = function (text) {
+    var t = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    return /(chuyen sau|phan tich sau|tin tuc|hom nay|moi nhat|vua|chung khoan|vnindex|vn-index|gia vang|iphone|apple|ios|android|samsung|cong nghe|giao thong|ket xe|tai nan|duong cam|thoi su|the thao|bong da|gia xang|ty gia|lai suat)/.test(t);
+  };
   window.dkAiAskText = async function (text) {
     if (!currentUser || !currentUser.getIdToken) throw new Error('TC_LOGIN_REQUIRED');
     var r = await aiCallWorker([{ role: 'user', content: String(text || '') }], [], { feature: 'lumi', maxTokens: 800 });
@@ -21301,6 +21317,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         return;
       }
     }
+    // [v354] Cau hoi thoi su dung RSS nha truoc; chuyen sau moi mo link doc sau.
+    try {
+      var dkDeepSearch = /chuyên sâu|chuyen sau|phân tích sâu|phan tich sau/i.test(userText) || action === 'advanced';
+      if (!opts.isRetry && window.dkAiNeedsSearch(userText)) {
+        var dkSearch = await window.dkAiSearchContext(userText, dkDeepSearch);
+        if (dkSearch && dkSearch.context) {
+          var dkSearchTxt = 'DỮ LIỆU TÌM KIẾM ĐÃ LỌC (' + (dkDeepSearch ? 'chuyên sâu, đã mở ' + dkSearch.openedLinks + ' link' : 'thường, đọc RSS/đoạn trích') + '). Chỉ dùng dữ liệu này cho tin tức/số liệu hiện tại, nêu tên nguồn và ngày; nguồn lệch nhau thì nói rõ, không bịa:\n' + dkSearch.context;
+          systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + dkSearchTxt;
+          try { if (aiLastRequest) aiLastRequest.systemExtra = systemExtra; } catch(e){}
+        }
+      }
+    } catch(e) {}
     // Du lich / khach san: nhan chu de truoc khi goi Worker de dan AI hoi
     // thieu ngay/sodem/nguoi (1 cau ngan); nut chon khach san hien sau reply.
     let aiTrip = null;

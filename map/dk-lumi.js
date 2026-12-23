@@ -10,7 +10,7 @@
   'use strict';
   var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
   var WAKE_VARIANTS = ['he lumi', 'hai lumi', 'he lo lumi', 'lumi oi', 'alo lumi'];
-  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, pendingData: null, tcWarned: false, speaking: false, idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
+  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, pendingData: null, tcWarned: false, speaking: false, speakUntil: 0, lastSpoken: '', idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -69,15 +69,16 @@
   function speak(text, done) {
     if (!window.speechSynthesis) { if (done) done(); return; }
     speechSynthesis.cancel();
-    state.speaking = true; setWave('speaking');
+    clearCmd();
+    state.speaking = true; state.lastSpoken = norm(text); state.speakUntil = Date.now() + 60000; setWave('speaking');
     var u = new SpeechSynthesisUtterance(cleanText(text).replace(/\s*\n\s*/g, ' '));
     u.lang = 'vi-VN';
     var vs = speechSynthesis.getVoices().filter(function (v) { return /^vi/i.test(v.lang || ''); });
     if (vs.length) u.voice = vs[0];
-    u.onend = u.onerror = function () { state.speaking = false; setWave('listening'); armIdle(); if (done) done(); };
+    u.onend = u.onerror = function () { state.speaking = false; state.speakUntil = Date.now() + 1200; clearCmd(); setWave('listening'); armIdle(); if (done) done(); };
     speechSynthesis.speak(u);
   }
-  function stopSpeak() { state.speaking = false; if (window.speechSynthesis) speechSynthesis.cancel(); }
+  function stopSpeak() { state.speaking = false; state.speakUntil = Date.now() + 800; clearCmd(); if (window.speechSynthesis) speechSynthesis.cancel(); }
   /* [v350] Cau bao im lang phai tat ngay ca khi dang doc, khong cho het cau va khong gui AI. */
   function isSilence(raw) {
     var t = norm(raw);
@@ -316,10 +317,17 @@
     setTitle('Lumi đang trả lời…'); setText(text);
     var ask = window.dkAiAskText;
     if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
-    var prompt = 'Bạn là Lumi, trợ lý giọng nói của DriveKit. Chỉ trả lời câu hỏi sau bằng tiếng Việt, ngắn gọn tối đa 3 câu, đúng trọng tâm. '
-      + 'Không nhập vai nhân vật nào, không tự giới thiệu, không dùng markdown, dấu sao hay emoji. '
-      + 'Bạn không tự bật, mở hay gọi được tính năng nào; tuyệt đối không nói đã bật, đã mở, đã gọi hay đã kích hoạt. Nếu người dùng yêu cầu làm một việc trong ứng dụng, trả lời việc đó chưa làm được bằng giọng nói.\nCâu hỏi: ' + text;
-    ask(prompt).then(function (reply) {
+    var deep = /chuyên sâu|chuyen sau|phân tích sâu|phan tich sau/i.test(text);
+    var searchPromise = (window.dkAiNeedsSearch && window.dkAiNeedsSearch(text) && window.dkAiSearchContext)
+      ? window.dkAiSearchContext(text, deep) : Promise.resolve(null);
+    searchPromise.then(function (found) {
+      var prompt = 'Bạn là Lumi, trợ lý giọng nói của DriveKit. Chỉ trả lời câu hỏi sau bằng tiếng Việt, ngắn gọn tối đa ' + (deep ? '6' : '3') + ' câu, đúng trọng tâm. '
+        + 'Không nhập vai nhân vật nào, không tự giới thiệu, không dùng markdown, dấu sao hay emoji. '
+        + 'Bạn không tự bật, mở hay gọi được tính năng nào; tuyệt đối không nói đã bật, đã mở, đã gọi hay đã kích hoạt. Nếu người dùng yêu cầu làm một việc trong ứng dụng, trả lời việc đó chưa làm được bằng giọng nói.'
+        + (found && found.context ? '\nChỉ dùng dữ liệu đã lọc sau cho tin tức/số liệu hiện tại, nêu tên nguồn. Nguồn lệch nhau thì nói rõ, không bịa:\n' + found.context : '')
+        + '\nCâu hỏi: ' + text;
+      return ask(prompt);
+    }).then(function (reply) {
       state.busy = false;
       reply = cleanText(reply);
       if (/(^|\s)(tôi|mình)?\s*(đã|vừa)\s+(bật|mở|kích hoạt|gọi|phát|chuyển)/i.test(reply)) {
@@ -357,7 +365,9 @@
     if (hit) { if (!hit.rest) return; text = hit.rest; }
     var nt = norm(text);
     if (isSilence(text)) { silenceNow(); return; }
-    if (state.speaking && !/^(dung|dong|tat)( |$)/.test(nt)) return;
+    /* [v354] Mic nghe lai tieng Lumi va transcript den cham sau khi doc xong nen phai chan ca cua so sau TTS va cau trung loi vua doc. */
+    if ((state.speaking || Date.now() < state.speakUntil) && !/^(dung|dong|tat)( |$)/.test(nt)) return;
+    if (state.lastSpoken && nt.length >= 4 && (state.lastSpoken.indexOf(nt) >= 0 || nt.indexOf(state.lastSpoken.slice(0, 80)) >= 0)) return;
     if (state.lastSent && Date.now() - state.lastSent.at < 6000 && nt === state.lastSent.t) return;
     if (isFinal) {
       if (!(state.cmdFinal && norm(state.cmdFinal).slice(-nt.length) === nt)) {
