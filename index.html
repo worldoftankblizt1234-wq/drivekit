@@ -362,6 +362,17 @@ btn.textContent=open?'Xem thêm':'Thu gọn';
 <section id="tin-tuc">
 <h2>Tin giao thông mới nhất</h2>
 <p>Tai nạn, ùn tắc, cao tốc và phạt nguội từ Báo Giao thông, Nhân Dân, Công an nhân dân, Tuổi Trẻ, Thanh Niên, VnExpress và Dân trí. Bấm vào tin để đọc ngay tại đây, không cần nhảy tab.</p>
+<div style="margin:22px 0 6px;padding:18px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:rgba(255,255,255,.03)">
+<h3 style="margin:0 0 6px;font-size:1.15rem">Hỏi tin theo chủ đề</h3>
+<p style="margin:0 0 14px;opacity:.78">Hỏi giá vàng, chứng khoán, iPhone, bóng đá, giáo dục, pháp luật… Đường Việt chỉ gọi đúng kho tin của chủ đề khi bạn bấm tìm, lọc bỏ quảng cáo và bài trùng. Thường đọc tóm tắt RSS; chuyên sâu mới mở tối đa 3 bài để đối chiếu.</p>
+<form id="landingAskForm" style="display:flex;gap:10px;flex-wrap:wrap">
+<input id="landingAsk" type="search" placeholder="Ví dụ: giá vàng bao nhiêu, iPhone 17 giá bao nhiêu" autocomplete="off" style="flex:1;min-width:min(320px,100%);padding:13px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:inherit;font:inherit">
+<button class="btn" type="submit">Tìm tin</button>
+<label style="display:flex;align-items:center;gap:7px;font-weight:700"><input id="landingAskDeep" type="checkbox"> Chuyên sâu</label>
+</form>
+<p id="landingAskStatus" style="margin:12px 0 0;opacity:.78"></p>
+<div class="news-grid" id="landingAskResult"></div>
+</div>
 <div class="news-grid" id="landingNews"></div>
 <p style="margin-top:16px"><a class="btn ghost" href="/News/">Xem tất cả tin giao thông</a></p>
 </section>
@@ -467,6 +478,41 @@ box.addEventListener('click',function(e){
  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  var it=newsItems[Number(a.dataset.i)];if(!it)return;
  e.preventDefault();dkrOpen(it);
+});
+
+/* [v356] Kho tin chu de an chi goi khi nguoi dung bam tim tren landing. */
+var searchItems=[];
+var askForm=document.getElementById('landingAskForm');
+var askResult=document.getElementById('landingAskResult');
+var askStatus=document.getElementById('landingAskStatus');
+var topicNames={traffic:'Giao thông',finance:'Tài chính',tech:'Công nghệ',current:'Thời sự',world:'Thế giới',economy:'Kinh tế',car:'Xe',sports:'Thể thao',health:'Sức khỏe',law:'Pháp luật',education:'Giáo dục',life:'Đời sống',general:'Tin chung'};
+function renderSearch(d){
+ searchItems=(d&&d.sources)||[];
+ askStatus.textContent=searchItems.length?('Đã lọc '+(topicNames[d.topic]||'tin')+': '+searchItems.length+' bài, mở '+(d.openedLinks||0)+' link. Bấm bài để đọc ngay tại đây.'):'Chưa có bài khớp đúng câu hỏi trong kho RSS. Thử bật Chuyên sâu hoặc hỏi cụ thể hơn.';
+ askResult.innerHTML=searchItems.map(function(it,i){
+  return '<a class="news-card" data-i="'+i+'" href="'+esc(it.link)+'" target="_blank" rel="noopener"><span class="pad"><span class="news-meta"><span class="news-src">'+esc(it.source)+'</span><span>'+ago(it.published)+'</span></span><h3>'+esc(dec(it.title))+'</h3></span></a>'}).join('');
+}
+if(askResult)askResult.addEventListener('click',function(e){
+ var a=e.target.closest?e.target.closest('.news-card'):null;if(!a)return;
+ var it=searchItems[Number(a.dataset.i)];if(!it)return;
+ e.preventDefault();dkrOpen(it);
+});
+if(askForm)askForm.addEventListener('submit',function(e){
+ e.preventDefault();
+ var q=document.getElementById('landingAsk').value.trim();if(!q)return;
+ var deep=document.getElementById('landingAskDeep').checked;
+ askStatus.textContent='Đang lọc tin…';askResult.innerHTML='';
+ var nq=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+ if(/gia vang|vang sjc/.test(nq)&&!/tin|doc|mo/.test(nq)){
+  fetch('/api/finance').then(function(r){return r.json()}).then(function(d){
+   var items=((d.gold&&d.gold.items)||[]).slice(0,2);
+   askStatus.textContent=items.map(function(g){return g.name+': mua '+Number(g.buy).toLocaleString('vi-VN')+'đ, bán '+Number(g.sell).toLocaleString('vi-VN')+'đ'}).join(' · ')+' · Cập nhật '+new Date(d.updated).toLocaleString('vi-VN');
+  }).catch(function(){askStatus.textContent='Chưa lấy được giá vàng lúc này.'});
+  return;
+ }
+ fetch('/api/ai-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q,mode:deep?'deep':'normal'})})
+  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(renderSearch)
+  .catch(function(){askStatus.textContent='Chưa tìm được tin lúc này. Kiểm tra mạng rồi thử lại.'});
 });
 fetch('/api/news').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(render)
  .catch(function(){fetch('/News/news.json').then(function(r){return r.json()}).then(render).catch(function(){})});
