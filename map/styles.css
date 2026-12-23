@@ -2373,3 +2373,21 @@ html body #dkNbDots span.on{background:#22c55e}
 .dk-lumi-summary{flex:0 1 auto;max-height:36dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;margin:10px 14px 0;padding:12px 14px;border-radius:14px;background:rgba(20,184,166,.14);border:1px solid rgba(20,184,166,.4);line-height:1.6;white-space:pre-wrap}
 .dkn-reader-scroll{touch-action:pan-y;overscroll-behavior:contain}
 .dkn-listen-bar{max-height:34dvh;overflow-y:auto;touch-action:pan-y}
+
+/* [v355] Bong bóng đọc tin khi chỉ đường chỉ giữ dừng, thoát và mũi tên mở thêm tin. */
+#dkLumiBox.dk-lumi-full{padding:36px 18px 22px}
+.dk-lumi-full .dk-lumi-orb{width:84px;height:84px;margin:10px 0 10px}
+.dk-lumi-item{padding:9px 12px;font-size:.9rem;line-height:1.35}
+.dk-lumi-confirm [data-a="confirm"]{background:#0f766e;border-color:#0f766e}
+.dk-lumi-confirm [data-a="confirm"][data-kind="sos"]{background:#dc2626;border-color:#dc2626}
+#dkLumiBox.dk-lumi-bubble{left:auto;right:12px;bottom:96px;width:min(330px,calc(100vw - 24px));max-height:190px;border-radius:24px;padding:12px}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-orb{width:38px;height:38px}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-title{font-size:1rem}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.9rem}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-list{display:none}
+#dkLumiBox.dk-lumi-bubble.dk-lumi-expanded{max-height:46dvh}
+#dkLumiBox.dk-lumi-bubble.dk-lumi-expanded .dk-lumi-list{display:flex;max-height:30dvh;overflow-y:auto;touch-action:pan-y}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-actions [data-a="news"],
+#dkLumiBox.dk-lumi-bubble .dk-lumi-actions [data-a="finance"],
+#dkLumiBox.dk-lumi-bubble .dk-lumi-actions [data-a="more"]{display:none}
+#dkLumiBox.dk-lumi-bubble .dk-lumi-actions{justify-content:flex-end}

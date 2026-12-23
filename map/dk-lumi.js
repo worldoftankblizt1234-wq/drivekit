@@ -10,7 +10,7 @@
   'use strict';
   var DEFAULT_WAKE = ['hey lumi', 'hello lumi', 'chao lumi', 'hi lumi', 'e lumi'];
   var WAKE_VARIANTS = ['he lumi', 'hai lumi', 'he lo lumi', 'lumi oi', 'alo lumi'];
-  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, pendingData: null, tcWarned: false, speaking: false, speakUntil: 0, lastSpoken: '', idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null };
+  var state = { rec: null, listening: false, starting: false, blocked: false, restartDelay: 400, restartTimer: null, statusText: '', wakeAt: 0, lastRetry: 0, mode: 'wake', items: [], page: 0, kind: 'traffic', busy: false, pending: null, pendingData: null, tcWarned: false, speaking: false, speakUntil: 0, lastSpoken: '', idleTimer: null, cmdTimer: null, cmdFinal: '', cmdInterim: '', lastSent: null, readingItem: null, bubble: false };
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/đ/g, 'd').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -88,6 +88,13 @@
       || t === 'im' || t === 'tat lumi di' || t === 'dong lumi di';
   }
   function silenceNow() {
+    /* [v355] Im di khi dang doc chi dung tieng, khong dong panel hay bong bóng. */
+    if (ui && !ui.box.hidden && (state.speaking || state.readingItem || state.bubble)) {
+      clearCmd(); stopSpeak();
+      if (window.dkNewsTtsStop) window.dkNewsTtsStop();
+      setText('Đã dừng đọc. Nói quay lại để về danh sách tin, hoặc đóng để tắt.');
+      listenCommand(); return;
+    }
     clearTimeout(state.idleTimer); clearCmd();
     state.pending = null; state.pendingData = null; state.busy = false;
     stopSpeak();
@@ -115,14 +122,16 @@
       + '<button type="button" data-a="news">Mở tin tức</button>'
       + '<button type="button" data-a="finance">Tin tài chính</button>'
       + '<button type="button" data-a="more">Xem thêm</button>'
+      + '<button type="button" data-a="expand" hidden aria-label="Mở thêm tin">⌃</button>'
       + '<button type="button" data-a="stop">Dừng</button>'
-      + '<button type="button" data-a="close">Đóng</button></div></div>';
+      + '<button type="button" data-a="close">Thoát</button></div></div>';
     document.body.appendChild(box);
     box.querySelector('[data-a="news"]').onclick = function () { readNews('traffic'); };
     box.querySelector('[data-a="finance"]').onclick = function () { readNews('finance'); };
     box.querySelector('[data-a="more"]').onclick = function () { state.page++; showPage(true); };
-    box.querySelector('[data-a="stop"]').onclick = function () { stopSpeak(); setText('Đã dừng đọc.'); };
-    box.querySelector('[data-a="close"]').onclick = closeLumi;
+    box.querySelector('[data-a="stop"]').onclick = function () { stopSpeak(); if (window.dkNewsTtsStop) window.dkNewsTtsStop(); setText('Đã dừng đọc.'); listenCommand(); };
+    box.querySelector('[data-a="close"]').onclick = function () { if (window.dkNewsTtsStop) window.dkNewsTtsStop(); closeLumi(); };
+    box.querySelector('[data-a="expand"]').onclick = function () { toggleBubbleList(); };
     box.querySelector('[data-a="confirm"]').onclick = function () { confirmPending(true); };
     box.querySelector('[data-a="alt"]').onclick = function () { altPending(); };
     box.querySelector('[data-a="cancel"]').onclick = function () { confirmPending(false); };
@@ -147,11 +156,12 @@
     u.box.classList.toggle('dk-lumi-full', !navigating());
     u.box.classList.toggle('dk-lumi-mini', navigating());
     u.box.querySelector('.dk-lumi-confirm').hidden = false;
-    u.box.querySelector('[data-a="confirm"]').textContent = (labels && labels.confirm) || (kind === 'sos' ? 'Xác nhận phát SOS' : 'Xác nhận');
+    u.box.querySelector('[data-a="confirm"]').textContent = (labels && labels.confirm) || 'Có';
+    u.box.querySelector('[data-a="confirm"]').dataset.kind = kind;
     var alt = u.box.querySelector('[data-a="alt"]');
     alt.hidden = !(labels && labels.alt);
     if (labels && labels.alt) alt.textContent = labels.alt;
-    u.box.querySelector('[data-a="cancel"]').textContent = (labels && labels.cancel) || 'Hủy';
+    u.box.querySelector('[data-a="cancel"]').textContent = (labels && labels.cancel) || 'Không';
     setTitle('Cần xác nhận'); setText(question);
     speak(question, listenCommand);
   }
@@ -169,7 +179,7 @@
     }
   }
   function askContacts(who) {
-    askConfirm('contacts', 'Tôi mở danh bạ để bạn chọn số' + (who ? ' của ' + who : ' người thân') + ' nhé? Trình duyệt sẽ hỏi cấp quyền, tôi không đọc ngầm danh bạ. Nói xác nhận hoặc hủy.', { who: who || '' }, { confirm: 'Mở danh bạ' });
+    askConfirm('contacts', 'Bạn có muốn tôi mở danh bạ để bạn chọn số' + (who ? ' của ' + who : ' người thân') + ' không? Trình duyệt sẽ hỏi cấp quyền, tôi không đọc ngầm danh bạ.', { who: who || '' }, { confirm: 'Mở danh bạ' });
   }
   function openContacts(data) {
     if (!navigator.contacts || !navigator.contacts.select) {
@@ -182,7 +192,7 @@
       var tel = c && c.tel && c.tel[0] ? String(c.tel[0]).replace(/[^0-9+]/g, '') : '';
       var name = c && c.name && c.name[0] ? String(c.name[0]) : (data && data.who) || 'người thân';
       if (!tel) { replySpeak('Chưa chọn được số nào trong danh bạ.'); return; }
-      askConfirm('call', 'Bạn có chắc muốn gọi ' + name + ' số ' + tel + ' không? Nói xác nhận hoặc hủy.', { phone: tel });
+      askConfirm('call', 'Bạn có muốn tôi gọi ' + name + ' số ' + tel + ' không?', { phone: tel });
     }).catch(function () {
       if (data && data.tried) { replySpeak('Chưa mở được danh bạ. Bạn thử bấm nút Mở danh bạ trên màn hình nhé.'); return; }
       askConfirm('contacts', 'Trình duyệt cần bạn chạm để cấp quyền danh bạ. Bấm nút Mở danh bạ trên màn hình nhé.', { who: (data && data.who) || '', tried: true }, { confirm: 'Mở danh bạ' });
@@ -212,7 +222,11 @@
     var kind = state.pending; var data = state.pendingData;
     state.pending = null; state.pendingData = null;
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
-    if (!ok) { setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return; }
+    if (!ok) {
+      if (kind === 'read_news' && state.items.length) { showPage(false); setText('Chọn tin muốn nghe, hoặc nói xem thêm.'); listenCommand(); return; }
+      setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
+    }
+    if (kind === 'read_news') { playItem(data && data.item); return; }
     if (kind === 'sos') {
       closeLumi();
       if (window.dkSosStart) window.dkSosStart('other');
@@ -224,7 +238,7 @@
     } else if (kind === 'contacts') {
       openContacts(data);
     } else if (kind === 'incident') {
-      askConfirm('sos', 'Bạn có chắc muốn phát SOS kèm vị trí của bạn không? Nói xác nhận hoặc hủy.');
+      askConfirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?');
     } else if (kind === 'share_location') {
       closeLumi();
       if (!navigator.geolocation) return;
@@ -238,7 +252,7 @@
   function setTitle(t) { buildUI().box.querySelector('.dk-lumi-title').textContent = t; }
   function setText(t) { buildUI().box.querySelector('.dk-lumi-text').textContent = cleanText(t); }
   function openLumi() {
-    clearCmd();
+    clearCmd(); setBubble(false); state.readingItem = null;
     var u = buildUI();
     u.box.hidden = false;
     u.box.classList.toggle('dk-lumi-full', !navigating());
@@ -250,7 +264,7 @@
     listenCommand();
   }
   function closeLumi() {
-    clearTimeout(state.idleTimer); clearCmd(); state.pending = null; state.pendingData = null;
+    clearTimeout(state.idleTimer); clearCmd(); state.pending = null; state.pendingData = null; state.readingItem = null; setBubble(false);
     stopSpeak();
     if (ui) ui.box.hidden = true;
     state.mode = 'wake';
@@ -290,6 +304,83 @@
       speak(text, listenCommand);
     } else listenCommand();
   }
+  function setBubble(on) {
+    state.bubble = !!on;
+    var u = buildUI();
+    u.box.classList.toggle('dk-lumi-bubble', !!on);
+    u.box.classList.toggle('dk-lumi-expanded', false);
+    var ex = u.box.querySelector('[data-a="expand"]');
+    if (ex) { ex.hidden = !on; ex.textContent = '⌃'; }
+  }
+  function renderBubbleList() {
+    var list = buildUI().box.querySelector('.dk-lumi-list');
+    var items = state.items.slice(0, 10);
+    list.innerHTML = items.map(function (it, i) {
+      return '<button type="button" class="dk-lumi-item" data-i="' + i + '"><b>' + (i + 1) + '.</b> ' + esc(it.title) + '<small>' + esc(it.source || '') + '</small></button>';
+    }).join('') || '<div class="dk-lumi-text">Chưa có tin khác.</div>';
+    list.querySelectorAll('.dk-lumi-item').forEach(function (b) {
+      b.onclick = function () { playItem(items[Number(b.dataset.i)]); };
+    });
+  }
+  function toggleBubbleList() {
+    var u = buildUI();
+    var open = !u.box.classList.contains('dk-lumi-expanded');
+    u.box.classList.toggle('dk-lumi-expanded', open);
+    u.box.querySelector('[data-a="expand"]').textContent = open ? '⌄' : '⌃';
+    if (open) renderBubbleList();
+  }
+  function speakChunks(text) {
+    var clean = cleanText(text).replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    var parts = [];
+    while (clean.length > 700) {
+      var cut = clean.lastIndexOf('. ', 700);
+      if (cut < 200) cut = 700;
+      parts.push(clean.slice(0, cut + 1)); clean = clean.slice(cut + 1).trim();
+    }
+    if (clean) parts.push(clean);
+    var i = 0;
+    var next = function () { if (i < parts.length) speak(parts[i++], next); else listenCommand(); };
+    next();
+  }
+  function playItem(it) {
+    if (!it) return;
+    state.readingItem = it;
+    if (navigating()) setBubble(true);
+    var u = buildUI(); u.box.hidden = false;
+    u.box.classList.toggle('dk-lumi-full', !navigating() && !state.bubble);
+    u.box.classList.toggle('dk-lumi-mini', navigating() || state.bubble);
+    setTitle('Đang đọc tin'); setText(it.title);
+    u.box.querySelector('.dk-lumi-list').innerHTML = '';
+    fetch('/api/news-read?url=' + encodeURIComponent(it.link), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var parts = [d.title || it.title, d.description || it.summary || ''];
+        if (d.blocks && d.blocks.length) d.blocks.forEach(function (b) { if (b.type !== 'img') parts.push(b.text); });
+        else (d.paragraphs || []).forEach(function (x) { parts.push(x); });
+        speakChunks(parts.filter(Boolean).join('. '));
+      })
+      .catch(function () { speakChunks(it.title + '. ' + (it.summary || '')); });
+  }
+  function answerFinance(q) {
+    setTitle('Tài chính'); setText('Đang lấy số mới nhất…');
+    fetch('/api/finance').then(function (r) { return r.json(); }).then(function (d) {
+      var parts = [];
+      var money = function (n) { return Number(n || 0).toLocaleString('vi-VN') + ' đồng'; };
+      if (/vang/.test(q)) {
+        (d.gold && d.gold.items || []).slice(0, 2).forEach(function (g) {
+          parts.push(g.name + ' mua vào ' + money(g.buy) + ', bán ra ' + money(g.sell));
+        });
+      }
+      if (/vnindex|vn index|chung khoan|thi truong/.test(q)) {
+        (d.stocks || []).slice(0, 2).forEach(function (x) {
+          parts.push(x.symbol + ' ' + Number(x.price).toLocaleString('vi-VN') + ' điểm, ' + (x.change >= 0 ? 'tăng ' : 'giảm ') + Math.abs(Number(x.change || 0)).toFixed(2) + ' điểm, ' + Math.abs(Number(x.changePct || 0)).toFixed(2) + ' phần trăm');
+        });
+      }
+      var msg = parts.length ? parts.join('. ') + '. Số liệu cập nhật ' + new Date(d.updated).toLocaleString('vi-VN') + '.' : 'Chưa lấy được số tài chính lúc này.';
+      setTitle('Tài chính'); setText(msg); speak(msg, listenCommand);
+    }).catch(function () { replySpeak('Chưa lấy được số tài chính lúc này.'); });
+  }
   function readNews(kind) {
     state.kind = kind; state.page = 0;
     setTitle('Đang tải tin…'); setText('');
@@ -300,16 +391,13 @@
       showPage(true);
     }).catch(function () { setText('Chưa tải được tin lúc này.'); });
   }
-  function chooseItem(it) {
+  function chooseItem(it, byVoice, index) {
     if (!it) return;
-    if (navigating()) {
-      setTitle('Đang nghe bài này'); setText(it.title);
-      buildUI().box.querySelector('.dk-lumi-list').innerHTML = '';
-      speak(it.title + '. ' + (it.summary || ''), listenCommand);
-    } else {
-      closeLumi();
-      if (window.dkNewsRead) window.dkNewsRead(it.link, it.source);
+    if (byVoice) {
+      askConfirm('read_news', 'Bạn có muốn tôi đọc tin số ' + index + ': ' + it.title + ' không?', { item: it });
+      return;
     }
+    playItem(it);
   }
   function aiAsk(text) {
     if (state.busy) return;
@@ -392,12 +480,12 @@
     if (state.pending) {
       if (state.pending === 'incident' && /(danh ba|nguoi than|goi nguoi)/.test(t)) { altPending(); return; }
       if (state.pending === 'incident' && /(^| )sos( |$)|bat sos|phat sos/.test(t)) { confirmPending(true); return; }
-      if (/(xac nhan|dong y|dung roi|phat di|gui di|mo di|mo danh ba)/.test(t)) { confirmPending(true); return; }
+      if (/^(co|dung|ok|oke)$/.test(t) || /(xac nhan|dong y|dung roi|phat di|gui di|mo di|mo danh ba|doc di)/.test(t)) { confirmPending(true); return; }
       if (/(huy|khong can|khong|thoi|dung)/.test(t)) { confirmPending(false); return; }
-      speak('Nói xác nhận để tiếp tục, hoặc hủy để bỏ.', listenCommand); return;
+      speak('Bạn nói Có để tiếp tục, hoặc Không để bỏ.', listenCommand); return;
     }
     if (/(^| )(sos|cap cuu|cuu ho|phat sos)( |$)/.test(t) || t.indexOf('phat sos') >= 0) {
-      askConfirm('sos', 'Bạn có chắc muốn phát SOS kèm vị trí của bạn không? Nói xác nhận hoặc hủy.');
+      askConfirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?');
       return;
     }
     var guide = incidentGuide(t);
@@ -419,12 +507,17 @@
     }
     if (/^(dong|tat|thoi)( lai| di| nhe)?$/.test(t) || t.indexOf('dong lumi') >= 0 || t.indexOf('tat lumi') >= 0) { closeLumi(); return; }
     if (t.indexOf('dung doc') >= 0 || t === 'dung') { stopSpeak(); setText('Đã dừng đọc.'); listenCommand(); return; }
+    if (/(^| )(quay lai|tro lai|ve danh sach)( |$)/.test(t) && state.items.length) {
+      stopSpeak(); if (window.dkNewsTtsStop) window.dkNewsTtsStop();
+      setBubble(false); showPage(false); setText('Chọn tin muốn nghe, hoặc nói xem thêm.'); listenCommand(); return;
+    }
     if (t.indexOf('xem them') >= 0) { state.page++; showPage(true); return; }
     var m = t.match(/tin so ([1-5])/);
     if (m && state.items.length) {
-      chooseItem(state.items[state.page * 5 + Number(m[1]) - 1]); return;
+      chooseItem(state.items[state.page * 5 + Number(m[1]) - 1], true, Number(m[1])); return;
     }
-    if (t.indexOf('tai chinh') >= 0 || t.indexOf('gia vang') >= 0) { readNews('finance'); return; }
+    if (/(gia vang|vang sjc|vnindex|vn index|thi truong chung khoan|chung khoan hom nay)/.test(t) && !/(tin|doc|mo|nghe).{0,12}(tai chinh|chung khoan)/.test(t)) { answerFinance(t); return; }
+    if (/(tin tai chinh|doc tai chinh|mo tai chinh|nghe tai chinh)/.test(t)) { readNews('finance'); return; }
     if (/(^| )(tin|tinh) tuc( |$)/.test(t) || t.indexOf('doc tin') >= 0 || t.indexOf('nghe tin') >= 0
       || t.indexOf('co tin gi') >= 0 || t.indexOf('tin gi hom nay') >= 0 || t.indexOf('tin hom nay') >= 0
       || t.indexOf('tin moi nhat') >= 0 || t.indexOf('doc bao') >= 0) {
@@ -435,18 +528,18 @@
     }
     if (t.indexOf('tom tat') >= 0) { window.dkLumiSummarizeArticle(); return; }
     if (/(gui|chia se) vi tri/.test(t)) {
-      askConfirm('share_location', 'Bạn có chắc muốn chia sẻ vị trí hiện tại của bạn không? Nói xác nhận hoặc hủy.');
+      askConfirm('share_location', 'Bạn có muốn tôi chia sẻ vị trí hiện tại của bạn không?');
       return;
     }
     if (/^(goi|dien)( |$)/.test(t) || t.indexOf('goi dien') >= 0 || t.indexOf('goi cho') >= 0) {
       var digits = String(raw || '').replace(/[^0-9+]/g, '');
       var who = t.replace(/^(goi dien|goi|dien)( cho| toi| den)? ?/, '').trim();
       if (digits.replace(/\D/g, '').length >= 9) {
-        askConfirm('call', 'Bạn có chắc muốn gọi số ' + digits + ' không? Nói xác nhận hoặc hủy.', { phone: digits });
+        askConfirm('call', 'Bạn có muốn tôi gọi số ' + digits + ' không?', { phone: digits });
       } else if (who) {
         askContacts(who);
       } else {
-        askConfirm('call', 'Bạn có chắc muốn mở khung gọi không? Nói xác nhận hoặc hủy.', {});
+        askConfirm('call', 'Bạn có muốn tôi mở khung gọi không?', {});
       }
       return;
     }
@@ -643,8 +736,10 @@
       var u = buildUI();
       u.box.hidden = false;
       u.box.classList.remove('dk-lumi-full'); u.box.classList.add('dk-lumi-mini');
-      setTitle('Đang nghe bài này'); setText(text.slice(0, 120));
+      setBubble(true);
+      setTitle('Đang đọc khi chỉ đường'); setText(text.slice(0, 120));
       u.box.querySelector('.dk-lumi-list').innerHTML = '';
+      listenCommand();
     }
     if (window.dkNewsListenToggle) window.dkNewsListenToggle();
     else if (text) speak(text);

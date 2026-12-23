@@ -13,17 +13,54 @@ const FEEDS = [
   { source: 'Tuổi Trẻ', topic: 'tech', url: 'https://tuoitre.vn/rss/nhip-song-so.rss' },
   { source: 'Thanh Niên', topic: 'tech', url: 'https://thanhnien.vn/rss/cong-nghe.rss' },
   { source: 'Dân trí', topic: 'tech', url: 'https://dantri.com.vn/rss/cong-nghe.rss' },
+  { source: 'VietNamNet', topic: 'tech', url: 'https://vietnamnet.vn/rss/cong-nghe.rss' },
   { source: 'VnExpress', topic: 'general', url: 'https://vnexpress.net/rss/tin-moi-nhat.rss' },
   { source: 'Dân trí', topic: 'general', url: 'https://dantri.com.vn/rss/home.rss' },
   { source: 'Tuổi Trẻ', topic: 'general', url: 'https://tuoitre.vn/rss/tin-moi-nhat.rss' },
-  { source: 'Thanh Niên', topic: 'general', url: 'https://thanhnien.vn/rss/home.rss' }
+  { source: 'Thanh Niên', topic: 'general', url: 'https://thanhnien.vn/rss/home.rss' },
+  { source: 'VnExpress', topic: 'current', url: 'https://vnexpress.net/rss/thoi-su.rss' },
+  { source: 'Tuổi Trẻ', topic: 'current', url: 'https://tuoitre.vn/rss/thoi-su.rss' },
+  { source: 'Thanh Niên', topic: 'current', url: 'https://thanhnien.vn/rss/thoi-su.rss' },
+  { source: 'Dân trí', topic: 'current', url: 'https://dantri.com.vn/rss/thoi-su.rss' },
+  { source: 'VnExpress', topic: 'world', url: 'https://vnexpress.net/rss/the-gioi.rss' },
+  { source: 'Tuổi Trẻ', topic: 'world', url: 'https://tuoitre.vn/rss/the-gioi.rss' },
+  { source: 'Thanh Niên', topic: 'world', url: 'https://thanhnien.vn/rss/the-gioi.rss' },
+  { source: 'Dân trí', topic: 'world', url: 'https://dantri.com.vn/rss/the-gioi.rss' },
+  { source: 'VnExpress', topic: 'economy', url: 'https://vnexpress.net/rss/kinh-doanh.rss' },
+  { source: 'Tuổi Trẻ', topic: 'economy', url: 'https://tuoitre.vn/rss/kinh-doanh.rss' },
+  { source: 'Thanh Niên', topic: 'economy', url: 'https://thanhnien.vn/rss/kinh-te.rss' },
+  { source: 'Dân trí', topic: 'economy', url: 'https://dantri.com.vn/rss/kinh-doanh.rss' },
+  { source: 'VnExpress', topic: 'car', url: 'https://vnexpress.net/rss/oto-xe-may.rss' },
+  { source: 'Tuổi Trẻ', topic: 'car', url: 'https://tuoitre.vn/rss/xe.rss' },
+  { source: 'Thanh Niên', topic: 'car', url: 'https://thanhnien.vn/rss/xe.rss' },
+  { source: 'Dân trí', topic: 'car', url: 'https://dantri.com.vn/rss/o-to-xe-may.rss' },
+  { source: 'VnExpress', topic: 'sports', url: 'https://vnexpress.net/rss/the-thao.rss' },
+  { source: 'Tuổi Trẻ', topic: 'sports', url: 'https://tuoitre.vn/rss/the-thao.rss' },
+  { source: 'Thanh Niên', topic: 'sports', url: 'https://thanhnien.vn/rss/the-thao.rss' },
+  { source: 'Dân trí', topic: 'sports', url: 'https://dantri.com.vn/rss/the-thao.rss' },
+  { source: 'VnExpress', topic: 'health', url: 'https://vnexpress.net/rss/suc-khoe.rss' },
+  { source: 'Tuổi Trẻ', topic: 'health', url: 'https://tuoitre.vn/rss/suc-khoe.rss' },
+  { source: 'Thanh Niên', topic: 'health', url: 'https://thanhnien.vn/rss/suc-khoe.rss' },
+  { source: 'Dân trí', topic: 'health', url: 'https://dantri.com.vn/rss/suc-khoe.rss' },
+  { source: 'VnExpress', topic: 'law', url: 'https://vnexpress.net/rss/phap-luat.rss' },
+  { source: 'Tuổi Trẻ', topic: 'law', url: 'https://tuoitre.vn/rss/phap-luat.rss' },
+  { source: 'Dân trí', topic: 'law', url: 'https://dantri.com.vn/rss/phap-luat.rss' },
+  { source: 'VnExpress', topic: 'education', url: 'https://vnexpress.net/rss/giao-duc.rss' },
+  { source: 'Tuổi Trẻ', topic: 'education', url: 'https://tuoitre.vn/rss/giao-duc.rss' },
+  { source: 'Thanh Niên', topic: 'education', url: 'https://thanhnien.vn/rss/giao-duc.rss' },
+  { source: 'Dân trí', topic: 'education', url: 'https://dantri.com.vn/rss/giao-duc.rss' },
+  { source: 'VnExpress', topic: 'life', url: 'https://vnexpress.net/rss/doi-song.rss' },
+  { source: 'Tuổi Trẻ', topic: 'life', url: 'https://tuoitre.vn/rss/nhip-song-tre.rss' },
+  { source: 'Thanh Niên', topic: 'life', url: 'https://thanhnien.vn/rss/doi-song.rss' },
+  { source: 'Dân trí', topic: 'life', url: 'https://dantri.com.vn/rss/doi-song.rss' }
 ];
 const TRUSTED = [
   'baogiaothong.vn', 'nhandan.vn', 'cand.com.vn', 'tuoitre.vn', 'thanhnien.vn',
   'vnexpress.net', 'dantri.com.vn', 'vneconomy.vn', 'vietstock.vn', 'cafef.vn',
   'tinhte.vn', 'genk.vn', 'ictnews.vietnamnet.vn', 'vietnamnet.vn', 'znews.vn',
   'hose.vn', 'hnx.vn', 'ssi.com.vn', 'vndirect.com.vn', 'reuters.com', 'apnews.com',
-  'bbc.com', 'apple.com', 'samsung.com', 'google.com', 'microsoft.com'
+  'bbc.com', 'apple.com', 'samsung.com', 'google.com', 'microsoft.com',
+  'thegioididong.com', 'fptshop.com.vn', 'cellphones.com.vn', 'hoanghamobile.com', 'viettelstore.vn'
 ];
 const BLOCK = [
   'mo tai khoan', 'khoa hoc dau tu', 'hoc chung khoan', 'nhom zalo', 'tin hieu giao dich',
@@ -68,9 +105,23 @@ function pick(block, tag) {
 function topicOf(q) {
   const t = norm(q);
   if (/(chung khoan|vnindex|vn index|co phieu|gia vang|vang sjc|ty gia|ngan hang|lai suat)/.test(t)) return 'finance';
-  if (/(iphone|apple|ios|android|samsung|dien thoai|may tinh|cong nghe|ai |tri tue nhan tao|chip|phan mem|ung dung)/.test(t)) return 'tech';
-  if (/(giao thong|ket xe|tai nan|cao toc|duong cam|phat nguoi|csgt|xe may|o to)/.test(t)) return 'traffic';
+  if (/(iphone|apple|ios|android|samsung|dien thoai|may tinh|cong nghe|tri tue nhan tao|chip|phan mem|ung dung)/.test(t)) return 'tech';
+  if (/(bong da|the thao|tran dau|lich thi dau|ket qua tran|world cup|ngoai hang)/.test(t)) return 'sports';
+  if (/(suc khoe|benh|dich benh|vac xin|tiem chung|thuoc|benh vien)/.test(t)) return 'health';
+  if (/(phap luat|luat moi|nghi dinh|muc phat|toa an|lua dao|bat giu)/.test(t)) return 'law';
+  if (/(giao duc|thi tot nghiep|tuyen sinh|hoc phi|truong hoc|diem chuan)/.test(t)) return 'education';
+  if (/(the gioi|chien su|nuoc ngoai|quoc te|my |trung quoc|nga|ukraine)/.test(t)) return 'world';
+  if (/(kinh te|doanh nghiep|xuat khau|nhap khau|bat dong san|viec lam|lam phat)/.test(t)) return 'economy';
+  if (/(gia xe|xe dien|tram sac|dang kiem|mau xe|o to moi|xe may moi)/.test(t)) return 'car';
+  if (/(doi song|gia ca sinh hoat|thien tai|bao lu|nang nong)/.test(t)) return 'life';
+  if (/(giao thong|ket xe|tai nan|cao toc|duong cam|phat nguoi|csgt)/.test(t)) return 'traffic';
+  if (/(thoi su|tin trong nuoc|chinh sach|quoc hoi|chinh phu)/.test(t)) return 'current';
   return 'general';
+}
+function exactModel(q) {
+  const t = norm(q);
+  const m = t.match(/\b(iphone|samsung galaxy|galaxy|pixel|xiaomi|redmi|oppo|vivo)\s*(\d{1,2})(\s*(pro max|pro|plus|ultra|mini|fe))?\b/);
+  return m ? m[0].replace(/\s+/g, ' ') : '';
 }
 function termsOf(q) {
   const raw = norm(q).split(' ').filter((w) => w.length > 1 && !STOP.has(w));
@@ -80,10 +131,13 @@ function termsOf(q) {
   if (norm(q).includes('iphone')) ['iphone', 'apple', 'ios'].forEach((x) => out.add(x));
   return [...out].slice(0, 24);
 }
-function scoreItem(item, terms, topic) {
+function scoreItem(item, terms, topic, q) {
   const title = norm(item.title);
   const body = norm(item.title + ' ' + item.summary);
   if (BLOCK.some((b) => body.includes(b))) return -999;
+  const model = exactModel(q || '');
+  if (model && !body.includes(model)) return -999;
+  const wantsPrice = /(gia|bao nhieu tien|bao nhieu dong)/.test(norm(q || ''));
   let score = item.internal ? 18 : 0;
   if (item.topic === topic) score += 14;
   if (item.topic === 'general') score += 3;
@@ -101,6 +155,8 @@ function scoreItem(item, terms, topic) {
   else if (ageH <= 24 * 7) score += 2;
   else score -= 12;
   if (item.summary && item.summary.length > 60) score += 3;
+  if (wantsPrice && /(\d+[.,]?\d*\s*(trieu|ty|nghin|dong|vnd)|gia ban|gia tu|niem yet)/.test(body)) score += 22;
+  if (wantsPrice && model && title.includes(model)) score += 18;
   return score;
 }
 async function fetchText(url, ms) {
@@ -129,7 +185,7 @@ function parseFeed(xml, feed) {
   return items;
 }
 async function loadRss(topic) {
-  const feeds = FEEDS.filter((f) => f.topic === topic || f.topic === 'general');
+  const feeds = FEEDS.filter((f) => f.topic === topic || (topic === 'general' && f.topic === 'current'));
   const settled = await Promise.allSettled(feeds.map(async (feed) => {
     const xml = await fetchText(feed.url);
     return xml ? parseFeed(xml, feed) : [];
@@ -150,7 +206,7 @@ async function loadExternal(env, q, deep) {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        query: q,
+        query: /(gia|bao nhieu)/.test(norm(q)) && exactModel(q) ? q + ' giá Việt Nam Apple Thế Giới Di Động FPT Shop CellphoneS Hoàng Hà Mobile' : q,
         count: deep ? 20 : 10,
         freshness: 'oneWeek',
         contents: deep ? { text: true, highlights: true } : { highlights: true }
@@ -234,7 +290,7 @@ export async function onRequestPost(context) {
   const topic = topicOf(q);
   const terms = termsOf(q);
   const rss = await loadRss(topic);
-  let ranked = dedupe(rss.map((item) => ({ ...item, score: scoreItem(item, terms, topic) }))
+  let ranked = dedupe(rss.map((item) => ({ ...item, score: scoreItem(item, terms, topic, q) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score));
 
@@ -242,7 +298,7 @@ export async function onRequestPost(context) {
   let external = [];
   if (deep || !internalEnough) external = await loadExternal(context.env, q, deep);
   if (external.length) {
-    ranked = dedupe(ranked.concat(external.map((item) => ({ ...item, score: scoreItem(item, terms, topic) }))
+    ranked = dedupe(ranked.concat(external.map((item) => ({ ...item, score: scoreItem(item, terms, topic, q) }))
       .filter((item) => item.score > 0))
       .sort((a, b) => b.score - a.score));
   }
