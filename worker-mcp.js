@@ -333,7 +333,7 @@ async function mcpRemoteCall(endpoint, toolName, args, headers, provider) {
     if (!r.ok) {
       await r.text().catch(() => '');
       const err = mcpFail(r.status === 429 ? 'provider_rate_limited' : 'provider_error',
-        r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp MCP chưa trả dữ liệu lúc này.', r.status === 429 ? 429 : 502);
+        r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp MCP chưa trả dữ liệu lúc này (HTTP ' + r.status + ').', r.status === 429 ? 429 : 502);
       const ra = Number(r.headers.get('retry-after'));
       if (ra > 0) err.retryAfterMs = ra * 1000;
       err.provider = provider; throw err;
@@ -565,13 +565,27 @@ function mcpMapItems(rows, limit) {
 }
 
 /* [v366] Gop nha ban do sau mot Gateway de Lumi chi thay tool DriveKit, key van o phia may chu. */
+/* [v367] Key nha cung cap doc tu secret hoac KV phia may chu de khong bao gio xuong trinh duyet. */
+const mcpKeyCache = {};
+async function mcpProviderKey(env, provider) {
+  const secret = provider === 'geoapify' ? env.GEOAPIFY_API_KEY : (env.TOMTOM_MCP_KEY || env.TOMTOM_KEY);
+  if (secret) return secret;
+  if (mcpKeyCache[provider]) return mcpKeyCache[provider];
+  if (!env.DK_KV) return '';
+  try {
+    const stored = await env.DK_KV.get(provider + '_key');
+    if (stored) mcpKeyCache[provider] = stored;
+    return stored || '';
+  } catch (e) { return ''; }
+}
 async function mcpGeoapify(env, toolName, args) {
-  if (!env.GEOAPIFY_API_KEY) throw mcpFail('provider_not_configured', 'Geoapify chưa gắn key phía máy chủ.', 503);
+  const key = await mcpProviderKey(env, 'geoapify');
+  if (!key) throw mcpFail('provider_not_configured', 'Geoapify chưa gắn key phía máy chủ.', 503);
   return mcpProviderCall('geoapify', await mcpHash(toolName + mcpStable(args)), async () =>
-    mcpUnwrapToolResult(await mcpRemoteCall('https://api.geoapify.com/v1/mcp', toolName, args, { 'x-api-key': env.GEOAPIFY_API_KEY }, 'geoapify')));
+    mcpUnwrapToolResult(await mcpRemoteCall('https://api.geoapify.com/v1/mcp', toolName, args, { 'x-api-key': key }, 'geoapify')));
 }
 async function mcpTomTomMcp(env, toolName, args) {
-  const key = env.TOMTOM_MCP_KEY || env.TOMTOM_KEY;
+  const key = await mcpProviderKey(env, 'tomtom');
   if (!key) throw mcpFail('provider_not_configured', 'TomTom chưa gắn key MCP Server phía máy chủ.', 503);
   return mcpProviderCall('tomtom', await mcpHash(toolName + mcpStable(args)), async () =>
     mcpUnwrapToolResult(await mcpRemoteCall('https://mcp.tomtom.com/maps?apps=false', toolName, args, { 'tomtom-api-key': key }, 'tomtom')));
@@ -805,15 +819,16 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
       return mcpItemsResult(tool, 'drivekit-map', items, 'Tôi tìm thấy ' + items.length + ' điểm' + (tool === 'map.along_route' ? ' quanh giữa tuyến' : ' gần đây') + '. Gần nhất là ' + (items[0] ? items[0].title : 'chưa có kết quả') + '.');
     }
     if (tool === 'map.traffic') {
-      const key = env.TOMTOM_MCP_KEY || env.TOMTOM_KEY;
+      const key = await mcpProviderKey(env, 'tomtom');
       if (!key) throw mcpFail('provider_not_configured', 'Giao thông TomTom chưa bật key MCP Server phía máy chủ, lượt này không trừ TC hay turn.', 503);
       const lat = Number(args.lat), lng = Number(args.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw mcpFail('missing_args', 'Cần vị trí để kiểm tra giao thông.');
       try {
-        const raw = await mcpTomTomMcp(env, 'tomtom-get-traffic', { lat, lon: lng, latitude: lat, longitude: lng });
+        const raw = await mcpTomTomMcp(env, 'tomtom-get-traffic', { where: { mode: 'nearby', position: [lat, lng], radiusMeters: 3000 }, maxResults: 5 });
         const cur = mcpFindNumber(raw, ['currentSpeed', 'current_speed', 'speed'], 0);
         const free = mcpFindNumber(raw, ['freeFlowSpeed', 'free_flow_speed'], 0);
-        const text = mcpText(typeof raw === 'string' ? raw : (raw && raw.text) || '', 300);
+        const summary = raw && raw.incidentSummary;
+        const text = mcpText(typeof raw === 'string' ? raw : (raw && raw.text) || (summary ? 'Có ' + (summary.total || 0) + ' sự cố giao thông trong bán kính 3 km.' : ''), 300);
         if (cur || free) {
           const detail = 'Tốc độ hiện tại ' + Math.round(cur || 0) + ' km/h' + (free ? ', tốc độ thông thoáng ' + Math.round(free) + ' km/h' : '');
           return mcpItemsResult(tool, 'tomtom-mcp', [{ id: 'traffic', title: 'Giao thông quanh vị trí đã chọn', detail, lat, lng }], detail + '.');
@@ -1060,6 +1075,35 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const path = new URL(request.url).pathname.replace(/\/{2,}/g, '/');
     if (path === '/internal/mcp-meter' && request.method === 'POST' && !env.MCP_METER_URL) return handleMcpMeter(request, env);
+    if (path === '/internal/store-key' && request.method === 'POST') {
+      if (!env.KEY_SETUP_TOKEN || request.headers.get('x-setup-token') !== env.KEY_SETUP_TOKEN || !env.DK_KV) return mcpJson({ ok: false, error: 'not_found' }, 404);
+      const provider = request.headers.get('x-provider');
+      const key = provider === 'geoapify' ? request.headers.get('x-api-key') : provider === 'tomtom' ? request.headers.get('tomtom-api-key') : '';
+      if (!key || key.length < 16) return mcpJson({ ok: false, error: 'missing_key' }, 400);
+      await env.DK_KV.put(provider + '_key', key);
+      mcpKeyCache[provider] = key;
+      return mcpJson({ ok: true, provider, stored: true });
+    }
+    if (path === '/internal/verify-key' && request.method === 'POST') {
+      if (!env.KEY_SETUP_TOKEN || request.headers.get('x-setup-token') !== env.KEY_SETUP_TOKEN) return mcpJson({ ok: false, error: 'not_found' }, 404);
+      const provider = request.headers.get('x-provider');
+      try {
+        if (provider === 'geoapify') {
+          const raw = await mcpGeoapify(env, 'geocode_address', { query: 'Chợ Bến Thành, Quận 1, TP.HCM', country_codes: ['vn'], limit: 1 });
+          const items = mcpGeoItems(raw, 1);
+          return mcpJson({ ok: items.length > 0, provider, title: items[0] ? items[0].title : null });
+        }
+        if (provider === 'tomtom') {
+          const raw = await mcpTomTomMcp(env, 'tomtom-get-traffic', { where: { mode: 'nearby', position: [10.7725, 106.698], radiusMeters: 3000 }, maxResults: 5 });
+          const summary = raw && raw.incidentSummary;
+          const text = mcpText(typeof raw === 'string' ? raw : (raw && raw.text) || '', 200);
+          return mcpJson({ ok: Boolean(summary || text), provider, incidents: summary ? (summary.total || 0) : null, text: text || null });
+        }
+      } catch (e) {
+        return mcpJson({ ok: false, provider, error: e.code || 'provider_error', status: e.status || 502, message: e.message || '' });
+      }
+      return mcpJson({ ok: false, error: 'bad_provider' }, 400);
+    }
     if ((path === '/api/mcp' || path === '/api/mcp/status') && request.method === 'POST') return handleMcp(request, env);
     if (path === '/' || path === '/health') return mcpJson({ ok: true, service: 'dk-mcp' });
     return mcpJson({ ok: false, error: 'not_found' }, 404);
