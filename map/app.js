@@ -3587,10 +3587,10 @@ window.logout = function() {
 const DK_DEFAULT_AVATAR_SVG = window.DK_DEFAULT_AVATAR_SVG = '<svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:60%;height:60%;"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg>';
 const DK_AVATAR_WORKER = 'https://birthday-maps.worldoftankblizt1234.workers.dev';
 const DK_PLAN_LIMITS = {
-  free:    { label: 'FREE',    weather: 30,  weatherChip: 30,  weatherRoute: 30,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 40 phút/phiên · 3 phiên · 15 cuộc gọi', lrMin: 40, lrSes: 3, lrCall: 15, prio: 'Thường' },
-  plus:    { label: 'PLUS',    weather: 100, weatherChip: 100, weatherRoute: 100, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 70 phút/phiên · 5 phiên · 30 cuộc gọi', lrMin: 70, lrSes: 5, lrCall: 30, prio: 'Thường' },
-  premium: { label: 'PREMIUM', weather: 250, weatherChip: 250, weatherRoute: 250, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 150 phút/phiên · 10 phiên · 60 cuộc gọi', lrMin: 150, lrSes: 10, lrCall: 60, prio: 'Ưu tiên #2' },
-  connect: { label: 'CONNECT', weather: 200, weatherChip: 200, weatherRoute: 200, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 290 phút/phiên · 15 phiên · 90 cuộc gọi', lrMin: 290, lrSes: 15, lrCall: 90, prio: 'Ưu tiên #1' },
+  free:    { label: 'FREE',    weather: 60,  weatherChip: 60,  weatherRoute: 60,  truck: 20,  journeyMB: 1,  chatMB: 10, lr: '5 người · 1 phòng · 40 phút/phiên · 3 phiên · 15 cuộc gọi', lrMin: 40, lrSes: 3, lrCall: 15, prio: 'Thường' },
+  plus:    { label: 'PLUS',    weather: 200, weatherChip: 200, weatherRoute: 200, truck: 100, journeyMB: 5,  chatMB: 15, lr: '10 người · 2 phòng · 70 phút/phiên · 5 phiên · 30 cuộc gọi', lrMin: 70, lrSes: 5, lrCall: 30, prio: 'Thường' },
+  premium: { label: 'PREMIUM', weather: 500, weatherChip: 500, weatherRoute: 500, truck: 300, journeyMB: 20, chatMB: 25, lr: '15 người · 3 phòng · 150 phút/phiên · 10 phiên · 60 cuộc gọi', lrMin: 150, lrSes: 10, lrCall: 60, prio: 'Ưu tiên #2' },
+  connect: { label: 'CONNECT', weather: 400, weatherChip: 400, weatherRoute: 400, truck: 250, journeyMB: 20, chatMB: 20, lr: '20 người · 5 phòng · 290 phút/phiên · 15 phiên · 90 cuộc gọi', lrMin: 290, lrSes: 15, lrCall: 90, prio: 'Ưu tiên #1' },
 };
 function dkTcCache() {
   try { return JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null'); } catch (e) { return null; }
@@ -3776,11 +3776,9 @@ async function dkLoadQuota() {
   } catch (e) {}
   const usageState = (typeof dkUsageStateRead === 'function') ? dkUsageStateRead() : {};
   if (rwState.weather_forever) {
-    html += dkQuotaRow('Thời tiết chip', 100, 'Không giới hạn · vĩnh viễn');
-    html += dkQuotaRow('Dự báo dọc tuyến', 100, 'Không giới hạn · vĩnh viễn');
+    html += dkQuotaRow('Thời tiết', 100, 'Không giới hạn · vĩnh viễn');
   } else {
-    html += dkQuotaUsageRow('Thời tiết chip', usageState.weather_chip, lim.weatherChip);
-    html += dkQuotaUsageRow('Dự báo dọc tuyến', usageState.weather_route, lim.weatherRoute);
+    html += dkQuotaUsageRow('Thời tiết', usageState.weather || usageState.weather_chip || usageState.weather_route, lim.weather);
   }
   const truckUsage = usageState.truck_route || usageState.truck || {};
   if (rwState.truck_forever) html += dkQuotaRow('Chỉ đường xe tải', 100, 'Không giới hạn · vĩnh viễn');
@@ -10823,7 +10821,7 @@ const DK_PAY_BASE = 'https://pay.minhadof1.workers.dev';
    Dem luot thoi tiet + truck routing o server (POST /api/pay/usage, check-then-bump);
    Worker khong toi duoc thi FAIL OPEN (khong chan ban do/dan duong co ban). */
 const DK_ADMIN_UID = 'mdK5T70AE2aixOtJPYjV5H9zul02';
-const DK_FREE_LIMITS = { weather_month: 30, weather_chip_month: 30, weather_route_month: 30, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
+const DK_FREE_LIMITS = { weather_month: 60, weather_chip_month: 60, weather_route_month: 60, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
 function dkIsAdmin() {
   try {
     if (currentUser && currentUser.uid === DK_ADMIN_UID) return true;
@@ -10883,28 +10881,37 @@ window.dkApplyRewardsState = function(state) {
 };
 function dkUsageLimitFor(kind) {
   const limits = dkLimits();
-  if (kind === 'weather_chip') return limits.weather_chip_month || limits.weather_month || 30;
-  if (kind === 'weather_route' || kind === 'weather') return limits.weather_route_month || limits.weather_month || 30;
+  if (kind === 'weather' || kind === 'weather_chip' || kind === 'weather_route') return limits.weather_month || 60;
   if (kind === 'truck_route' || kind === 'truck') return limits.truck_route_month || 20;
   return null;
 }
 function dkUsageCurrent(kind) {
-  const st = dkUsageStateRead()[kind] || {};
-  if (st.month && st.month !== new Date().toISOString().slice(0, 7)) return {};
+  const all = dkUsageStateRead();
+  const month = new Date().toISOString().slice(0, 7);
+  if (kind === 'weather' || kind === 'weather_chip' || kind === 'weather_route') {
+    const rows = ['weather', 'weather_chip', 'weather_route'].map(k => all[k]).filter(st => st && (!st.month || st.month === month));
+    if (!rows.length) return {};
+    const used = Math.max(...rows.map(st => Number(st.used) || 0));
+    const remainingValues = rows.map(st => st.remaining).filter(v => v !== null && v !== undefined).map(Number).filter(Number.isFinite);
+    return { used, remaining: remainingValues.length ? Math.min(...remainingValues) : null, month };
+  }
+  const st = all[kind] || {};
+  if (st.month && st.month !== month) return {};
   return st;
 }
 function dkUsageExhausted(kind) {
+  if (kind === 'weather_chip' || kind === 'weather_route') kind = 'weather';
   const limit = dkUsageLimitFor(kind);
   const st = dkUsageCurrent(kind);
   if (limit == null || st.remaining == null) return false;
   return Number(st.remaining) <= 0;
 }
 function dkQuotaLabel(kind) {
-  if (kind === 'weather_chip') return 'thời tiết chip';
-  if (kind === 'weather_route' || kind === 'weather') return 'dự báo dọc tuyến';
+  if (kind === 'weather' || kind === 'weather_chip' || kind === 'weather_route') return 'thời tiết';
   return 'chỉ đường xe tải';
 }
 function dkQuotaWarnOnce(kind, limit) {
+  if (kind === 'weather_chip' || kind === 'weather_route') kind = 'weather';
   if (dkQuotaWarned[kind]) return;
   dkQuotaWarned[kind] = true;
   dkUpsell('Đã hết lượt ' + dkQuotaLabel(kind) + ' tháng này (' + (limit || dkUsageLimitFor(kind)) + ' lượt).');
@@ -10932,11 +10939,11 @@ function dkUsageLocalGate(kind) {
   return true;
 }
 async function dkUsageGate(kind) {
-  if (kind === 'weather') kind = 'weather_route';
+  if (kind === 'weather_chip' || kind === 'weather_route') kind = 'weather';
   if (dkIsAdmin() || !currentUser) return true;
   const rw = dkRewardsState();
-  if (((kind === 'weather_chip' || kind === 'weather_route') && rw.weather_forever) || ((kind === 'truck' || kind === 'truck_route') && rw.truck_forever)) return true;
-  const isWeather = kind === 'weather_chip' || kind === 'weather_route';
+  if ((kind === 'weather' && rw.weather_forever) || ((kind === 'truck' || kind === 'truck_route') && rw.truck_forever)) return true;
+  const isWeather = kind === 'weather';
   if (isWeather && Date.now() - dkUsageGateAt(kind) < 30 * 60 * 1000 && !dkQuotaExhausted[kind]) return true;
   if (dkQuotaExhausted[kind] || dkUsageExhausted(kind)) {
     dkQuotaExhausted[kind] = true;
@@ -18687,16 +18694,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
   function wxCacheGet(k, ttl){ var e=wxCache.get(k); if(e && (Date.now()-e.at)<ttl) return e.data; return null; }
   async function wxGet(kind, lat, lon, quotaKind){
-    var quota = quotaKind || (kind === 'current' ? 'weather_chip' : 'weather_route');
+    var quota = 'weather';
     var recentGate = window.dkUsageGateAt && (Date.now() - window.dkUsageGateAt(quota) < 30*60*1000);
     if(window.dkUsageExhausted && window.dkUsageExhausted(quota) && !recentGate) return null;
     var key=kind+'|'+lat.toFixed(2)+'|'+lon.toFixed(2);
-    var hit=wxCacheGet(key, 30*60*1000);
+    var hit=wxCacheGet(key, kind === 'rain' ? 10*60*1000 : 30*60*1000);
     if(hit) return hit;
     if(!(await wxGateOnce(quota))) return null;
     try{
       var ctl=null; try{ ctl=new AbortController(); setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 10000); }catch(e){}
-      var r=await fetch(WORKER+'/api/weather/'+kind+'?lat='+lat+'&lon='+lon, ctl?{signal:ctl.signal}:undefined);
+      var fetchOpts={headers:{'X-DriveKit-Client':'weather-v369'}}; if(ctl) fetchOpts.signal=ctl.signal;
+      var r=await fetch(WORKER+'/api/weather/'+kind+'?lat='+lat+'&lon='+lon, fetchOpts);
       if(!r.ok) return null;
       var j=await r.json();
       wxCache.set(key,{at:Date.now(), data:j});
@@ -18797,7 +18805,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       return { temp: wxTempOf(cur)+'°', desc: wxDescOf(cur) };
     }catch(e){ return null; }
   };
-  var wxChipState={at:0, lat:0, lon:0, cur:null, fc:null, destTemp:null};
+  var wxChipState={at:0, lat:0, lon:0, cur:null, fc:null, rain:null, destTemp:null};
   // FIX 2026-11-27: lastUserPos is null while only browsing (startWatching runs
   // only during navigation), so the chip would never appear. The weather module
   // acquires its own one-shot position, only when permission is already granted
@@ -18852,13 +18860,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if(!force && wxChipState.cur && (now-wxChipState.at)<10*60*1000 && moved<10000) return;
       var cur=await wxGet('current', pos.lat, pos.lng);
       if(!cur){
-        if(window.dkUsageExhausted && window.dkUsageExhausted('weather_chip')){
-          wxChipState.cur=null; wxChipState.fc=null; wxChipState.destTemp=null;
+        if(window.dkUsageExhausted && window.dkUsageExhausted('weather')){
+          wxChipState.cur=null; wxChipState.fc=null; wxChipState.rain=null; wxChipState.destTemp=null;
           wxRenderChip(); wxCloseCard(); wxCloseSheet();
         }
         return;
       }
-      wxChipState={at:now, lat:pos.lat, lon:pos.lng, cur:cur, fc:wxChipState.fc, destTemp:wxChipState.destTemp};
+      wxChipState={at:now, lat:pos.lat, lon:pos.lng, cur:cur, fc:wxChipState.fc, rain:wxChipState.rain, destTemp:wxChipState.destTemp};
       try{ if(typeof endPoint!=='undefined'&&endPoint&&endPoint.lat){ var fcD=await wxGet('forecast', endPoint.lat, endPoint.lng); var etaC=Math.floor(now/1000); try{ var ccC=(typeof currentRouteCoords!=='undefined')?currentRouteCoords:null; var tdC=(typeof currentRouteData!=='undefined')&&currentRouteData&&currentRouteData.duration; if(ccC&&ccC.length>1&&tdC>0){ var ixC=wxNearestIdx(pos.lat,pos.lng); var ttC=0, rdC=0; for(var qC=1;qC<ccC.length;qC++){ var dqC=calcDist(ccC[qC-1][0],ccC[qC-1][1],ccC[qC][0],ccC[qC][1]); ttC+=dqC; if(qC>ixC) rdC+=dqC; } if(ttC>0) etaC+=Math.round(tdC*(rdC/ttC)); } }catch(e){} var slD=fcD?wxDestDisplaySlot(fcD.list, Math.floor(now/1000), etaC, cur):null; wxChipState.destTemp=slD?wxTempOf(slD):null; } else { wxChipState.destTemp=null; } }catch(e){ wxChipState.destTemp=null; }
       wxRenderChip();
       if(wxCardOpen) wxRenderCard();
@@ -18879,7 +18887,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if(hrs){
         var fc=wxChipState.fc;
         if(fc&&fc.list&&fc.list.length){
-          hrs.innerHTML=fc.list.slice(0,4).map(function(en){
+          var nowHourSec=Math.floor(Date.now()/1000); var startHour=0; while(startHour<fc.list.length-1 && fc.list[startHour].dt<nowHourSec-1800) startHour++; hrs.innerHTML=fc.list.slice(startHour,startHour+4).map(function(en){
             var pop=Math.round((en.pop||0)*100);
             return '<span>'+wxFmtHour(en.dt)+'<b>'+wxOwmImg(wxIconOf(en))+' '+wxTempOf(en)+'°</b>Mưa '+pop+'%</span>';
           }).join('');
@@ -18888,8 +18896,20 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var pp=document.getElementById('wxCardPop');
       if(pp){
         var fc2=wxChipState.fc, pop0=null;
-        if(fc2&&fc2.list&&fc2.list.length) pop0=Math.round(((fc2.list[0].pop)||0)*100);
+        if(fc2&&fc2.list&&fc2.list.length){
+          var nowSec=Math.floor(Date.now()/1000), nextHour=null;
+          for(var hi=0;hi<fc2.list.length;hi++){ if(fc2.list[hi].dt>=nowSec-1800){ nextHour=fc2.list[hi]; break; } }
+          pop0=Math.round((((nextHour||fc2.list[0]).pop)||0)*100);
+        }
         pp.textContent=(pop0===null?'--':pop0)+'%';
+      }
+      var rainEl=document.getElementById('wxCardRain');
+      if(rainEl){
+        var rain=wxChipState.rain;
+        if(!rain) rainEl.textContent='Đang xem mưa từng phút...';
+        else if(rain.currently_raining) rainEl.textContent='Đang mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ trong 4 giờ tới';
+        else if(rain.first_rain_in_minutes!==null && rain.first_rain_in_minutes!==undefined) rainEl.textContent='Khoảng '+rain.first_rain_in_minutes+' phút nữa có mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ';
+        else rainEl.textContent='4 giờ tới chưa thấy mưa tại khu vực này';
       }
     }catch(e){}
   }
@@ -18898,8 +18918,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       wxRenderCard();
       var pos=wxChipPos();
       if(!pos) return;
-      var fc=await wxGet('forecast', pos.lat, pos.lng, 'weather_chip');
-      wxChipState.fc=fc;
+      var pair=await Promise.all([
+        wxGet('forecast', pos.lat, pos.lng, 'weather'),
+        wxGet('rain', pos.lat, pos.lng, 'weather')
+      ]);
+      wxChipState.fc=pair[0];
+      wxChipState.rain=pair[1];
       wxRenderCard();
     }catch(e){}
   }
@@ -19006,7 +19030,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
   }
   function wxCloseSheet(){ try{ wxSheetOpen=false; var _fr=document.getElementById('wxFrame'); if(_fr) _fr.setAttribute('src','about:blank'); var sh=document.getElementById('wxSheet'); if(sh){ sh.style.display='none'; sh.style.transform=''; try{ sh.classList.remove('wx-open'); }catch(e){} } }catch(e){} }
-  function wxToggleSheet(){ try{ if(wxSheetOpen){ wxCloseSheet(); return; } if(window.dkUsageExhausted && window.dkUsageExhausted('weather_chip')){ if(window.dkQuotaWarnOnce) window.dkQuotaWarnOnce('weather_chip'); return; } wxCloseCard(); wxOpenSheet(); }catch(e){} }
+  function wxToggleSheet(){ try{ if(wxSheetOpen){ wxCloseSheet(); return; } if(window.dkUsageExhausted && window.dkUsageExhausted('weather')){ if(window.dkQuotaWarnOnce) window.dkQuotaWarnOnce('weather'); return; } wxCloseCard(); wxOpenSheet(); }catch(e){} }
   function wxCloseSheetOnMapTap(){ if(wxSheetOpen){ wxCloseSheet(); return true; } return false; }
   window.wxToggleCard=wxToggleCard; window.wxCloseCard=wxCloseCard; window.wxCloseCardOnMapTap=wxCloseCardOnMapTap; window.wxToggleSheet=wxToggleSheet; window.wxCloseSheet=wxCloseSheet; window.wxCloseSheetOnMapTap=wxCloseSheetOnMapTap;
   var wxNav={coordsKey:null, cum:null, total:0, lastIdx:0, lastSeg:-1, lastCheck:0, done:false, fetching:false};

@@ -101,7 +101,7 @@
         <div class="cell"><i class="fas fa-clock"></i>Giờ tới<b id="wmNextTime">--</b></div>
       </div>
     </div>
-    <div class="foot">Dữ liệu: OpenWeatherMap qua máy chủ Đường Việt · Dự báo theo mốc 3 giờ</div>
+    <div class="foot">Dữ liệu chuyên sâu: WeatherAPI.com qua máy chủ Đường Việt · Dự báo theo giờ · Dự phòng OpenWeatherMap</div>
   </div>
 </div>
 <script>
@@ -195,7 +195,7 @@ function fetchJson(url, ms){
   return new Promise(function(resolve, reject){
     var done = false;
     var timer = setTimeout(function(){ if (!done) { done = true; reject(new Error('timeout')); } }, ms || 15000);
-    fetch(url).then(function(r){
+    fetch(url, { headers: { 'X-DriveKit-Client': 'weather-v369' } }).then(function(r){
       if (done) return;
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
@@ -270,7 +270,7 @@ function renderCurrentInto(prefix, curObj, slot, tz, etaMin, nowSec){
 
 var _wxToken = null, _wxUid = null;
 async function wxQuotaGate(){
-  var kind = 'weather_route';
+  var kind = 'weather';
   try {
     var rw = JSON.parse(localStorage.getItem('dk_rewards_state') || '{}') || {};
     if (rw.weather_forever || _wxUid === 'mdK5T70AE2aixOtJPYjV5H9zul02') return true;
@@ -280,7 +280,7 @@ async function wxQuotaGate(){
   try { all = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {}; } catch (e) {}
   var st = (all[kind] && all[kind].month === month) ? all[kind] : {};
   if (st.remaining != null && Number(st.remaining) <= 0) {
-    showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+    showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
     return false;
   }
   var gateAt = 0;
@@ -291,7 +291,7 @@ async function wxQuotaGate(){
     var plan = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null');
     if (!limit && plan && plan.limits) limit = Number(plan.limits[kind + '_month'] || plan.limits.weather_month) || 0;
   } catch (e) {}
-  if (!limit) limit = 30;
+  if (!limit) limit = 60;
   function save(used, lim, remaining, exhausted) {
     try {
       var cur = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {};
@@ -308,7 +308,7 @@ async function wxQuotaGate(){
     var used = Number(st.used) || 0;
     if (used >= limit) {
       save(limit, limit, 0, true);
-      showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
       return false;
     }
     save(used + 1, limit, Math.max(0, limit - used - 1), false);
@@ -327,7 +327,7 @@ async function wxQuotaGate(){
     if (r.ok && j && j.ok) { save(j.used, j.limit, Math.max(0, j.limit - j.used), false); return true; }
     if (j && j.error === 'quota_exceeded') {
       save(j.limit, j.limit, 0, true);
-      showState('Đã hết lượt dự báo dọc tuyến tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
       return false;
     }
     if (j && j.error === 'unknown_kind') return localGate();

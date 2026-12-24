@@ -82,20 +82,26 @@
       <div class="cell"><i class="fas fa-eye"></i>Tầm nhìn<b id="wxVis">--</b></div>
       <div class="cell"><i class="fas fa-cloud"></i>Mây che phủ<b id="wxCloud">--</b></div>
       <div class="cell"><i class="fas fa-sun"></i>Mọc / lặn<b id="wxSun">--</b></div>
+      <div class="cell"><i class="fas fa-sun"></i>Chỉ số UV<b id="wxUv">--</b></div>
+      <div class="cell"><i class="fas fa-smog"></i>PM2.5<b id="wxAqi">--</b></div>
     </div>
     <div class="card">
-      <h2>Mưa</h2>
+      <h2>Mưa sắp tới</h2>
       <div class="rain-line" id="wxRain">—</div>
+    </div>
+    <div class="card" id="wxAlertCard" style="display:none;border-color:var(--bad)">
+      <h2>Cảnh báo</h2>
+      <div class="rain-line bad" id="wxAlert">—</div>
     </div>
     <div class="card">
       <h2>24 giờ tới</h2>
       <div class="hours" id="wxHours"></div>
     </div>
     <div class="card">
-      <h2>5 ngày tới</h2>
+      <h2>3 ngày tới</h2>
       <div id="wxDays"></div>
     </div>
-    <div class="foot">Dữ liệu: OpenWeatherMap qua máy chủ Đường Việt · Dự báo theo mốc 3 giờ</div>
+    <div class="foot" id="wxFoot">Dữ liệu chuyên sâu: WeatherAPI.com · Mưa từng phút: Rainbow.ai · Dự phòng: OpenWeatherMap</div>
   </div>
 </div>
 <script>
@@ -203,7 +209,7 @@ function fetchJson(url, ms){
   return new Promise(function(resolve, reject){
     var done = false;
     var timer = setTimeout(function(){ if (!done) { done = true; reject(new Error('timeout')); } }, ms || 15000);
-    fetch(url).then(function(r){
+    fetch(url, { headers: { 'X-DriveKit-Client': 'weather-v369' } }).then(function(r){
       if (done) return;
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
@@ -284,9 +290,109 @@ function render(cur, fc){
   mainEl.style.display = 'block';
 }
 
+function applyRain(rain, deep){
+  var rainEl = document.getElementById('wxRain');
+  if (!rainEl) return;
+  var txt = '';
+  if (rain && rain.ok) {
+    if (rain.currently_raining) txt = 'Đang mưa tại khu vực này · mạnh nhất ' + rain.peak_rate_mm_h + ' mm/giờ trong 4 giờ tới · tổng 1 giờ tới khoảng ' + rain.total_next_60_mm + ' mm.';
+    else if (rain.first_rain_in_minutes !== null && rain.first_rain_in_minutes !== undefined) txt = 'Khoảng ' + rain.first_rain_in_minutes + ' phút nữa có mưa · mạnh nhất ' + rain.peak_rate_mm_h + ' mm/giờ · tổng 4 giờ tới khoảng ' + rain.total_next_240_mm + ' mm.';
+    else txt = '4 giờ tới chưa thấy mưa tại khu vực này.';
+    rainEl.classList.toggle('bad', !!(rain.currently_raining && rain.peak_rate_mm_h >= 7.6));
+  } else if (deep && deep.hourly && deep.hourly.length) {
+    var nowSec = Math.floor(Date.now() / 1000);
+    var next = deep.hourly.filter(function(h){ return h.dt >= nowSec - 1800; })[0] || deep.hourly[0];
+    txt = 'Khả năng mưa giờ tới: ' + Math.round(next.rain_chance || 0) + '%' + (next.rain_mm ? ' · lượng mưa ' + next.rain_mm + ' mm' : '') + '.';
+    rainEl.classList.toggle('bad', (next.rain_chance || 0) >= 70);
+  } else {
+    txt = 'Chưa có dự báo mưa từng phút lúc này.';
+    rainEl.classList.remove('bad');
+  }
+  rainEl.textContent = txt;
+}
+function renderDeep(deep, rain){
+  var tz = (typeof deep.timezone_offset === 'number') ? deep.timezone_offset : 25200;
+  var cur = deep.current || {};
+  var loc = deep.location || {};
+  setText('wxName', placeName || loc.name || 'Vị trí của bạn');
+  var upd = new Date();
+  setText('wxUpdated', 'Cập nhật lúc ' + ('0' + upd.getHours()).slice(-2) + ':' + ('0' + upd.getMinutes()).slice(-2) + ' · ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ' · ' + (deep.attribution || 'DriveKit'));
+  document.getElementById('wxIcon').innerHTML = '<img class="wx-owm" src="' + H.owmIcon(cur.icon || '01d') + '" alt="" draggable="false" onerror="this.remove()">';
+  setText('wxTemp', Math.round(cur.temp_c) + '°');
+  setText('wxDesc', cur.condition || '');
+  setText('wxFeels', 'Cảm giác như ' + Math.round(cur.feelslike_c) + '°' + (cur.dewpoint_c !== null && cur.dewpoint_c !== undefined ? ' · điểm sương ' + Math.round(cur.dewpoint_c) + '°' : ''));
+  setText('wxHum', Math.round(cur.humidity) + '%');
+  var windTxt = ((cur.wind_kph || 0) / 3.6).toFixed(1) + ' m/s · ' + (cur.wind_dir || H.windDir(cur.wind_degree));
+  if (cur.gust_kph) windTxt += ' · giật ' + (cur.gust_kph / 3.6).toFixed(1) + ' m/s';
+  setText('wxWind', windTxt);
+  setText('wxPres', Math.round(cur.pressure_mb) + ' hPa');
+  setText('wxVis', (typeof cur.visibility_km === 'number' ? cur.visibility_km.toFixed(1) + ' km' : '--'));
+  setText('wxCloud', Math.round(cur.cloud || 0) + '%');
+  if (cur.sunrise_epoch && cur.sunset_epoch) setText('wxSun', H.fmtHM(cur.sunrise_epoch, tz) + ' / ' + H.fmtHM(cur.sunset_epoch, tz));
+  setText('wxUv', (cur.uv === null || cur.uv === undefined) ? '--' : String(cur.uv));
+  var pm25 = cur.air_quality && cur.air_quality.pm2_5;
+  setText('wxAqi', (pm25 === null || pm25 === undefined) ? '--' : (Math.round(pm25) + ' µg/m³'));
+  applyRain(rain, deep);
+  var alertCard = document.getElementById('wxAlertCard');
+  var alert = deep.alerts && deep.alerts[0];
+  if (alertCard) {
+    alertCard.style.display = alert ? 'block' : 'none';
+    if (alert) setText('wxAlert', (alert.headline || alert.event || 'Cảnh báo thời tiết') + (alert.desc ? ' · ' + alert.desc : ''));
+  }
+  var nowSec = Math.floor(Date.now() / 1000);
+  var hours = (deep.hourly || []).filter(function(h){ return h.dt >= nowSec - 1800; }).slice(0, 24);
+  var hoursEl = document.getElementById('wxHours');
+  hoursEl.innerHTML = '';
+  hours.forEach(function(h){
+    var div = document.createElement('div'); div.className = 'hour';
+    var t = document.createElement('span'); t.textContent = H.fmtHM(h.dt, tz); div.appendChild(t);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(h.icon || '01d'); ic.alt = ''; ic.onerror = function(){ this.remove(); }; div.appendChild(ic);
+    var tp = document.createElement('b'); tp.textContent = Math.round(h.temp_c) + '°'; div.appendChild(tp);
+    var pp = document.createElement('span'); pp.textContent = 'Mưa ' + Math.round(h.rain_chance || 0) + '%'; div.appendChild(pp);
+    hoursEl.appendChild(div);
+  });
+  var daysEl = document.getElementById('wxDays');
+  daysEl.innerHTML = '';
+  var daily = deep.daily || [];
+  var allMin = Infinity, allMax = -Infinity;
+  daily.forEach(function(d){ if (d.min_c !== null && d.min_c < allMin) allMin = d.min_c; if (d.max_c !== null && d.max_c > allMax) allMax = d.max_c; });
+  daily.forEach(function(d, idx){
+    var row = document.createElement('div'); row.className = 'day';
+    var nm = document.createElement('span'); nm.className = 'nm';
+    if (idx === 0) nm.textContent = 'Hôm nay';
+    else {
+      var parts = String(d.date || '').split('-');
+      var dObj = parts.length === 3 ? new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))) : new Date();
+      nm.textContent = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'UTC' }).format(dObj);
+    }
+    row.appendChild(nm);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(d.icon || '01d'); ic.alt = ''; ic.onerror = function(){ this.remove(); }; row.appendChild(ic);
+    var ds = document.createElement('span'); ds.className = 'ds'; ds.textContent = d.condition || ''; row.appendChild(ds);
+    var pp = document.createElement('span'); pp.className = 'pop'; pp.textContent = Math.round(d.rain_chance || 0) + '%'; row.appendChild(pp);
+    var mm = document.createElement('span'); mm.className = 'mm';
+    var lo = document.createElement('span'); lo.textContent = Math.round(d.min_c) + '° / '; mm.appendChild(lo);
+    mm.appendChild(document.createTextNode(Math.round(d.max_c) + '°'));
+    row.appendChild(mm);
+    if (isFinite(allMin) && isFinite(allMax) && allMax > allMin) {
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var fill = document.createElement('i');
+      fill.style.left = ((d.min_c - allMin) / (allMax - allMin) * 100) + '%';
+      fill.style.width = (Math.max(8, (d.max_c - d.min_c) / (allMax - allMin) * 100)) + '%';
+      bar.appendChild(fill);
+      var wrap = document.createElement('div'); wrap.style.cssText = 'flex-basis:100%;height:5px;';
+      wrap.appendChild(bar);
+      row.style.flexWrap = 'wrap';
+      row.appendChild(wrap);
+    }
+    daysEl.appendChild(row);
+  });
+  stateEl.style.display = 'none';
+  mainEl.style.display = 'block';
+}
+
 var _wxToken = null, _wxUid = null;
 async function wxQuotaGate(){
-  var kind = 'weather_chip';
+  var kind = 'weather';
   try {
     var rw = JSON.parse(localStorage.getItem('dk_rewards_state') || '{}') || {};
     if (rw.weather_forever || _wxUid === 'mdK5T70AE2aixOtJPYjV5H9zul02') return true;
@@ -296,7 +402,7 @@ async function wxQuotaGate(){
   try { all = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {}; } catch (e) {}
   var st = (all[kind] && all[kind].month === month) ? all[kind] : {};
   if (st.remaining != null && Number(st.remaining) <= 0) {
-    showState('Đã hết lượt thời tiết chip tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+    showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
     return false;
   }
   var gateAt = 0;
@@ -307,7 +413,7 @@ async function wxQuotaGate(){
     var plan = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null');
     if (!limit && plan && plan.limits) limit = Number(plan.limits[kind + '_month'] || plan.limits.weather_month) || 0;
   } catch (e) {}
-  if (!limit) limit = 30;
+  if (!limit) limit = 60;
   function save(used, lim, remaining, exhausted) {
     try {
       var cur = JSON.parse(localStorage.getItem('dk_usage_state') || '{}') || {};
@@ -324,7 +430,7 @@ async function wxQuotaGate(){
     var used = Number(st.used) || 0;
     if (used >= limit) {
       save(limit, limit, 0, true);
-      showState('Đã hết lượt thời tiết chip tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
       return false;
     }
     save(used + 1, limit, Math.max(0, limit - used - 1), false);
@@ -343,7 +449,7 @@ async function wxQuotaGate(){
     if (r.ok && j && j.ok) { save(j.used, j.limit, Math.max(0, j.limit - j.used), false); return true; }
     if (j && j.error === 'quota_exceeded') {
       save(j.limit, j.limit, 0, true);
-      showState('Đã hết lượt thời tiết chip tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
+      showState('Đã hết lượt thời tiết tháng này.', 'Hạn mức sẽ làm mới vào tháng sau.');
       return false;
     }
     if (j && j.error === 'unknown_kind') return localGate();
@@ -358,9 +464,19 @@ async function loadWeather(){
   if (!(await wxQuotaGate())) return;
   showState('Đang tải thời tiết...', '');
   try {
+    var pair = await Promise.all([
+      fetchJson(WORKER + '/api/weather/deep?lat=' + lat + '&lon=' + lon).catch(function(){ return null; }),
+      fetchJson(WORKER + '/api/weather/rain?lat=' + lat + '&lon=' + lon).catch(function(){ return null; })
+    ]);
+    if (pair[0] && pair[0].ok && pair[0].source === 'weatherapi') {
+      renderDeep(pair[0], pair[1]);
+      return;
+    }
     var cur = await fetchJson(WORKER + '/api/weather/current?lat=' + lat + '&lon=' + lon);
     var fc = await fetchJson(WORKER + '/api/weather/forecast?lat=' + lat + '&lon=' + lon);
     render(cur, fc);
+    if (pair[1]) applyRain(pair[1], pair[0]);
+    setText('wxFoot', 'Nguồn dự phòng: OpenWeatherMap · Mưa từng phút: Rainbow.ai');
   } catch (e) {
     showState('Không tải được thời tiết.', 'Kiểm tra mạng rồi thử lại.', true);
   }

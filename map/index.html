@@ -107,8 +107,8 @@
   <div class="wx-card" id="wxCard" style="display:none">
     <div class="wx-card-head"><span>Thời tiết tại vị trí của bạn</span><button type="button" class="wx-card-x" onclick="wxCloseCard()">✕</button></div>
     <div class="wx-card-main"><span id="wxCardIcon"></span><span id="wxCardTemp">--°</span><span id="wxCardDesc">—</span></div>
-    <div class="wx-card-grid"><span>Cảm giác như <b id="wxCardFeels">--°</b></span><span>Độ ẩm <b id="wxCardHum">--%</b></span><span>Gió <b id="wxCardWind">-- m/s</b></span><span>Mưa 3h tới <b id="wxCardPop">--%</b></span></div>
-    <div class="wx-card-hours" id="wxCardHours"></div>
+    <div class="wx-card-grid"><span>Cảm giác như <b id="wxCardFeels">--°</b></span><span>Độ ẩm <b id="wxCardHum">--%</b></span><span>Gió <b id="wxCardWind">-- m/s</b></span><span>Mưa giờ tới <b id="wxCardPop">--%</b></span></div>
+    <div id="wxCardRain" style="margin-top:9px;padding:8px 10px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700;line-height:1.35">Đang xem mưa từng phút...</div><div class="wx-card-hours" id="wxCardHours"></div>
   </div>
   <div id="wxSheet" style="display:none">
     <div id="wxSheetHandle"><span id="wxSheetGrip"></span><button type="button" id="wxSheetX" onclick="wxCloseSheet()">✕</button></div>
@@ -989,7 +989,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122306"></script>
+<script type="module" src="app.js?v=2026122404"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-lumi.js?v=2026122403"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>

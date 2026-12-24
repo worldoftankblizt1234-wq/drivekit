@@ -11,7 +11,7 @@ const MAPILLARY_ICON_BASE ='https://drive-kit.pages.dev/map/mapillary_sign';
 const GCAL_CLIENT_ID = '989440698208-g9941a67tjdm9qbr5rkhr89837742cqi.apps.googleusercontent.com';
 const GCAL_REDIRECT_URI = 'https://drive-kit.pages.dev/map/';
 const CORS ={
-  'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers':'Content-Type'
+  'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers':'Content-Type, Authorization, X-DriveKit-Client'
 };
 function json(d, s=200){
   return new Response(JSON.stringify(d), {
@@ -1457,8 +1457,335 @@ async function handleNearbyMe(p, env){
   return json({ok:true, results:out});
 }
 
+
+// [v369] One cached bundle serves chip, route and deep weather so provider calls stay bounded by area cells.
+const DK_WX_CELL = 0.02;
+const DK_WX_BUNDLE_TTL = 1800;
+const DK_WX_RAIN_TTL = 600;
+function dkWxNum(v, fallback = null) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+function dkWxCell(lat, lon) {
+  const la = Math.floor(lat / DK_WX_CELL) * DK_WX_CELL;
+  const lo = Math.floor(lon / DK_WX_CELL) * DK_WX_CELL;
+  return {
+    key: la.toFixed(2) + '_' + lo.toFixed(2),
+    lat: Math.max(-90, Math.min(90, la + DK_WX_CELL / 2)),
+    lon: Math.max(-180, Math.min(180, lo + DK_WX_CELL / 2)),
+  };
+}
+function dkWxJson(data, ttl, cacheState) {
+  return new Response(JSON.stringify(data), {
+    status: 200,
+    headers: {
+      ...CORS,
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=' + Math.min(ttl, 600) + ', s-maxage=' + ttl,
+      'X-DK-Weather-Cache': cacheState || 'miss',
+    },
+  });
+}
+async function dkWxCacheGet(key) {
+  try {
+    const hit = await caches.default.match(new Request('https://weather-cache.drivekit.local/' + key));
+    if (!hit) return null;
+    return await hit.json();
+  } catch (e) { return null; }
+}
+async function dkWxCachePut(ctx, key, data, ttl) {
+  try {
+    const response = new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, s-maxage=' + ttl },
+    });
+    const put = caches.default.put(new Request('https://weather-cache.drivekit.local/' + key), response);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
+  } catch (e) {}
+}
+async function dkWxFetchJson(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(url, { ...(options || {}), signal: controller.signal });
+    if (!response.ok) throw new Error('upstream_' + response.status);
+    return await response.json();
+  } finally { clearTimeout(timer); }
+}
+function dkWxCondition(code, isDay) {
+  const c = Number(code) || 1000;
+  const suffix = isDay === 0 ? 'n' : 'd';
+  if ([1087, 1273, 1276, 1279, 1282].includes(c)) return { id: 211, icon: '11' + suffix };
+  if ([1150, 1153, 1168, 1171, 1072].includes(c)) return { id: 300, icon: '09' + suffix };
+  if ([1180, 1183, 1186, 1189, 1192, 1195, 1198, 1201].includes(c)) return { id: c >= 1192 ? 502 : 501, icon: '10' + suffix };
+  if ([1240, 1243, 1246].includes(c)) return { id: c === 1246 ? 522 : 521, icon: '09' + suffix };
+  if ([1066, 1114, 1117, 1210, 1213, 1216, 1219, 1222, 1225, 1255, 1258].includes(c)) return { id: 601, icon: '13' + suffix };
+  if ([1069, 1204, 1207, 1210, 1237, 1249, 1252, 1261, 1264].includes(c)) return { id: 611, icon: '13' + suffix };
+  if ([1030, 1135, 1147].includes(c)) return { id: 741, icon: '50' + suffix };
+  if (c === 1000) return { id: 800, icon: '01' + suffix };
+  if (c === 1003) return { id: 801, icon: '02' + suffix };
+  if (c === 1006) return { id: 803, icon: '04' + suffix };
+  if (c === 1009) return { id: 804, icon: '04' + suffix };
+  if (c === 1063) return { id: 500, icon: '10' + suffix };
+  return { id: 802, icon: '03' + suffix };
+}
+function dkWxTzOffset(tzId, epochSec) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tzId || 'Asia/Ho_Chi_Minh', hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(epochSec * 1000));
+    const v = {};
+    for (const part of parts) v[part.type] = Number(part.value);
+    return Math.round(Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) / 1000 - epochSec);
+  } catch (e) { return 25200; }
+}
+function dkWxAstroEpoch(date, text, offset) {
+  const m = String(text || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!date || !m) return null;
+  let hour = Number(m[1]) % 12;
+  if (/PM/i.test(m[3])) hour += 12;
+  const base = Date.parse(date + 'T00:00:00Z') / 1000;
+  return Number.isFinite(base) ? base + hour * 3600 + Number(m[2]) * 60 - offset : null;
+}
+function dkWxWeatherApiBundle(payload) {
+  const loc = payload.location || {};
+  const cur = payload.current || {};
+  const days = (((payload.forecast || {}).forecastday) || []);
+  const nowEpoch = dkWxNum(cur.last_updated_epoch, Math.floor(Date.now() / 1000));
+  const offset = dkWxTzOffset(loc.tz_id, nowEpoch);
+  const today = days[0] || {};
+  const astro = today.astro || {};
+  const cond = dkWxCondition(cur.condition && cur.condition.code, cur.is_day);
+  const air = cur.air_quality || {};
+  const richCurrent = {
+    temp_c: dkWxNum(cur.temp_c), feelslike_c: dkWxNum(cur.feelslike_c),
+    humidity: dkWxNum(cur.humidity), dewpoint_c: dkWxNum(cur.dewpoint_c),
+    pressure_mb: dkWxNum(cur.pressure_mb), precip_mm: dkWxNum(cur.precip_mm, 0),
+    wind_kph: dkWxNum(cur.wind_kph, 0), gust_kph: dkWxNum(cur.gust_kph),
+    wind_degree: dkWxNum(cur.wind_degree), wind_dir: cur.wind_dir || '',
+    visibility_km: dkWxNum(cur.vis_km), cloud: dkWxNum(cur.cloud, 0), uv: dkWxNum(cur.uv),
+    condition: (cur.condition && cur.condition.text) || '', condition_code: dkWxNum(cur.condition && cur.condition.code), icon: cond.icon, weather_id: cond.id,
+    is_day: dkWxNum(cur.is_day, 1), updated_epoch: nowEpoch,
+    sunrise_epoch: dkWxAstroEpoch(today.date, astro.sunrise, offset),
+    sunset_epoch: dkWxAstroEpoch(today.date, astro.sunset, offset),
+    air_quality: {
+      pm2_5: dkWxNum(air.pm2_5), pm10: dkWxNum(air.pm10), co: dkWxNum(air.co),
+      no2: dkWxNum(air.no2), o3: dkWxNum(air.o3), so2: dkWxNum(air.so2),
+      us_epa_index: dkWxNum(air['us-epa-index']),
+    },
+  };
+  const current = {
+    coord: { lat: dkWxNum(loc.lat), lon: dkWxNum(loc.lon) },
+    weather: [{ id: cond.id, main: richCurrent.condition, description: richCurrent.condition, icon: cond.icon }],
+    main: {
+      temp: richCurrent.temp_c, feels_like: richCurrent.feelslike_c,
+      temp_min: dkWxNum(today.day && today.day.mintemp_c, richCurrent.temp_c),
+      temp_max: dkWxNum(today.day && today.day.maxtemp_c, richCurrent.temp_c),
+      pressure: richCurrent.pressure_mb, humidity: richCurrent.humidity,
+    },
+    visibility: richCurrent.visibility_km == null ? null : Math.round(richCurrent.visibility_km * 1000),
+    wind: { speed: Math.round((richCurrent.wind_kph / 3.6) * 10) / 10, deg: richCurrent.wind_degree, gust: richCurrent.gust_kph == null ? null : Math.round((richCurrent.gust_kph / 3.6) * 10) / 10 },
+    clouds: { all: richCurrent.cloud },
+    rain: richCurrent.precip_mm > 0 ? { '1h': richCurrent.precip_mm } : undefined,
+    dt: nowEpoch,
+    sys: { sunrise: richCurrent.sunrise_epoch, sunset: richCurrent.sunset_epoch },
+    timezone: offset,
+    name: loc.name || '',
+    dk: { source: 'weatherapi', rich: richCurrent },
+  };
+  const hourly = [];
+  const daily = [];
+  for (const item of days) {
+    const day = item.day || {};
+    const dayCond = dkWxCondition(day.condition && day.condition.code, 1);
+    daily.push({
+      date: item.date, condition: (day.condition && day.condition.text) || '',
+      condition_code: dkWxNum(day.condition && day.condition.code), icon: dayCond.icon, weather_id: dayCond.id,
+      min_c: dkWxNum(day.mintemp_c), max_c: dkWxNum(day.maxtemp_c), avg_c: dkWxNum(day.avgtemp_c),
+      rain_chance: dkWxNum(day.daily_chance_of_rain), rain_mm: dkWxNum(day.totalprecip_mm, 0),
+      max_wind_kph: dkWxNum(day.maxwind_kph), avg_humidity: dkWxNum(day.avghumidity), uv: dkWxNum(day.uv),
+      sunrise: (item.astro && item.astro.sunrise) || '', sunset: (item.astro && item.astro.sunset) || '',
+    });
+    for (const hour of (item.hour || [])) {
+      const hc = dkWxCondition(hour.condition && hour.condition.code, hour.is_day);
+      hourly.push({
+        dt: dkWxNum(hour.time_epoch), time: hour.time || '',
+        main: {
+          temp: dkWxNum(hour.temp_c), feels_like: dkWxNum(hour.feelslike_c),
+          temp_min: dkWxNum(hour.temp_c), temp_max: dkWxNum(hour.temp_c),
+          pressure: dkWxNum(hour.pressure_mb), humidity: dkWxNum(hour.humidity),
+        },
+        weather: [{ id: hc.id, main: (hour.condition && hour.condition.text) || '', description: (hour.condition && hour.condition.text) || '', icon: hc.icon }],
+        clouds: { all: dkWxNum(hour.cloud, 0) },
+        wind: { speed: Math.round(((dkWxNum(hour.wind_kph, 0)) / 3.6) * 10) / 10, deg: dkWxNum(hour.wind_degree), gust: hour.gust_kph == null ? null : Math.round((Number(hour.gust_kph) / 3.6) * 10) / 10 },
+        visibility: hour.vis_km == null ? null : Math.round(Number(hour.vis_km) * 1000),
+        pop: Math.max(0, Math.min(1, (dkWxNum(hour.chance_of_rain, 0)) / 100)),
+        rain: dkWxNum(hour.precip_mm, 0) > 0 ? { '1h': dkWxNum(hour.precip_mm, 0) } : undefined,
+        dk: {
+          temp_c: dkWxNum(hour.temp_c), feelslike_c: dkWxNum(hour.feelslike_c),
+          rain_chance: dkWxNum(hour.chance_of_rain), rain_mm: dkWxNum(hour.precip_mm, 0),
+          wind_kph: dkWxNum(hour.wind_kph, 0), gust_kph: dkWxNum(hour.gust_kph),
+          humidity: dkWxNum(hour.humidity), uv: dkWxNum(hour.uv), visibility_km: dkWxNum(hour.vis_km),
+          condition_code: dkWxNum(hour.condition && hour.condition.code), is_day: dkWxNum(hour.is_day, 1),
+        },
+      });
+    }
+  }
+  hourly.sort((a, b) => (a.dt || 0) - (b.dt || 0));
+  const alerts = (((payload.alerts || {}).alert) || []).map(a => ({
+    headline: a.headline || '', event: a.event || '', severity: a.severity || '',
+    urgency: a.urgency || '', areas: a.areas || '', effective: a.effective || '',
+    expires: a.expires || '', desc: String(a.desc || '').slice(0, 1200),
+  }));
+  const forecast = {
+    cod: '200', message: 0, cnt: hourly.length, list: hourly,
+    city: { name: loc.name || '', coord: { lat: dkWxNum(loc.lat), lon: dkWxNum(loc.lon) }, timezone: offset },
+    dk: { source: 'weatherapi', daily, alerts },
+  };
+  const deep = {
+    ok: true, source: 'weatherapi', attribution: 'WeatherAPI.com',
+    location: { name: loc.name || '', region: loc.region || '', country: loc.country || '', lat: dkWxNum(loc.lat), lon: dkWxNum(loc.lon), tz_id: loc.tz_id || '', localtime: loc.localtime || '' },
+    timezone_offset: offset, current: richCurrent, hourly: hourly.map(h => ({ dt: h.dt, time: h.time, condition: h.weather[0].description, icon: h.weather[0].icon, weather_id: h.weather[0].id, ...h.dk })),
+    daily, alerts,
+  };
+  return { source: 'weatherapi', current, forecast, deep };
+}
+async function dkWxOwmBundle(env, cell) {
+  if (!env.OPENWEATHER_KEY) throw new Error('owm_not_configured');
+  const base = 'https://api.openweathermap.org/data/2.5/';
+  const query = '?lat=' + cell.lat + '&lon=' + cell.lon + '&appid=' + encodeURIComponent(env.OPENWEATHER_KEY) + '&units=metric&lang=vi';
+  const pair = await Promise.all([
+    dkWxFetchJson(base + 'weather' + query),
+    dkWxFetchJson(base + 'forecast' + query),
+  ]);
+  const current = pair[0];
+  const forecast = pair[1];
+  current.dk = { source: 'openweathermap', rich: null };
+  forecast.dk = { source: 'openweathermap', daily: [], alerts: [] };
+  const deep = {
+    ok: true, source: 'openweathermap', attribution: 'OpenWeatherMap',
+    location: { name: current.name || '', lat: cell.lat, lon: cell.lon },
+    timezone_offset: dkWxNum(current.timezone, 25200),
+    current: {
+      temp_c: dkWxNum(current.main && current.main.temp), feelslike_c: dkWxNum(current.main && current.main.feels_like),
+      humidity: dkWxNum(current.main && current.main.humidity), pressure_mb: dkWxNum(current.main && current.main.pressure),
+      precip_mm: dkWxNum(current.rain && current.rain['1h'], 0),
+      wind_kph: Math.round((dkWxNum(current.wind && current.wind.speed, 0) * 3.6) * 10) / 10,
+      gust_kph: current.wind && current.wind.gust != null ? Math.round(Number(current.wind.gust) * 36) / 10 : null,
+      wind_degree: dkWxNum(current.wind && current.wind.deg), visibility_km: current.visibility == null ? null : Number(current.visibility) / 1000,
+      cloud: dkWxNum(current.clouds && current.clouds.all, 0), uv: null,
+      condition: (current.weather && current.weather[0] && current.weather[0].description) || '',
+      updated_epoch: dkWxNum(current.dt), sunrise_epoch: dkWxNum(current.sys && current.sys.sunrise),
+      sunset_epoch: dkWxNum(current.sys && current.sys.sunset), air_quality: {},
+    },
+    hourly: (forecast.list || []).map(h => ({
+      dt: h.dt, condition: (h.weather && h.weather[0] && h.weather[0].description) || '',
+      icon: (h.weather && h.weather[0] && h.weather[0].icon) || '01d',
+      weather_id: (h.weather && h.weather[0] && h.weather[0].id) || 800,
+      temp_c: dkWxNum(h.main && h.main.temp), feelslike_c: dkWxNum(h.main && h.main.feels_like),
+      rain_chance: Math.round((dkWxNum(h.pop, 0)) * 100), rain_mm: dkWxNum(h.rain && h.rain['3h'], 0),
+      wind_kph: Math.round((dkWxNum(h.wind && h.wind.speed, 0) * 3.6) * 10) / 10,
+      humidity: dkWxNum(h.main && h.main.humidity),
+    })),
+    daily: [], alerts: [],
+  };
+  return { source: 'openweathermap', current, forecast, deep };
+}
+async function dkWxBundle(env, ctx, lat, lon) {
+  const cell = dkWxCell(lat, lon);
+  const cacheKey = 'bundle-v369/' + cell.key;
+  const hit = await dkWxCacheGet(cacheKey);
+  if (hit && hit.current && hit.forecast && hit.deep) return { bundle: hit, cache: 'hit' };
+  let bundle = null;
+  if (env.WEATHERAPI_KEY) {
+    try {
+      const url = 'https://api.weatherapi.com/v1/forecast.json?key=' + encodeURIComponent(env.WEATHERAPI_KEY)
+        + '&q=' + encodeURIComponent(cell.lat + ',' + cell.lon) + '&days=3&aqi=yes&alerts=yes&lang=vi';
+      bundle = dkWxWeatherApiBundle(await dkWxFetchJson(url, { headers: { 'User-Agent': 'DriveKit-Weather/1.0' } }));
+    } catch (e) { bundle = null; }
+  }
+  if (!bundle) bundle = await dkWxOwmBundle(env, cell);
+  await dkWxCachePut(ctx, cacheKey, bundle, bundle.source === 'weatherapi' ? DK_WX_BUNDLE_TTL : 600);
+  return { bundle, cache: 'miss' };
+}
+async function dkWxRain(env, ctx, lat, lon) {
+  const cell = dkWxCell(lat, lon);
+  const cacheKey = 'rain-v369/' + cell.key;
+  const hit = await dkWxCacheGet(cacheKey);
+  if (hit && hit.ok) return { data: hit, cache: 'hit' };
+  if (!env.RAINBOW_API_KEY) throw new Error('rainbow_not_configured');
+  const url = 'https://api.rainbow.ai/nowcast/v1/precip-global/' + cell.lon + '/' + cell.lat;
+  const payload = await dkWxFetchJson(url, {
+    headers: { 'Ocp-Apim-Subscription-Key': env.RAINBOW_API_KEY, 'User-Agent': 'DriveKit-Weather/1.0' },
+  });
+  const rows = (Array.isArray(payload.forecast) ? payload.forecast : [])
+    .filter(r => r && Number.isFinite(Number(r.timestampBegin)))
+    .sort((a, b) => Number(a.timestampBegin) - Number(b.timestampBegin));
+  if (!rows.length) throw new Error('rainbow_no_data');
+  const start = Number(rows[0].timestampBegin);
+  const rates = rows.map(r => Math.max(0, dkWxNum(r.precipRate, 0)));
+  const threshold = 0.1;
+  const firstRainIndex = rates.findIndex(rate => rate >= threshold);
+  let lastRainIndex = -1;
+  for (let i = rates.length - 1; i >= 0; i--) if (rates[i] >= threshold) { lastRainIndex = i; break; }
+  let peakIndex = 0;
+  for (let i = 1; i < rates.length; i++) if (rates[i] > rates[peakIndex]) peakIndex = i;
+  const totalMm = minutes => Math.round(rates.slice(0, minutes).reduce((sum, rate) => sum + rate / 60, 0) * 100) / 100;
+  const data = {
+    ok: true, source: 'rainbow', attribution: 'Rainbow.ai',
+    generated_epoch: start, horizon_minutes: rows.length,
+    currently_raining: rates[0] >= threshold,
+    first_rain_in_minutes: firstRainIndex < 0 ? null : Math.max(0, Math.round((Number(rows[firstRainIndex].timestampBegin) - start) / 60)),
+    rain_until_minutes: lastRainIndex < 0 ? null : Math.max(0, Math.round((Number(rows[lastRainIndex].timestampEnd || rows[lastRainIndex].timestampBegin) - start) / 60)),
+    rainy_minutes: rates.filter(rate => rate >= threshold).length,
+    peak_rate_mm_h: Math.round(rates[peakIndex] * 100) / 100,
+    peak_in_minutes: Math.max(0, Math.round((Number(rows[peakIndex].timestampBegin) - start) / 60)),
+    total_next_60_mm: totalMm(60), total_next_240_mm: totalMm(240),
+    summary: payload.summary || null,
+    points: rows.filter((_, i) => i % 5 === 0).map((r, i) => ({
+      minute: i * 5, rate_mm_h: Math.round(rates[i * 5] * 100) / 100, type: r.precipType || 'rain',
+    })),
+  };
+  await dkWxCachePut(ctx, cacheKey, data, DK_WX_RAIN_TTL);
+  return { data, cache: 'miss' };
+}
+function dkWxClientAllowed(request) {
+  const client = request.headers.get('X-DriveKit-Client') || '';
+  const origin = request.headers.get('Origin') || '';
+  return client.startsWith('weather-v369')
+    || origin === 'https://drive-kit.pages.dev'
+    || origin === 'https://localhost'
+    || origin === 'https://worldoftankblizt1234-wq.github.io';
+}
+async function dkWxHandle(request, env, ctx, path, p) {
+  const lat = parseFloat(p.get('lat'));
+  const lon = parseFloat(p.get('lon'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return json({ error: 'invalid lat/lon' }, 400);
+  }
+  try {
+    if (path === '/api/weather/rain') {
+      if (!dkWxClientAllowed(request)) return json({ error: 'weather client required' }, 403);
+      const result = await dkWxRain(env, ctx, lat, lon);
+      return dkWxJson(result.data, DK_WX_RAIN_TTL, result.cache);
+    }
+    if (path === '/api/weather/deep' && !dkWxClientAllowed(request)) {
+      return json({ error: 'weather client required' }, 403);
+    }
+    const result = await dkWxBundle(env, ctx, lat, lon);
+    const ttl = result.bundle.source === 'weatherapi' ? DK_WX_BUNDLE_TTL : 600;
+    if (path === '/api/weather/current') return dkWxJson(result.bundle.current, ttl, result.cache);
+    if (path === '/api/weather/forecast') return dkWxJson(result.bundle.forecast, ttl, result.cache);
+    if (path === '/api/weather/deep') return dkWxJson(result.bundle.deep, ttl, result.cache);
+    return json({ error: 'weather route not found' }, 404);
+  } catch (e) {
+    return json({ error: 'weather upstream failed' }, 502);
+  }
+}
+
 export default {
-  async fetch(request, env){
+  async fetch(request, env, ctx){
     if(request.method==='OPTIONS') return new Response(null, {
       headers:CORS
     });
@@ -1466,21 +1793,8 @@ export default {
     const path=url.pathname;
     const p=url.searchParams;
     try{
-      // Weather proxy: OpenWeatherMap, key stays server-side (env.OPENWEATHER_KEY).
-      if(path==='/api/weather/current'||path==='/api/weather/forecast'){
-        const lat=parseFloat(p.get('lat')), lon=parseFloat(p.get('lon'));
-        if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180) return json({error:'invalid lat/lon'},400);
-        const key=env.OPENWEATHER_KEY;
-        if(!key) return json({error:'weather not configured'},500);
-        const kind=path.endsWith('/forecast')?'forecast':'weather';
-        const upstream='https://api.openweathermap.org/data/2.5/'+kind+'?lat='+lat+'&lon='+lon+'&appid='+encodeURIComponent(key)+'&units=metric&lang=vi';
-        try{
-          const r=await fetch(upstream);
-          const text=await r.text();
-          return new Response(text,{status:r.status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'public, max-age=600'}});
-        }catch(e){
-          return json({error:'weather upstream failed'},502);
-        }
+      if(path==='/api/weather/current'||path==='/api/weather/forecast'||path==='/api/weather/deep'||path==='/api/weather/rain'){
+        return await dkWxHandle(request, env, ctx, path, p);
       }
       if(path==='/api/search'){
         const lat=parseFloat(p.get('lat')), lng=parseFloat(p.get('lng')), radius=parseInt(p.get('radius'));

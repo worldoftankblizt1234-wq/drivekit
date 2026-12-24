@@ -14,12 +14,12 @@
    SePay payment code config: prefix DK, suffix 6-10 digits.
 */
 export const PLANS = {
-  plus:         { tier: 'PLUS',    amount: 39000,  days: 30,  limits: { weather_month: 100, weather_chip_month: 100, weather_route_month: 100, truck_route_month: 100, journey_mb: 5,  chat_mb: 15, live_members: 10, live_rooms: 2, live_session_min: 70,  live_sessions_day: 5,  live_calls_day: 30, tc_month: 500,  priority: 3 } },
-  plus_year:    { tier: 'PLUS',    amount: 390000, days: 360, limits: { weather_month: 100, weather_chip_month: 100, weather_route_month: 100, truck_route_month: 100, journey_mb: 5,  chat_mb: 15, live_members: 10, live_rooms: 2, live_session_min: 70,  live_sessions_day: 5,  live_calls_day: 30, tc_month: 500,  priority: 3 } },
-  premium:      { tier: 'PREMIUM', amount: 69000,  days: 30,  limits: { weather_month: 250, weather_chip_month: 250, weather_route_month: 250, truck_route_month: 300, journey_mb: 20, chat_mb: 25, live_members: 15, live_rooms: 3, live_session_min: 150, live_sessions_day: 10, live_calls_day: 60, tc_month: 1500, priority: 2 } },
-  premium_year: { tier: 'PREMIUM', amount: 690000, days: 360, limits: { weather_month: 250, weather_chip_month: 250, weather_route_month: 250, truck_route_month: 300, journey_mb: 20, chat_mb: 25, live_members: 15, live_rooms: 3, live_session_min: 150, live_sessions_day: 10, live_calls_day: 60, tc_month: 1500, priority: 2 } },
-  connect:      { tier: 'CONNECT', amount: 80000,  days: 30,  limits: { weather_month: 200, weather_chip_month: 200, weather_route_month: 200, truck_route_month: 250, journey_mb: 20, chat_mb: 20, live_members: 20, live_rooms: 5, live_session_min: 290, live_sessions_day: 15, live_calls_day: 90, tc_month: 1300, priority: 1 } },
-  connect_year: { tier: 'CONNECT', amount: 800000, days: 360, limits: { weather_month: 200, weather_chip_month: 200, weather_route_month: 200, truck_route_month: 250, journey_mb: 20, chat_mb: 20, live_members: 20, live_rooms: 5, live_session_min: 290, live_sessions_day: 15, live_calls_day: 90, tc_month: 1300, priority: 1 } },
+  plus:         { tier: 'PLUS',    amount: 39000,  days: 30,  limits: { weather_month: 200, weather_chip_month: 200, weather_route_month: 200, truck_route_month: 100, journey_mb: 5,  chat_mb: 15, live_members: 10, live_rooms: 2, live_session_min: 70,  live_sessions_day: 5,  live_calls_day: 30, tc_month: 500,  priority: 3 } },
+  plus_year:    { tier: 'PLUS',    amount: 390000, days: 360, limits: { weather_month: 200, weather_chip_month: 200, weather_route_month: 200, truck_route_month: 100, journey_mb: 5,  chat_mb: 15, live_members: 10, live_rooms: 2, live_session_min: 70,  live_sessions_day: 5,  live_calls_day: 30, tc_month: 500,  priority: 3 } },
+  premium:      { tier: 'PREMIUM', amount: 69000,  days: 30,  limits: { weather_month: 500, weather_chip_month: 500, weather_route_month: 500, truck_route_month: 300, journey_mb: 20, chat_mb: 25, live_members: 15, live_rooms: 3, live_session_min: 150, live_sessions_day: 10, live_calls_day: 60, tc_month: 1500, priority: 2 } },
+  premium_year: { tier: 'PREMIUM', amount: 690000, days: 360, limits: { weather_month: 500, weather_chip_month: 500, weather_route_month: 500, truck_route_month: 300, journey_mb: 20, chat_mb: 25, live_members: 15, live_rooms: 3, live_session_min: 150, live_sessions_day: 10, live_calls_day: 60, tc_month: 1500, priority: 2 } },
+  connect:      { tier: 'CONNECT', amount: 80000,  days: 30,  limits: { weather_month: 400, weather_chip_month: 400, weather_route_month: 400, truck_route_month: 250, journey_mb: 20, chat_mb: 20, live_members: 20, live_rooms: 5, live_session_min: 290, live_sessions_day: 15, live_calls_day: 90, tc_month: 1300, priority: 1 } },
+  connect_year: { tier: 'CONNECT', amount: 800000, days: 360, limits: { weather_month: 400, weather_chip_month: 400, weather_route_month: 400, truck_route_month: 250, journey_mb: 20, chat_mb: 20, live_members: 20, live_rooms: 5, live_session_min: 290, live_sessions_day: 15, live_calls_day: 90, tc_month: 1300, priority: 1 } },
 };
 export const AI_PLANS = {
   ai:      { amount: 49000,  days: 30,  tc_bonus: 2000, chat_mb: 50 },
@@ -36,7 +36,7 @@ export function paygBonusFor(tier, tcAmount) {
   const amt = Math.floor(Number(tcAmount) || 0);
   return per > 0 && amt > 0 ? Math.floor(amt / 2500) * per : 0;
 }
-export const FREE_LIMITS = { weather_month: 30, weather_chip_month: 30, weather_route_month: 30, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
+export const FREE_LIMITS = { weather_month: 60, weather_chip_month: 60, weather_route_month: 60, truck_route_month: 20, journey_mb: 1, chat_mb: 10, live_members: 5, live_rooms: 1, live_session_min: 40, live_sessions_day: 3, live_calls_day: 15, tc_month: 300, priority: 3 };
 export const ORDER_TTL_MS = 30 * 60 * 1000; // QR shown for 30 minutes
 export const ORDER_GRACE_MS = 24 * 60 * 60 * 1000; // late full payment still activates within 24h
 
@@ -651,13 +651,20 @@ export function makePayHandlers({ store, env, verifyToken }) {
       if (!uid) return json({ ok: false, error: 'login_required' }, 401);
       const view = planView(await store.getPlan(uid));
       const month = monthKey();
-      const kinds = { weather_chip: 'weather_chip_month', weather_route: 'weather_route_month', truck_route: 'truck_route_month' };
+      const kinds = { weather: 'weather_month', truck_route: 'truck_route_month' };
       const usage = {};
       for (const [kind, limitKey] of Object.entries(kinds)) {
         const limit = view.limits[limitKey];
-        const used = await store.getUsage(uid, kind, month);
+        let used = await store.getUsage(uid, kind, month);
+        if (kind === 'weather') {
+          const legacyChip = await store.getUsage(uid, 'weather_chip', month);
+          const legacyRoute = await store.getUsage(uid, 'weather_route', month);
+          used = Math.max(used, legacyChip, legacyRoute);
+        }
         usage[kind] = { used, limit, remaining: Math.max(0, limit - used) };
       }
+      usage.weather_chip = usage.weather;
+      usage.weather_route = usage.weather;
       return json({ ok: true, usage, tier: view.tier });
     },
     async usage(req) {
@@ -666,15 +673,23 @@ export function makePayHandlers({ store, env, verifyToken }) {
       let body = {};
       try { body = await req.json(); } catch (e) {}
       const kind = body.kind;
-      const limitKey = { weather: 'weather_route_month', weather_chip: 'weather_chip_month', weather_route: 'weather_route_month', truck_route: 'truck_route_month' }[kind];
+      const limitKey = { weather: 'weather_month', weather_chip: 'weather_month', weather_route: 'weather_month', truck_route: 'truck_route_month' }[kind];
       if (!limitKey) return json({ ok: false, error: 'unknown_kind' }, 400);
       const view = planView(await store.getPlan(uid));
       const limit = view.limits[limitKey];
       const month = monthKey();
-      const storeKind = kind === 'weather' ? 'weather_route' : kind;
-      const used = await store.getUsage(uid, storeKind, month);
+      const storeKind = (kind === 'weather_chip' || kind === 'weather_route') ? 'weather' : kind;
+      let used = await store.getUsage(uid, storeKind, month);
+      const unifiedUsed = used;
+      if (storeKind === 'weather') {
+        const legacyChip = await store.getUsage(uid, 'weather_chip', month);
+        const legacyRoute = await store.getUsage(uid, 'weather_route', month);
+        used = Math.max(used, legacyChip, legacyRoute);
+      }
       if (used >= limit) return json({ ok: false, used, limit, tier: view.tier, error: 'quota_exceeded' });
-      const n = await store.bumpUsage(uid, storeKind, month);
+      let n = unifiedUsed;
+      const target = used + 1;
+      while (n < target) n = await store.bumpUsage(uid, storeKind, month);
       return json({ ok: true, used: n, limit, tier: view.tier });
     },
   };
