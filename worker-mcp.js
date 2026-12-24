@@ -218,12 +218,10 @@ async function mcpRelease(env, reservation) {
   try { await env.CHAT_D1.prepare('DELETE FROM mcp_reservations WHERE id = ?1').bind(reservation.id).run(); } catch (e) {}
 }
 async function mcpSettle(env, auth, row, admin, reservation, result, query) {
-  const summaryCap = Math.max(300, (400 - mcpTokens(query)) * 3);
-  result.summaryForAI = mcpText(result.summaryForAI || result.spoken || '', summaryCap);
-  result.spoken = mcpText(result.spoken || result.summaryForAI, 450);
-  const inputTokens = mcpTokens(query) + mcpTokens(result.summaryForAI);
-  const outputTokens = mcpTokens(result.spoken);
-  const totalTokens = inputTokens + outputTokens;
+  const counted = mcpTokenUsage(result, query);
+  const inputTokens = counted.inputTokens;
+  const outputTokens = counted.outputTokens;
+  const totalTokens = counted.totalTokens;
   const realCalls = result.cache || result.shared ? 0 : Math.max(1, Number(result.providerCalls) || 1);
   const turns = admin ? 0 : mcpTurnCost(totalTokens, realCalls);
   const tc = mcpTcCost(totalTokens, row.plan || 'free', admin);
@@ -782,15 +780,93 @@ function mcpStatus(env, row, admin, usage) {
     tools: MCP_TOOLS
   };
 }
-async function handleMcp(request, env) {
+
+/* [v364] D1 TC o tai khoan khac nen Worker MCP goi diem dem noi bo bang ID token cua chinh nguoi dung. */
+async function mcpMeterCall(env, body) {
+  const r = await fetch(env.MCP_METER_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data || !data.ok) {
+    throw mcpFail((data && data.error) || 'meter_error', (data && data.message) || 'Chưa kiểm tra được TC/turn MCP lúc này.', r.status || 502);
+  }
+  return data;
+}
+function mcpTokenUsage(result, query) {
+  const summaryCap = Math.max(300, (400 - mcpTokens(query)) * 3);
+  result.summaryForAI = mcpText(result.summaryForAI || result.spoken || '', summaryCap);
+  result.spoken = mcpText(result.spoken || result.summaryForAI, 450);
+  const inputTokens = mcpTokens(query) + mcpTokens(result.summaryForAI);
+  const outputTokens = mcpTokens(result.spoken);
+  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+}
+async function handleMcpMeter(request, env) {
   let body = {};
   try { body = await request.json(); } catch (e) {}
   const auth = await tcVerifyFirebaseToken(body.idToken);
   if (!auth) return mcpJson({ ok: false, error: 'login_required', message: 'Bạn đăng nhập để dùng MCP nhé.' }, 401);
   const admin = tcIsAdmin(auth);
   let row = admin ? { uid: auth.uid, plan: 'admin', period_start: Date.now(), tc_used: 0, payg_balance: 0 } : await tcGetAccount(env, auth.uid);
-  if (!admin && typeof tcSyncPaidPlan === 'function') row = await tcSyncPaidPlan(env, row, body.idToken);
+  if (!admin) row = await tcSyncPaidPlan(env, row, body.idToken);
+  const action = String(body.action || '');
+  try {
+    if (action === 'status') {
+      const usage = admin ? { turns_used: 0 } : await mcpUsageRow(env, auth.uid, row.period_start);
+      const quota = admin ? null : (MCP_TURN_QUOTA[row.plan] || MCP_TURN_QUOTA.free);
+      return mcpJson({ ok: true, admin, plan: admin ? 'admin' : row.plan, turnQuota: quota, turnsUsed: usage.turns_used,
+        turnsLeft: admin ? null : Math.max(0, quota - usage.turns_used), periodEnd: row.period_start + TC_PERIOD_MS,
+        tc: admin ? { unlimited: true, role: 'admin', plan: 'admin' } : tcView(row) });
+    }
+    if (action === 'reserve') {
+      const estTokens = Math.min(2000, Math.max(1, Number(body.estTokens) || 550));
+      const realCalls = Math.min(3, Math.max(0, Number(body.realCalls) || 0));
+      const reservation = await mcpReserve(env, auth, row, admin, estTokens, realCalls);
+      return mcpJson({ ok: true, admin, plan: admin ? 'admin' : row.plan, reservationId: reservation ? reservation.id : null,
+        turnQuota: admin ? null : (MCP_TURN_QUOTA[row.plan] || MCP_TURN_QUOTA.free) });
+    }
+    if (action === 'release') {
+      if (body.reservationId) await mcpRelease(env, { id: String(body.reservationId) });
+      return mcpJson({ ok: true });
+    }
+    if (action === 'settle') {
+      const inputTokens = Math.min(2000, Math.max(1, Number(body.inputTokens) || 1));
+      const outputTokens = Math.min(1000, Math.max(1, Number(body.outputTokens) || 1));
+      const reservation = body.reservationId ? { id: String(body.reservationId), usage: admin ? { turns_used: 0 } : await mcpUsageRow(env, auth.uid, row.period_start) } : null;
+      const result = { summaryForAI: 'x'.repeat(Math.max(3, (inputTokens - 1) * 3)), spoken: 'x'.repeat(outputTokens * 3),
+        cache: !!body.cache, shared: !!body.shared, providerCalls: Math.min(3, Math.max(0, Number(body.realCalls) || 0)) };
+      const usage = await mcpSettle(env, auth, row, admin, reservation, result, '');
+      return mcpJson({ ok: true, usage });
+    }
+    return mcpJson({ ok: false, error: 'unknown_action', message: 'Hành động đếm MCP không hợp lệ.' }, 400);
+  } catch (e) {
+    return mcpJson({ ok: false, error: e.code || 'meter_error', message: e.message || 'Chưa đếm được TC/turn MCP.', noMeter: true }, e.status || 502);
+  }
+}
+
+async function handleMcp(request, env) {
+  let body = {};
+  try { body = await request.json(); } catch (e) {}
+  const auth = await tcVerifyFirebaseToken(body.idToken);
+  if (!auth) return mcpJson({ ok: false, error: 'login_required', message: 'Bạn đăng nhập để dùng MCP nhé.' }, 401);
+  const admin = tcIsAdmin(auth);
+  const remoteMeter = !!env.MCP_METER_URL;
+  let row = admin ? { uid: auth.uid, plan: 'admin', period_start: Date.now(), tc_used: 0, payg_balance: 0 }
+    : remoteMeter ? { uid: auth.uid, plan: 'free', period_start: Date.now(), tc_used: 0, payg_balance: 0 }
+    : await tcGetAccount(env, auth.uid);
+  if (!admin && !remoteMeter) row = await tcSyncPaidPlan(env, row, body.idToken);
   if (new URL(request.url).pathname === '/api/mcp/status') {
+    if (remoteMeter) {
+      try {
+        const st = await mcpMeterCall(env, { idToken: body.idToken, action: 'status' });
+        row.plan = st.plan; row.period_start = st.periodEnd - TC_PERIOD_MS;
+        const out = mcpStatus(env, row, !!st.admin, { turns_used: st.turnsUsed });
+        out.turnsLeft = st.turnsLeft; out.tc = st.tc;
+        return mcpJson(out);
+      } catch (e) {
+        return mcpJson({ ok: false, error: e.code || 'meter_error', message: e.message }, e.status || 502);
+      }
+    }
     const usage = admin ? { turns_used: 0 } : await mcpUsageRow(env, auth.uid, row.period_start);
     return mcpJson(mcpStatus(env, row, admin, usage));
   }
@@ -801,10 +877,28 @@ async function handleMcp(request, env) {
   let reservation = null;
   try {
     const cached = await mcpCacheGet(tool, args);
-    reservation = await mcpReserve(env, auth, row, admin, 550, cached ? 0 : 1);
+    let remoteReservationId = null;
+    if (remoteMeter) {
+      const held = await mcpMeterCall(env, { idToken: body.idToken, action: 'reserve', estTokens: 550, realCalls: cached ? 0 : 1 });
+      remoteReservationId = held.reservationId;
+      row.plan = held.plan;
+      reservation = { remoteId: remoteReservationId };
+    } else {
+      reservation = await mcpReserve(env, auth, row, admin, 550, cached ? 0 : 1);
+    }
     const result = cached || await mcpRunTool(env, auth, row, admin, tool, args, query, body.idToken);
     await mcpCachePut(tool, args, result);
-    const usage = await mcpSettle(env, auth, row, admin, reservation, result, query);
+    let usage;
+    if (remoteMeter) {
+      const counted = mcpTokenUsage(result, query);
+      const settled = await mcpMeterCall(env, { idToken: body.idToken, action: 'settle', reservationId: remoteReservationId,
+        inputTokens: counted.inputTokens, outputTokens: counted.outputTokens,
+        realCalls: result.cache || result.shared ? 0 : Math.max(1, Number(result.providerCalls) || 1),
+        cache: !!result.cache, shared: !!result.shared });
+      usage = settled.usage;
+    } else {
+      usage = await mcpSettle(env, auth, row, admin, reservation, result, query);
+    }
     reservation = null;
     return mcpJson({
       ok: true, tool, provider: result.provider, items: result.items || [],
@@ -815,7 +909,11 @@ async function handleMcp(request, env) {
         (usage.turnsLeft == null ? '' : ' · còn ' + usage.turnsLeft + '/' + usage.turnQuota + ' turn')
     });
   } catch (e) {
-    await mcpRelease(env, reservation);
+    if (reservation && reservation.remoteId) {
+      try { await mcpMeterCall(env, { idToken: body.idToken, action: 'release', reservationId: reservation.remoteId }); } catch (e2) {}
+    } else {
+      await mcpRelease(env, reservation);
+    }
     return mcpJson({ ok: false, error: e.code || 'mcp_error', message: e.message || 'MCP chưa chạy được lúc này.', noMeter: true }, e.status || 502);
   }
 }
@@ -824,6 +922,7 @@ export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const path = new URL(request.url).pathname.replace(/\/{2,}/g, '/');
+    if (path === '/internal/mcp-meter' && request.method === 'POST' && !env.MCP_METER_URL) return handleMcpMeter(request, env);
     if ((path === '/api/mcp' || path === '/api/mcp/status') && request.method === 'POST') return handleMcp(request, env);
     if (path === '/' || path === '/health') return mcpJson({ ok: true, service: 'dk-mcp' });
     return mcpJson({ ok: false, error: 'not_found' }, 404);
