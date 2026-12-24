@@ -1140,7 +1140,11 @@ async function mcpStatus(env, row, admin, usage) {
       { id: 'search', label: 'Search', state: langKey ? 'ready' : (tinyKey || exaKey) ? 'ready-fallback' : 'setup-needed',
         note: 'LangSearch + lọc LangSearch Rerank + Qwen neuron, TinyFish/Exa dự phòng.'
           + (langKey ? '' : (tinyKey || exaKey) ? ' Chưa có LangSearch key nên đang chạy dự phòng.' : ' Cần gắn key Search phía máy chủ.')
-          + (neuron ? ' Qwen neuron đã sẵn sàng.' : ' Chưa có binding AI nên lọc neuron tạm tắt.') }
+          + (neuron ? ' Qwen neuron đã sẵn sàng.' : ' Chưa có binding AI nên lọc neuron tạm tắt.') },
+      { id: 'calendar', label: 'Lịch', state: 'oauth', note: 'Đọc lịch cần kết nối Google Calendar; FREE chỉ đọc, gói trả phí tạo/xóa được.' },
+      { id: 'flights', label: 'Vé máy bay', state: 'ready', note: 'Kiwi tìm vé và trả link đặt; thanh toán ở nơi bán.' },
+      { id: 'hotels', label: 'Khách sạn', state: 'ready', note: 'trivago so giá VND và trả link nơi bán.' },
+      { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: 'Tính ga và giá vé dự kiến rồi hỏi chuyển app mua vé.' }
     ],
     tools: MCP_TOOLS
   };
