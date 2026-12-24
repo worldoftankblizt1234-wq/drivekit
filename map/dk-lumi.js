@@ -486,7 +486,7 @@
     var tokenPromise = window.dkIdToken ? window.dkIdToken() : Promise.resolve('');
     return tokenPromise.then(function (idToken) {
       if (!idToken) throw new Error('login_required');
-      return fetch('https://dk-mcp.adofminh123.workers.dev/api/mcp', {
+      return fetch('https://dk-mcp.minhadof1.workers.dev/api/mcp', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken: idToken, tool: tool, args: args || {}, query: query || tool })
       });
@@ -677,7 +677,7 @@
     mcpStatusBusy = true;
     window.dkIdToken().then(function (idToken) {
       if (!idToken) { el.textContent = 'Đăng nhập để xem quota MCP. FREE vẫn có 45 turn/tháng sau khi đăng nhập.'; return null; }
-      return fetch('https://dk-mcp.adofminh123.workers.dev/api/mcp/status', {
+      return fetch('https://dk-mcp.minhadof1.workers.dev/api/mcp/status', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: idToken })
       }).then(function (r) { return r.json(); });
     }).then(function (d) {
