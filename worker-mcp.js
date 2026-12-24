@@ -146,9 +146,9 @@ const MCP_TOOLS = [
   'flights.search', 'hotels.search', 'hotels.price_trends',
   'weather.current', 'weather.forecast', 'metro.plan',
   'map.search_place', 'map.geocode', 'map.reverse_geocode', 'map.route',
-  'map.nearby', 'map.along_route', 'map.traffic', 'map.ev_charging', 'map.isochrone'
+  'map.nearby', 'map.along_route', 'map.traffic', 'map.ev_charging', 'map.isochrone', 'search.web'
 ];
-const MCP_CACHE_TTL = { 'flights.search': 900, 'hotels.search': 900, 'hotels.price_trends': 21600, 'weather.current': 600, 'weather.forecast': 1800 };
+const MCP_CACHE_TTL = { 'flights.search': 900, 'hotels.search': 900, 'hotels.price_trends': 21600, 'weather.current': 600, 'weather.forecast': 1800, 'search.web': 900 };
 const mcpProviderState = new Map();
 
 function mcpJson(obj, status) {
@@ -271,7 +271,7 @@ async function mcpProviderCall(provider, dedupeKey, fn) {
     const shared = await st.inflight.get(dedupeKey);
     return Object.assign({}, shared, { shared: true, providerCalls: 0 });
   }
-  const interval = (provider === 'kiwi' || provider === 'trivago') ? 500 : 200;
+  const interval = provider === 'tinyfish' ? 2000 : provider === 'exa' ? 100 : (provider === 'kiwi' || provider === 'trivago') ? 500 : 200;
   const now = Date.now();
   const slot = Math.max(now, st.next, st.blockedUntil);
   if (slot - now > 5000) throw mcpFail('provider_rate_limited', 'Nhà cung cấp đang bận, bạn thử lại sau ít phút.', 429);
@@ -568,7 +568,7 @@ function mcpMapItems(rows, limit) {
 /* [v367] Key nha cung cap doc tu secret hoac KV phia may chu de khong bao gio xuong trinh duyet. */
 const mcpKeyCache = {};
 async function mcpProviderKey(env, provider) {
-  const secret = ({ geoapify: env.GEOAPIFY_API_KEY, tomtom: env.TOMTOM_MCP_KEY || env.TOMTOM_KEY, locationiq: env.LOCATIONIQ_API_KEY, ors: env.ORS_API_KEY, weatherapi: env.WEATHERAPI_KEY, openweathermap: env.OPENWEATHERMAP_API_KEY })[provider];
+  const secret = ({ geoapify: env.GEOAPIFY_API_KEY, tomtom: env.TOMTOM_MCP_KEY || env.TOMTOM_KEY, locationiq: env.LOCATIONIQ_API_KEY, ors: env.ORS_API_KEY, weatherapi: env.WEATHERAPI_KEY, openweathermap: env.OPENWEATHERMAP_API_KEY, langsearch: env.LANGSEARCH_API_KEY, tinyfish: env.TINYFISH_API_KEY, exa: env.EXA_API_KEY })[provider];
   if (secret) return secret;
   if (mcpKeyCache[provider]) return mcpKeyCache[provider];
   if (!env.DK_KV) return '';
@@ -639,8 +639,198 @@ function mcpGeoMode(mode) {
     walking: 'walk', walk: 'walk', cycling: 'bicycle', bicycle: 'bicycle', truck: 'truck', bus: 'bus' })[String(mode || 'driving').toLowerCase()] || 'drive';
 }
 
+/* [v370] Search di qua Gateway de key o may chu va ket qua duoc loc truoc khi dua cho Lumi. */
+function mcpSearchDomain(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
+}
+function mcpSearchDate(v) {
+  const text = mcpText(v, 40);
+  if (!text) return '';
+  const d = new Date(text);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : text.slice(0, 10);
+}
+function mcpSearchRows(rows, provider) {
+  return (Array.isArray(rows) ? rows : []).map(r => {
+    const highlights = Array.isArray(r && r.highlights) ? r.highlights.join(' ') : '';
+    return {
+      title: mcpText(r && (r.title || r.name), 180),
+      url: mcpSafeUrl(r && (r.url || r.link)),
+      snippet: mcpText(r && (r.snippet || r.summary || r.description || highlights || r.text), 700),
+      date: mcpSearchDate(r && (r.datePublished || r.publishedDate || r.date || r.published_date)),
+      source: mcpText(r && (r.siteName || r.site_name || r.source || r.author), 80),
+      provider
+    };
+  }).filter(x => x.title && x.url);
+}
+async function mcpSearchProvider(env, provider, key, query) {
+  const dedupe = await mcpHash(provider + '|' + mcpNorm(query));
+  let wrapped;
+  if (provider === 'langsearch') {
+    wrapped = await mcpProviderCall('langsearch', dedupe, async () => {
+      const data = await mcpFetchJson('https://api.langsearch.com/v1/web-search', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, count: 20 })
+      }, 'langsearch');
+      const rows = data && data.data && data.data.webPages && Array.isArray(data.data.webPages.value)
+        ? data.data.webPages.value : mcpFindArray(data, ['webPages', 'results', 'value', 'data'], 0) || [];
+      return { rows: mcpSearchRows(rows, provider) };
+    });
+  } else if (provider === 'tinyfish') {
+    wrapped = await mcpProviderCall('tinyfish', dedupe, async () => {
+      const u = new URL('https://api.search.tinyfish.ai');
+      u.searchParams.set('query', query); u.searchParams.set('location', 'VN'); u.searchParams.set('language', 'vi');
+      const data = await mcpFetchJson(u.href, { headers: { 'X-API-Key': key } }, 'tinyfish');
+      return { rows: mcpSearchRows(mcpFindArray(data, ['results', 'data', 'items'], 0) || [], provider) };
+    });
+  } else {
+    wrapped = await mcpProviderCall('exa', dedupe, async () => {
+      const data = await mcpFetchJson('https://api.exa.ai/search', {
+        method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, numResults: 10, type: 'lite', contents: { highlights: true } })
+      }, 'exa');
+      return { rows: mcpSearchRows(data && Array.isArray(data.results) ? data.results : [], provider) };
+    });
+  }
+  return { rows: wrapped.rows || [], calls: wrapped.shared ? 0 : 1 };
+}
+function mcpOwnSearchFilter(candidates, query) {
+  const terms = Array.from(new Set(mcpNorm(query).split(' ').filter(w => w.length > 2)));
+  const seenUrl = new Set(), seenTitle = new Set(), perDomain = {};
+  const junk = /(casino|ca cuoc|nha cai|betting|slot|poker|sex|xxx|viagra|seo gia re|mua backlink|tang traffic)/;
+  const out = [];
+  for (const item of candidates || []) {
+    let canonical = '';
+    try {
+      const u = new URL(item.url);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+      u.hash = '';
+      for (const k of Array.from(u.searchParams.keys())) if (/^(utm_|fbclid|gclid|ref$)/.test(k)) u.searchParams.delete(k);
+      canonical = u.href.replace(/\/$/, '').toLowerCase();
+    } catch (e) { continue; }
+    const titleKey = mcpNorm(item.title);
+    const domain = mcpSearchDomain(item.url);
+    if (!canonical || !titleKey || seenUrl.has(canonical) || seenTitle.has(titleKey)) continue;
+    if (junk.test(mcpNorm(item.title + ' ' + item.snippet + ' ' + domain))) continue;
+    if ((perDomain[domain] || 0) >= 2) continue;
+    seenUrl.add(canonical); seenTitle.add(titleKey); perDomain[domain] = (perDomain[domain] || 0) + 1;
+    const hay = mcpNorm(item.title + ' ' + item.snippet);
+    const overlap = terms.length ? terms.filter(w => hay.indexOf(w) >= 0).length / terms.length : 0;
+    let freshness = 0;
+    const when = item.date ? new Date(item.date).getTime() : NaN;
+    if (Number.isFinite(when)) {
+      const ageDays = Math.max(0, (Date.now() - when) / 86400000);
+      freshness = ageDays <= 2 ? 1 : ageDays <= 30 ? 0.7 : ageDays <= 365 ? 0.35 : 0.1;
+    }
+    const trusted = /(\.gov\.vn|\.edu\.vn|vnexpress\.net|tuoitre\.vn|thanhnien\.vn|dantri\.com\.vn|vietnamnet\.vn|baochinhphu\.vn|nhandan\.vn)$/.test(domain) ? 1 : 0;
+    out.push(Object.assign({}, item, { domain, ownScore: Math.min(1, overlap * 0.65 + freshness * 0.2 + trusted * 0.15) }));
+    if (out.length >= 20) break;
+  }
+  return out.sort((a, b) => b.ownScore - a.ownScore);
+}
+async function mcpLangSearchRerank(key, query, candidates) {
+  if (!key || candidates.length < 2) return { scores: null, calls: 0 };
+  try {
+    const dedupe = await mcpHash('langsearch-rerank|' + mcpNorm(query) + '|' + candidates.map(x => x.url).join('|'));
+    const wrapped = await mcpProviderCall('langsearch-rerank', dedupe, async () => {
+      const data = await mcpFetchJson('https://api.langsearch.com/v1/rerank', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'langsearch-reranker-v1', query,
+          documents: candidates.map(x => (x.title + '\n' + x.snippet).slice(0, 900)),
+          top_n: Math.min(10, candidates.length), return_documents: false
+        })
+      }, 'langsearch-rerank');
+      const rows = Array.isArray(data && data.results) ? data.results
+        : Array.isArray(data && data.data && data.data.results) ? data.data.results : [];
+      const scores = candidates.map(() => null);
+      for (const r of rows) {
+        const idx = Number(r && r.index);
+        const score = Number(r && (r.relevance_score != null ? r.relevance_score : r.score));
+        if (Number.isInteger(idx) && idx >= 0 && idx < scores.length && Number.isFinite(score)) scores[idx] = Math.max(0, Math.min(1, score));
+      }
+      return { scores: scores.some(v => v != null) ? scores : null };
+    });
+    return { scores: wrapped.scores || null, calls: wrapped.shared ? 0 : 1 };
+  } catch (e) { return { scores: null, calls: 0 }; }
+}
+function mcpCosine(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || !a.length || a.length !== b.length) return null;
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  return na && nb ? dot / Math.sqrt(na * nb) : null;
+}
+async function mcpQwenScores(env, query, candidates) {
+  if (!env.AI || typeof env.AI.run !== 'function' || !candidates.length) return null;
+  try {
+    const data = await env.AI.run('@cf/qwen/qwen3-embedding-0.6b', {
+      text: [query].concat(candidates.map(x => (x.title + '\n' + x.snippet).slice(0, 500)))
+    });
+    const vectors = Array.isArray(data && data.data) ? data.data
+      : Array.isArray(data && data.result && data.result.data) ? data.result.data
+      : Array.isArray(data && data.embeddings) ? data.embeddings
+      : Array.isArray(data && data.vectors) ? data.vectors : null;
+    if (!vectors || vectors.length < candidates.length + 1) return null;
+    const scores = candidates.map((x, i) => {
+      const cos = mcpCosine(vectors[0], vectors[i + 1]);
+      return cos == null ? null : Math.max(0, Math.min(1, (cos + 1) / 2));
+    });
+    return scores.some(v => v != null) ? scores : null;
+  } catch (e) { return null; }
+}
+async function mcpSearchWeb(env, args, query) {
+  const q = mcpText((args && args.query) || query, 300);
+  if (!q) throw mcpFail('missing_args', 'Cần nội dung muốn tra cứu trên web.');
+  const keys = {
+    langsearch: await mcpProviderKey(env, 'langsearch'),
+    tinyfish: await mcpProviderKey(env, 'tinyfish'),
+    exa: await mcpProviderKey(env, 'exa')
+  };
+  const order = ['langsearch', 'tinyfish', 'exa'].filter(p => keys[p]);
+  if (!order.length) throw mcpFail('provider_not_configured', 'Search chưa gắn key phía máy chủ, lượt này không trừ TC hay turn.', 503);
+  let found = null, providerCalls = 0, lastError = null;
+  for (const provider of order) {
+    try {
+      const got = await mcpSearchProvider(env, provider, keys[provider], q);
+      providerCalls += got.calls;
+      const filtered = mcpOwnSearchFilter(got.rows, q);
+      if (filtered.length) { found = { provider, candidates: filtered }; break; }
+    } catch (e) { providerCalls += 1; lastError = e; }
+  }
+  if (!found) {
+    if (lastError && lastError.code === 'provider_rate_limited') throw lastError;
+    throw mcpFail('no_result', 'Chưa tìm thấy nguồn web phù hợp, lượt này không trừ TC hay turn.', 404);
+  }
+  const rerank = await mcpLangSearchRerank(keys.langsearch, q, found.candidates);
+  providerCalls += rerank.calls;
+  const embedding = await mcpQwenScores(env, q, found.candidates);
+  const ranked = found.candidates.map((item, i) => {
+    const parts = [];
+    if (rerank.scores && rerank.scores[i] != null) parts.push([rerank.scores[i], 0.5]);
+    if (embedding && embedding[i] != null) parts.push([embedding[i], 0.35]);
+    parts.push([item.ownScore || 0, 0.15]);
+    const weight = parts.reduce((sum, p) => sum + p[1], 0);
+    return Object.assign({}, item, { finalScore: parts.reduce((sum, p) => sum + p[0] * p[1], 0) / weight });
+  }).sort((a, b) => b.finalScore - a.finalScore).slice(0, 5);
+  const items = ranked.map((x, i) => ({
+    id: 'search-' + i, title: x.title,
+    detail: mcpText([x.snippet, x.domain, x.date].filter(Boolean).join(' · '), 320),
+    url: x.url, actionLabel: 'Mở nguồn'
+  }));
+  const stages = [found.provider];
+  if (rerank.scores) stages.push('rerank');
+  if (embedding) stages.push('qwen');
+  const summary = 'Chỉ dùng các nguồn dưới đây để trả lời và trích dẫn nguồn theo số; nguồn nào không đủ dữ kiện thì nói chưa đủ, không bịa.\n'
+    + ranked.map((x, i) => '[' + (i + 1) + '] ' + mcpText(x.title, 110) + ' — ' + x.domain + (x.date ? ' — ' + x.date : '')
+      + '\n' + mcpText(x.snippet, 150) + '\n' + x.url).join('\n');
+  const out = mcpItemsResult('search.web', stages.join('+'), items,
+    'Tôi tìm thấy ' + items.length + ' nguồn đã lọc. Nguồn đầu là ' + items[0].title + ' từ ' + ranked[0].domain + '. Bạn chạm một nguồn để mở, hoặc hỏi tiếp để tôi tóm tắt theo các nguồn này.',
+    { summaryForAI: summary, providerCalls: Math.max(1, providerCalls) });
+  return out;
+}
+
 async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
   const paid = admin || ['plus', 'premium', 'connect'].includes(row.plan);
+  if (tool === 'search.web') return mcpSearchWeb(env, args, query);
   if (tool === 'flights.search') {
     if (!args.flyFrom || !args.flyTo || !args.departureDate) throw mcpFail('missing_args', 'Cần điểm đi, điểm đến và ngày đi để tìm vé máy bay.');
     const clean = {
@@ -926,26 +1116,35 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
   }
   throw mcpFail('unknown_tool', 'Tool MCP này chưa được DriveKit cho phép.');
 }
-function mcpStatus(env, row, admin, usage) {
+async function mcpStatus(env, row, admin, usage) {
   const plan = admin ? 'admin' : (row.plan || 'free');
   const quota = admin ? null : (MCP_TURN_QUOTA[plan] || MCP_TURN_QUOTA.free);
+  const keyOf = async provider => Boolean(await mcpProviderKey(env, provider));
+  const [geoKey, tomtomKey, liqKey, orsKey, weatherKey, owmKey, langKey, tinyKey, exaKey] = await Promise.all([
+    keyOf('geoapify'), keyOf('tomtom'), keyOf('locationiq'), keyOf('ors'),
+    keyOf('weatherapi'), keyOf('openweathermap'), keyOf('langsearch'), keyOf('tinyfish'), keyOf('exa')
+  ]);
+  const neuron = Boolean(env.AI && typeof env.AI.run === 'function');
   return {
     ok: true, plan, turnQuota: quota,
     turnsUsed: admin ? 0 : usage.turns_used,
     turnsLeft: admin ? null : Math.max(0, quota - usage.turns_used),
     periodEnd: row.period_start + TC_PERIOD_MS,
     groups: [
-      { id: 'calendar', label: 'Lịch', state: 'oauth', note: 'Đọc lịch cần kết nối Google Calendar; FREE chỉ đọc.' },
-      { id: 'flights', label: 'Vé máy bay', state: 'ready', note: 'Kiwi tìm vé và trả link đặt.' },
-      { id: 'hotels', label: 'Khách sạn', state: 'ready', note: 'trivago so giá và trả link nơi bán.' },
-      { id: 'weather', label: 'Thời tiết', state: env.WEATHERAPI_KEY ? 'ready' : 'ready-fallback', note: env.WEATHERAPI_KEY ? 'WeatherAPI.' : 'Đang dùng OpenWeather qua DriveKit; chưa gắn WeatherAPI key.' },
-      { id: 'map', label: 'Bản đồ & giao thông', state: 'ready', note: 'DriveKit Map MCP gộp Geoapify, TomTom, LocationIQ, OpenRouteService và backend DriveKit; nhà nào chưa gắn key sẽ tự bỏ qua, không trừ lượt lỗi.' },
-      { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: 'Tính ga/giá dự kiến rồi hỏi chuyển app mua vé.' }
+      { id: 'map', label: 'Map', state: (geoKey || tomtomKey || liqKey) ? 'ready' : 'ready-fallback',
+        note: 'Tìm địa điểm, địa chỉ, gần đây và giao thông.' + ((geoKey || tomtomKey || liqKey) ? '' : ' Đang dùng backend DriveKit dự phòng.') },
+      { id: 'weather', label: 'Thời tiết', state: (weatherKey || owmKey) ? 'ready' : 'ready-fallback',
+        note: 'Thời tiết hiện tại và dự báo.' + ((weatherKey || owmKey) ? '' : ' Đang dùng thời tiết DriveKit dự phòng.') },
+      { id: 'directions', label: 'Chỉ đường', state: (geoKey || orsKey) ? 'ready' : 'ready-fallback',
+        note: 'Tính tuyến và thời gian tới nơi (ETA).' + ((geoKey || orsKey) ? '' : ' Đang dùng tuyến DriveKit dự phòng.') },
+      { id: 'search', label: 'Search', state: langKey ? 'ready' : (tinyKey || exaKey) ? 'ready-fallback' : 'setup-needed',
+        note: 'LangSearch + lọc LangSearch Rerank + Qwen neuron, TinyFish/Exa dự phòng.'
+          + (langKey ? '' : (tinyKey || exaKey) ? ' Chưa có LangSearch key nên đang chạy dự phòng.' : ' Cần gắn key Search phía máy chủ.')
+          + (neuron ? ' Qwen neuron đã sẵn sàng.' : ' Chưa có binding AI nên lọc neuron tạm tắt.') }
     ],
     tools: MCP_TOOLS
   };
 }
-
 /* [v364] D1 TC o tai khoan khac nen Worker MCP goi diem dem noi bo bang ID token cua chinh nguoi dung. */
 async function mcpMeterCall(env, body) {
   const r = await fetch(env.MCP_METER_URL, {
@@ -1025,7 +1224,7 @@ async function handleMcp(request, env) {
       try {
         const st = await mcpMeterCall(env, { idToken: body.idToken, action: 'status' });
         row.plan = st.plan; row.period_start = st.periodEnd - TC_PERIOD_MS;
-        const out = mcpStatus(env, row, !!st.admin, { turns_used: st.turnsUsed });
+        const out = await mcpStatus(env, row, !!st.admin, { turns_used: st.turnsUsed });
         out.turnsLeft = st.turnsLeft; out.tc = st.tc;
         return mcpJson(out);
       } catch (e) {
@@ -1033,7 +1232,7 @@ async function handleMcp(request, env) {
       }
     }
     const usage = admin ? { turns_used: 0 } : await mcpUsageRow(env, auth.uid, row.period_start);
-    return mcpJson(mcpStatus(env, row, admin, usage));
+    return mcpJson(await mcpStatus(env, row, admin, usage));
   }
   const tool = mcpText(body.tool, 60);
   const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
@@ -1044,12 +1243,12 @@ async function handleMcp(request, env) {
     const cached = await mcpCacheGet(tool, args);
     let remoteReservationId = null;
     if (remoteMeter) {
-      const held = await mcpMeterCall(env, { idToken: body.idToken, action: 'reserve', estTokens: 550, realCalls: cached ? 0 : 1 });
+      const held = await mcpMeterCall(env, { idToken: body.idToken, action: 'reserve', estTokens: 550, realCalls: cached ? 0 : tool === 'search.web' ? 2 : 1 });
       remoteReservationId = held.reservationId;
       row.plan = held.plan;
       reservation = { remoteId: remoteReservationId };
     } else {
-      reservation = await mcpReserve(env, auth, row, admin, 550, cached ? 0 : 1);
+      reservation = await mcpReserve(env, auth, row, admin, 550, cached ? 0 : tool === 'search.web' ? 2 : 1);
     }
     const result = cached || await mcpRunTool(env, auth, row, admin, tool, args, query, body.idToken);
     await mcpCachePut(tool, args, result);
@@ -1088,10 +1287,24 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const path = new URL(request.url).pathname.replace(/\/{2,}/g, '/');
     if (path === '/internal/mcp-meter' && request.method === 'POST' && !env.MCP_METER_URL) return handleMcpMeter(request, env);
+    /* [v370] Trang nhap key mot lan chi mo khi con KEY_SETUP_TOKEN, xoa token la trang bien mat. */
+    if (path === '/setup/search-keys' && request.method === 'GET') {
+      const token = new URL(request.url).searchParams.get('token') || '';
+      if (!env.KEY_SETUP_TOKEN || token !== env.KEY_SETUP_TOKEN) return mcpJson({ ok: false, error: 'not_found' }, 404);
+      const html = '<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gắn key Search DriveKit</title>'
+        + '<body style="font-family:system-ui;margin:20px;max-width:560px"><h2>Gắn key Search vào dk-mcp</h2>'
+        + '<p>Dán key lấy từ dashboard của từng hãng trên chính điện thoại này. Key đi thẳng vào KV phía máy chủ, không qua chat. Ô nào chưa có key thì để trống.</p>'
+        + '<label>LangSearch key<br><input id="langsearch" type="password" autocomplete="off" style="width:100%;padding:10px"></label><br><br>'
+        + '<label>TinyFish key mới (acc anh trên 18, không dùng key đã dán trong chat)<br><input id="tinyfish" type="password" autocomplete="off" style="width:100%;padding:10px"></label><br><br>'
+        + '<label>Exa key<br><input id="exa" type="password" autocomplete="off" style="width:100%;padding:10px"></label><br><br>'
+        + '<button id="save" style="padding:12px 20px;font-size:16px">Lưu key vào server</button><p id="out"></p>'
+        + '<script>const token=' + JSON.stringify(token) + ';document.getElementById("save").onclick=async()=>{const out=document.getElementById("out");out.textContent="Đang lưu...";let done=[];for(const p of ["langsearch","tinyfish","exa"]){const v=document.getElementById(p).value.trim();if(!v)continue;const r=await fetch("/internal/store-key",{method:"POST",headers:{"x-setup-token":token,"x-provider":p,"x-api-key":v}});const d=await r.json().catch(()=>({}));done.push(p+": "+(d.ok?"đã lưu":"lỗi "+(d.error||r.status)));document.getElementById(p).value="";}out.textContent=done.length?done.join(" · ")+" — xong, báo lại cho trợ lý để khóa trang này.":"Chưa nhập key nào.";};</script></body></html>';
+      return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+    }
     if (path === '/internal/store-key' && request.method === 'POST') {
       if (!env.KEY_SETUP_TOKEN || request.headers.get('x-setup-token') !== env.KEY_SETUP_TOKEN || !env.DK_KV) return mcpJson({ ok: false, error: 'not_found' }, 404);
       const provider = request.headers.get('x-provider');
-      const key = provider === 'tomtom' ? request.headers.get('tomtom-api-key') : provider === 'ors' ? request.headers.get('authorization') : ['geoapify', 'locationiq', 'weatherapi', 'openweathermap'].includes(provider) ? request.headers.get('x-api-key') : '';
+      const key = provider === 'tomtom' ? request.headers.get('tomtom-api-key') : provider === 'ors' ? request.headers.get('authorization') : ['geoapify', 'locationiq', 'weatherapi', 'openweathermap', 'langsearch', 'tinyfish', 'exa'].includes(provider) ? request.headers.get('x-api-key') : '';
       if (!key || key.length < 16) return mcpJson({ ok: false, error: 'missing_key' }, 400);
       await env.DK_KV.put(provider + '_key', key);
       mcpKeyCache[provider] = key;

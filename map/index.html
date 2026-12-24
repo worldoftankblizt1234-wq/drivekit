@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122401" />
+<link rel="stylesheet" href="styles.css?v=2026122402" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -456,8 +456,8 @@
       <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Câu gọi riêng, ví dụ: Lumi ơi" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
       <button type="button" class="profile-btn" style="justify-content:center;width:100%;margin-top:10px;" onclick="dkLumiOpen()">Gọi Lumi ngay</button>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><b>Kết nối MCP</b><button type="button" class="profile-btn" style="width:auto;justify-content:center;padding:6px 10px;" onclick="dkMcpRefreshStatus()">Kiểm tra</button></div>
-        <div style="font-size:0.8rem;color:var(--text-muted);margin:6px 0;">Lịch dùng tài khoản Google của bạn. Vé máy bay, khách sạn, thời tiết, bản đồ và Metro đi qua Gateway DriveKit; chỉ trừ TC/turn khi có kết quả.</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><b>Kết nối</b><button type="button" class="profile-btn" style="width:auto;justify-content:center;padding:6px 10px;" onclick="dkMcpRefreshStatus()">Kiểm tra</button></div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin:6px 0;">Map, Thời tiết, Chỉ đường và Search đi qua Gateway DriveKit; chỉ trừ TC/turn MCP khi có kết quả.</div>
         <div id="dkMcpStatus" style="font-size:0.85rem;color:var(--text-muted);">Đăng nhập để xem quota MCP.</div>
       </div>
     </div>
@@ -991,7 +991,7 @@
 <script src="dk-cv-trigger.js?v=2026122305"></script>
 <script type="module" src="app.js?v=2026122404"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
-<script src="dk-lumi.js?v=2026122403"></script>
+<script src="dk-lumi.js?v=2026122404"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
