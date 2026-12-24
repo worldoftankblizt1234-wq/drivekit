@@ -300,7 +300,7 @@ async function mcpFetchJson(url, options, provider) {
   try { data = text ? JSON.parse(text) : null; } catch (e) {}
   if (!r.ok) {
     const err = mcpFail(r.status === 429 ? 'provider_rate_limited' : 'provider_error',
-      r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp chưa trả dữ liệu lúc này.', r.status === 429 ? 429 : 502);
+      r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp chưa trả dữ liệu lúc này (HTTP ' + r.status + '): ' + String((data && (data.error || data.message)) || text || '').slice(0, 160), r.status === 429 ? 429 : 502);
     const ra = Number(r.headers.get('retry-after'));
     if (ra > 0) err.retryAfterMs = ra * 1000;
     err.provider = provider; throw err;
@@ -568,7 +568,7 @@ function mcpMapItems(rows, limit) {
 /* [v367] Key nha cung cap doc tu secret hoac KV phia may chu de khong bao gio xuong trinh duyet. */
 const mcpKeyCache = {};
 async function mcpProviderKey(env, provider) {
-  const secret = provider === 'geoapify' ? env.GEOAPIFY_API_KEY : (env.TOMTOM_MCP_KEY || env.TOMTOM_KEY);
+  const secret = ({ geoapify: env.GEOAPIFY_API_KEY, tomtom: env.TOMTOM_MCP_KEY || env.TOMTOM_KEY, locationiq: env.LOCATIONIQ_API_KEY, ors: env.ORS_API_KEY, weatherapi: env.WEATHERAPI_KEY, openweathermap: env.OPENWEATHERMAP_API_KEY })[provider];
   if (secret) return secret;
   if (mcpKeyCache[provider]) return mcpKeyCache[provider];
   if (!env.DK_KV) return '';
@@ -591,9 +591,10 @@ async function mcpTomTomMcp(env, toolName, args) {
     mcpUnwrapToolResult(await mcpRemoteCall('https://mcp.tomtom.com/maps?apps=false', toolName, args, { 'tomtom-api-key': key }, 'tomtom')));
 }
 async function mcpLocationIq(env, path, params) {
-  if (!env.LOCATIONIQ_API_KEY) throw mcpFail('provider_not_configured', 'LocationIQ chưa gắn key phía máy chủ.', 503);
+  const key = await mcpProviderKey(env, 'locationiq');
+  if (!key) throw mcpFail('provider_not_configured', 'LocationIQ chưa gắn key phía máy chủ.', 503);
   const u = new URL('https://us1.locationiq.com/v1/' + path);
-  u.searchParams.set('key', env.LOCATIONIQ_API_KEY);
+  u.searchParams.set('key', key);
   u.searchParams.set('format', 'json');
   for (const k of Object.keys(params || {})) if (params[k] != null && params[k] !== '') u.searchParams.set(k, String(params[k]));
   return mcpProviderCall('locationiq', await mcpHash(path + mcpStable(params)), () => mcpFetchJson(u.href, null, 'locationiq'));
@@ -699,14 +700,24 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
     }
     const days = Math.min(7, Math.max(1, Number(args.days) || (tool === 'weather.forecast' ? 3 : 1)));
     if (!paid && days > 1) throw mcpFail('plan_required', 'Gói FREE xem thời tiết một nơi trong ngày; dự báo nhiều ngày dành cho gói trả phí.', 403);
-    if (env.WEATHERAPI_KEY) {
+    const weatherKey = await mcpProviderKey(env, 'weatherapi');
+    if (weatherKey) {
       const endpoint = tool === 'weather.forecast' ? 'forecast.json' : 'current.json';
       const data = await mcpProviderCall('weatherapi', await mcpHash(tool + lat + ',' + lng + ',' + days), () =>
-        mcpFetchJson('https://api.weatherapi.com/v1/' + endpoint + '?key=' + encodeURIComponent(env.WEATHERAPI_KEY) + '&q=' + lat + ',' + lng + '&days=' + days + '&lang=vi', null, 'weatherapi'));
+        mcpFetchJson('https://api.weatherapi.com/v1/' + endpoint + '?key=' + encodeURIComponent(weatherKey) + '&q=' + lat + ',' + lng + '&days=' + days + '&lang=vi', null, 'weatherapi'));
       const cur = data.current || {};
       const place = (data.location && data.location.name) || args.query || 'vị trí đã chọn';
       const detail = [cur.temp_c != null ? cur.temp_c + '°C' : '', cur.condition && cur.condition.text, cur.humidity != null ? 'ẩm ' + cur.humidity + '%' : '', cur.wind_kph != null ? 'gió ' + cur.wind_kph + ' km/h' : ''].filter(Boolean).join(' · ');
       return mcpItemsResult(tool, 'weatherapi', [{ id: 'weather', title: 'Thời tiết ' + place, detail }], 'Thời tiết ' + place + ': ' + detail + '.');
+    }
+    const owmKey = await mcpProviderKey(env, 'openweathermap');
+    if (owmKey && tool === 'weather.current') {
+      const data = await mcpProviderCall('openweathermap', await mcpHash(tool + lat + ',' + lng), () =>
+        mcpFetchJson('https://api.openweathermap.org/data/2.5/weather?lat=' + lat + '&lon=' + lng + '&appid=' + encodeURIComponent(owmKey) + '&units=metric&lang=vi', null, 'openweathermap'));
+      const main = data.main || {};
+      const desc = data.weather && data.weather[0] && data.weather[0].description;
+      const detail = [main.temp != null ? Math.round(main.temp) + '°C' : '', desc, main.humidity != null ? 'ẩm ' + main.humidity + '%' : '', data.wind && data.wind.speed != null ? 'gió ' + Math.round(data.wind.speed * 3.6) + ' km/h' : ''].filter(Boolean).join(' · ');
+      if (detail) return mcpItemsResult(tool, 'openweathermap', [{ id: 'weather', title: 'Thời tiết ' + (data.name || args.query || 'vị trí đã chọn'), detail }], 'Thời tiết ' + (data.name || args.query || 'nơi đã chọn') + ': ' + detail + '.');
     }
     const data = await mcpProviderCall('drivekit-weather', await mcpHash(tool + lat + ',' + lng), () =>
       mcpMapFetch(tool === 'weather.forecast' ? '/api/weather/forecast' : '/api/weather/current', { lat, lon: lng }));
@@ -766,12 +777,13 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
           return mcpItemsResult(tool, 'geoapify-mcp', [{ id: 'route', title: 'Tuyến ' + (args.mode || 'driving'), detail, lat: Number(args.toLat), lng: Number(args.toLng) }], 'Tuyến dài ' + detail + '. Dẫn đường thường trong app vẫn không trừ turn MCP.');
         }
       } catch (e) {}
-      if (env.ORS_API_KEY) {
+      const orsKey = await mcpProviderKey(env, 'ors');
+      if (orsKey) {
         try {
           const profile = ({ driving: 'driving-car', car: 'driving-car', truck: 'driving-hgv', walking: 'foot-walking', cycling: 'cycling-regular' })[String(args.mode || 'driving').toLowerCase()] || 'driving-car';
           const ors = await mcpProviderCall('openrouteservice', await mcpHash(tool + mcpStable(args)), () =>
-            mcpFetchJson('https://api.openrouteservice.org/v2/directions/' + profile, {
-              method: 'POST', headers: { Authorization: env.ORS_API_KEY, 'Content-Type': 'application/json' },
+            mcpFetchJson('https://api.heigit.org/openrouteservice/v2/directions/' + profile, {
+              method: 'POST', headers: { Authorization: orsKey, 'Content-Type': 'application/json' },
               body: JSON.stringify({ coordinates: [[Number(args.fromLng), Number(args.fromLat)], [Number(args.toLng), Number(args.toLat)]] })
             }, 'openrouteservice'));
           const summary = ors && ors.routes && ors.routes[0] && ors.routes[0].summary;
@@ -854,10 +866,11 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
           return mcpItemsResult(tool, 'geoapify-mcp', [{ id: 'iso', title: 'Vùng đi được trong ' + capped + ' phút', detail: 'Đã tính vùng quanh vị trí đã chọn bằng Geoapify', lat, lng }], 'Tôi đã tính vùng đi được trong khoảng ' + capped + ' phút quanh vị trí đã chọn.' + note);
         }
       } catch (e) {}
-      if (env.ORS_API_KEY) {
+      const orsKey = await mcpProviderKey(env, 'ors');
+      if (orsKey) {
         const data = await mcpProviderCall('openrouteservice', await mcpHash(tool + lat + ',' + lng + minutes), () =>
-          mcpFetchJson('https://api.openrouteservice.org/v2/isochrones/driving-car', {
-            method: 'POST', headers: { Authorization: env.ORS_API_KEY, 'Content-Type': 'application/json' },
+          mcpFetchJson('https://api.heigit.org/openrouteservice/v2/isochrones/driving-car', {
+            method: 'POST', headers: { Authorization: orsKey, 'Content-Type': 'application/json' },
             body: JSON.stringify({ locations: [[lng, lat]], range: [minutes * 60] })
           }, 'openrouteservice'));
         const feature = data && data.features && data.features[0];
@@ -1078,7 +1091,7 @@ export default {
     if (path === '/internal/store-key' && request.method === 'POST') {
       if (!env.KEY_SETUP_TOKEN || request.headers.get('x-setup-token') !== env.KEY_SETUP_TOKEN || !env.DK_KV) return mcpJson({ ok: false, error: 'not_found' }, 404);
       const provider = request.headers.get('x-provider');
-      const key = provider === 'geoapify' ? request.headers.get('x-api-key') : provider === 'tomtom' ? request.headers.get('tomtom-api-key') : '';
+      const key = provider === 'tomtom' ? request.headers.get('tomtom-api-key') : provider === 'ors' ? request.headers.get('authorization') : ['geoapify', 'locationiq', 'weatherapi', 'openweathermap'].includes(provider) ? request.headers.get('x-api-key') : '';
       if (!key || key.length < 16) return mcpJson({ ok: false, error: 'missing_key' }, 400);
       await env.DK_KV.put(provider + '_key', key);
       mcpKeyCache[provider] = key;
@@ -1098,6 +1111,37 @@ export default {
           const summary = raw && raw.incidentSummary;
           const text = mcpText(typeof raw === 'string' ? raw : (raw && raw.text) || '', 200);
           return mcpJson({ ok: Boolean(summary || text), provider, incidents: summary ? (summary.total || 0) : null, text: text || null });
+        }
+      } catch (e) {
+        return mcpJson({ ok: false, provider, error: e.code || 'provider_error', status: e.status || 502, message: e.message || '' });
+      }
+      try {
+      if (provider === 'locationiq') {
+          const raw = await mcpLocationIq(env, 'search', { q: 'Ben Thanh Market, Ho Chi Minh City, Vietnam', limit: 1 });
+          const items = mcpGeoItems(raw, 1);
+          return mcpJson({ ok: items.length > 0, provider, title: items[0] ? items[0].title : null });
+        }
+        if (provider === 'ors') {
+          const key = await mcpProviderKey(env, 'ors');
+          if (!key) return mcpJson({ ok: false, provider, error: 'provider_not_configured' });
+          const data = await mcpFetchJson('https://api.heigit.org/openrouteservice/v2/directions/driving-car', {
+            method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ coordinates: [[106.698, 10.7725], [106.6602, 10.7626]] })
+          }, 'openrouteservice');
+          const summary = data && data.routes && data.routes[0] && data.routes[0].summary;
+          return mcpJson({ ok: Boolean(summary && summary.distance), provider, distanceKm: summary ? Math.round(summary.distance / 100) / 10 : null });
+        }
+        if (provider === 'weatherapi') {
+          const key = await mcpProviderKey(env, 'weatherapi');
+          if (!key) return mcpJson({ ok: false, provider, error: 'provider_not_configured' });
+          const data = await mcpFetchJson('https://api.weatherapi.com/v1/current.json?key=' + encodeURIComponent(key) + '&q=10.7725,106.698&lang=vi', null, 'weatherapi');
+          return mcpJson({ ok: Boolean(data && data.current), provider, tempC: data && data.current ? data.current.temp_c : null, place: data && data.location ? data.location.name : null });
+        }
+      if (provider === 'openweathermap') {
+          const key = await mcpProviderKey(env, 'openweathermap');
+          if (!key) return mcpJson({ ok: false, provider, error: 'provider_not_configured' });
+          const data = await mcpFetchJson('https://api.openweathermap.org/data/2.5/weather?lat=10.7725&lon=106.698&appid=' + encodeURIComponent(key) + '&units=metric&lang=vi', null, 'openweathermap');
+          return mcpJson({ ok: Boolean(data && data.main), provider, tempC: data && data.main ? Math.round(data.main.temp) : null, place: data ? data.name : null });
         }
       } catch (e) {
         return mcpJson({ ok: false, provider, error: e.code || 'provider_error', status: e.status || 502, message: e.message || '' });
