@@ -199,10 +199,11 @@
     });
   }
   function altPending() {
-    var kind = state.pending;
+    var kind = state.pending; var data = state.pendingData;
     state.pending = null; state.pendingData = null;
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
     if (kind === 'incident') askContacts('');
+    else if (kind === 'mcp_actions' && data && data.actions && data.actions[1]) mcpOpenAction(data.actions[1]);
   }
   function incidentGuide(t) {
     var safe = 'Bạn tấp xe vào lề an toàn, bật đèn cảnh báo, ra khỏi xe ở phía xa dòng xe chạy nếu an toàn. ';
@@ -239,6 +240,14 @@
       openContacts(data);
     } else if (kind === 'incident') {
       askConfirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?');
+    } else if (kind === 'mcp_open' || kind === 'mcp_route' || kind === 'mcp_action') {
+      mcpOpenAction(data && data.action);
+    } else if (kind === 'mcp_actions') {
+      mcpOpenAction(data && data.actions && data.actions[0]);
+    } else if (kind === 'mcp_calendar_create') {
+      runMcp('calendar.create', data.args, data.query, 'Lịch của bạn');
+    } else if (kind === 'mcp_calendar_delete') {
+      runMcp('calendar.delete', { eventId: data.eventId, summary: data.summary }, 'Xóa lịch ' + data.summary, 'Lịch của bạn');
     } else if (kind === 'share_location') {
       closeLumi();
       if (!navigator.geolocation) return;
@@ -259,7 +268,7 @@
     u.box.classList.toggle('dk-lumi-mini', navigating());
     setHeard(''); setWave('listening'); armIdle();
     setTitle('Lumi đang nghe…');
-    setText('Nói: dẫn đường tới nơi, tìm cây xăng gần nhất, còn bao xa, thời tiết, mở tin tức, hoặc hỏi Lumi.');
+    setText('Nói: dẫn đường tới nơi, tìm vé máy bay, khách sạn, mua vé Metro, lịch sắp tới, thời tiết, mở tin tức, hoặc hỏi Lumi.');
     u.box.querySelector('.dk-lumi-list').innerHTML = '';
     listenCommand();
   }
@@ -419,7 +428,7 @@
       state.busy = false;
       reply = cleanText(reply);
       if (/(^|\s)(tôi|mình)?\s*(đã|vừa)\s+(bật|mở|kích hoạt|gọi|phát|chuyển)/i.test(reply)) {
-        reply = 'Việc đó tôi chưa làm được bằng giọng nói. Tôi làm được: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.';
+        reply = 'Việc đó tôi chưa làm được bằng giọng nói. Tôi làm được: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.';
       }
       setTitle('Lumi'); setText(reply);
       speak(reply, listenCommand);
@@ -471,6 +480,219 @@
     state.cmdTimer = setTimeout(submitCommand, 3000);
   }
   function replySpeak(msg) { setTitle('Lumi'); setText(msg); speak(msg, listenCommand); }
+  /* [v362] Lumi chi goi Gateway DriveKit de key, quota va du lieu tho khong xuong may nguoi dung. */
+  var mcpStatusAt = 0, mcpStatusBusy = false;
+  function mcpCall(tool, args, query) {
+    var tokenPromise = window.dkIdToken ? window.dkIdToken() : Promise.resolve('');
+    return tokenPromise.then(function (idToken) {
+      if (!idToken) throw new Error('login_required');
+      return fetch('https://ai.adofminh123.workers.dev/api/mcp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: idToken, tool: tool, args: args || {}, query: query || tool })
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, message: 'MCP chưa trả dữ liệu.' }; }).then(function (d) {
+        if (!r.ok || !d.ok) { var e = new Error(d.message || 'MCP chưa chạy được lúc này.'); e.code = d.error; throw e; }
+        return d;
+      });
+    });
+  }
+  window.dkMcpCall = mcpCall;
+  function mcpPosition() {
+    return new Promise(function (resolve) {
+      if (!navigator.geolocation) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition(function (p) {
+        resolve({ lat: p.coords.latitude, lng: p.coords.longitude });
+      }, function () { resolve(null); }, { timeout: 2500, maximumAge: 60000 });
+    });
+  }
+  function mcpOpenAction(action) {
+    if (!action) return;
+    if (action.lat != null && action.lng != null && !action.url) {
+      closeLumi();
+      if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + (action.label || 'điểm đã chọn'));
+      return;
+    }
+    var url = action.url || action.fallbackUrl || '';
+    if (!url) return;
+    if (url.indexOf('intent://') === 0) {
+      var leftAt = Date.now();
+      window.location.href = url;
+      setTimeout(function () {
+        if (!document.hidden && Date.now() - leftAt < 2600 && action.fallbackUrl) window.open(action.fallbackUrl, '_blank');
+      }, 1800);
+      return;
+    }
+    window.open(url, '_blank');
+  }
+  function renderMcpResult(data, title) {
+    var u = buildUI();
+    u.box.hidden = false;
+    u.box.classList.toggle('dk-lumi-full', !navigating());
+    u.box.classList.toggle('dk-lumi-mini', navigating());
+    setBubble(false); setTitle(title || 'Lumi');
+    setText(data.spoken || 'Đã có kết quả.');
+    var list = u.box.querySelector('.dk-lumi-list');
+    var items = data.items || [];
+    list.innerHTML = items.map(function (it, i) {
+      return '<button type="button" class="dk-lumi-item dk-mcp-item" data-i="' + i + '">' + (it.image ? '<img class="dk-mcp-thumb" src="' + esc(it.image) + '" alt="" loading="lazy">' : '') + '<b>' + esc(it.title) + '</b>'
+        + (it.detail ? '<small>' + esc(it.detail) + '</small>' : '')
+        + (it.actionLabel ? '<small class="dk-mcp-action-label">' + esc(it.actionLabel) + '</small>' : '') + '</button>';
+    }).join('')
+      + (data.actions && data.actions.length ? '<div class="dk-mcp-actions">' + data.actions.map(function (a, i) {
+          return '<button type="button" data-action="' + i + '">' + esc(a.label) + '</button>';
+        }).join('') + '</div>' : '')
+      + (data.receipt ? '<div class="dk-mcp-receipt">' + esc(data.receipt) + '</div>' : '');
+    list.querySelectorAll('.dk-mcp-item').forEach(function (b) {
+      b.onclick = function () {
+        var it = items[Number(b.dataset.i)];
+        if (!it) return;
+        if (data.tool === 'calendar.list' && it.id) {
+          askConfirm('mcp_calendar_delete', 'Bạn có muốn xóa sự kiện ' + it.title + ' khỏi Google Calendar không? Việc này tốn một lượt MCP.', { eventId: it.id, summary: it.title }, { confirm: 'Xóa lịch' });
+        } else if (it.url) {
+          askConfirm('mcp_open', 'Bạn có muốn chuyển sang nơi bán để tự đặt và thanh toán không? Giá cuối và điều kiện hủy do nơi bán quyết định.', { action: { label: it.actionLabel || 'Mở nơi bán', url: it.url } }, { confirm: 'Chuyển sang' });
+        } else if (it.lat != null && it.lng != null) {
+          askConfirm('mcp_route', 'Bạn có muốn dẫn đường tới ' + it.title + ' không?', { action: { label: it.title, lat: it.lat, lng: it.lng } }, { confirm: 'Dẫn đường' });
+        }
+      };
+    });
+    list.querySelectorAll('[data-action]').forEach(function (b) {
+      b.onclick = function () {
+        var a = data.actions[Number(b.dataset.action)];
+        askConfirm('mcp_action', 'Bạn có muốn ' + a.label.toLowerCase() + ' không?' + (a.hint ? ' ' + a.hint : ''), { action: a }, { confirm: 'Mở' });
+      };
+    });
+    speak(data.spoken || 'Đã có kết quả.', function () {
+      if (data.actions && data.actions.length) {
+        askConfirm('mcp_actions', data.askOpen || 'Bạn có muốn chuyển sang ứng dụng mua vé không?', { actions: data.actions },
+          { confirm: data.actions[0].label.replace(/^Mở /, ''), alt: data.actions[1] ? data.actions[1].label.replace(/^Mở /, '') : '', cancel: 'Không' });
+      } else if (data.askOpen && items.length && items[0].url) {
+        askConfirm('mcp_open', data.askOpen, { action: { label: items[0].actionLabel || 'Mở nơi bán', url: items[0].url } }, { confirm: 'Chuyển sang' });
+      } else listenCommand();
+    });
+  }
+  function runMcp(tool, args, query, title) {
+    if (state.busy) return;
+    state.busy = true; setWave('thinking'); setTitle(title || 'Lumi đang tra cứu…'); setText(query);
+    mcpCall(tool, args, query).then(function (data) {
+      state.busy = false; renderMcpResult(data, title); renderMcpStatus(true);
+    }).catch(function (e) {
+      state.busy = false;
+      var msg = e && e.message === 'login_required' ? 'Bạn đăng nhập để dùng MCP nhé. Lệnh dẫn đường và tìm gần đây trên máy vẫn dùng được.'
+        : (e && e.message) || 'MCP chưa chạy được lúc này, lượt lỗi không trừ TC hay turn.';
+      replySpeak(msg);
+    });
+  }
+  function mcpDateAt(raw, t, index) {
+    var now = new Date();
+    var found = [];
+    var re = /(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/g, m;
+    while ((m = re.exec(String(raw || '')))) {
+      var y = m[3] ? Number(m[3]) : now.getFullYear();
+      if (y < 100) y += 2000;
+      var d = new Date(y, Number(m[2]) - 1, Number(m[1]));
+      if (!m[3] && d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d.setFullYear(y + 1);
+      found.push(d);
+    }
+    if (found.length) return found[Math.min(index || 0, found.length - 1)];
+    var add = /(ngay mai|mai)/.test(t) ? 1 : /(ngay mot|mot)/.test(t) ? 2 : /(tuan sau)/.test(t) ? 7 : 0;
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add);
+    if (index) base.setDate(base.getDate() + index);
+    return base;
+  }
+  function mcpIsoDate(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function mcpFlightDate(d) {
+    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  }
+  function cleanPlace(s) {
+    return String(s || '').replace(/\b(ngay|vao|luc|di|ve|khu hoi|mot chieu|gia re|re nhat)\b.*$/, '').replace(/\s+/g, ' ').trim();
+  }
+  function handleMcpIntent(raw, t) {
+    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|ve metro|ga metro|di metro|tu .+ den|gan nhat)/.test(t)) {
+      mcpPosition().then(function (pos) {
+        runMcp('metro.plan', pos || {}, raw, 'Metro TP.HCM');
+      });
+      return true;
+    }
+    if (/(ve may bay|chuyen bay|bay tu|tim bay|dat ve bay)/.test(t)) {
+      var fm = t.match(/tu (.+?) (?:den|toi) (.+)$/);
+      if (!fm) { replySpeak('Bạn nói rõ điểm đi và điểm đến nhé. Ví dụ: tìm vé máy bay từ Sài Gòn đến Hà Nội ngày mai.'); return true; }
+      var dep = mcpDateAt(raw, t, 0);
+      var args = { flyFrom: cleanPlace(fm[1]), flyTo: cleanPlace(fm[2]), departureDate: mcpFlightDate(dep), adults: 1, currency: 'VND' };
+      if (/(khu hoi|ve ve|tro ve)/.test(t)) args.returnDate = mcpFlightDate(mcpDateAt(raw, t, 1));
+      var adults = t.match(/(\d+) nguoi/);
+      if (adults) args.adults = Math.min(9, Math.max(1, Number(adults[1])));
+      runMcp('flights.search', args, raw, 'Vé máy bay');
+      return true;
+    }
+    if (/(khach san|phong nghi|dat phong|tim phong)/.test(t)) {
+      var hm = t.match(/(?:o|tai) (.+)$/) || t.match(/khach san (.+)$/);
+      var place = hm ? cleanPlace(hm[1].replace(/\btu\b.*$/, '')) : '';
+      if (!place) { replySpeak('Bạn nói rõ nơi muốn ở nhé. Ví dụ: tìm khách sạn ở Đà Lạt ngày mai, hai người.'); return true; }
+      var arrival = mcpDateAt(raw, t, 0);
+      var departure = mcpDateAt(raw, t, 1);
+      if (departure <= arrival) departure = new Date(arrival.getFullYear(), arrival.getMonth(), arrival.getDate() + 1);
+      var guests = t.match(/(\d+) nguoi/);
+      mcpPosition().then(function (pos) {
+        var a = { query: place, arrival: mcpIsoDate(arrival), departure: mcpIsoDate(departure), adults: guests ? Math.min(10, Number(guests[1])) : 2, rooms: 1 };
+        runMcp('hotels.search', a, raw, 'Khách sạn');
+      });
+      return true;
+    }
+    if (/(tao lich|them lich|dat lich|nhac toi)/.test(t)) {
+      var cm = t.match(/(?:tao lich|them lich|dat lich|nhac toi) (.+?)(?: luc| vao luc| ngay|$)/);
+      var hour = t.match(/(\d{1,2}) gio(?: (\d{1,2}) phut)?/);
+      if (!cm || !hour) { replySpeak('Bạn nói rõ tên việc và giờ nhé. Ví dụ: tạo lịch họp lúc 9 giờ ngày mai.'); return true; }
+      var day = mcpDateAt(raw, t, 0);
+      var start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(hour[1]), Number(hour[2] || 0));
+      var end = new Date(start.getTime() + 3600000);
+      var title = cleanPlace(cm[1]);
+      askConfirm('mcp_calendar_create', 'Bạn có muốn tạo lịch ' + title + ' lúc ' + start.toLocaleString('vi-VN') + ' không? Việc này tốn một lượt MCP.', {
+        args: { summary: title, start: start.toISOString(), end: end.toISOString() }, query: raw
+      }, { confirm: 'Tạo lịch' });
+      return true;
+    }
+    if (/(lich hom nay|lich ngay mai|lich sap toi|co lich gi|lich cua toi|su kien sap toi)/.test(t)) {
+      var now = new Date();
+      var until = new Date(now.getTime() + (/(ngay mai)/.test(t) ? 2 : 7) * 86400000);
+      runMcp('calendar.list', { timeMin: now.toISOString(), timeMax: until.toISOString(), maxResults: 10 }, raw, 'Lịch của bạn');
+      return true;
+    }
+    if (/(dung mcp|mcp ban do|ban do mcp)/.test(t)) {
+      var q = t.replace(/.*(?:tim|kiem tra) /, '').trim();
+      if (!q || q === t) { replySpeak('Bạn nói rõ địa điểm muốn tìm bằng MCP nhé.'); return true; }
+      mcpPosition().then(function (pos) {
+        runMcp('map.search_place', Object.assign({ query: q }, pos || {}), raw, 'Bản đồ & giao thông');
+      });
+      return true;
+    }
+    return false;
+  }
+  function renderMcpStatus(force) {
+    var el = document.getElementById('dkMcpStatus');
+    if (!el || mcpStatusBusy || (!force && Date.now() - mcpStatusAt < 60000)) return;
+    if (!window.dkIdToken) { el.textContent = 'Đăng nhập để xem quota MCP.'; return; }
+    mcpStatusBusy = true;
+    window.dkIdToken().then(function (idToken) {
+      if (!idToken) { el.textContent = 'Đăng nhập để xem quota MCP. FREE vẫn có 45 turn/tháng sau khi đăng nhập.'; return null; }
+      return fetch('https://ai.adofminh123.workers.dev/api/mcp/status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: idToken })
+      }).then(function (r) { return r.json(); });
+    }).then(function (d) {
+      mcpStatusBusy = false; mcpStatusAt = Date.now();
+      if (!d || !d.ok) { el.textContent = 'Chưa lấy được trạng thái MCP.'; return; }
+      var quota = d.turnsLeft == null ? 'Admin không giới hạn turn, trừ 0 TC.' : 'Còn ' + d.turnsLeft + '/' + d.turnQuota + ' turn MCP kỳ này.';
+      el.innerHTML = '<b>' + esc(quota) + '</b>' + (d.groups || []).map(function (g) {
+        return '<div class="dk-mcp-group"><span>' + esc(g.label) + '</span><small>' + esc(g.note) + '</small></div>';
+      }).join('');
+    }).catch(function () {
+      mcpStatusBusy = false;
+      el.textContent = 'Chưa lấy được trạng thái MCP.';
+    });
+  }
+  window.dkMcpRefreshStatus = function () { mcpStatusAt = 0; renderMcpStatus(true); };
   function handleCommand(raw) {
     var t = norm(raw);
     if (!t) { listenCommand(); return; }
@@ -480,6 +702,9 @@
     if (state.pending) {
       if (state.pending === 'incident' && /(danh ba|nguoi than|goi nguoi)/.test(t)) { altPending(); return; }
       if (state.pending === 'incident' && /(^| )sos( |$)|bat sos|phat sos/.test(t)) { confirmPending(true); return; }
+      if (state.pending === 'mcp_actions' && /(vneid|vi en i di)/.test(t)) { altPending(); return; }
+      if (state.pending === 'mcp_actions' && /(momo|mo mo)/.test(t)) { var acts = state.pendingData && state.pendingData.actions; state.pending = null; state.pendingData = null; if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true; mcpOpenAction(acts && acts[2]); return; }
+      if (state.pending === 'mcp_actions' && /(hurc|metro|hcmc)/.test(t)) { confirmPending(true); return; }
       if (/^(co|dung|ok|oke)$/.test(t) || /(xac nhan|dong y|dung roi|phat di|gui di|mo di|mo danh ba|doc di)/.test(t)) { confirmPending(true); return; }
       if (/(huy|khong can|khong|thoi|dung)/.test(t)) { confirmPending(false); return; }
       speak('Bạn nói Có để tiếp tục, hoặc Không để bỏ.', listenCommand); return;
@@ -570,6 +795,7 @@
       });
       return;
     }
+    if (handleMcpIntent(raw, t)) return;
     /* [v350] Lenh tren may chay truoc de khong tru TC; chi cau ngoai he thong moi qua AI. */
     if (window.dkLumiLocalCommand) {
       var replied = false;
@@ -593,7 +819,7 @@
       return;
     }
     if (/(^| )(mo|bat|kich hoat|vao|chuyen sang|su dung)( |$)/.test(t) && (t.indexOf('tinh nang') >= 0 || t.indexOf('che do') >= 0 || /(^| )(mo|bat) .+ len$/.test(t))) {
-      replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
+      replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
       return;
     }
     aiAsk(raw);
@@ -686,6 +912,7 @@
     if (sw) sw.checked = enabled();
     var st = document.getElementById('dkLumiStatus');
     if (st) st.textContent = state.statusText || (enabled() ? 'Đang nghe câu gọi… nói “Ê Lumi”.' : 'Đang tắt nghe câu gọi.');
+    renderMcpStatus(false);
     if (!list) return;
     var custom = customWake();
     list.innerHTML = DEFAULT_WAKE.map(function (p) {

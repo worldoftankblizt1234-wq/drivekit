@@ -1631,6 +1631,47 @@ export default {
           return json({ ok:true, hasRefresh: !!j.refresh_token });
         }catch(e){ return json({ ok:false, error:'exchange failed: ' + e.message }, 502); }
       }
+      /* [v362] Doc lich phai xac minh ID token vi uid trong body khong du de chung minh chu tai khoan. */
+      if(path==='/api/calendar/list'&&request.method==='POST'){
+        const b = await request.json().catch(() => ({}));
+        const uid = String(b.uid || ''), idToken = String(b.idToken || '');
+        if(!uid || !idToken) return json({ ok:false, error:'missing uid/idToken' }, 400);
+        try{
+          const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
+          const vj = await vr.json().catch(() => ({}));
+          if(!vr.ok || vj.aud !== 'drivekit-c88ef' || vj.sub !== uid) return json({ ok:false, error:'invalid_token' }, 401);
+        }catch(e){ return json({ ok:false, error:'token_verify_failed' }, 502); }
+        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
+        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
+        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
+        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
+        try{
+          const tr = await fetch('https://oauth2.googleapis.com/token', {
+            method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
+          });
+          const tj = await tr.json().catch(() => ({}));
+          if(!tr.ok || !tj.access_token){
+            if(tj && tj.error === 'invalid_grant') return json({ ok:false, error:'not_connected' }, 401);
+            return json({ ok:false, error:(tj && (tj.error_description || tj.error)) || 'token refresh failed' }, 502);
+          }
+          const timeMin = b.timeMin && !isNaN(Date.parse(b.timeMin)) ? new Date(b.timeMin).toISOString() : new Date().toISOString();
+          const timeMax = b.timeMax && !isNaN(Date.parse(b.timeMax)) ? new Date(b.timeMax).toISOString() : new Date(Date.now() + 7*86400000).toISOString();
+          const maxResults = Math.min(50, Math.max(1, parseInt(b.maxResults) || 10));
+          const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime'
+            + '&timeMin=' + encodeURIComponent(timeMin) + '&timeMax=' + encodeURIComponent(timeMax) + '&maxResults=' + maxResults;
+          const er = await fetch(url, { headers:{ 'Authorization':'Bearer ' + tj.access_token } });
+          const ej = await er.json().catch(() => ({}));
+          if(!er.ok) return json({ ok:false, error:(ej && ej.error && ej.error.message) || ('HTTP ' + er.status) }, 502);
+          const events = (ej.items || []).map(ev => ({
+            id: ev.id, summary: ev.summary || 'Sự kiện', location: ev.location || '',
+            start: (ev.start && (ev.start.dateTime || ev.start.date)) || '',
+            end: (ev.end && (ev.end.dateTime || ev.end.date)) || '',
+            htmlLink: ev.htmlLink || ''
+          }));
+          return json({ ok:true, events });
+        }catch(e){ return json({ ok:false, error:'list failed: ' + e.message }, 502); }
+      }
       if(path==='/api/calendar/save'&&request.method==='POST'){
         const b = await request.json().catch(() => ({}));
         const uid = String(b.uid || '');
