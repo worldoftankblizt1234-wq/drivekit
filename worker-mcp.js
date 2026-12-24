@@ -563,6 +563,67 @@ function mcpMapItems(rows, limit) {
     actionLabel: 'Dẫn đường tới đây'
   })).filter(x => x.title && Number.isFinite(x.lat) && Number.isFinite(x.lng));
 }
+
+/* [v366] Gop nha ban do sau mot Gateway de Lumi chi thay tool DriveKit, key van o phia may chu. */
+async function mcpGeoapify(env, toolName, args) {
+  if (!env.GEOAPIFY_API_KEY) throw mcpFail('provider_not_configured', 'Geoapify chưa gắn key phía máy chủ.', 503);
+  return mcpProviderCall('geoapify', await mcpHash(toolName + mcpStable(args)), async () =>
+    mcpUnwrapToolResult(await mcpRemoteCall('https://api.geoapify.com/v1/mcp', toolName, args, { 'x-api-key': env.GEOAPIFY_API_KEY }, 'geoapify')));
+}
+async function mcpTomTomMcp(env, toolName, args) {
+  const key = env.TOMTOM_MCP_KEY || env.TOMTOM_KEY;
+  if (!key) throw mcpFail('provider_not_configured', 'TomTom chưa gắn key MCP Server phía máy chủ.', 503);
+  return mcpProviderCall('tomtom', await mcpHash(toolName + mcpStable(args)), async () =>
+    mcpUnwrapToolResult(await mcpRemoteCall('https://mcp.tomtom.com/maps?apps=false', toolName, args, { 'tomtom-api-key': key }, 'tomtom')));
+}
+async function mcpLocationIq(env, path, params) {
+  if (!env.LOCATIONIQ_API_KEY) throw mcpFail('provider_not_configured', 'LocationIQ chưa gắn key phía máy chủ.', 503);
+  const u = new URL('https://us1.locationiq.com/v1/' + path);
+  u.searchParams.set('key', env.LOCATIONIQ_API_KEY);
+  u.searchParams.set('format', 'json');
+  for (const k of Object.keys(params || {})) if (params[k] != null && params[k] !== '') u.searchParams.set(k, String(params[k]));
+  return mcpProviderCall('locationiq', await mcpHash(path + mcpStable(params)), () => mcpFetchJson(u.href, null, 'locationiq'));
+}
+function mcpGeoItems(data, limit) {
+  const rows = mcpFindArray(data, ['results', 'features', 'places', 'data'], 0) || (data && (data.lat != null || data.latitude != null) ? [data] : []);
+  return rows.slice(0, limit || 5).map((r, i) => {
+    const props = r.properties || r;
+    const coords = r.geometry && Array.isArray(r.geometry.coordinates) ? r.geometry.coordinates : null;
+    const lat = Number(props.lat != null ? props.lat : (props.latitude != null ? props.latitude : (coords ? coords[1] : NaN)));
+    const lng = Number(props.lon != null ? props.lon : (props.lng != null ? props.lng : (props.longitude != null ? props.longitude : (coords ? coords[0] : NaN))));
+    const dist = Number(props.distance);
+    return {
+      id: String(props.place_id || props.osm_id || ('geo-' + i)),
+      title: mcpText(props.name || props.formatted || props.address_line1 || props.display_name || 'Địa điểm', 140),
+      detail: mcpText([props.formatted || props.display_name || props.address_line2 || '', Number.isFinite(dist) && dist > 0 ? (dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m') : ''].filter(Boolean).join(' · '), 180),
+      lat, lng, actionLabel: 'Dẫn đường tới đây'
+    };
+  }).filter(x => x.title && Number.isFinite(x.lat) && Number.isFinite(x.lng));
+}
+function mcpFindNumber(value, keys, depth) {
+  if (!value || depth > 5 || typeof value !== 'object') return null;
+  for (const k of keys) {
+    const n = Number(value[k]);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  for (const k of Object.keys(value)) {
+    const found = mcpFindNumber(value[k], keys, depth + 1);
+    if (found != null) return found;
+  }
+  return null;
+}
+const MCP_GEO_CATEGORY = {
+  coffee: 'catering.cafe', cafe: 'catering.cafe', restaurant: 'catering.restaurant', food: 'catering.restaurant',
+  gas: 'service.vehicle.fuel', fuel: 'service.vehicle.fuel', ev: 'service.vehicle.charging_station',
+  ev_charging: 'service.vehicle.charging_station', hospital: 'healthcare.hospital', pharmacy: 'healthcare.pharmacy',
+  hotel: 'accommodation.hotel', parking: 'parking', atm: 'service.financial.atm', bank: 'service.financial.bank',
+  school: 'education.school', supermarket: 'commercial.supermarket', market: 'commercial.marketplace'
+};
+function mcpGeoMode(mode) {
+  return ({ driving: 'drive', drive: 'drive', car: 'drive', motorcycle: 'motorcycle', scooter: 'scooter',
+    walking: 'walk', walk: 'walk', cycling: 'bicycle', bicycle: 'bicycle', truck: 'truck', bus: 'bus' })[String(mode || 'driving').toLowerCase()] || 'drive';
+}
+
 async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
   const paid = admin || ['plus', 'premium', 'connect'].includes(row.plan);
   if (tool === 'flights.search') {
@@ -645,6 +706,17 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
   if (tool.indexOf('map.') === 0) {
     if (tool === 'map.search_place' || tool === 'map.geocode') {
       if (!args.query) throw mcpFail('missing_args', 'Cần tên địa điểm hoặc địa chỉ.');
+      const limit = tool === 'map.geocode' ? 1 : 5;
+      try {
+        const geo = await mcpGeoapify(env, 'geocode_address', { query: mcpText(args.query, 200), country_codes: ['vn'], limit });
+        const geoItems = mcpGeoItems(geo, limit);
+        if (geoItems.length) return mcpItemsResult(tool, 'geoapify-mcp', geoItems, 'Tôi tìm thấy ' + geoItems.length + ' địa điểm. Kết quả đầu tiên là ' + geoItems[0].title + '.');
+      } catch (e) { if (e.code !== 'provider_not_configured' && e.code !== 'no_result') {} }
+      try {
+        const liq = await mcpLocationIq(env, 'search', { q: args.query, limit, countrycodes: 'vn', 'accept-language': 'vi' });
+        const liqItems = mcpGeoItems(Array.isArray(liq) ? { results: liq } : liq, limit);
+        if (liqItems.length) return mcpItemsResult(tool, 'locationiq', liqItems, 'Tôi tìm thấy ' + liqItems.length + ' địa điểm. Kết quả đầu tiên là ' + liqItems[0].title + '.');
+      } catch (e) {}
       const data = await mcpProviderCall('drivekit-map', await mcpHash(tool + mcpStable(args)), () =>
         mcpMapFetch('/api/search', { q: args.query, lat: args.lat, lng: args.lng, radius: args.radius }));
       const rows = mcpFindArray(data, ['results', 'data', 'items', 'places'], 0) || (data && data.lat != null ? [data] : []);
@@ -652,12 +724,49 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
       return mcpItemsResult(tool, 'drivekit-map', items, 'Tôi tìm thấy ' + items.length + ' địa điểm. Kết quả đầu tiên là ' + (items[0] ? items[0].title : 'chưa có kết quả') + '.');
     }
     if (tool === 'map.reverse_geocode') {
+      try {
+        const geo = await mcpGeoapify(env, 'reverse_geocode_coordinates', { lat: Number(args.lat), lon: Number(args.lng), limit: 1 });
+        const geoItems = mcpGeoItems(geo, 1);
+        if (geoItems.length) return mcpItemsResult(tool, 'geoapify-mcp', geoItems, 'Địa chỉ gần tọa độ đó là ' + (geoItems[0].detail || geoItems[0].title) + '.');
+      } catch (e) {}
+      try {
+        const liq = await mcpLocationIq(env, 'reverse', { lat: args.lat, lon: args.lng, 'accept-language': 'vi' });
+        const name = mcpText(liq && liq.display_name, 220);
+        if (name) return mcpItemsResult(tool, 'locationiq', [{ id: 'reverse', title: name, detail: args.lat + ', ' + args.lng, lat: Number(args.lat), lng: Number(args.lng) }], 'Địa chỉ gần tọa độ đó là ' + name + '.');
+      } catch (e) {}
       const data = await mcpProviderCall('drivekit-map', await mcpHash(tool + mcpStable(args)), () => mcpMapFetch('/api/geocode', { lat: args.lat, lng: args.lng }));
       const name = mcpText(data && (data.address || data.name || data.display_name || data.result), 220);
       if (!name) throw mcpFail('no_result', 'Chưa đổi được tọa độ thành địa chỉ, lượt này không trừ TC hay turn.', 404);
       return mcpItemsResult(tool, 'drivekit-map', [{ id: 'reverse', title: name, detail: args.lat + ', ' + args.lng, lat: Number(args.lat), lng: Number(args.lng) }], 'Địa chỉ gần tọa độ đó là ' + name + '.');
     }
     if (tool === 'map.route') {
+      try {
+        const geo = await mcpGeoapify(env, 'calculate_route', {
+          waypoints: [{ lat: Number(args.fromLat), lon: Number(args.fromLng) }, { lat: Number(args.toLat), lon: Number(args.toLng) }],
+          mode: mcpGeoMode(args.mode), geometry_scope: 'none', units: 'metric', lang: 'vi', traffic: 'approximated'
+        });
+        const distM = mcpFindNumber(geo, ['distance_meters', 'distanceMeters', 'distance'], 0);
+        const timeS = mcpFindNumber(geo, ['time_seconds', 'duration_seconds', 'durationSeconds', 'time', 'duration'], 0);
+        if (distM || timeS) {
+          const detail = [distM ? (distM / 1000).toFixed(1) + ' km' : '', timeS ? 'khoảng ' + Math.round(timeS / 60) + ' phút' : '', 'Geoapify'].filter(Boolean).join(' · ');
+          return mcpItemsResult(tool, 'geoapify-mcp', [{ id: 'route', title: 'Tuyến ' + (args.mode || 'driving'), detail, lat: Number(args.toLat), lng: Number(args.toLng) }], 'Tuyến dài ' + detail + '. Dẫn đường thường trong app vẫn không trừ turn MCP.');
+        }
+      } catch (e) {}
+      if (env.ORS_API_KEY) {
+        try {
+          const profile = ({ driving: 'driving-car', car: 'driving-car', truck: 'driving-hgv', walking: 'foot-walking', cycling: 'cycling-regular' })[String(args.mode || 'driving').toLowerCase()] || 'driving-car';
+          const ors = await mcpProviderCall('openrouteservice', await mcpHash(tool + mcpStable(args)), () =>
+            mcpFetchJson('https://api.openrouteservice.org/v2/directions/' + profile, {
+              method: 'POST', headers: { Authorization: env.ORS_API_KEY, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ coordinates: [[Number(args.fromLng), Number(args.fromLat)], [Number(args.toLng), Number(args.toLat)]] })
+            }, 'openrouteservice'));
+          const summary = ors && ors.routes && ors.routes[0] && ors.routes[0].summary;
+          if (summary && (summary.distance || summary.duration)) {
+            const detail = [summary.distance ? (summary.distance / 1000).toFixed(1) + ' km' : '', summary.duration ? 'khoảng ' + Math.round(summary.duration / 60) + ' phút' : '', 'OpenRouteService'].filter(Boolean).join(' · ');
+            return mcpItemsResult(tool, 'openrouteservice', [{ id: 'route', title: 'Tuyến ' + (args.mode || 'driving'), detail, lat: Number(args.toLat), lng: Number(args.toLng) }], 'Tuyến dài ' + detail + '. Dẫn đường thường trong app vẫn không trừ turn MCP.');
+          }
+        } catch (e) {}
+      }
       const data = await mcpProviderCall('drivekit-map', await mcpHash(tool + mcpStable(args)), () => mcpMapFetch('/api/route', {
         fromLat: args.fromLat, fromLng: args.fromLng, toLat: args.toLat, toLng: args.toLng, mode: args.mode || 'driving'
       }));
@@ -677,6 +786,14 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
       }
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw mcpFail('missing_args', 'Cần vị trí để tìm quanh đây.');
       const kinds = tool === 'map.ev_charging' ? 'ev,ev_bike,battery_swap' : mcpText(args.kinds || '', 120);
+      const geoCategory = tool === 'map.ev_charging' ? MCP_GEO_CATEGORY.ev : MCP_GEO_CATEGORY[String(kinds).split(',')[0].trim().toLowerCase()];
+      if (geoCategory) {
+        try {
+          const geo = await mcpGeoapify(env, 'search_places', { category: geoCategory, lat, lon: lng, radius_meters: Math.round((Number(args.radiusKm) || 5) * 1000), limit: 5, lang: 'vi' });
+          const geoItems = mcpGeoItems(geo, 5);
+          if (geoItems.length) return mcpItemsResult(tool, 'geoapify-mcp', geoItems, 'Tôi tìm thấy ' + geoItems.length + ' điểm' + (tool === 'map.along_route' ? ' quanh giữa tuyến' : ' gần đây') + '. Gần nhất là ' + geoItems[0].title + '.');
+        } catch (e) {}
+      }
       const data = await mcpProviderCall('drivekit-map', await mcpHash(tool + lat + ',' + lng + kinds), () =>
         mcpMapFetch('/api/nearby-me', { lat, lon: lng, radius_km: args.radiusKm || 5, kinds }));
       let items = mcpMapItems(data.results || [], 5);
@@ -692,6 +809,17 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
       if (!key) throw mcpFail('provider_not_configured', 'Giao thông TomTom chưa bật key MCP Server phía máy chủ, lượt này không trừ TC hay turn.', 503);
       const lat = Number(args.lat), lng = Number(args.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw mcpFail('missing_args', 'Cần vị trí để kiểm tra giao thông.');
+      try {
+        const raw = await mcpTomTomMcp(env, 'tomtom-get-traffic', { lat, lon: lng, latitude: lat, longitude: lng });
+        const cur = mcpFindNumber(raw, ['currentSpeed', 'current_speed', 'speed'], 0);
+        const free = mcpFindNumber(raw, ['freeFlowSpeed', 'free_flow_speed'], 0);
+        const text = mcpText(typeof raw === 'string' ? raw : (raw && raw.text) || '', 300);
+        if (cur || free) {
+          const detail = 'Tốc độ hiện tại ' + Math.round(cur || 0) + ' km/h' + (free ? ', tốc độ thông thoáng ' + Math.round(free) + ' km/h' : '');
+          return mcpItemsResult(tool, 'tomtom-mcp', [{ id: 'traffic', title: 'Giao thông quanh vị trí đã chọn', detail, lat, lng }], detail + '.');
+        }
+        if (text) return mcpItemsResult(tool, 'tomtom-mcp', [{ id: 'traffic', title: 'Giao thông quanh vị trí đã chọn', detail: text.slice(0, 240), lat, lng }], text.slice(0, 300));
+      } catch (e) {}
       const data = await mcpProviderCall('tomtom', await mcpHash(tool + lat + ',' + lng), () =>
         mcpFetchJson('https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=' + lat + ',' + lng + '&key=' + encodeURIComponent(key), null, 'tomtom'));
       const seg = data && data.flowSegmentData;
@@ -702,6 +830,15 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
     if (tool === 'map.isochrone') {
       const lat = Number(args.lat), lng = Number(args.lng), minutes = Math.min(120, Math.max(5, Number(args.minutes) || 30));
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw mcpFail('missing_args', 'Cần vị trí để tính vùng đi được.');
+      try {
+        const capped = Math.min(15, minutes);
+        const geo = await mcpGeoapify(env, 'calculate_isoline', { origin: { lat, lon: lng }, type: 'time', ranges: [capped * 60], mode: mcpGeoMode(args.mode), units: 'metric', traffic: 'approximated' });
+        const features = geo && Array.isArray(geo.features) ? geo.features : mcpFindArray(geo, ['features'], 0);
+        if (features && features.length) {
+          const note = minutes > 15 ? ' Gói Geoapify Free tính tối đa 15 phút nên tôi tính 15 phút.' : '';
+          return mcpItemsResult(tool, 'geoapify-mcp', [{ id: 'iso', title: 'Vùng đi được trong ' + capped + ' phút', detail: 'Đã tính vùng quanh vị trí đã chọn bằng Geoapify', lat, lng }], 'Tôi đã tính vùng đi được trong khoảng ' + capped + ' phút quanh vị trí đã chọn.' + note);
+        }
+      } catch (e) {}
       if (env.ORS_API_KEY) {
         const data = await mcpProviderCall('openrouteservice', await mcpHash(tool + lat + ',' + lng + minutes), () =>
           mcpFetchJson('https://api.openrouteservice.org/v2/isochrones/driving-car', {
@@ -712,7 +849,7 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
         if (!feature) throw mcpFail('no_result', 'Chưa tính được vùng đi được, lượt này không trừ TC hay turn.', 404);
         return mcpItemsResult(tool, 'openrouteservice', [{ id: 'iso', title: 'Vùng đi được trong ' + minutes + ' phút', detail: 'Đã tính vùng quanh vị trí đã chọn', lat, lng }], 'Tôi đã tính vùng đi được trong khoảng ' + minutes + ' phút quanh vị trí đã chọn.');
       }
-      throw mcpFail('provider_not_configured', 'Isochrone chưa có key OpenRouteService hoặc Geoapify phía máy chủ, lượt này không trừ TC hay turn.', 503);
+      throw mcpFail('provider_not_configured', 'Vùng đi được chưa bật được: cần gắn GEOAPIFY_API_KEY hoặc ORS_API_KEY vào dk-mcp, lượt này không trừ TC hay turn.', 503);
     }
   }
   if (tool.indexOf('calendar.') === 0) {
@@ -774,7 +911,7 @@ function mcpStatus(env, row, admin, usage) {
       { id: 'flights', label: 'Vé máy bay', state: 'ready', note: 'Kiwi tìm vé và trả link đặt.' },
       { id: 'hotels', label: 'Khách sạn', state: 'ready', note: 'trivago so giá và trả link nơi bán.' },
       { id: 'weather', label: 'Thời tiết', state: env.WEATHERAPI_KEY ? 'ready' : 'ready-fallback', note: env.WEATHERAPI_KEY ? 'WeatherAPI.' : 'Đang dùng OpenWeather qua DriveKit; chưa gắn WeatherAPI key.' },
-      { id: 'map', label: 'Bản đồ & giao thông', state: 'ready', note: 'DriveKit Map MCP gộp tìm kiếm, tuyến, gần đây và EV; traffic/isochrone bật khi có key phía máy chủ.' },
+      { id: 'map', label: 'Bản đồ & giao thông', state: 'ready', note: 'DriveKit Map MCP gộp Geoapify, TomTom, LocationIQ, OpenRouteService và backend DriveKit; nhà nào chưa gắn key sẽ tự bỏ qua, không trừ lượt lỗi.' },
       { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: 'Tính ga/giá dự kiến rồi hỏi chuyển app mua vé.' }
     ],
     tools: MCP_TOOLS
