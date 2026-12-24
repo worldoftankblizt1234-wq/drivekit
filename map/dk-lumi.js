@@ -481,7 +481,8 @@
   }
   function replySpeak(msg) { setTitle('Lumi'); setText(msg); speak(msg, listenCommand); }
   /* [v362] Lumi chi goi Gateway DriveKit de key, quota va du lieu tho khong xuong may nguoi dung. */
-  var mcpStatusAt = 0, mcpStatusBusy = false;
+  var mcpStatusAt = 0, mcpStatusBusy = false, mcpStatusData = null, mcpStatusRetry = 0, mcpStatusTimer = null;
+  var mcpStatusNote = 'Đang kiểm tra trạng thái…';
   function mcpCall(tool, args, query) {
     var tokenPromise = window.dkIdToken ? window.dkIdToken() : Promise.resolve('');
     return tokenPromise.then(function (idToken) {
@@ -680,34 +681,118 @@
     }
     return false;
   }
+  /* [v372] Khung ket noi phai hien truoc khi auth xong de nguoi dung khong tuong tinh nang bi mat. */
+  var MCP_CONNECT_SECTIONS = [
+    { title: 'Bản đồ & di chuyển', items: [
+      { id: 'map', label: 'Map', sub: 'Tìm địa điểm, địa chỉ và giao thông', bg: '#dff3e4', fg: '#159947', icon: '<path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/>' },
+      { id: 'directions', label: 'Chỉ đường', sub: 'Tính tuyến và thời gian tới nơi', bg: '#e1ecff', fg: '#2563eb', icon: '<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h.6"/>' },
+      { id: 'metro', label: 'Metro TP.HCM', sub: 'Ước tính ga, giá vé; mua ở app nơi bán', bg: '#eee7ff', fg: '#7c3aed', icon: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>' }
+    ] },
+    { title: 'Thông tin', items: [
+      { id: 'weather', label: 'Thời tiết', sub: 'Hiện tại và dự báo tại một nơi', bg: '#fff1d6', fg: '#d97706', icon: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18Z"/>' },
+      { id: 'search', label: 'Search', sub: 'Tìm thông tin trên web có nguồn', bg: '#e0e7ff', fg: '#4f46e5', icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>' }
+    ] },
+    { title: 'Năng suất', items: [
+      { id: 'calendar', label: 'Google Calendar', sub: 'FREE đọc lịch; gói trả phí tạo/xóa', bg: '#ffffff', fg: '#2563eb', icon: '' }
+    ] },
+    { title: 'Du lịch', items: [
+      { id: 'flights', label: 'Vé máy bay', sub: 'Chỉ tìm/so sánh vé; đặt ở nơi bán', bg: '#e0f2fe', fg: '#0284c7', icon: '<path d="M2.5 12 21 3l-6.5 18-3-7.5L2.5 12Z"/><path d="m11.5 13.5 4-4"/>' },
+      { id: 'hotels', label: 'Khách sạn', sub: 'Chỉ tìm/so sánh giá; đặt ở nơi bán', bg: '#ffe4e6', fg: '#e11d48', icon: '<path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h18M16 10h3a2 2 0 0 1 2 2v9"/><path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1"/>' }
+    ] }
+  ];
+  function mcpConnectGroup(id) {
+    var groups = (mcpStatusData && mcpStatusData.groups) || [];
+    for (var i = 0; i < groups.length; i++) if (groups[i].id === id) return groups[i];
+    return null;
+  }
+  function mcpConnectState(item, group) {
+    if (!group) return { label: 'Chưa kiểm tra được trạng thái', action: item.id === 'calendar' ? 'Kết nối' : 'Xem', disabled: false };
+    if (group.state === 'ready') return { label: 'Đã sẵn sàng', action: 'Xem', disabled: false };
+    if (group.state === 'ready-fallback') return { label: 'Đang dùng nguồn dự phòng', action: 'Xem', disabled: false };
+    if (group.state === 'oauth') return { label: 'Cần kết nối tài khoản Google', action: 'Kết nối', disabled: false };
+    return { label: 'Cần gắn key phía máy chủ', action: 'Xem', disabled: false };
+  }
+  function paintMcpStatus() {
+    var el = document.getElementById('dkMcpStatus');
+    if (!el) return;
+    el.innerHTML = '<div class="dk-connect-note">' + esc(mcpStatusNote) + '</div>' + MCP_CONNECT_SECTIONS.map(function (section) {
+      return '<div class="dk-connect-section"><h4>' + esc(section.title) + '</h4><div class="dk-connect-card">'
+        + section.items.map(function (item) {
+          var group = mcpConnectGroup(item.id);
+          var st = mcpConnectState(item, group);
+          var detail = group && group.note ? group.note : 'Đăng nhập để kiểm tra trạng thái thật từ máy chủ.';
+          var icon = item.id === 'calendar'
+            ? '<span class="dk-connect-cal" aria-hidden="true">31</span>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + item.icon + '</svg>';
+          return '<div class="dk-connect-row" data-connect-id="' + esc(item.id) + '">'
+            + '<span class="dk-connect-icon" style="background:' + item.bg + ';color:' + item.fg + '">' + icon + '</span>'
+            + '<span class="dk-connect-main"><b>' + esc(item.label) + '</b><small>' + esc(item.sub) + '</small>'
+            + '<span class="dk-connect-detail" hidden><strong>' + esc(st.label) + '.</strong> ' + esc(detail) + '</span></span>'
+            + '<button type="button" class="dk-connect-action" data-connect-action="' + esc(item.id) + '"' + (st.disabled ? ' disabled' : '') + '>' + esc(st.action) + '</button></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    el.querySelectorAll('[data-connect-action]').forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute('data-connect-action');
+        if (id === 'calendar' && btn.textContent.trim() === 'Kết nối') {
+          if (window.dkConnectGoogleCalendar) window.dkConnectGoogleCalendar();
+          else { mcpStatusNote = 'Google Calendar chưa sẵn sàng trong bản này.'; paintMcpStatus(); }
+          return;
+        }
+        var row = btn.closest('.dk-connect-row');
+        var detail = row && row.querySelector('.dk-connect-detail');
+        if (!detail) return;
+        detail.hidden = !detail.hidden;
+        btn.textContent = detail.hidden ? 'Xem' : 'Thu gọn';
+      };
+    });
+  }
+  function scheduleMcpStatusRetry() {
+    if (mcpStatusTimer || mcpStatusRetry >= 20) return;
+    mcpStatusRetry++;
+    mcpStatusTimer = setTimeout(function () {
+      mcpStatusTimer = null;
+      renderMcpStatus(true);
+    }, Math.min(1000, 350 + mcpStatusRetry * 60));
+  }
   function renderMcpStatus(force) {
     var el = document.getElementById('dkMcpStatus');
-    if (!el || mcpStatusBusy || (!force && Date.now() - mcpStatusAt < 60000)) return;
-    if (!window.dkIdToken) { el.textContent = 'Đăng nhập để xem quota MCP.'; return; }
+    if (!el) return;
+    paintMcpStatus();
+    if (mcpStatusBusy || (!force && mcpStatusData && Date.now() - mcpStatusAt < 60000)) return;
+    if (!window.dkIdToken) {
+      mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP.' : 'Đang chờ đăng nhập…';
+      paintMcpStatus(); scheduleMcpStatusRetry(); return;
+    }
     mcpStatusBusy = true;
-    window.dkIdToken().then(function (idToken) {
-      if (!idToken) { el.textContent = 'Đăng nhập để xem quota MCP. FREE vẫn có 45 turn/tháng sau khi đăng nhập.'; return null; }
+    Promise.resolve().then(function () { return window.dkIdToken(); }).then(function (idToken) {
+      if (!idToken) {
+        mcpStatusBusy = false;
+        mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP. FREE vẫn có 45 turn/tháng sau khi đăng nhập.' : 'Đang chờ đăng nhập…';
+        paintMcpStatus(); scheduleMcpStatusRetry(); return null;
+      }
+      mcpStatusRetry = 0;
       return fetch('https://dk-mcp.minhadof1.workers.dev/api/mcp/status', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: idToken })
       }).then(function (r) { return r.json(); });
     }).then(function (d) {
-      mcpStatusBusy = false; mcpStatusAt = Date.now();
-      if (!d || !d.ok) { el.textContent = 'Chưa lấy được trạng thái MCP.'; return; }
-      var quota = d.turnsLeft == null ? 'Admin không giới hạn turn, trừ 0 TC.' : 'Còn ' + d.turnsLeft + '/' + d.turnQuota + ' turn MCP kỳ này.';
-      var badge = function (state) {
-        return state === 'ready' ? 'Đã sẵn sàng' : state === 'ready-fallback' ? 'Dự phòng' : state === 'oauth' ? 'Cần kết nối' : 'Cần gắn key';
-      };
-      el.innerHTML = '<b>' + esc(quota) + '</b>' + (d.groups || []).map(function (g) {
-        return '<div class="dk-mcp-group"><div class="dk-mcp-group-head"><span>' + esc(g.label) + '</span>'
-          + '<em class="dk-mcp-badge dk-mcp-badge-' + esc(g.state || 'setup-needed') + '">' + esc(badge(g.state)) + '</em></div>'
-          + '<small>' + esc(g.note) + '</small></div>';
-      }).join('');
+      if (!d) return;
+      mcpStatusBusy = false;
+      if (!d.ok) throw new Error(d.error || 'status_error');
+      mcpStatusData = d; mcpStatusAt = Date.now();
+      mcpStatusNote = d.turnsLeft == null ? 'Admin không giới hạn turn, trừ 0 TC.' : 'Còn ' + d.turnsLeft + '/' + d.turnQuota + ' turn MCP kỳ này.';
+      paintMcpStatus();
     }).catch(function () {
       mcpStatusBusy = false;
-      el.textContent = 'Chưa lấy được trạng thái MCP.';
+      mcpStatusNote = 'Chưa lấy được trạng thái MCP. Bấm Kiểm tra để thử lại.';
+      paintMcpStatus();
     });
   }
-  window.dkMcpRefreshStatus = function () { mcpStatusAt = 0; renderMcpStatus(true); };
+  window.dkMcpRefreshStatus = function () {
+    mcpStatusAt = 0; mcpStatusRetry = 0;
+    if (mcpStatusTimer) { clearTimeout(mcpStatusTimer); mcpStatusTimer = null; }
+    renderMcpStatus(true);
+  };
   function handleCommand(raw) {
     var t = norm(raw);
     if (!t) { listenCommand(); return; }

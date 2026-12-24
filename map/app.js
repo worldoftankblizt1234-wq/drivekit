@@ -3310,6 +3310,7 @@ onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
   try{window.dkIdToken=async function(){ return currentUser&&currentUser.getIdToken?await currentUser.getIdToken():""; };}catch(e){}
+  try{ if (window.dkMcpRefreshStatus) window.dkMcpRefreshStatus(); }catch(e){}
   isUserAuthChecked = true;
   // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
   // qua Worker roi luu cac su kien dang cho.
@@ -11738,6 +11739,27 @@ function gcalUid(){
   try{ if (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) return currentUser.uid; }catch(e){}
   return null;
 }
+
+/* [v372] Xin quyen Calendar rieng de nut Ket noi khong phai tao su kien tam. */
+function gcalConnectOnly(){
+  const uid = gcalUid();
+  if (!uid){ showCustomToast('Đăng nhập trước rồi mới kết nối Google Calendar nhé.', 'error'); return false; }
+  try{
+    const oldPending = localStorage.getItem('drivekit_gcal_pending');
+    if (oldPending && !localStorage.getItem('drivekit_gcal_pending_before_connect')){
+      localStorage.setItem('drivekit_gcal_pending_before_connect', oldPending);
+    }
+    localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events: [], connectOnly: true }));
+  }catch(e){}
+  const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
+    + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
+    + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
+    + '&access_type=offline&prompt=consent';
+  showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
+  window.location.href = url;
+  return true;
+}
+window.dkConnectGoogleCalendar = gcalConnectOnly;
 async function gcalSaveTrip(trip, opts){
   const auto = !!(opts && opts.auto);
   const uid = gcalUid();
@@ -11899,6 +11921,18 @@ async function gcalProcessOAuthReturn(){
     showCustomToast('Đã kết nối Google Calendar.', 'success');
     let pending = null;
     try{ pending = JSON.parse(localStorage.getItem('drivekit_gcal_pending') || 'null'); }catch(e){}
+    if (pending && pending.connectOnly){
+      try{
+        localStorage.removeItem('drivekit_gcal_pending');
+        const beforeConnect = localStorage.getItem('drivekit_gcal_pending_before_connect');
+        if (beforeConnect){
+          localStorage.setItem('drivekit_gcal_pending', beforeConnect);
+          localStorage.removeItem('drivekit_gcal_pending_before_connect');
+        }
+      }catch(e){}
+      try{ if (window.dkMcpRefreshStatus) window.dkMcpRefreshStatus(); }catch(e){}
+      return;
+    }
     if (pending && Array.isArray(pending.events) && pending.events.length){
       try{
         const r2 = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: pending.events }), signal: AbortSignal.timeout(30000) });
