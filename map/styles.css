@@ -2398,10 +2398,16 @@ html body #dkNbDots span.on{background:#22c55e}
 .dk-mcp-receipt{font-size:.78rem;opacity:.72;text-align:center;padding:2px 4px}
 .dk-mcp-action-label{opacity:.9!important;font-weight:800}
 /* [v372] The ket noi can quet nhanh bang icon, ten va hanh dong nhu danh sach dau noi tren dien thoai. */
-.dk-connect-panel{margin:14px -16px -16px;padding:18px 16px 20px;background:var(--bg);border-top:1px solid var(--border);border-radius:0 0 16px 16px}
-body.light-mode .dk-connect-panel{background:#f2f4f7}
-.dk-connect-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dk-connect-head b{font-size:1.28rem;line-height:1.2;color:var(--text)}
+.dk-connect-entry-main{display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
+.dk-connect-entry-main small{display:block;color:var(--text-muted);font-weight:500;font-size:.78rem;margin-top:2px}
+.dk-connect-page{position:fixed;inset:0;z-index:2600;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s ease-in-out}
+.dk-connect-page[hidden]{display:none}
+.dk-connect-page.open{transform:translateX(0)}
+body.light-mode .dk-connect-page{background:#f2f4f7}
+.dk-connect-page-head{display:flex;align-items:center;gap:8px;padding:14px 16px 8px}
+.dk-connect-page-head b{flex:1;font-size:1.28rem;line-height:1.2;color:var(--text)}
+.dk-connect-back{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--border);color:var(--text);display:grid;place-items:center;flex:none;cursor:pointer}
+.dk-connect-page-body{flex:1;overflow-y:auto;padding:4px 16px 28px}
 .dk-connect-check{background:transparent;color:#1677ff;font-size:.98rem;font-weight:650;padding:8px 0 8px 12px}
 .dk-connect-intro{font-size:.82rem;line-height:1.45;color:var(--text-muted);margin:6px 0 4px}
 .dk-connect-note{font-size:.84rem;line-height:1.4;color:var(--text-muted);margin:8px 2px 0}

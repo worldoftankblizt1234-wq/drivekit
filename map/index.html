@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122405" />
+<link rel="stylesheet" href="styles.css?v=2026122501" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -455,11 +455,7 @@
       <div id="dkLumiWakeList" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
       <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Câu gọi riêng, ví dụ: Lumi ơi" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
       <button type="button" class="profile-btn" style="justify-content:center;width:100%;margin-top:10px;" onclick="dkLumiOpen()">Gọi Lumi ngay</button>
-      <div class="dk-connect-panel">
-        <div class="dk-connect-head"><b>Kết nối</b><button type="button" class="dk-connect-check" onclick="dkMcpRefreshStatus()">Kiểm tra</button></div>
-        <div class="dk-connect-intro">Map, Thời tiết, Chỉ đường, Search, Google Calendar, Vé máy bay, Khách sạn và Metro đi qua Gateway DriveKit; chỉ trừ TC/turn MCP khi có kết quả.</div>
-        <div id="dkMcpStatus" aria-live="polite"></div>
-      </div>
+      <button type="button" class="profile-btn dk-connect-entry" id="dkConnectEntry" onclick="dkOpenConnect()" aria-haspopup="dialog" style="margin-top:10px;margin-bottom:0;"><span class="dk-connect-entry-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7Z"/><path d="M12 16v5"/></svg><span><b>Kết nối</b><small>Map, Google Calendar, Search và dịch vụ cho Lumi</small></span></span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     </div>
     <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
@@ -475,6 +471,17 @@
     <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12 a8.5 8.5 0 1 1 2.5 6"/><polyline points="3.5 12 3.5 16.5 8 16.5"/><polyline points="12 7.5 12 12 15 13.5"/></svg> Lịch sử chuyến đi <button onclick="clearAllHistory()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="historyList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có chuyến đi nào</div></div></div>
     <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14 a4 4 0 0 0 6 .4 l3-3 a4 4 0 0 0-5.6-5.6 L12 7"/><path d="M14 10 a4 4 0 0 0-6-.4 l-3 3 a4 4 0 0 0 5.6 5.6 L12 17"/></svg> Link đã chia sẻ <button onclick="clearAllSharedLinks()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="sharedLinksList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có link nào</div></div></div>
     <button class="profile-btn logout" onclick="logout()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 H20 V20 H14"/><polyline points="10 8 14 12 10 16"/><line x1="14" y1="12" x2="3" y2="12"/></svg> Đăng xuất</span></button>
+  </div>
+</div>
+<div class="dk-connect-page" id="dkConnectPage" role="dialog" aria-modal="true" aria-label="Kết nối" hidden>
+  <div class="dk-connect-page-head">
+    <button type="button" class="dk-connect-back" id="dkConnectBack" onclick="dkCloseConnect()" aria-label="Quay lại My AI"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></button>
+    <b>Kết nối</b>
+    <button type="button" class="dk-connect-check" onclick="dkMcpRefreshStatus()">Kiểm tra</button>
+  </div>
+  <div class="dk-connect-page-body">
+    <div class="dk-connect-intro">Map, Thời tiết, Chỉ đường, Search, Google Calendar, Vé máy bay, Khách sạn và Metro đi qua Gateway DriveKit; chỉ trừ TC/turn MCP khi có kết quả.</div>
+    <div id="dkMcpStatus" aria-live="polite"></div>
   </div>
 </div>
 <div id="dkProfileBackdrop" onclick="dkCloseProfile()" style="display:none; position:fixed; inset:0; z-index:2890; background:rgba(0,0,0,0.35);"></div>
@@ -989,9 +996,9 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122405"></script>
+<script type="module" src="app.js?v=2026122501"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
-<script src="dk-lumi.js?v=2026122405"></script>
+<script src="dk-lumi.js?v=2026122501"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
   <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>

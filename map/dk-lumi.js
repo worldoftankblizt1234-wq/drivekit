@@ -793,6 +793,35 @@
     if (mcpStatusTimer) { clearTimeout(mcpStatusTimer); mcpStatusTimer = null; }
     renderMcpStatus(true);
   };
+  /* [v373] Ket noi la trang rieng de My AI khong bi danh sach 8 muc chiem cho. */
+  var connectReturnScroll = 0;
+  window.dkOpenConnect = function () {
+    var page = document.getElementById('dkConnectPage');
+    var modal = document.getElementById('profileModal');
+    if (!page) return;
+    var body = modal && modal.querySelector('.profile-body');
+    connectReturnScroll = body ? body.scrollTop : 0;
+    if (modal) modal.style.visibility = 'hidden';
+    page.hidden = false;
+    requestAnimationFrame(function () { page.classList.add('open'); });
+    renderMcpStatus(false);
+    var back = document.getElementById('dkConnectBack');
+    if (back) back.focus({ preventScroll: true });
+  };
+  window.dkCloseConnect = function () {
+    var page = document.getElementById('dkConnectPage');
+    var modal = document.getElementById('profileModal');
+    if (!page) return;
+    page.classList.remove('open');
+    setTimeout(function () { page.hidden = true; }, 300);
+    if (modal) {
+      modal.style.visibility = '';
+      var body = modal.querySelector('.profile-body');
+      if (body) body.scrollTop = connectReturnScroll;
+    }
+    var entry = document.getElementById('dkConnectEntry');
+    if (entry) entry.focus({ preventScroll: true });
+  };
   function handleCommand(raw) {
     var t = norm(raw);
     if (!t) { listenCommand(); return; }
