@@ -178,11 +178,16 @@
       openLumi(); replySpeak('Chưa mở được Live Room. Bạn đăng nhập rồi nói mở Live Room lại nhé.');
     }
   }
+  /* [v388] So dien thoai chi hien day du khi nguoi dung xac nhan, tranh doc lo giua noi dong nguoi. */
+  function maskTel(tel) {
+    var d = String(tel || '').replace(/[^0-9+]/g, '');
+    return d.length > 6 ? d.slice(0, 3) + '•••' + d.slice(-3) : '•••';
+  }
   function confirmCallContact(c, next) {
     askConfirm(next === 'share' ? 'contact_share' : 'call_number',
       next === 'share'
-        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + c.tel + ' qua tin nhắn không?'
-        : 'Gọi ' + c.name + ' số ' + c.tel + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.',
+        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + maskTel(c.tel) + ' qua tin nhắn không?'
+        : 'Gọi ' + c.name + ' số ' + maskTel(c.tel) + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.',
       { name: c.name, phone: c.tel }, { confirm: 'Có', cancel: 'Không' });
   }
   var TOOL_LABELS = { map:'Map', directions:'Chỉ đường', metro:'Metro TP.HCM', weather:'Thời tiết', search:'Search', flights:'Vé máy bay', hotels:'Khách sạn', contacts:'Danh bạ' };
@@ -208,14 +213,18 @@
   }
   function doContactAction(c, next, emit) {
     if (next === 'number') {
-      var msg = 'Số của ' + c.name + ' là ' + c.tel + '.';
-      if (emit) emit(msg, []); else replySpeak(msg);
+      var msg = 'Số của ' + c.name + ' là ' + maskTel(c.tel) + '. Hiện và đọc đầy đủ không?';
+      if (emit) emit(msg, [
+        { label:'Hiện số đầy đủ', run:function () { emit('Số của ' + c.name + ' là ' + c.tel + '.', []); } },
+        { label:'Không', run:function () {} }
+      ]);
+      else askConfirm('contact_number_reveal', msg, { name:c.name, phone:c.tel }, { confirm:'Đọc đầy đủ', cancel:'Không' });
       return;
     }
     if (next === 'share' || next === 'sms') {
       var q = next === 'share'
-        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + c.tel + ' qua tin nhắn không?'
-        : 'Mở tin nhắn gửi cho ' + c.name + ' số ' + c.tel + ' không?';
+        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + maskTel(c.tel) + ' qua tin nhắn không?'
+        : 'Mở tin nhắn gửi cho ' + c.name + ' số ' + maskTel(c.tel) + ' không?';
       if (emit) emit(q, [
         { label: next === 'share' ? 'Gửi vị trí' : 'Mở tin nhắn', run:function () { confirmPendingAction(next === 'share' ? 'contact_share' : 'contact_sms', { name:c.name, phone:c.tel }); } },
         { label:'Không', run:function () {} }
@@ -223,7 +232,7 @@
       else askConfirm(next === 'share' ? 'contact_share' : 'contact_sms', q, { name:c.name, phone:c.tel }, { confirm:'Có', cancel:'Không' });
       return;
     }
-    if (emit) emit('Gọi ' + c.name + ' số ' + c.tel + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', [
+    if (emit) emit('Gọi ' + c.name + ' số ' + maskTel(c.tel) + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', [
       { label:'Mở tab gọi', run:function () { if (window.dkConn) window.dkConn.openCallSheet(c); } },
       { label:'Không', run:function () {} }
     ]);
@@ -252,7 +261,7 @@
     if (found.length > 1) {
       if (emit) {
         emit('Có ' + found.length + ' liên hệ trùng tên "' + who + '", bạn chọn đúng người:', found.map(function (c) {
-          return { label:c.name + ' · ' + c.tel, run:function () { doContactAction(c, next, emit); } };
+          return { label:c.name + ' · ' + maskTel(c.tel), run:function () { doContactAction(c, next, emit); } };
         }));
       } else {
         setTitle('Lumi'); setText('Có ' + found.length + ' liên hệ đã lưu trùng tên "' + who + '", bạn chọn đúng người…');
@@ -299,7 +308,7 @@
     }
     var list = window.dkConn ? window.dkConn.savedContacts() : [];
     if (!list.length) { contactNotFound('', 'number', emit); return true; }
-    var msg = 'Danh bạ DriveKit có ' + list.length + ' số: ' + list.slice(0, 20).map(function (c) { return c.name + ' ' + c.tel; }).join('; ') + (list.length > 20 ? '; và ' + (list.length - 20) + ' số nữa trong trang Danh bạ' : '') + '.';
+    var msg = 'Danh bạ DriveKit có ' + list.length + ' số: ' + list.slice(0, 20).map(function (c) { return c.name + ' ' + maskTel(c.tel); }).join('; ') + (list.length > 20 ? '; và ' + (list.length - 20) + ' số nữa trong trang Danh bạ' : '') + '.';
     if (emit) emit(msg, [{ label:'Mở Danh bạ', run:function () { if (window.dkConn) window.dkConn.openContactsPage(); } }]);
     else replySpeak(msg);
     return true;
@@ -388,6 +397,7 @@
       setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
     }
     if (kind === 'read_news') { playItem(data && data.item); return; }
+    if (kind === 'contact_number_reveal') { replySpeak('Số của ' + data.name + ' là ' + data.phone + '.'); return; }
     if (kind === 'tool_enable') {
       var enableDone = function () { if (data && data.raw) handleCommand(data.raw); else replySpeak('Đã bật lại.'); };
       if (window.dkConn) window.dkConn.setToolEnabled(data.id, true).then(enableDone); else enableDone();
