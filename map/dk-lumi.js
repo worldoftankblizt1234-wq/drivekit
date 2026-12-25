@@ -328,8 +328,12 @@
       var whoNum = m[1].replace(/^(cua|cho)\s+/, '').replace(/\s+(la gi|la bao nhieu)$/, '').trim();
       if (whoNum && whoNum.length <= 40) return resolveContact(whoNum, 'number', raw, emit);
     }
-    m = t.match(/^(?:lien he|ket noi|alo)(?:\s+voi|\s+cho|\s+toi|\s+den)?\s+(.+)$/);
-    if (m && m[1].trim()) return resolveContact(m[1].trim(), 'call', raw, emit);
+    /* [v390] Dong tu lien he nam giua cau van la lenh goi; chi nhanh doc so o tren moi doc so. */
+    m = t.match(/(?:^|\s)(?:lien he|ket noi|alo|quay so|bam so)(?:\s+voi|\s+cho|\s+toi|\s+den|\s+giup|\s+gium)?\s+(.+)$/);
+    if (m && m[1].trim()) {
+      var whoCall = m[1].replace(/\s+(giup toi|gium toi|giup|gium|nhe|nha|di|voi)$/, '').trim();
+      if (whoCall) return resolveContact(whoCall, 'call', raw, emit);
+    }
     if (/(chia se|gui) vi tri/.test(t) && /(cho|toi)\s+\S+/.test(t) && !/(chia se vi tri cua toi|gui vi tri cua toi)$/.test(t)) {
       var shareWho = (t.match(/(?:cho|toi) (.+)$/) || [])[1] || '';
       shareWho = shareWho.replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim();
