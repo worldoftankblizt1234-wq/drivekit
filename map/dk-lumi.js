@@ -213,12 +213,9 @@
   }
   function doContactAction(c, next, emit) {
     if (next === 'number') {
-      var msg = 'Số của ' + c.name + ' là ' + maskTel(c.tel) + '. Hiện và đọc đầy đủ không?';
-      if (emit) emit(msg, [
-        { label:'Hiện số đầy đủ', run:function () { emit('Số của ' + c.name + ' là ' + c.tel + '.', []); } },
-        { label:'Không', run:function () {} }
-      ]);
-      else askConfirm('contact_number_reveal', msg, { name:c.name, phone:c.tel }, { confirm:'Đọc đầy đủ', cancel:'Không' });
+      /* [v389] Chi doc so khi nguoi dung noi ro doc so; noi lien he thi mo tab goi o nhanh duoi. */
+      var msg = 'Số của ' + c.name + ' là ' + c.tel + '.';
+      if (emit) emit(msg, []); else replySpeak(msg);
       return;
     }
     if (next === 'share' || next === 'sms') {
@@ -232,11 +229,15 @@
       else askConfirm(next === 'share' ? 'contact_share' : 'contact_sms', q, { name:c.name, phone:c.tel }, { confirm:'Có', cancel:'Không' });
       return;
     }
-    if (emit) emit('Gọi ' + c.name + ' số ' + maskTel(c.tel) + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', [
+    if (emit) emit('Mở tab gọi ' + c.name + ' nhé, bạn bấm Gọi bằng SIM để máy quay số.', [
       { label:'Mở tab gọi', run:function () { if (window.dkConn) window.dkConn.openCallSheet(c); } },
       { label:'Không', run:function () {} }
     ]);
-    else confirmCallContact(c, 'call');
+    else {
+      closeLumi();
+      if (window.dkConn && window.dkConn.openCallSheet) window.dkConn.openCallSheet(c);
+      else window.location.href = 'tel:' + String(c.tel || '').replace(/[^0-9+]/g, '');
+    }
   }
   function confirmPendingAction(kind, data) {
     state.pending = kind; state.pendingData = data;
@@ -327,6 +328,8 @@
       var whoNum = m[1].replace(/^(cua|cho)\s+/, '').replace(/\s+(la gi|la bao nhieu)$/, '').trim();
       if (whoNum && whoNum.length <= 40) return resolveContact(whoNum, 'number', raw, emit);
     }
+    m = t.match(/^(?:lien he|ket noi|alo)(?:\s+voi|\s+cho|\s+toi|\s+den)?\s+(.+)$/);
+    if (m && m[1].trim()) return resolveContact(m[1].trim(), 'call', raw, emit);
     if (/(chia se|gui) vi tri/.test(t) && /(cho|toi)\s+\S+/.test(t) && !/(chia se vi tri cua toi|gui vi tri cua toi)$/.test(t)) {
       var shareWho = (t.match(/(?:cho|toi) (.+)$/) || [])[1] || '';
       shareWho = shareWho.replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim();
