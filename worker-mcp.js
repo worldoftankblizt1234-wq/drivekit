@@ -299,8 +299,11 @@ async function mcpFetchJson(url, options, provider) {
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) {}
   if (!r.ok) {
-    const err = mcpFail(r.status === 429 ? 'provider_rate_limited' : 'provider_error',
-      r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp chưa trả dữ liệu lúc này (HTTP ' + r.status + '): ' + String((data && (data.error || data.message)) || text || '').slice(0, 160), r.status === 429 ? 429 : 502);
+    const rawErr = data && data.error;
+    const err = rawErr === 'not_connected' || rawErr === 'calendar_reauth_required'
+      ? mcpFail('calendar_not_connected', 'Quyền Google Calendar đã hết hiệu lực hoặc chưa được lưu. Bạn kết nối lại Google Calendar để tôi tạo lịch nhé.', 401)
+      : mcpFail(r.status === 429 ? 'provider_rate_limited' : 'provider_error',
+        r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Dịch vụ chưa trả dữ liệu lúc này, bạn thử lại sau nhé. Lượt lỗi không trừ TC hay turn.', r.status === 429 ? 429 : 502);
     const ra = Number(r.headers.get('retry-after'));
     if (ra > 0) err.retryAfterMs = ra * 1000;
     err.provider = provider; throw err;
@@ -333,7 +336,7 @@ async function mcpRemoteCall(endpoint, toolName, args, headers, provider) {
     if (!r.ok) {
       await r.text().catch(() => '');
       const err = mcpFail(r.status === 429 ? 'provider_rate_limited' : 'provider_error',
-        r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Nhà cung cấp MCP chưa trả dữ liệu lúc này (HTTP ' + r.status + ').', r.status === 429 ? 429 : 502);
+        r.status === 429 ? 'Nhà cung cấp đang giới hạn tốc độ, bạn thử lại sau.' : 'Dịch vụ chưa trả dữ liệu lúc này, bạn thử lại sau nhé. Lượt lỗi không trừ TC hay turn.', r.status === 429 ? 429 : 502);
       const ra = Number(r.headers.get('retry-after'));
       if (ra > 0) err.retryAfterMs = ra * 1000;
       err.provider = provider; throw err;
@@ -1080,7 +1083,8 @@ async function mcpRunTool(env, auth, row, admin, tool, args, query, idToken) {
         body: JSON.stringify({ uid: auth.uid, idToken, timeMin: args.timeMin, timeMax: args.timeMax, maxResults: Math.min(20, Math.max(1, Number(args.maxResults) || 10)) })
         }, 'google-calendar'));
       } catch (e) {
-        throw mcpFail('provider_error', 'Chưa đọc được Google Calendar. Worker lịch có thể chưa cập nhật endpoint đọc, lượt này không trừ TC hay turn.', 502);
+        if (e && e.code === 'calendar_not_connected') throw e;
+        throw mcpFail('provider_error', 'Chưa đọc được Google Calendar lúc này, bạn thử lại sau nhé. Lượt này không trừ TC hay turn.', 502);
       }
       if (!data || data.ok === false) {
         if (data && data.error === 'not_connected') throw mcpFail('calendar_not_connected', 'Bạn chưa kết nối Google Calendar trong DriveKit.', 401);

@@ -224,6 +224,9 @@
     state.pending = null; state.pendingData = null;
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
     if (!ok) {
+      if (kind === 'mcp_calendar_connect_create' || kind === 'mcp_calendar_create') {
+        try { localStorage.removeItem('dk_gcal_pending_create'); } catch (e) {}
+      }
       if (kind === 'read_news' && state.items.length) { showPage(false); setText('Chọn tin muốn nghe, hoặc nói xem thêm.'); listenCommand(); return; }
       setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
     }
@@ -244,17 +247,38 @@
       mcpOpenAction(data && data.action);
     } else if (kind === 'mcp_actions') {
       mcpOpenAction(data && data.actions && data.actions[0]);
+    } else if (kind === 'mcp_calendar_connect_create') {
+      /* [v376] Giu su kien cho kem moc thoi gian de cap quyen xong tao dung viec, qua han thi bo. */
+      try { localStorage.setItem('dk_gcal_pending_create', JSON.stringify(Object.assign({ savedAt: Date.now() }, data.args))); } catch (e) {}
+      if (!window.dkConnectGoogleCalendar) { replySpeak('Chưa mở được trang kết nối Google Calendar. Bạn vào My AI, mục Kết nối rồi bấm kết nối nhé.'); return; }
+      replySpeak('Tôi mở Google để xin quyền Calendar. Cấp quyền xong, lịch "' + data.args.summary + '" sẽ được tạo ngay.');
+      setTimeout(function () {
+        if (window.dkConnectGoogleCalendar() === false) {
+          try { localStorage.removeItem('dk_gcal_pending_create'); } catch (e) {}
+        }
+      }, 1400);
     } else if (kind === 'mcp_calendar_create') {
-      /* [v375] Chua ket noi thi mo xin quyen va giu su kien cho, khong bao da tao khi chua tao. */
-      var goCreate = function () { runMcp('calendar.create', data.args, data.query, 'Lịch của bạn'); };
+      /* [v376] Kiem tra lai trang thai that ngay truoc khi tao; token chet giua chung thi quay ve panel ket noi. */
+      var askReconnect = function () {
+        try { localStorage.removeItem('drivekit_gcal_connected'); } catch (e) {}
+        askConfirm('mcp_calendar_connect_create',
+          'Quyền Google Calendar đã hết hiệu lực. Kết nối lại để tạo ' + data.args.summary + ' ' + (data.when || '') + '?',
+          data, { confirm: 'Có', cancel: 'Không' });
+      };
+      var goCreate = function () {
+        runMcp('calendar.create', data.args, data.query, 'Lịch của bạn', { onCalendarNotConnected: askReconnect });
+      };
       if (window.dkGcalCheckConnected) {
-        window.dkGcalCheckConnected().then(function (connected) {
-          if (connected === false && window.dkConnectGoogleCalendar) {
-            try { localStorage.setItem('dk_gcal_pending_create', JSON.stringify(data.args)); } catch (e) {}
-            replySpeak('Bạn chưa kết nối Google Calendar. Tôi mở Google để xin quyền, cấp xong lịch "' + data.args.summary + '" sẽ được tạo.');
-            setTimeout(function () { window.dkConnectGoogleCalendar(); }, 1600);
-          } else goCreate();
-        }).catch(goCreate);
+        window.dkGcalCheckConnected(true).then(function (connected) {
+          if (connected === true) goCreate();
+          else if (connected === false) {
+            askConfirm('mcp_calendar_connect_create',
+              'Chưa kết nối Google Calendar. Kết nối để tạo ' + data.args.summary + ' ' + (data.when || '') + '?',
+              data, { confirm: 'Có', cancel: 'Không' });
+          } else replySpeak('Chưa kiểm tra được kết nối Google Calendar lúc này, bạn thử lại sau nhé. Tôi chưa tạo lịch nào.');
+        }).catch(function () {
+          replySpeak('Chưa kiểm tra được kết nối Google Calendar lúc này, bạn thử lại sau nhé. Tôi chưa tạo lịch nào.');
+        });
       } else goCreate();
     } else if (kind === 'mcp_calendar_delete') {
       runMcp('calendar.delete', { eventId: data.eventId, summary: data.summary }, 'Xóa lịch ' + data.summary, 'Lịch của bạn');
@@ -586,16 +610,30 @@
       } else listenCommand();
     });
   }
-  function runMcp(tool, args, query, title) {
+  /* [v376] Loi backend phai dich sang tieng Viet, khong de ma loi tho len man hinh hay doc thanh tieng. */
+  function friendlyMcpError(e) {
+    var code = (e && e.code) || '';
+    var msg = (e && e.message) || '';
+    if (msg === 'login_required' || code === 'login_required') return 'Bạn đăng nhập để dùng tính năng này nhé. Lệnh dẫn đường và tìm gần đây trên máy vẫn dùng được.';
+    if (code === 'calendar_not_connected' || /not_connected|calendar_reauth_required/.test(msg))
+      return 'Quyền Google Calendar đã hết hiệu lực hoặc chưa được lưu. Bạn vào My AI, mục Kết nối để kết nối lại Google Calendar nhé.';
+    if (/HTTP \d+|provider_error|invalid_token|missing_|token_|Failed to fetch|NetworkError/.test(msg) || code === 'provider_error')
+      return 'Dịch vụ chưa trả dữ liệu lúc này, bạn thử lại sau nhé. Lượt lỗi không trừ TC hay turn.';
+    return msg || 'Tính năng này chưa chạy được lúc này, bạn thử lại sau nhé. Lượt lỗi không trừ TC hay turn.';
+  }
+  window.dkFriendlyMcpError = friendlyMcpError;
+  function isCalendarNotConnected(e) {
+    return !!e && (e.code === 'calendar_not_connected' || /not_connected|calendar_reauth_required/.test(e.message || ''));
+  }
+  function runMcp(tool, args, query, title, opts) {
     if (state.busy) return;
     state.busy = true; setWave('thinking'); setTitle(title || 'Lumi đang tra cứu…'); setText(query);
     mcpCall(tool, args, query).then(function (data) {
       state.busy = false; renderMcpResult(data, title); renderMcpStatus(true);
     }).catch(function (e) {
       state.busy = false;
-      var msg = e && e.message === 'login_required' ? 'Bạn đăng nhập để dùng MCP nhé. Lệnh dẫn đường và tìm gần đây trên máy vẫn dùng được.'
-        : (e && e.message) || 'MCP chưa chạy được lúc này, lượt lỗi không trừ TC hay turn.';
-      replySpeak(msg);
+      if (opts && opts.onCalendarNotConnected && isCalendarNotConnected(e)) { opts.onCalendarNotConnected(); return; }
+      replySpeak(friendlyMcpError(e));
     });
   }
   function mcpDateAt(raw, t, index) {
@@ -671,7 +709,7 @@
       if (/^\d{1,2} \d{2}$/.test(w) || /^\d{1,2}h\d{0,2}$/.test(w) || /^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(words[k])) continue;
       if (/^\d{1,2}$/.test(w) && (nw[k + 1] === 'gio' || nw[k + 1] === 'h')) { k++; if (/^\d{1,2}$/.test(nw[k + 1] || '')) k++; if (nw[k + 1] === 'phut') k++; continue; }
       if (w === 'luc' || w === 'gio' || w === 'phut' || w === 'sang' || w === 'chieu' || w === 'dem') continue;
-      if (!kept.length && (w === 'cho' || w === 'toi' || w === 'giup' || w === 'vao' || w === 'ngay')) continue;
+      if (!kept.length && (w === 'cho' || w === 'toi' || w === 'giup' || w === 'vao' || w === 'ngay' || w === 'dung')) continue;
       kept.push(words[k].replace(/[,.!?]+$/, ''));
     }
     var title = kept.join(' ').replace(/\s+/g, ' ').trim();
@@ -681,6 +719,36 @@
     return { title: title, start: start, end: new Date(start.getTime() + 3600000) };
   }
   window.dkParseCalendarCreate = parseCalendarCreate;
+  function calendarWhenLabel(start) {
+    var hh = String(start.getHours()).padStart(2, '0') + ':' + String(start.getMinutes()).padStart(2, '0');
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var day = new Date(start); day.setHours(0, 0, 0, 0);
+    var diff = Math.round((day - today) / 86400000);
+    if (diff === 0) return hh + (start.getHours() >= 18 ? ' tối nay' : start.getHours() >= 12 ? ' chiều nay' : ' sáng nay');
+    if (diff === 1) return hh + ' ngày mai';
+    if (diff === 2) return hh + ' ngày mốt';
+    return hh + ' ngày ' + start.toLocaleDateString('vi-VN');
+  }
+  /* [v376] Chi hoi ket noi khi trang thai that bao chua noi; da noi thi xac nhan tao nhu cu. */
+  function askCalendarCreate(cal, raw) {
+    var args = { summary: cal.title, start: cal.start.toISOString(), end: cal.end.toISOString() };
+    var when = calendarWhenLabel(cal.start);
+    var data = { args: args, query: raw, when: when };
+    var check = window.dkGcalCheckConnected ? window.dkGcalCheckConnected(true) : Promise.resolve(null);
+    setTitle('Lịch của bạn'); setText('Đang kiểm tra kết nối Google Calendar…');
+    check.then(function (connected) {
+      if (connected === true) {
+        askConfirm('mcp_calendar_create', 'Tạo lịch "' + cal.title + '" lúc ' + when + ' trên Google Calendar không?', data, { confirm: 'Có', cancel: 'Không' });
+      } else if (connected === false) {
+        askConfirm('mcp_calendar_connect_create', 'Chưa kết nối Google Calendar. Kết nối để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
+      } else {
+        askConfirm('mcp_calendar_connect_create', 'Chưa kiểm tra được kết nối Google Calendar. Kết nối lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
+      }
+    }).catch(function () {
+      askConfirm('mcp_calendar_connect_create', 'Chưa kiểm tra được kết nối Google Calendar. Kết nối lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
+    });
+  }
+  window.dkAskCalendarCreate = askCalendarCreate;
   function handleMcpIntent(raw, t) {
     if (/(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|^tra cuu |dung mcp search|mcp search|^search )/.test(t)) {
       var sq = t.replace(/^(hay |vui long )?(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|tra cuu|dung mcp search|mcp search|search)( cho toi| giup toi| ve| thong tin ve)?\s*/, '').trim();
@@ -722,10 +790,7 @@
     if (/(tao lich|them lich|dat lich|nhac lich|nhac toi)/.test(t)) {
       var cal = parseCalendarCreate(raw);
       if (!cal) { replySpeak('Bạn nói rõ tên việc và giờ nhé. Ví dụ: tạo lịch họp lúc 9 giờ ngày mai.'); return true; }
-      var when = cal.start.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
-      askConfirm('mcp_calendar_create', 'Tạo lịch "' + cal.title + '" lúc ' + when + ' trên Google Calendar không?', {
-        args: { summary: cal.title, start: cal.start.toISOString(), end: cal.end.toISOString() }, query: raw
-      }, { confirm: 'Có', cancel: 'Không' });
+      askCalendarCreate(cal, raw);
       return true;
     }
     if (/(lich hom nay|lich ngay mai|lich sap toi|co lich gi|lich cua toi|su kien sap toi)/.test(t)) {

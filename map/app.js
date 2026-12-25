@@ -11768,17 +11768,17 @@ function gcalSetConnectedFlag(on){
 window.dkGcalConnected = function(){
   try{ return localStorage.getItem('drivekit_gcal_connected') === '1'; }catch(e){ return false; }
 };
-window.dkGcalCheckConnected = async function(){
+window.dkGcalCheckConnected = async function(force){
   const uid = gcalUid();
   if (!uid || !window.dkIdToken) return null;
-  if (Date.now() - gcalStatusAt < 60000) return window.dkGcalConnected();
-  gcalStatusAt = Date.now();
+  if (!force && Date.now() - gcalStatusAt < 60000) return window.dkGcalConnected();
   try{
     const idToken = await window.dkIdToken();
     if (!idToken) return null;
     const r = await fetch(WORKER_URL + '/api/calendar/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken }), signal: AbortSignal.timeout(15000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j || typeof j.connected !== 'boolean') return null;
+    gcalStatusAt = Date.now();
     const before = window.dkGcalConnected();
     gcalSetConnectedFlag(j.connected);
     if (before !== j.connected && window.dkPaintMcpStatus) window.dkPaintMcpStatus();
@@ -11804,7 +11804,7 @@ window.dkDisconnectGoogleCalendar = async function(){
     showCustomToast('Đã ngắt kết nối Google Calendar. Sự kiện đã tạo vẫn còn trên lịch của bạn.', 'success');
     return true;
   }catch(e){
-    showCustomToast('Chưa ngắt được kết nối Google Calendar: ' + e.message, 'error');
+    showCustomToast('Chưa ngắt được kết nối Google Calendar, bạn thử lại sau nhé.', 'error');
     return false;
   }
 };
@@ -11957,13 +11957,22 @@ async function gcalProcessOAuthReturn(){
   if (!code) return;
   const uid = gcalUid();
   if (!uid) return; // chua dang nhap: doi auth xong se goi lai
+  /* [v376] Token phai luu theo dung uid luc bam Ket noi; doi tai khoan giua chung thi dung lai thay vi luu lech uid. */
+  let pendingUid = '';
+  try{ const pp = JSON.parse(localStorage.getItem('drivekit_gcal_pending') || 'null'); pendingUid = (pp && pp.uid) || ''; }catch(e){}
+  if (pendingUid && pendingUid !== uid){
+    try{ localStorage.removeItem('drivekit_gcal_code'); }catch(e){}
+    showCustomToast('Tài khoản DriveKit đã đổi trong lúc kết nối Google Calendar. Bạn vào My AI, mục Kết nối rồi bấm kết nối lại nhé.', 'error');
+    return;
+  }
   try{ localStorage.removeItem('drivekit_gcal_code'); }catch(e){}
   try{
-    const r = await fetch(WORKER_URL + '/api/calendar/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, uid }), signal: AbortSignal.timeout(30000) });
+    const idToken = window.dkIdToken ? await window.dkIdToken() : '';
+    const r = await fetch(WORKER_URL + '/api/calendar/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, uid, idToken }), signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
-    if (!(j && j.ok)){
-      const msg = (j && (j.error || j.message)) ? String(j.error || j.message) : 'lỗi không rõ';
-      showCustomToast('Kết nối Google Calendar lỗi: ' + msg + '. (App đang ở chế độ Testing — tài khoản Google của bạn có thể chưa được thêm vào danh sách test.)', 'error');
+    if (!(j && j.ok && j.hasRefresh)){
+      gcalSetConnectedFlag(false);
+      showCustomToast('Google chưa cấp quyền dùng lâu dài cho DriveKit nên chưa kết nối xong. Bạn vào My AI, mục Kết nối rồi bấm kết nối lại và cấp đủ quyền Calendar nhé.', 'error');
       return;
     }
     showCustomToast('Đã kết nối Google Calendar.', 'success');
@@ -11972,7 +11981,8 @@ async function gcalProcessOAuthReturn(){
     /* [v375] Su kien Lumi giu cho truoc khi xin quyen phai tao ngay sau khi cap quyen xong. */
     try{
       const pendingCreate = JSON.parse(localStorage.getItem('dk_gcal_pending_create') || 'null');
-      if (pendingCreate && pendingCreate.summary && pendingCreate.start){
+      if (pendingCreate && pendingCreate.savedAt && Date.now() - pendingCreate.savedAt > 30 * 60000) localStorage.removeItem('dk_gcal_pending_create');
+      else if (pendingCreate && pendingCreate.summary && pendingCreate.start){
         localStorage.removeItem('dk_gcal_pending_create');
         const rc = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: [pendingCreate] }), signal: AbortSignal.timeout(30000) });
         const jc = await rc.json().catch(() => ({}));
