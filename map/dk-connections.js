@@ -285,6 +285,13 @@
             })
             .build();
           picker.setVisible(true);
+          var liftTries = 0;
+          var lift = setInterval(function () {
+            liftTries++;
+            document.querySelectorAll('.picker-dialog-bg').forEach(function (el) { el.style.zIndex = '9998'; });
+            document.querySelectorAll('.picker-dialog').forEach(function (el) { el.style.zIndex = '9999'; });
+            if (liftTries >= 20 || settled) clearInterval(lift);
+          }, 300);
           setTimeout(function () {
             if (settled) return;
             var shown = document.querySelector('.picker-dialog, iframe[src*="docs.google.com/picker"], iframe[src*="drive.google.com/picker"]');

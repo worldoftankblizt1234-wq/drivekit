@@ -2480,3 +2480,8 @@ body.light-mode .dk-subpage-list{border-color:transparent}
 .dk-subpage-row .dk-subpage-danger{color:#d92d20;border-color:#fecdca}
 .dk-subpage-empty{padding:18px 0;color:var(--text-muted);text-align:center}
 @media (max-width:380px){.dk-contact-form{grid-template-columns:1fr 1fr}.dk-contact-form button{grid-column:1/-1}.dk-subpage-row button{padding:7px 9px}}
+
+/* [v383] Khung Google Picker phai nam tren trang phu Ket noi z-index 2700. */
+.picker-dialog-bg{z-index:9998!important}
+.picker-dialog{z-index:9999!important;max-width:96vw!important;max-height:92dvh!important}
+.picker-dialog iframe{max-width:96vw!important}
