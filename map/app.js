@@ -11984,6 +11984,7 @@ function gcalCaptureOAuthCode(){
     try{
       if (oauthState.indexOf('drive:') === 0){ localStorage.setItem('dk_conn_code_drive', code); localStorage.setItem('dk_conn_state_drive', oauthState); }
       else if (oauthState.indexOf('notion:') === 0){ localStorage.setItem('dk_conn_code_notion', code); localStorage.setItem('dk_conn_state_notion', oauthState); }
+      else if (oauthState.indexOf('dropbox:') === 0){ localStorage.setItem('dk_conn_code_dropbox', code); localStorage.setItem('dk_conn_state_dropbox', oauthState); }
       else { localStorage.setItem('drivekit_gcal_code', code); localStorage.setItem('drivekit_gcal_state', oauthState); }
     }catch(e){}
     u.searchParams.delete('code');

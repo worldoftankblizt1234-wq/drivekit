@@ -340,6 +340,7 @@
     var t = norm(raw);
     if (!t || !emit) return false;
     if (contactIntent(raw, t, emit)) return true;
+    if (/dropbox/.test(t) && dropboxIntent(raw, t, emit)) return true;
     var tool = toolForIntent(raw, t);
     if (tool && !toolOn(tool)) {
       emit(TOOL_LABELS[tool] + ' đang tắt trong mục Kết nối nên tôi không dùng công cụ này. Bật lại ' + TOOL_LABELS[tool] + ' không?', [
@@ -461,6 +462,13 @@
       if (window.dkConn) window.dkConn.connectDrive();
     } else if (kind === 'notion_connect') {
       if (window.dkConn) window.dkConn.connectNotion();
+    } else if (kind === 'dropbox_connect') {
+      if (window.dkConn) window.dkConn.connectDropbox();
+    } else if (kind === 'dropbox_create') {
+      setTitle('Dropbox'); setText('Đang tạo "' + data.name + '" trong thư mục DriveKit…');
+      window.dkConn.dropboxCreate(data.name, data.content || '').then(function (out) {
+        replySpeak(out.ok ? 'Đã tạo file "' + ((out.j.file && out.j.file.name) || data.name) + '" trong thư mục DriveKit trên Dropbox.' : ((out.j && out.j.message) || 'Chưa tạo được file trên Dropbox.'));
+      }).catch(function () { replySpeak('Chưa tạo được file Dropbox do lỗi mạng.'); });
     } else if (kind === 'drive_pick') {
       closeLumi();
       if (window.dkConn) window.dkConn.pickDriveFiles();
@@ -986,21 +994,102 @@
       .sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.p; });
     return 'Tóm tắt nhanh ' + (title ? '"' + title + '": ' : '') + scored.join(' ').slice(0, 1100);
   }
-  function connNotReady(id) {
-    var name = id === 'drive' ? 'Google Drive' : 'Notion';
-    if (!window.dkConn) { replySpeak(name + ' chưa sẵn sàng trong bản này.'); return true; }
+  function connNotReady(id, emit) {
+    var name = id === 'drive' ? 'Google Drive' : id === 'dropbox' ? 'Dropbox' : 'Notion';
+    var say = emit ? function (msg, actions) { emit(msg, actions || []); } : function (msg) { replySpeak(msg); };
+    if (!window.dkConn) { say(name + ' chưa sẵn sàng trong bản này.'); return true; }
     var st = window.dkConn.state(id);
     if (st === 'connected') return false;
-    if (st === 'unconfigured') { replySpeak('Notion chưa cấu hình phía DriveKit nên chưa kết nối được. Cần tạo Notion public connection và gắn khóa vào máy chủ trước.'); return true; }
-    if (st === 'unknown' || st === 'checking') {
-      window.dkConn.check(id, true).then(function () { replySpeak('Tôi vừa kiểm tra lại ' + name + '. Bạn nói lại yêu cầu nhé.'); });
-      setTitle('Lumi'); setText('Đang kiểm tra kết nối ' + name + '…');
+    if (st === 'unconfigured') {
+      say(id === 'dropbox'
+        ? 'Dropbox chưa cấu hình phía DriveKit nên chưa kết nối được. Còn thiếu DROPBOX_APP_KEY và DROPBOX_APP_SECRET gắn vào máy chủ.'
+        : 'Notion chưa cấu hình phía DriveKit nên chưa kết nối được. Cần tạo Notion public connection và gắn khóa vào máy chủ trước.');
       return true;
     }
-    askConfirm(id === 'drive' ? 'drive_connect' : 'notion_connect',
-      'Bạn chưa kết nối ' + name + '. Kết nối để tôi chỉ đọc ' + (id === 'drive' ? 'file bạn tự chọn' : 'trang bạn chia sẻ') + ' không?',
+    if (st === 'unknown' || st === 'checking') {
+      window.dkConn.check(id, true).then(function () { say('Tôi vừa kiểm tra lại ' + name + '. Bạn gửi lại yêu cầu nhé.'); });
+      if (!emit) { setTitle('Lumi'); setText('Đang kiểm tra kết nối ' + name + '…'); }
+      return true;
+    }
+    var scopeText = id === 'drive' ? 'file bạn tự chọn' : id === 'dropbox' ? 'thư mục ứng dụng DriveKit trong Dropbox của bạn, không thấy file ngoài thư mục đó' : 'trang bạn chia sẻ';
+    if (emit) {
+      emit('Bạn chưa kết nối ' + name + '. Kết nối để tôi chỉ đọc ' + scopeText + ' không?', [
+        { label:'Kết nối', run:function () { if (window.dkConn) window.dkConn.connect(id); } },
+        { label:'Không', run:function () {} }
+      ]);
+      return true;
+    }
+    askConfirm(id === 'drive' ? 'drive_connect' : id === 'dropbox' ? 'dropbox_connect' : 'notion_connect',
+      'Bạn chưa kết nối ' + name + '. Kết nối để tôi chỉ đọc ' + scopeText + ' không?',
       {}, { confirm: 'Kết nối' });
     return true;
+  }
+  /* [v380] Chat va voice dung chung intent Dropbox de gioi han App Folder noi giong nhau o hai duong. */
+  function dropboxIntent(raw, t, emit) {
+    var say = emit ? function (msg, actions) { emit(msg, actions || []); } : function (msg) { replySpeak(msg); };
+    if (/(ket noi|mo) dropbox/.test(t) && !/(liet ke|danh sach|tom tat|doc|tao|ghi|luu)/.test(t)) {
+      if (connNotReady('dropbox', emit)) return true;
+      if (emit) { emit('Dropbox đã kết nối. Tôi chỉ thấy thư mục ứng dụng DriveKit.', [{ label:'Mở thư mục DriveKit', run:function () { if (window.dkConn) window.dkConn.openDropboxPage(); } }]); }
+      else { closeLumi(); if (window.dkConn) window.dkConn.openDropboxPage(); }
+      return true;
+    }
+    if (connNotReady('dropbox', emit)) return true;
+    if (/(liet ke|danh sach|co file|nhung file|file nao)/.test(t)) {
+      if (!emit) { setTitle('Dropbox'); setText('Đang xem thư mục DriveKit trên Dropbox…'); }
+      window.dkConn.dropboxList().then(function (out) {
+        if (!out.ok) { say((out.j && out.j.message) || 'Chưa lấy được danh sách file Dropbox.'); return; }
+        var files = (out.j && out.j.files) || [];
+        if (!files.length) { say('Thư mục DriveKit trên Dropbox chưa có file nào. File ngoài thư mục này tôi không thấy.'); return; }
+        say('Thư mục DriveKit trên Dropbox có ' + files.length + ' mục: ' + files.slice(0, 10).map(function (f) { return f.name; }).join(', ') + (files.length > 10 ? ', và ' + (files.length - 10) + ' mục nữa' : '') + '.');
+      }).catch(function () { say('Chưa lấy được danh sách file Dropbox do lỗi mạng.'); });
+      return true;
+    }
+    if (/(tao|lap|luu|ghi).{0,40}(ghi chu|file|van ban|note)/.test(t) || /(tao|luu) .{0,40}dropbox/.test(t)) {
+      var nameM = raw.match(/(?:tên|ten)\s+(.+?)(?:\s+nội dung|\s+noi dung|\s+trên dropbox|\s+tren dropbox|$)/i);
+      var contentM = raw.match(/(?:nội dung|noi dung|:)\s*(.+)$/i);
+      var name = nameM ? nameM[1].trim() : 'Ghi chú DriveKit.txt';
+      var content = contentM ? contentM[1].trim() : '';
+      if (!content) { say('Bạn nói rõ nội dung muốn lưu, ví dụ: tạo ghi chú tên Kế hoạch nội dung mai đi Đà Lạt trên Dropbox.'); return true; }
+      if (emit) {
+        emit('Tạo file "' + name + '" trong thư mục DriveKit trên Dropbox, nội dung: ' + content + ' — đúng không?', [
+          { label:'Có', run:function () {
+              window.dkConn.dropboxCreate(name, content).then(function (out) {
+                emit(out.ok ? 'Đã tạo file "' + ((out.j.file && out.j.file.name) || name) + '" trong thư mục DriveKit trên Dropbox.' : ((out.j && out.j.message) || 'Chưa tạo được file trên Dropbox.'), []);
+              }).catch(function () { emit('Chưa tạo được file Dropbox do lỗi mạng.', []); });
+            } },
+          { label:'Không', run:function () { emit('Đã hủy, chưa tạo file nào.', []); } }
+        ]);
+        return true;
+      }
+      askConfirm('dropbox_create', 'Tạo file "' + name + '" trong thư mục DriveKit trên Dropbox, nội dung: ' + content + ' — đúng không?',
+        { name:name, content:content }, { confirm: 'Có', cancel: 'Không' });
+      return true;
+    }
+    if (/(tom tat|doc|mo|noi dung)/.test(t)) {
+      if (!emit) { setTitle('Dropbox'); setText('Đang xem thư mục DriveKit trên Dropbox…'); }
+      window.dkConn.dropboxList().then(function (out) {
+        if (!out.ok) { say((out.j && out.j.message) || 'Chưa lấy được danh sách file Dropbox.'); return; }
+        var files = ((out.j && out.j.files) || []).filter(function (f) { return !f.isFolder; });
+        if (!files.length) { say('Thư mục DriveKit trên Dropbox chưa có file nào để đọc. File ngoài thư mục này tôi không thấy.'); return; }
+        var want = t.replace(/.*(tom tat|doc|mo) /, '').replace(/(file|tai lieu|tren dropbox|dropbox|trong thu muc drivekit|cho toi|giup toi)/g, '').trim();
+        var file = null;
+        if (want.length > 2) {
+          for (var i = 0; i < files.length; i++) if (norm(files[i].name).indexOf(want) >= 0) { file = files[i]; break; }
+        }
+        if (!file && want.length > 2 && files.length > 1) {
+          say('Tôi không thấy file khớp tên đó trong thư mục DriveKit. File đang có: ' + files.slice(0, 5).map(function (f) { return f.name; }).join(', ') + '. File ngoài thư mục DriveKit tôi không đọc được.');
+          return;
+        }
+        file = file || files[0];
+        if (!emit) setText('Đang đọc "' + file.name + '"…');
+        window.dkConn.dropboxRead(file.path).then(function (r) {
+          if (!r.ok) { say((r.j && r.j.message) || 'Chưa đọc được file này.'); return; }
+          say(extractSummary(r.j.text, file.name));
+        }).catch(function () { say('Chưa đọc được file Dropbox do lỗi mạng.'); });
+      }).catch(function () { say('Chưa lấy được danh sách file Dropbox do lỗi mạng.'); });
+      return true;
+    }
+    return false;
   }
   function driveSummarize(raw, t) {
     if (connNotReady('drive')) return;
@@ -1051,6 +1140,7 @@
     }).catch(function () { replySpeak('Chưa lấy được danh sách trang Notion do lỗi mạng.'); });
   }
   function handleConnectionIntent(raw, t) {
+    if (/dropbox/.test(t) && dropboxIntent(raw, t, null)) return true;
     if (/(chia se|gui) vi tri/.test(t) && /(nguoi than|danh ba|gia dinh|me|bo|anh|chi|em|vo|chong)/.test(t)) {
       var shareWhoM = t.match(/(?:cho|toi) (.+)$/);
       var shareWho = shareWhoM ? shareWhoM[1].replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim() : '';
@@ -1157,6 +1247,7 @@
   var DK_CONNECT_LOGOS = {
     calendar: '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g><g transform="translate(3.75 3.75)"><path fill="#FFFFFF" d="M148.882,43.618l-47.368-5.263l-57.895,5.263L38.355,96.25l5.263,52.632l52.632,6.579l52.632-6.579l5.263-53.947L148.882,43.618z"/><path fill="#1A73E8" d="M65.211,125.276c-3.934-2.658-6.658-6.539-8.145-11.671l9.132-3.763c0.829,3.158,2.276,5.605,4.342,7.342c2.053,1.737,4.553,2.592,7.474,2.592c2.987,0,5.553-0.908,7.697-2.724s3.224-4.132,3.224-6.934c0-2.868-1.132-5.211-3.395-7.026s-5.105-2.724-8.5-2.724h-5.276v-9.039H76.5c2.921,0,5.382-0.789,7.382-2.368c2-1.579,3-3.737,3-6.487c0-2.447-0.895-4.395-2.684-5.855s-4.053-2.197-6.803-2.197c-2.684,0-4.816,0.711-6.395,2.145s-2.724,3.197-3.447,5.276l-9.039-3.763c1.197-3.395,3.395-6.395,6.618-8.987c3.224-2.592,7.342-3.895,12.342-3.895c3.697,0,7.026,0.711,9.974,2.145c2.947,1.434,5.263,3.421,6.934,5.947c1.671,2.539,2.5,5.382,2.5,8.539c0,3.224-0.776,5.947-2.329,8.184c-1.553,2.237-3.461,3.947-5.724,5.145v0.539c2.987,1.25,5.421,3.158,7.342,5.724c1.908,2.566,2.868,5.632,2.868,9.211s-0.908,6.776-2.724,9.579c-1.816,2.803-4.329,5.013-7.513,6.618c-3.197,1.605-6.789,2.421-10.776,2.421C73.408,129.263,69.145,127.934,65.211,125.276z"/><path fill="#1A73E8" d="M121.25,79.961l-9.974,7.25l-5.013-7.605l17.987-12.974h6.895v61.197h-9.895L121.25,79.961z"/><path fill="#EA4335" d="M148.882,196.25l47.368-47.368l-23.684-10.526l-23.684,10.526l-10.526,23.684L148.882,196.25z"/><path fill="#34A853" d="M33.092,172.566l10.526,23.684h105.263v-47.368H43.618L33.092,172.566z"/><path fill="#4285F4" d="M12.039-3.75C3.316-3.75-3.75,3.316-3.75,12.039v136.842l23.684,10.526l23.684-10.526V43.618h105.263l10.526-23.684L148.882-3.75H12.039z"/><path fill="#188038" d="M-3.75,148.882v31.579c0,8.724,7.066,15.789,15.789,15.789h31.579v-47.368H-3.75z"/><path fill="#FBBC04" d="M148.882,43.618v105.263h47.368V43.618l-23.684-10.526L148.882,43.618z"/><path fill="#1967D2" d="M196.25,43.618V12.039c0-8.724-7.066-15.789-15.789-15.789h-31.579v47.368H196.25z"/></g></g></svg>',
     drive: '<svg viewBox="0 0 87.3 78" aria-hidden="true" focusable="false"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
+    dropbox: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#0061ff" d="M12 1.8 4.8 6.3 12 10.8l7.2-4.5L12 1.8ZM1.2 8.6l7.2 4.5L12 10.8 4.8 6.3 1.2 8.6Zm21.6 0-3.6-2.3L12 10.8l3.6 2.3 7.2-4.5ZM8.4 15.4 1.2 10.9v5.4l7.2 4.5 3.6-2.3-3.6-3.1Zm7.2 0-3.6 3.1 3.6 2.3 7.2-4.5v-5.4l-7.2 4.5ZM12 19.6l-3.6 2.7h7.2L12 19.6Z"/></svg>',
     notion: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z"/></svg>'
   };
   var MCP_CONNECT_SECTIONS = [
@@ -1173,6 +1264,7 @@
       { id: 'calendar', label: 'Google Calendar', bg: '#ffffff', fg: '#2563eb', icon: '' },
       { id: 'drive', label: 'Google Drive', bg: '#ffffff', fg: '#a16207', icon: '<path d="M8.5 4h7L21 14l-3 6H6l-3-6L8.5 4Z"/><path d="M3 14h18M8.5 4 12 14l3.5-10M12 14l-3 6"/>' },
       { id: 'notion', label: 'Notion', bg: '#ffffff', fg: '#000000', icon: '<path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9.5 17V8l6 9V8"/>' },
+      { id: 'dropbox', label: 'Dropbox', bg: '#ffffff', fg: '#0061ff', icon: '' },
       { id: 'contacts', label: 'Danh bạ', bg: '#fff3e4', fg: '#ea580c', icon: '<path fill="#ea580c" stroke="none" d="M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path fill="#fff7ed" stroke="none" d="M5 7h15v3H5zM5 14h15v3H5z" opacity=".55"/><circle cx="12.5" cy="10.2" r="2.1" fill="#fff" stroke="none"/><path fill="#fff" stroke="none" d="M8.6 16.4c.7-1.7 2.1-2.5 3.9-2.5s3.2.8 3.9 2.5c-1.2.7-2.5 1-3.9 1s-2.7-.3-3.9-1Z"/><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="#c2410c" stroke-width="2.2"/>' }
     ] },
     { title: 'Du lịch', items: [
@@ -1192,7 +1284,7 @@
       if (cal === 'checking') return { on:false, label:'Kết nối', busy:true };
       return { on:false, label:'Kết nối', unknown:cal === 'unknown' };
     }
-    if (item.id === 'drive' || item.id === 'notion') {
+    if (item.id === 'drive' || item.id === 'notion' || item.id === 'dropbox') {
       var st = window.dkConn ? window.dkConn.state(item.id) : 'unknown';
       if (st === 'connected') return { on:true, label:'Hủy kết nối' };
       if (st === 'checking') return { on:false, label:'Kết nối', busy:true };
@@ -1210,6 +1302,7 @@
         var sub = '';
         if (item.id === 'drive' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="drive">Chọn file trên Drive</button>';
         if (item.id === 'contacts' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="contacts">Thêm liên hệ</button>';
+        if (item.id === 'dropbox' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="dropbox">Mở thư mục DriveKit</button>';
         var logo = DK_CONNECT_LOGOS[item.id];
         var iconHtml = logo
           ? '<span class="dk-connect-logo">' + logo + '</span>'
@@ -1234,6 +1327,7 @@
         if (!window.dkConn) return;
         if (id === 'drive') window.dkConn.openDrivePage();
         if (id === 'contacts') window.dkConn.openContactsPage();
+        if (id === 'dropbox') window.dkConn.openDropboxPage();
       };
     });
     box.querySelectorAll('[data-connect-row]').forEach(function (row) {
@@ -1242,6 +1336,7 @@
         if (!window.dkConn) return;
         if (id === 'contacts') window.dkConn.openContactsPage();
         if (id === 'drive' && mcpConnectState({ id:'drive' }).on) window.dkConn.openDrivePage();
+        if (id === 'dropbox' && mcpConnectState({ id:'dropbox' }).on) window.dkConn.openDropboxPage();
       };
     });
   }
@@ -1275,7 +1370,7 @@
       if (window.dkCalendarConnect) window.dkCalendarConnect();
       return;
     }
-    if (id === 'drive' || id === 'notion') {
+    if (id === 'drive' || id === 'notion' || id === 'dropbox') {
       if (!window.dkConn) return;
       var st = window.dkConn.state(id);
       if (st === 'connected') {
@@ -1316,7 +1411,7 @@
     if (!el) return;
     paintMcpStatus();
     if (window.dkGcalCheckConnected) window.dkGcalCheckConnected().then(function () { paintMcpStatus(); }).catch(function () {});
-    if (window.dkConn) { window.dkConn.check('drive', false); window.dkConn.check('notion', false); }
+    if (window.dkConn) { window.dkConn.check('drive', false); window.dkConn.check('notion', false); window.dkConn.check('dropbox', false); }
     if (mcpStatusBusy || (!force && mcpStatusData && Date.now() - mcpStatusAt < 60000)) return;
     if (!window.dkIdToken) {
       mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP.' : 'Đang chờ đăng nhập…';

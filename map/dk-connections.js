@@ -6,7 +6,8 @@
   var REDIRECT = 'https://drive-kit.pages.dev/map/';
   var services = {
     drive: { state: 'checking', uid: '', at: 0, inflight: null, reason: '', configured: true, pickerConfigured: false, pickerApiKey: '', selectedCount: 0 },
-    notion: { state: 'checking', uid: '', at: 0, inflight: null, reason: '', configured: false, clientId: '', redirectUri: REDIRECT, workspace: '' }
+    notion: { state: 'checking', uid: '', at: 0, inflight: null, reason: '', configured: false, clientId: '', redirectUri: REDIRECT, workspace: '' },
+    dropbox: { state: 'checking', uid: '', at: 0, inflight: null, reason: '', configured: false, appKey: '' }
   };
   function uid() { return window.dkUid || ''; }
   function toast(msg, type) {
@@ -128,9 +129,10 @@
       var j = out.j || {};
       if (id === 'drive') { s.configured = j.configured !== false; s.pickerConfigured = !!j.pickerConfigured; s.pickerApiKey = j.pickerApiKey || ''; s.selectedCount = j.selectedCount || 0; }
       if (id === 'notion') { s.configured = !!j.configured; s.clientId = j.clientId || ''; s.redirectUri = j.redirectUri || REDIRECT; s.workspace = j.workspace || ''; }
+      if (id === 'dropbox') { s.configured = !!j.configured; s.appKey = j.appKey || ''; }
       if (!out.ok || typeof j.connected !== 'boolean') { setState(id, 'unknown', j.error || 'status_failed'); return null; }
       s.at = Date.now();
-      if (id === 'notion' && !s.configured) { setState(id, 'unconfigured', 'notion_not_configured'); return false; }
+      if ((id === 'notion' || id === 'dropbox') && !s.configured) { setState(id, 'unconfigured', id + '_not_configured'); return false; }
       setState(id, j.connected ? 'connected' : 'disconnected', j.reason || '');
       return j.connected;
     }).catch(function () {
@@ -172,8 +174,8 @@
     return api('/api/' + id + '/disconnect', {}).then(function (out) {
       if (!out.ok || !out.j.ok) throw new Error((out.j && out.j.message) || 'disconnect_failed');
       services[id].at = Date.now();
-      setState(id, id === 'notion' && !services.notion.configured ? 'unconfigured' : 'disconnected', 'no_token');
-      toast(id === 'drive' ? 'Đã ngắt Google Drive. Google Calendar vẫn giữ nguyên.' : 'Đã ngắt Notion.', 'success');
+      setState(id, (id === 'notion' || id === 'dropbox') && !services[id].configured ? 'unconfigured' : 'disconnected', 'no_token');
+      toast(id === 'drive' ? 'Đã ngắt Google Drive. Google Calendar vẫn giữ nguyên.' : id === 'dropbox' ? 'Đã ngắt Dropbox. File trong thư mục DriveKit vẫn còn trên Dropbox của bạn.' : 'Đã ngắt Notion.', 'success');
       return true;
     }).catch(function (e) {
       toast('Chưa ngắt được kết nối, bạn thử lại sau nhé. ' + (e.message || ''), 'error');
@@ -181,7 +183,7 @@
     });
   }
   function processOAuthReturn() {
-    ['drive', 'notion'].forEach(function (id) {
+    ['drive', 'notion', 'dropbox'].forEach(function (id) {
       var code = null, state = '';
       try {
         code = localStorage.getItem('dk_conn_code_' + id);
@@ -192,14 +194,14 @@
       var pendingUid = state.indexOf(id + ':') === 0 ? state.slice(id.length + 1) : '';
       try { localStorage.removeItem('dk_conn_code_' + id); localStorage.removeItem('dk_conn_state_' + id); } catch (e) {}
       if (pendingUid && pendingUid !== uid()) {
-        toast('Tài khoản DriveKit đã đổi trong lúc kết nối ' + (id === 'drive' ? 'Google Drive' : 'Notion') + '. Bạn bấm kết nối lại bằng đúng tài khoản nhé.', 'error');
+        toast('Tài khoản DriveKit đã đổi trong lúc kết nối ' + (id === 'drive' ? 'Google Drive' : id === 'dropbox' ? 'Dropbox' : 'Notion') + '. Bạn bấm kết nối lại bằng đúng tài khoản nhé.', 'error');
         return;
       }
       api('/api/' + id + '/exchange', { code: code }).then(function (out) {
         if (out.ok && out.j.ok) {
           services[id].at = Date.now();
           setState(id, 'connected', 'token_present');
-          toast(id === 'drive' ? 'Đã kết nối Google Drive. Bấm Chọn file để cấp file cho Lumi đọc.' : 'Đã kết nối Notion.', 'success');
+          toast(id === 'drive' ? 'Đã kết nối Google Drive. Bấm Chọn file để cấp file cho Lumi đọc.' : id === 'dropbox' ? 'Đã kết nối Dropbox. Lumi chỉ thấy thư mục ứng dụng DriveKit.' : 'Đã kết nối Notion.', 'success');
           check(id, true);
         } else {
           toast((out.j && out.j.message) || 'Kết nối chưa xong, bạn thử lại sau nhé.', 'error');
@@ -616,13 +618,127 @@
     refreshDrivePage();
     return Promise.resolve(true);
   }
+
+  /* [v380] Dropbox App Folder: token o Worker theo uid, app chi thay thu muc ung dung cua chinh no. */
+  function connectDropbox() {
+    var s = services.dropbox;
+    if (!uid()) { toast('Đăng nhập trước rồi mới kết nối Dropbox nhé.', 'error'); return false; }
+    if (!s.configured || !s.appKey) {
+      toast('Chưa cấu hình phía DriveKit: còn thiếu DROPBOX_APP_KEY/DROPBOX_APP_SECRET gắn vào Worker. Chưa bấm kết nối được.', 'error');
+      return false;
+    }
+    var url = 'https://www.dropbox.com/oauth2/authorize?client_id=' + encodeURIComponent(s.appKey)
+      + '&response_type=code&redirect_uri=' + encodeURIComponent(REDIRECT)
+      + '&token_access_type=offline'
+      + '&scope=' + encodeURIComponent('files.metadata.read files.content.read files.content.write')
+      + '&state=' + encodeURIComponent('dropbox:' + uid());
+    toast('Đang mở Dropbox để bạn cấp quyền thư mục DriveKit...', 'info');
+    window.location.href = url;
+    return true;
+  }
+  function confirmDropboxWrite(title, bodyText, run) {
+    return new Promise(function (resolve) {
+      var old = document.getElementById('dkDropboxConfirm');
+      if (old) old.remove();
+      var wrap = document.createElement('div');
+      wrap.id = 'dkDropboxConfirm';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:4300;background:rgba(16,24,40,.55);display:grid;place-items:end center;padding:16px';
+      wrap.innerHTML = '<div style="background:#fff;color:#101828;border-radius:20px;padding:18px;width:min(430px,100%);font:500 15px/1.45 system-ui">'
+        + '<b style="font-size:17px">' + escHtml(title) + '</b>'
+        + '<p style="margin:8px 0 4px;color:#475467;white-space:pre-wrap;word-break:break-word">' + escHtml(bodyText) + '</p>'
+        + '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" id="dkDropboxConfirmNo" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d0d5dd;background:#fff;font-weight:700">Không</button>'
+        + '<button type="button" id="dkDropboxConfirmYes" style="flex:1;padding:12px;border-radius:12px;border:0;background:#0061ff;color:#fff;font-weight:800">Có</button></div></div>';
+      document.body.appendChild(wrap);
+      wrap.querySelector('#dkDropboxConfirmNo').onclick = function () { wrap.remove(); resolve(false); };
+      wrap.querySelector('#dkDropboxConfirmYes').onclick = function () {
+        wrap.remove();
+        Promise.resolve(run()).then(function () { resolve(true); }, function () { resolve(false); });
+      };
+    });
+  }
+  var dropboxAppendTarget = null;
+  function renderDropboxPage(files, readText) {
+    var page = document.getElementById('dkDropboxPage');
+    if (!page || page.hidden) return;
+    var body = page.querySelector('[data-subpage-body]');
+    var list = Array.isArray(files) ? files : null;
+    body.innerHTML = '<div class="dk-subpage-empty">Chỉ file trong thư mục ứng dụng DriveKit. File ngoài thư mục này DriveKit không thấy.</div>'
+      + '<div class="dk-subpage-list">' + (list === null ? '<div class="dk-subpage-empty">Đang tải…</div>'
+        : list.length ? list.map(function (f) {
+            return '<div class="dk-subpage-row"><span><b>' + escHtml(f.name || 'File') + '</b><small>' + escHtml(f.path || '') + '</small></span>'
+              + (f.isFolder ? '' : '<button type="button" data-dropbox-read="' + escHtml(f.path || '') + '">Đọc</button>'
+              + '<button type="button" data-dropbox-append="' + escHtml(f.path || '') + '">Ghi thêm</button>') + '</div>';
+          }).join('') : '<div class="dk-subpage-empty">Thư mục DriveKit chưa có file nào.</div>') + '</div>'
+      + (readText ? '<div class="dk-subpage-empty" data-dropbox-readtext style="white-space:pre-wrap;word-break:break-word;text-align:left">' + escHtml(readText) + '</div>' : '')
+      + '<form class="dk-contact-form" data-dropbox-form>'
+      + '<input name="name" placeholder="' + (dropboxAppendTarget ? 'Ghi thêm vào ' + escHtml(dropboxAppendTarget) : 'Tên file text mới') + '" ' + (dropboxAppendTarget ? 'disabled' : '') + '>'
+      + '<input name="content" placeholder="Nội dung">'
+      + '<button type="submit">' + (dropboxAppendTarget ? 'Ghi thêm' : 'Tạo file') + '</button></form>'
+      + (dropboxAppendTarget ? '<button type="button" class="dk-subpage-secondary" data-dropbox-append-cancel>Bỏ ghi thêm, tạo file mới</button>' : '');
+    body.querySelectorAll('[data-dropbox-read]').forEach(function (btn) {
+      btn.onclick = function () {
+        api('/api/dropbox/read', { path: btn.getAttribute('data-dropbox-read') }).then(function (out) {
+          if (out.ok && out.j) renderDropboxPage(list, String(out.j.text || '').slice(0, 4000));
+          else toast((out.j && out.j.message) || 'Chưa đọc được file này.', 'error');
+        }).catch(function () { toast('Chưa đọc được file do lỗi mạng.', 'error'); });
+      };
+    });
+    body.querySelectorAll('[data-dropbox-append]').forEach(function (btn) {
+      btn.onclick = function () {
+        dropboxAppendTarget = btn.getAttribute('data-dropbox-append');
+        renderDropboxPage(list, readText);
+        var input = body.querySelector('[data-dropbox-form] input[name="content"]');
+        if (input) input.focus();
+      };
+    });
+    var cancelBtn = body.querySelector('[data-dropbox-append-cancel]');
+    if (cancelBtn) cancelBtn.onclick = function () { dropboxAppendTarget = null; renderDropboxPage(list, readText); };
+    body.querySelector('[data-dropbox-form]').onsubmit = function (e) {
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var content = String(fd.get('content') || '');
+      if (dropboxAppendTarget) {
+        var target = dropboxAppendTarget;
+        confirmDropboxWrite('Ghi thêm vào ' + target + '?', content || '(nội dung trống)', function () {
+          return api('/api/dropbox/append', { path: target, content: content }).then(function (out) {
+            toast(out.ok ? 'Đã ghi thêm vào ' + target + '.' : ((out.j && out.j.message) || 'Chưa ghi được.'), out.ok ? 'success' : 'error');
+            if (out.ok) { dropboxAppendTarget = null; refreshDropboxPage(); }
+          });
+        });
+        return;
+      }
+      var name = String(fd.get('name') || '').trim() || 'Ghi chú DriveKit.txt';
+      confirmDropboxWrite('Tạo file "' + name + '" trong thư mục DriveKit trên Dropbox?', content || '(nội dung trống)', function () {
+        return api('/api/dropbox/create', { name: name, content: content }).then(function (out) {
+          toast(out.ok ? 'Đã tạo ' + ((out.j.file && out.j.file.name) || name) + ' trong thư mục DriveKit.' : ((out.j && out.j.message) || 'Chưa tạo được file.'), out.ok ? 'success' : 'error');
+          if (out.ok) refreshDropboxPage();
+        });
+      });
+    };
+  }
+  function refreshDropboxPage() {
+    renderDropboxPage(null);
+    return api('/api/dropbox/list', {}).then(function (out) {
+      var files = out.ok && out.j && Array.isArray(out.j.files) ? out.j.files : [];
+      if (!out.ok) toast((out.j && out.j.message) || 'Chưa lấy được danh sách file Dropbox.', 'error');
+      renderDropboxPage(files);
+      return files;
+    }).catch(function () { renderDropboxPage([]); return []; });
+  }
+  function openDropboxPage() {
+    if (currentState('dropbox') !== 'connected') { toast('Kết nối Dropbox trước nhé.', 'error'); return Promise.resolve(false); }
+    openSubPage('dkDropboxPage', 'Dropbox');
+    refreshDropboxPage();
+    return Promise.resolve(true);
+  }
   window.dkConn = {
     check: check,
     state: currentState,
     info: function (id) { return services[id]; },
     connectDrive: connectDrive,
     connectNotion: connectNotion,
-    connect: function (id) { return id === 'drive' ? connectDrive() : id === 'notion' ? connectNotion() : false; },
+    connectDropbox: connectDropbox,
+    connect: function (id) { return id === 'drive' ? connectDrive() : id === 'notion' ? connectNotion() : id === 'dropbox' ? connectDropbox() : false; },
     disconnect: disconnect,
     pickDriveFiles: pickDriveFiles,
     pickContact: pickContact,
@@ -646,6 +762,9 @@
     openContactsPage: openContactsPage,
     openDrivePage: openDrivePage,
     refreshDrivePage: refreshDrivePage,
+    openDropboxPage: openDropboxPage,
+    refreshDropboxPage: refreshDropboxPage,
+    confirmDropboxWrite: confirmDropboxWrite,
     toast: toast,
     driveList: function () { return api('/api/drive/list-selected', {}); },
     driveRead: function (fileId) { return api('/api/drive/read', { fileId: fileId }); },
@@ -653,7 +772,11 @@
     driveUpdate: function (fileId, content) { return api('/api/drive/update', { fileId: fileId, content: content }); },
     notionList: function () { return api('/api/notion/list-selected', {}); },
     notionRead: function (pageId) { return api('/api/notion/read', { pageId: pageId }); },
-    notionCreate: function (title, content, parentPageId) { return api('/api/notion/create', { title: title, content: content, parentPageId: parentPageId || '' }); }
+    notionCreate: function (title, content, parentPageId) { return api('/api/notion/create', { title: title, content: content, parentPageId: parentPageId || '' }); },
+    dropboxList: function () { return api('/api/dropbox/list', {}); },
+    dropboxRead: function (path) { return api('/api/dropbox/read', { path: path }); },
+    dropboxCreate: function (name, content) { return api('/api/dropbox/create', { name: name, content: content }); },
+    dropboxAppend: function (path, content) { return api('/api/dropbox/append', { path: path, content: content }); }
   };
   window.dkConnOnAuth = function () {
     ensurePrefsUid();
@@ -662,6 +785,7 @@
     loadToolPrefs(false);
     check('drive', false);
     check('notion', false);
+    check('dropbox', false);
     renderContactsPage();
   };
 })();
