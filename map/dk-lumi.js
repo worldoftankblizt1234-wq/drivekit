@@ -264,7 +264,7 @@
     } else if (kind === 'mcp_calendar_create') {
       /* [v376] Kiem tra lai trang thai that ngay truoc khi tao; token chet giua chung thi quay ve panel ket noi. */
       var askReconnect = function () {
-        try { localStorage.removeItem('drivekit_gcal_connected'); } catch (e) {}
+        if (window.dkGcalMarkDisconnected) window.dkGcalMarkDisconnected('reauth_required');
         askConfirm('mcp_calendar_connect_create',
           'Quyền Google Calendar đã hết hiệu lực. Kết nối lại để tạo ' + data.args.summary + ' ' + (data.when || '') + '?',
           data, { confirm: 'Có', cancel: 'Không' });
@@ -273,7 +273,7 @@
         runMcp('calendar.create', data.args, data.query, 'Lịch của bạn', { onCalendarNotConnected: askReconnect });
       };
       if (window.dkGcalCheckConnected) {
-        window.dkGcalCheckConnected(true).then(function (connected) {
+        window.dkGcalCheckConnected().then(function (connected) {
           if (connected === true) goCreate();
           else if (connected === false) {
             askConfirm('mcp_calendar_connect_create',
@@ -738,7 +738,7 @@
     var args = { summary: cal.title, start: cal.start.toISOString(), end: cal.end.toISOString() };
     var when = calendarWhenLabel(cal.start);
     var data = { args: args, query: raw, when: when };
-    var check = window.dkGcalCheckConnected ? window.dkGcalCheckConnected(true) : Promise.resolve(null);
+    var check = window.dkGcalCheckConnected ? window.dkGcalCheckConnected() : Promise.resolve(null);
     setTitle('Lịch của bạn'); setText('Đang kiểm tra kết nối Google Calendar…');
     check.then(function (connected) {
       if (connected === true) {
@@ -840,13 +840,13 @@
   }
   function mcpConnectState(item, group) {
     /* [v375] Trang thai Calendar lay tu token that phia may chu, khong suy tu nhom oauth co dinh. */
-    var gcalOn = window.dkGcalConnected ? window.dkGcalConnected()
-      : (function () { try { return localStorage.getItem('drivekit_gcal_connected') === '1'; } catch (e) { return false; } })();
-    if (item.id === 'calendar' && gcalOn && window.dkGcalLastCheckOk === false) {
-      return { label: 'Chưa kiểm tra được trạng thái Calendar', action: 'Kiểm tra lại', disabled: false };
-    }
-    if (item.id === 'calendar' && gcalOn) {
-      return { label: 'Đã kết nối Google Calendar', action: 'Ngắt kết nối', disabled: false, danger: true };
+    /* [v378] Nut Calendar chi theo trang thai may chu dung chung voi Lumi, co tren may khong du de hien Ngat ket noi. */
+    if (item.id === 'calendar') {
+      var gs = window.dkGcalCurrentState ? window.dkGcalCurrentState() : 'checking';
+      if (gs === 'checking') return { label: 'Đang kiểm tra kết nối Google Calendar', action: 'Đang kiểm tra…', disabled: true };
+      if (gs === 'connected') return { label: 'Đã kết nối Google Calendar', action: 'Ngắt kết nối', disabled: false, danger: true };
+      if (gs === 'unknown') return { label: 'Không kiểm tra được trạng thái Calendar', action: 'Kiểm tra lại', disabled: false };
+      return { label: window.dkGcalReason === 'reauth_required' ? 'Quyền Google Calendar đã hết hiệu lực, cần kết nối lại' : 'Chưa kết nối Google Calendar', action: 'Kết nối', disabled: false };
     }
     if (!group) return { label: 'Chưa kiểm tra được trạng thái', action: item.id === 'calendar' ? 'Kết nối' : 'Xem', disabled: false };
     if (group.state === 'ready') return { label: 'Đã sẵn sàng', action: 'Xem', disabled: false };
@@ -862,7 +862,12 @@
         + section.items.map(function (item) {
           var group = mcpConnectGroup(item.id);
           var st = mcpConnectState(item, group);
-          var detail = group && group.note ? group.note : 'Đăng nhập để kiểm tra trạng thái thật từ máy chủ.';
+          var detail = item.id === 'calendar'
+            ? (window.dkGcalCurrentState && window.dkGcalCurrentState() === 'connected' ? 'Máy chủ đang giữ token Calendar của tài khoản này, Lumi tạo lịch không hỏi kết nối lại.'
+              : window.dkGcalCurrentState && window.dkGcalCurrentState() === 'checking' ? 'Đang hỏi máy chủ xem tài khoản này đã có token Calendar chưa.'
+              : window.dkGcalCurrentState && window.dkGcalCurrentState() === 'unknown' ? 'Chưa hỏi được máy chủ, chưa kết luận đã nối hay chưa.'
+              : 'Máy chủ chưa có token Calendar của tài khoản này.')
+            : (group && group.note ? group.note : 'Đăng nhập để kiểm tra trạng thái thật từ máy chủ.');
           var icon = item.id === 'calendar'
             ? '<span class="dk-connect-cal" aria-hidden="true">31</span>'
             : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + item.icon + '</svg>';

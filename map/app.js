@@ -3310,6 +3310,7 @@ updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
+  try{ if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(); }catch(e){}
   try{window.dkIdToken=async function(force){ return currentUser&&currentUser.getIdToken?await currentUser.getIdToken(!!force):""; };}catch(e){}
   try{ if (window.dkMcpRefreshStatus) window.dkMcpRefreshStatus(); }catch(e){}
   isUserAuthChecked = true;
@@ -11765,19 +11766,43 @@ function gcalConnectOnly(){
   return true;
 }
 window.dkConnectGoogleCalendar = gcalConnectOnly;
-/* [v375] Co tren may chi de ve giao dien ngay; trang thai that hoi Worker noi giu refresh token. */
+/* [v378] Mot nguon su that duy nhat la token trong KV phia Worker; co tren may chi ve tam, khong ket luan da noi. */
 let gcalStatusAt = 0;
-function gcalSetConnectedFlag(on){
-  try{ if (on) localStorage.setItem('drivekit_gcal_connected', '1'); else localStorage.removeItem('drivekit_gcal_connected'); }catch(e){}
+let gcalStatusInflight = null;
+window.dkGcalState = 'checking';
+window.dkGcalReason = '';
+let gcalStateUid = '';
+function gcalSetConnectedFlag(){
+  /* [v378] Co local khong khoa theo uid nen bo han; trang thai chi nam trong bo nho theo uid hien tai. */
+  try{ localStorage.removeItem('drivekit_gcal_connected'); }catch(e){}
 }
-window.dkGcalConnected = function(){
-  try{ return localStorage.getItem('drivekit_gcal_connected') === '1'; }catch(e){ return false; }
+function gcalSetState(state, reason){
+  window.dkGcalState = state;
+  window.dkGcalReason = reason || '';
+  window.dkGcalLastCheckOk = state === 'connected' || state === 'disconnected' ? true : (state === 'unknown' ? false : null);
+  gcalStateUid = gcalUid() || '';
+  gcalSetConnectedFlag();
+  if (window.dkPaintMcpStatus) window.dkPaintMcpStatus();
+}
+window.dkGcalMarkConnected = function(){ gcalStatusAt = Date.now(); gcalSetState('connected', 'token_present'); };
+window.dkGcalMarkDisconnected = function(reason){ gcalStatusAt = Date.now(); gcalSetState('disconnected', reason || 'no_token'); };
+window.dkGcalConnected = function(){ return window.dkGcalState === 'connected' && gcalStateUid && gcalStateUid === gcalUid(); };
+window.dkGcalCurrentState = function(){
+  const uid = gcalUid();
+  if (!uid) return 'disconnected';
+  return gcalStateUid === uid ? window.dkGcalState : 'checking';
 };
 window.dkGcalLastCheckOk = null;
-window.dkGcalCheckConnected = async function(force){
+window.dkGcalCheckConnected = function(force){
   const uid = gcalUid();
-  if (!uid || !window.dkIdToken) return null;
-  if (!force && Date.now() - gcalStatusAt < 60000) return window.dkGcalConnected();
+  if (!uid || !window.dkIdToken){ gcalStateUid=''; gcalStatusAt=0; gcalSetState('disconnected', 'not_logged_in'); return Promise.resolve(false); }
+  /* [v378] Doi tai khoan tren cung may thi trang thai uid cu khong duoc hien cho uid moi. */
+  if (gcalStateUid && gcalStateUid !== uid){ gcalStatusAt = 0; gcalStatusInflight = null; window.dkGcalState = 'checking'; window.dkGcalReason = ''; gcalSetConnectedFlag(); if (window.dkPaintMcpStatus) window.dkPaintMcpStatus(); }
+  if (!force && gcalStatusAt && Date.now() - gcalStatusAt < 60000 && (window.dkGcalState === 'connected' || window.dkGcalState === 'disconnected')){
+    return Promise.resolve(window.dkGcalState === 'connected');
+  }
+  if (gcalStatusInflight) return gcalStatusInflight;
+  if (window.dkGcalState !== 'connected' && window.dkGcalState !== 'disconnected') gcalSetState('checking', '');
   const ask = async (fresh) => {
     const idToken = await window.dkIdToken(fresh);
     if (!idToken) return null;
@@ -11785,21 +11810,22 @@ window.dkGcalCheckConnected = async function(force){
     const j = await r.json().catch(() => ({}));
     return { r, j };
   };
-  try{
-    let out = await ask(false);
-    /* [v377] Token cu bi tu choi thi lay token moi mot lan, khong ket luan chua kiem tra duoc ngay. */
-    if (out && out.r.status === 401) out = await ask(true);
-    if (!out || !out.r.ok || !out.j || typeof out.j.connected !== 'boolean'){
-      window.dkGcalLastCheckOk = false;
-      return null;
-    }
-    window.dkGcalLastCheckOk = true;
-    gcalStatusAt = Date.now();
-    const before = window.dkGcalConnected();
-    gcalSetConnectedFlag(out.j.connected);
-    if (before !== out.j.connected && window.dkPaintMcpStatus) window.dkPaintMcpStatus();
-    return out.j.connected;
-  }catch(e){ window.dkGcalLastCheckOk = false; return null; }
+  gcalStatusInflight = (async () => {
+    try{
+      let out = await ask(false);
+      if (out && out.r.status === 401) out = await ask(true);
+      if (uid !== gcalUid()) return null;
+      if (!out || !out.r.ok || !out.j || typeof out.j.connected !== 'boolean'){
+        gcalSetState('unknown', (out && out.j && out.j.error) || 'status_failed');
+        return null;
+      }
+      gcalStatusAt = Date.now();
+      gcalSetState(out.j.connected ? 'connected' : 'disconnected', out.j.reason || '');
+      return out.j.connected;
+    }catch(e){ if (uid === gcalUid()) gcalSetState('unknown', 'network'); return null; }
+    finally{ gcalStatusInflight = null; }
+  })();
+  return gcalStatusInflight;
 };
 window.dkDisconnectGoogleCalendar = async function(){
   const uid = gcalUid();
@@ -11815,8 +11841,7 @@ window.dkDisconnectGoogleCalendar = async function(){
       localStorage.removeItem('drivekit_gcal_code');
       localStorage.removeItem('dk_gcal_pending_create');
     }catch(e){}
-    gcalSetConnectedFlag(false);
-    gcalStatusAt = Date.now();
+    window.dkGcalMarkDisconnected('disconnected');
     showCustomToast('Đã ngắt kết nối Google Calendar. Sự kiện đã tạo vẫn còn trên lịch của bạn.', 'success');
     return true;
   }catch(e){
@@ -11986,7 +12011,7 @@ async function gcalProcessOAuthReturn(){
       /* [v377] Moi ma loi mot cach xu ly; loi xac minh phien khong phai loi cap quyen Calendar. */
       const err = (j && j.error) || '';
       if (err === 'calendar_scope_missing'){
-        gcalSetConnectedFlag(false);
+        if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(true);
         showCustomToast('Bạn chưa tick quyền Google Calendar ở màn hình Google. Bấm kết nối lại và tick đủ quyền Calendar nhé.', 'error');
       } else if (err === 'invalid_token'){
         showCustomToast('Phiên đăng nhập DriveKit chưa xác minh được với máy chủ nên chưa lưu được quyền Calendar. Lịch đang chờ vẫn được giữ, bạn thử lại sau ít phút nhé.', 'error');
@@ -11999,8 +12024,7 @@ async function gcalProcessOAuthReturn(){
       return;
     }
     showCustomToast(j.accessOnly ? 'Đã kết nối Google Calendar cho phiên này.' : 'Đã kết nối Google Calendar.', 'success');
-    gcalSetConnectedFlag(true);
-    gcalStatusAt = Date.now();
+    window.dkGcalMarkConnected();
     /* [v375] Su kien Lumi giu cho truoc khi xin quyen phai tao ngay sau khi cap quyen xong. */
     try{
       const pendingCreate = JSON.parse(localStorage.getItem('dk_gcal_pending_create') || 'null');
