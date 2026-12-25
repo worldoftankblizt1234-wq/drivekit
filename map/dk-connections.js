@@ -226,41 +226,45 @@
       toast('Chưa chọn file được: phía DriveKit còn thiếu Google Picker API key gắn vào Worker (GOOGLE_PICKER_API_KEY). Cấu hình xong nút này mới mở được khung chọn file của Google.', 'error');
       return Promise.resolve(null);
     }
+    /* [v381] Token chon file lay tu may chu theo uid da dang nhap, khong mo GIS chon tai khoan lai tren dien thoai. */
     return Promise.all([
       loadScript('https://apis.google.com/js/api.js'),
-      loadScript('https://accounts.google.com/gsi/client')
-    ]).then(function () {
+      api('/api/drive/picker-token', {})
+    ]).then(function (parts) {
+      var out = parts[1];
+      if (!out.ok || !out.j || !out.j.accessToken) {
+        if (out.j && (out.j.error === 'reauth_required' || out.j.error === 'not_connected')) { s.at = 0; setState('drive', 'disconnected', out.j.error); }
+        toast((out.j && out.j.message) || 'Google chưa cấp phiên chọn file, bạn thử lại nhé.', 'error');
+        return null;
+      }
+      var accessToken = out.j.accessToken;
+      var pickerKey = out.j.pickerApiKey || s.pickerApiKey;
+      var clientId = out.j.clientId || GOOGLE_CLIENT_ID;
       return new Promise(function (resolve) {
         window.gapi.load('picker', function () {
-          var tokenClient = window.google.accounts.oauth2.initTokenClient({
-            client_id: GOOGLE_CLIENT_ID,
-            scope: 'https://www.googleapis.com/auth/drive.file',
-            callback: function (resp) {
-              if (!resp || !resp.access_token) { toast('Google chưa cấp phiên chọn file, bạn thử lại nhé.', 'error'); resolve(null); return; }
-              var view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
-                .setIncludeFolders(false)
-                .setMimeTypes('application/vnd.google-apps.document,application/vnd.google-apps.spreadsheet,application/vnd.google-apps.presentation,application/pdf,text/plain,text/csv');
-              var picker = new window.google.picker.PickerBuilder()
-                .setAppId(GOOGLE_CLIENT_ID.split('-')[0])
-                .setDeveloperKey(s.pickerApiKey)
-                .setOAuthToken(resp.access_token)
-                .addView(view)
-                .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
-                .setCallback(function (data) {
-                  if (data.action !== window.google.picker.Action.PICKED) { resolve(null); return; }
-                  var files = (data.docs || []).map(function (d) { return { id: d.id, name: d.name, mimeType: d.mimeType }; });
-                  api('/api/drive/select', { files: files }).then(function (out) {
-                    if (out.j && out.j.selected) s.selectedCount = out.j.selected.length;
-                    toast((out.j && out.j.message) || 'Đã ghi nhận file bạn chọn.', out.ok ? 'success' : 'error');
-                    repaint();
-                    resolve(out.j || null);
-                  }).catch(function () { toast('Chưa ghi nhận được file đã chọn do lỗi mạng.', 'error'); resolve(null); });
-                })
-                .build();
-              picker.setVisible(true);
-            }
-          });
-          tokenClient.requestAccessToken({ prompt: '' });
+          var view = new window.google.picker.DocsView(window.google.picker.ViewId.DOCS)
+            .setIncludeFolders(false)
+            .setMimeTypes('application/vnd.google-apps.document,application/vnd.google-apps.spreadsheet,application/vnd.google-apps.presentation,application/pdf,text/plain,text/csv');
+          var picker = new window.google.picker.PickerBuilder()
+            .setAppId(clientId.split('-')[0])
+            .setDeveloperKey(pickerKey)
+            .setOAuthToken(accessToken)
+            .setOrigin(window.location.origin)
+            .addView(view)
+            .enableFeature(window.google.picker.Feature.MULTISELECT_ENABLED)
+            .setCallback(function (data) {
+              if (data.action === window.google.picker.Action.CANCEL) { resolve(null); return; }
+              if (data.action !== window.google.picker.Action.PICKED) return;
+              var files = (data.docs || []).map(function (d) { return { id: d.id, name: d.name, mimeType: d.mimeType }; });
+              api('/api/drive/select', { files: files }).then(function (sel) {
+                if (sel.j && sel.j.selected) s.selectedCount = sel.j.selected.length;
+                toast((sel.j && sel.j.message) || 'Đã ghi nhận file bạn chọn.', sel.ok ? 'success' : 'error');
+                repaint();
+                resolve(sel.j || null);
+              }).catch(function () { toast('Chưa ghi nhận được file đã chọn do lỗi mạng.', 'error'); resolve(null); });
+            })
+            .build();
+          picker.setVisible(true);
         });
       });
     }).catch(function () { toast('Chưa tải được khung chọn file của Google, bạn thử lại sau nhé.', 'error'); return null; });
