@@ -1476,6 +1476,70 @@
     var entry = document.getElementById('dkConnectEntry');
     if (entry) entry.focus({ preventScroll: true });
   };
+
+  /* [v385] Router AI o Worker map-birthday chon tool tu catalog; client chi thuc thi tool trong danh sach cho phep. */
+  function routeOrAi(raw, t) {
+    if (!window.dkIdToken) { aiAsk(raw); return; }
+    setTitle('Lumi'); setText(raw); setWave('thinking');
+    Promise.resolve(window.dkIdToken()).then(function (idToken) {
+      if (!idToken) throw new Error('no_token');
+      return fetch('https://map-birthday.anhminhadof123.workers.dev/api/lumi/route', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: idToken, query: raw }),
+        signal: AbortSignal.timeout(15000)
+      });
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+      var tool = j && j.tool, args = (j && j.args) || {}, conf = Number(j && j.confidence) || 0;
+      if (!j || !j.ok || !tool || tool === 'none' || conf < 0.55) { aiAsk(raw); return; }
+      if (tool === 'news.traffic') { readNews('traffic'); return; }
+      if (tool === 'news.finance') { readNews('finance'); return; }
+      if (tool === 'drive.summarize') { driveSummarize(raw, t); return; }
+      if (tool === 'notion.summarize') { notionSummarize(raw, t); return; }
+      if (tool === 'calendar.create') {
+        var start = args.start ? new Date(args.start) : null;
+        var end = args.end ? new Date(args.end) : null;
+        if (start && !isNaN(start) && args.summary) {
+          askCalendarCreate({ title: String(args.summary), start: start, end: (end && !isNaN(end)) ? end : new Date(start.getTime() + 3600000) }, raw);
+        } else {
+          var cal = parseCalendarCreate(raw);
+          if (cal) askCalendarCreate(cal, raw); else aiAsk(raw);
+        }
+        return;
+      }
+      if (tool === 'calendar.list') {
+        var now = new Date();
+        var days = Math.min(30, Math.max(1, Number(args.days) || 7));
+        runMcp('calendar.list', { timeMin: now.toISOString(), timeMax: new Date(now.getTime() + days * 86400000).toISOString(), maxResults: 10 }, raw, 'Lịch của bạn');
+        return;
+      }
+      if (tool === 'flights.search') {
+        if (!args.flyFrom || !args.flyTo) { replySpeak('Bạn nói rõ điểm đi và điểm đến nhé. Ví dụ: tìm vé máy bay từ Sài Gòn đến Hà Nội ngày mai.'); return; }
+        if (!args.departureDate) args.departureDate = mcpFlightDate(mcpDateAt(raw, t, 0));
+        args.adults = Math.min(9, Math.max(1, Number(args.adults) || 1));
+        args.currency = 'VND';
+        runMcp(tool, args, raw, 'Vé máy bay');
+        return;
+      }
+      if (tool === 'hotels.search') {
+        if (!args.query) { replySpeak('Bạn nói rõ nơi muốn ở nhé. Ví dụ: tìm khách sạn ở Đà Lạt ngày mai, hai người.'); return; }
+        if (!args.arrival) args.arrival = mcpIsoDate(mcpDateAt(raw, t, 0));
+        if (!args.departure) args.departure = mcpIsoDate(mcpDateAt(raw, t, 1));
+        args.adults = Math.min(10, Math.max(1, Number(args.adults) || 2));
+        args.rooms = Math.min(5, Math.max(1, Number(args.rooms) || 1));
+        runMcp(tool, args, raw, 'Khách sạn');
+        return;
+      }
+      var titles = { 'metro.plan': 'Metro TP.HCM', 'weather.current': 'Thời tiết', 'weather.forecast': 'Thời tiết', 'map.search_place': 'Bản đồ & giao thông', 'map.nearby': 'Bản đồ & giao thông', 'map.traffic': 'Bản đồ & giao thông', 'search.web': 'Search' };
+      if (titles[tool]) {
+        if (tool === 'search.web' && !args.query) args.query = raw;
+        mcpPosition().then(function (pos) {
+          runMcp(tool, Object.assign({}, args, pos || {}), raw, titles[tool]);
+        });
+        return;
+      }
+      aiAsk(raw);
+    }).catch(function () { aiAsk(raw); });
+  }
   function handleCommand(raw) {
     var t = norm(raw);
     if (!t) { listenCommand(); return; }
@@ -1608,7 +1672,7 @@
       replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
       return;
     }
-    aiAsk(raw);
+    routeOrAi(raw, t);
   }
 
   function scheduleRestart() {
