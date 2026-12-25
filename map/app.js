@@ -22215,6 +22215,61 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiSendFromInput();
     }catch(e){}
   };
+
+  /* [v387] Chat di qua cung router AI va MCP nhu Lumi; router chon none thi moi hoi AI thuong. */
+  function aiTryMcpRoute(text){
+    if (!window.dkRouteTool || !window.dkMcpCall) return Promise.resolve(false);
+    return window.dkRouteTool(text).then(function(j){
+      var tool = j && j.tool, args = (j && j.args) || {}, conf = Number(j && j.confidence) || 0;
+      var mcpTools = ['metro.plan','flights.search','hotels.search','weather.current','weather.forecast','calendar.list','map.search_place','map.nearby','map.traffic','search.web'];
+      if (!j || !j.ok || conf < 0.55) return false;
+      if (tool === 'calendar.create' && args.summary && args.start){
+        aiLocalUserMsg(text);
+        var when = new Date(args.start);
+        aiLocalActions('Tạo lịch "' + args.summary + '" lúc ' + when.toLocaleString('vi-VN') + ' trên Google Calendar không?', [
+          { label:'Có, tạo lịch', run:function(){
+              window.dkMcpCall('calendar.create', { summary:args.summary, start:args.start, end:args.end || new Date(when.getTime()+3600000).toISOString() }, text)
+                .then(function(d){ aiLocalReply(window.dkMcpAnswerText ? window.dkMcpAnswerText(d, text) : (d.spoken || 'Đã tạo lịch.')); })
+                .catch(function(e){ aiLocalReply((window.dkFriendlyMcpError ? window.dkFriendlyMcpError(e) : 'Chưa tạo được lịch lúc này.')); });
+            } },
+          { label:'Không', run:function(){ aiLocalReply('Đã hủy tạo lịch.'); } }
+        ]);
+        return true;
+      }
+      if (mcpTools.indexOf(tool) < 0) return false;
+      if (tool === 'flights.search' && (!args.flyFrom || !args.flyTo)) return false;
+      if (tool === 'hotels.search' && !args.query) return false;
+      if (tool === 'search.web' && !args.query) args.query = text;
+      var tomorrow = new Date(Date.now() + 86400000);
+      var dd = function(d){ return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear(); };
+      var iso = function(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+      if (tool === 'flights.search'){ if (!args.departureDate) args.departureDate = dd(tomorrow); args.adults = Math.min(9, Math.max(1, Number(args.adults) || 1)); args.currency = 'VND'; }
+      if (tool === 'hotels.search'){ if (!args.arrival) args.arrival = iso(tomorrow); if (!args.departure) args.departure = iso(new Date(Date.now() + 2*86400000)); args.adults = Math.min(10, Math.max(1, Number(args.adults) || 2)); args.rooms = Math.min(5, Math.max(1, Number(args.rooms) || 1)); }
+      if (tool === 'calendar.list'){ var now = new Date(); args = { timeMin: now.toISOString(), timeMax: new Date(now.getTime() + Math.min(30, Math.max(1, Number(args.days) || 7))*86400000).toISOString(), maxResults: 10 }; }
+      aiLocalUserMsg(text);
+      var posP = new Promise(function(resolve){
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(function(p){ resolve({ lat:p.coords.latitude, lng:p.coords.longitude }); }, function(){ resolve(null); }, { timeout:2500, maximumAge:60000 });
+      });
+      return posP.then(function(pos){
+        return window.dkMcpCall(tool, Object.assign({}, args, pos || {}), text);
+      }).then(function(d){
+        var answer = window.dkMcpAnswerText ? window.dkMcpAnswerText(d, text) : (d.spoken || 'Đã có kết quả.');
+        if (d.receipt) answer += '\n' + d.receipt;
+        var actions = (d.items || []).filter(function(it){ return it.url; }).slice(0, 3).map(function(it){
+          return { label:(tool === 'search.web' ? 'Mở nguồn: ' : 'Mở: ') + String(it.title || '').slice(0, 42), run:function(){ window.open(it.url, '_blank'); } };
+        });
+        (d.actions || []).slice(0, 2).forEach(function(a){
+          actions.push({ label:a.label, run:function(){ if (a.url) window.open(a.url, '_blank'); } });
+        });
+        aiLocalActions(answer, actions);
+        return true;
+      }).catch(function(e){
+        aiLocalReply(window.dkFriendlyMcpError ? window.dkFriendlyMcpError(e) : 'Tính năng này chưa chạy được lúc này, bạn thử lại sau nhé.');
+        return true;
+      });
+    }).catch(function(){ return false; });
+  }
   function aiSendFromInput(){
     const input = aiEl('aiInput');
     if (!input) return;
@@ -22248,7 +22303,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (!aiPendingNav || safeDuringPending){ aiRunLocalCmd(lc, text); return; }
       }
     }catch(e){}
-    aiAsk(text, 'qa', '');
+    aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); });
   }
 
   /* --- Du lieu tuyen duong hien tai (de AI phan tich) --- */

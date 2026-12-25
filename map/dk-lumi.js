@@ -797,13 +797,70 @@
     }
     window.open(url, '_blank');
   }
+
+  /* [v387] Chat va Lumi dung chung router va cach tom tat ket qua MCP de hai noi tra loi cung mot kieu. */
+  window.dkRouteTool = function (raw) {
+    if (!window.dkIdToken) return Promise.resolve(null);
+    return Promise.resolve(window.dkIdToken()).then(function (idToken) {
+      if (!idToken) return null;
+      return fetch('https://map-birthday.anhminhadof123.workers.dev/api/lumi/route', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: idToken, query: raw }),
+        signal: AbortSignal.timeout(15000)
+      }).then(function (r) { return r.json().catch(function () { return null; }); });
+    }).catch(function () { return null; });
+  };
+  function dkExtractPrices(items) {
+    var found = [];
+    (items || []).forEach(function (it) {
+      var text = String((it && it.title) || '') + ' ' + String((it && it.detail) || '');
+      var re = /(\d{1,3}(?:[.,]\d{3}){2,})\s*(?:đ|vnd|vnđ)?/gi, m;
+      while ((m = re.exec(text))) {
+        var v = Number(m[1].replace(/[.,]/g, ''));
+        if (v >= 500000 && v <= 300000000) found.push({ value: v, source: it.title || '' });
+      }
+      var re2 = /(\d{1,3}(?:[.,]\d+)?)\s*triệu/gi;
+      while ((m = re2.exec(text))) {
+        var v2 = Math.round(Number(m[1].replace(',', '.')) * 1000000);
+        if (v2 >= 500000 && v2 <= 300000000) found.push({ value: v2, source: it.title || '' });
+      }
+    });
+    var seen = {}, out = [];
+    found.sort(function (a, b) { return a.value - b.value; }).forEach(function (f) {
+      if (!seen[f.value]) { seen[f.value] = 1; out.push(f); }
+    });
+    return out;
+  }
+  window.dkMcpAnswerText = function (data, query) {
+    var items = (data && data.items) || [];
+    if (data && data.tool === 'search.web') {
+      var prices = dkExtractPrices(items);
+      var fmt = function (v) { return v.toLocaleString('vi-VN') + 'đ'; };
+      if (prices.length) {
+        var lo = prices[0], hi = prices[prices.length - 1];
+        var txt = 'Giá tham khảo từ ' + items.length + ' nguồn đã lọc: thấp nhất ' + fmt(lo.value)
+          + (hi.value !== lo.value ? ', cao nhất ' + fmt(hi.value) : '')
+          + '. Nguồn nêu giá thấp nhất: ' + lo.source + '.';
+        if (/pro max/i.test(lo.source) && !/pro max/i.test(String(query || '')))
+          txt += ' Lưu ý nguồn này đang nói bản Pro Max, có thể khác bản thường bạn hỏi.';
+        txt += ' Giá cuối theo từng cửa hàng và tình trạng máy, bạn chạm nguồn bên dưới để mở kiểm tra.';
+        return txt;
+      }
+      var names = items.slice(0, 3).map(function (it) { return it.title; }).join('; ');
+      return 'Tôi tìm thấy ' + items.length + ' nguồn đã lọc nhưng đoạn trích của chúng chưa hiện con số giá rõ ràng nên tôi không đoán giá. Nguồn liên quan nhất: ' + names + '. Bạn chạm một nguồn để mở xem giá trực tiếp.';
+    }
+    var lines = items.slice(0, 5).map(function (it) {
+      return '- ' + it.title + (it.detail ? ': ' + it.detail : '');
+    });
+    return ((data && data.spoken) || 'Đã có kết quả.') + (lines.length ? '\n' + lines.join('\n') : '');
+  };
   function renderMcpResult(data, title) {
     var u = buildUI();
     u.box.hidden = false;
     u.box.classList.toggle('dk-lumi-full', !navigating());
     u.box.classList.toggle('dk-lumi-mini', navigating());
     setBubble(false); setTitle(title || 'Lumi');
-    setText(data.spoken || 'Đã có kết quả.');
+    setText(data.tool === 'search.web' ? window.dkMcpAnswerText(data, state.lastSent && state.lastSent.t) : (data.spoken || 'Đã có kết quả.'));
     var list = u.box.querySelector('.dk-lumi-list');
     var items = data.items || [];
     list.innerHTML = items.map(function (it, i) {
@@ -838,7 +895,7 @@
         askConfirm('mcp_action', 'Bạn có muốn ' + a.label.toLowerCase() + ' không?' + (a.hint ? ' ' + a.hint : ''), { action: a }, { confirm: 'Mở' });
       };
     });
-    speak(data.spoken || 'Đã có kết quả.', function () {
+    speak(data.tool === 'search.web' ? window.dkMcpAnswerText(data, state.lastSent && state.lastSent.t) : (data.spoken || 'Đã có kết quả.'), function () {
       if (data.actions && data.actions.length) {
         askConfirm('mcp_actions', data.askOpen || 'Bạn có muốn chuyển sang ứng dụng mua vé không?', { actions: data.actions },
           { confirm: data.actions[0].label.replace(/^Mở /, ''), alt: data.actions[1] ? data.actions[1].label.replace(/^Mở /, '') : '', cancel: 'Không' });
