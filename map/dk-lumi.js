@@ -178,26 +178,181 @@
       openLumi(); replySpeak('Chưa mở được Live Room. Bạn đăng nhập rồi nói mở Live Room lại nhé.');
     }
   }
-  function askContacts(who) {
-    askConfirm('contacts', 'Bạn có muốn tôi mở danh bạ để bạn chọn số' + (who ? ' của ' + who : ' người thân') + ' không? Trình duyệt sẽ hỏi cấp quyền, tôi không đọc ngầm danh bạ.', { who: who || '' }, { confirm: 'Mở danh bạ' });
+  function confirmCallContact(c, next) {
+    askConfirm(next === 'share' ? 'contact_share' : 'call_number',
+      next === 'share'
+        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + c.tel + ' qua tin nhắn không?'
+        : 'Gọi ' + c.name + ' số ' + c.tel + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.',
+      { name: c.name, phone: c.tel }, { confirm: 'Có', cancel: 'Không' });
   }
-  function openContacts(data) {
-    if (!navigator.contacts || !navigator.contacts.select) {
-      replySpeak('Trình duyệt này không cho ứng dụng mở danh bạ. Bạn mở ứng dụng danh bạ của máy để gọi người thân, hoặc nói mở tính năng cuộc gọi để gọi tài xế gần đây.');
+  var TOOL_LABELS = { map:'Map', directions:'Chỉ đường', metro:'Metro TP.HCM', weather:'Thời tiết', search:'Search', flights:'Vé máy bay', hotels:'Khách sạn', contacts:'Danh bạ' };
+  function toolOn(id) { return !window.dkConn || !window.dkConn.toolEnabled || window.dkConn.toolEnabled(id); }
+  function askEnableTool(id, raw) {
+    askConfirm('tool_enable', TOOL_LABELS[id] + ' đang tắt trong mục Kết nối. Bật lại để tôi dùng tiếp không?',
+      { id:id, raw:raw || '' }, { confirm:'Bật lại', cancel:'Không' });
+  }
+  function toolForIntent(raw, t) {
+    if (/(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|^tra cuu |dung mcp search|mcp search|^search )/.test(t)) return 'search';
+    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|ve metro|ga metro|di metro|tu .+ den|gan nhat)/.test(t)) return 'metro';
+    if (/(ve may bay|chuyen bay|bay tu|tim bay|dat ve bay)/.test(t)) return 'flights';
+    if (/(khach san|phong nghi|dat phong|tim phong)/.test(t)) return 'hotels';
+    if (/(thoi tiet|co mua khong|troi mua|mua khong|nang khong|nhiet do|bao nhieu do)/.test(t)) return 'weather';
+    if (/(chi duong|dan duong|tim duong|di den|di toi|dua toi|cho toi den|cho toi toi|doi tuyen|tuyen khac|duong khac|doi duong|ve nha|ve cong ty)/.test(t)) return 'directions';
+    var lc = window.dkLocalCmd && window.dkLocalCmd.classify ? window.dkLocalCmd.classify(raw) : null;
+    if (lc && lc.action === 'nearby') return 'map';
+    if (/(dung mcp|mcp ban do|ban do mcp|tim dia diem|tim cho|gan day|gan nhat|quanh day)/.test(t)) return 'map';
+    return null;
+  }
+  function contactActionLabel(next) {
+    return next === 'share' ? 'gửi vị trí' : next === 'sms' ? 'nhắn tin' : next === 'number' ? 'đọc số' : 'gọi';
+  }
+  function doContactAction(c, next, emit) {
+    if (next === 'number') {
+      var msg = 'Số của ' + c.name + ' là ' + c.tel + '.';
+      if (emit) emit(msg, []); else replySpeak(msg);
       return;
     }
-    setTitle('Lumi'); setText('Đang mở danh bạ, bạn chọn người muốn gọi…');
-    navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (list) {
-      var c = list && list[0];
-      var tel = c && c.tel && c.tel[0] ? String(c.tel[0]).replace(/[^0-9+]/g, '') : '';
-      var name = c && c.name && c.name[0] ? String(c.name[0]) : (data && data.who) || 'người thân';
-      if (!tel) { replySpeak('Chưa chọn được số nào trong danh bạ.'); return; }
-      askConfirm('call', 'Bạn có muốn tôi gọi ' + name + ' số ' + tel + ' không?', { phone: tel });
-    }).catch(function () {
-      if (data && data.tried) { replySpeak('Chưa mở được danh bạ. Bạn thử bấm nút Mở danh bạ trên màn hình nhé.'); return; }
-      askConfirm('contacts', 'Trình duyệt cần bạn chạm để cấp quyền danh bạ. Bấm nút Mở danh bạ trên màn hình nhé.', { who: (data && data.who) || '', tried: true }, { confirm: 'Mở danh bạ' });
-    });
+    if (next === 'share' || next === 'sms') {
+      var q = next === 'share'
+        ? 'Gửi vị trí hiện tại của bạn cho ' + c.name + ' số ' + c.tel + ' qua tin nhắn không?'
+        : 'Mở tin nhắn gửi cho ' + c.name + ' số ' + c.tel + ' không?';
+      if (emit) emit(q, [
+        { label: next === 'share' ? 'Gửi vị trí' : 'Mở tin nhắn', run:function () { confirmPendingAction(next === 'share' ? 'contact_share' : 'contact_sms', { name:c.name, phone:c.tel }); } },
+        { label:'Không', run:function () {} }
+      ]);
+      else askConfirm(next === 'share' ? 'contact_share' : 'contact_sms', q, { name:c.name, phone:c.tel }, { confirm:'Có', cancel:'Không' });
+      return;
+    }
+    if (emit) emit('Gọi ' + c.name + ' số ' + c.tel + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', [
+      { label:'Mở tab gọi', run:function () { if (window.dkConn) window.dkConn.openCallSheet(c); } },
+      { label:'Không', run:function () {} }
+    ]);
+    else confirmCallContact(c, 'call');
   }
+  function confirmPendingAction(kind, data) {
+    state.pending = kind; state.pendingData = data;
+    confirmPending(true);
+  }
+  function resolveContact(who, next, raw, emit) {
+    next = next || 'call';
+    if (!toolOn('contacts')) {
+      var offMsg = 'Danh bạ đang tắt trong mục Kết nối nên tôi không đọc số đã lưu. Bật lại Danh bạ để tôi ' + contactActionLabel(next) + (who ? ' cho ' + who : '') + ' không?';
+      if (emit) emit(offMsg, [
+        { label:'Bật Danh bạ', run:function () {
+            var done = function () { resolveContact(who, next, raw, emit); };
+            if (window.dkConn) window.dkConn.setToolEnabled('contacts', true).then(done); else done();
+          } },
+        { label:'Không', run:function () {} }
+      ]);
+      else askConfirm('tool_enable', offMsg, { id:'contacts', raw:raw || '' }, { confirm:'Bật Danh bạ', cancel:'Không' });
+      return true;
+    }
+    var found = who && window.dkConn && window.dkConn.findSaved ? window.dkConn.findSaved(who) : [];
+    if (found.length === 1) { doContactAction(found[0], next, emit); return true; }
+    if (found.length > 1) {
+      if (emit) {
+        emit('Có ' + found.length + ' liên hệ trùng tên "' + who + '", bạn chọn đúng người:', found.map(function (c) {
+          return { label:c.name + ' · ' + c.tel, run:function () { doContactAction(c, next, emit); } };
+        }));
+      } else {
+        setTitle('Lumi'); setText('Có ' + found.length + ' liên hệ đã lưu trùng tên "' + who + '", bạn chọn đúng người…');
+        window.dkConn.chooseContactList(found, 'Có ' + found.length + ' người tên "' + who + '" đã lưu, bạn chọn đúng người').then(function (c) {
+          if (!c) { replySpeak('Đã hủy, chưa ' + contactActionLabel(next) + ' ai.'); return; }
+          doContactAction(c, next, null);
+        });
+      }
+      return true;
+    }
+    var native = window.dkConn && window.dkConn.hasNativeContacts && window.dkConn.hasNativeContacts();
+    if (native && who) {
+      window.dkConn.pickContact(who).then(function (c) {
+        if (c && c.tel) doContactAction({ name:c.name || who, tel:c.tel }, next, emit);
+        else contactNotFound(who, next, emit);
+      }).catch(function () { contactNotFound(who, next, emit); });
+      return true;
+    }
+    contactNotFound(who, next, emit);
+    return true;
+  }
+  function contactNotFound(who, next, emit) {
+    var msg = who
+      ? 'Chưa có số của ' + who + ' trong Danh bạ DriveKit. Mở trang Danh bạ để thêm số không? Web chỉ đọc số bạn đã thêm hoặc tự chọn, không đọc ngầm toàn bộ danh bạ điện thoại.'
+      : 'Chưa có liên hệ nào để ' + contactActionLabel(next) + '. Mở trang Danh bạ để thêm số không?';
+    if (emit) emit(msg, [
+      { label:'Mở Danh bạ', run:function () { if (window.dkConn) window.dkConn.openContactsPage(); } },
+      { label:'Không', run:function () {} }
+    ]);
+    else askConfirm('contacts_open_page', msg, {}, { confirm:'Mở Danh bạ', cancel:'Không' });
+  }
+  function askContacts(who, next, raw) {
+    resolveContact(who || '', next || 'call', raw || ('gọi ' + (who || '')), null);
+  }
+  function readContactsList(emit) {
+    if (!toolOn('contacts')) {
+      var off = 'Danh bạ đang tắt trong mục Kết nối nên tôi không đọc số đã lưu. Bật lại Danh bạ không?';
+      if (emit) emit(off, [{ label:'Bật Danh bạ', run:function () {
+        var done = function () { readContactsList(emit); };
+        if (window.dkConn) window.dkConn.setToolEnabled('contacts', true).then(done); else done();
+      } }, { label:'Không', run:function () {} }]);
+      else askConfirm('tool_enable', off, { id:'contacts', raw:'đọc danh bạ' }, { confirm:'Bật Danh bạ', cancel:'Không' });
+      return true;
+    }
+    var list = window.dkConn ? window.dkConn.savedContacts() : [];
+    if (!list.length) { contactNotFound('', 'number', emit); return true; }
+    var msg = 'Danh bạ DriveKit có ' + list.length + ' số: ' + list.slice(0, 20).map(function (c) { return c.name + ' ' + c.tel; }).join('; ') + (list.length > 20 ? '; và ' + (list.length - 20) + ' số nữa trong trang Danh bạ' : '') + '.';
+    if (emit) emit(msg, [{ label:'Mở Danh bạ', run:function () { if (window.dkConn) window.dkConn.openContactsPage(); } }]);
+    else replySpeak(msg);
+    return true;
+  }
+  function contactIntent(raw, t, emit) {
+    var m;
+    if (/(doc danh ba|liet ke danh ba|danh ba cua toi|danh ba co ai|co so nao trong danh ba)/.test(t)) return readContactsList(emit);
+    if (/(mo danh ba|them lien he|them so lien he|luu so)/.test(t)) {
+      if (!toolOn('contacts')) return resolveContact('', 'number', raw, emit);
+      if (emit) emit('Tôi mở trang Danh bạ để bạn thêm số nhé.', [{ label:'Mở Danh bạ', run:function () { if (window.dkConn) window.dkConn.openContactsPage(); } }]);
+      else { closeLumi(); if (window.dkConn) window.dkConn.openContactsPage(); }
+      return true;
+    }
+    m = t.match(/(?:so dien thoai|so cua|so|cho toi so|doc so cua|doc so)\s+(.+?)(?:\s+la gi|\s+la bao nhieu)?$/);
+    if (m && /(so|dien thoai)/.test(t) && !/(so du|so luong|so km|so phut|so tien)/.test(t)) {
+      var whoNum = m[1].replace(/^(cua|cho)\s+/, '').replace(/\s+(la gi|la bao nhieu)$/, '').trim();
+      if (whoNum && whoNum.length <= 40) return resolveContact(whoNum, 'number', raw, emit);
+    }
+    if (/(chia se|gui) vi tri/.test(t) && /(cho|toi)\s+\S+/.test(t) && !/(chia se vi tri cua toi|gui vi tri cua toi)$/.test(t)) {
+      var shareWho = (t.match(/(?:cho|toi) (.+)$/) || [])[1] || '';
+      shareWho = shareWho.replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim();
+      if (shareWho) return resolveContact(shareWho, 'share', raw, emit);
+    }
+    m = t.match(/^(?:nhan tin|gui tin nhan|nhan|gui sms)(?:\s+cho|\s+toi)?\s+(.+)$/);
+    if (m && m[1].trim()) return resolveContact(m[1].trim(), 'sms', raw, emit);
+    if (/^(goi|dien)( |$)/.test(t) || t.indexOf('goi dien') >= 0 || t.indexOf('goi cho') >= 0) {
+      var digits = String(raw || '').replace(/[^0-9+]/g, '');
+      if (digits.replace(/\D/g, '').length >= 9) return false;
+      var who = t.replace(/^(goi dien|goi|dien)( cho| toi| den)? ?/, '').trim();
+      if (who) return resolveContact(who, 'call', raw, emit);
+      if (/(danh ba|nguoi than)/.test(t)) return readContactsList(emit);
+    }
+    if (/(danh ba|so nguoi than|lien he nguoi than)/.test(t)) return readContactsList(emit);
+    return false;
+  }
+  /* [v379] Chat va voice dung chung intent de trang thai tat cong cu khong lech giua hai duong. */
+  window.dkLumiTextIntent = function (raw, emit) {
+    var t = norm(raw);
+    if (!t || !emit) return false;
+    if (contactIntent(raw, t, emit)) return true;
+    var tool = toolForIntent(raw, t);
+    if (tool && !toolOn(tool)) {
+      emit(TOOL_LABELS[tool] + ' đang tắt trong mục Kết nối nên tôi không dùng công cụ này. Bật lại ' + TOOL_LABELS[tool] + ' không?', [
+        { label:'Bật lại', run:function () {
+            var done = function () { emit('Đã bật lại ' + TOOL_LABELS[tool] + '. Bạn gửi lại yêu cầu nhé.', []); };
+            if (window.dkConn) window.dkConn.setToolEnabled(tool, true).then(done); else done();
+          } },
+        { label:'Không', run:function () {} }
+      ]);
+      return true;
+    }
+    return false;
+  };
   function altPending() {
     var kind = state.pending; var data = state.pendingData;
     state.pending = null; state.pendingData = null;
@@ -224,6 +379,7 @@
     state.pending = null; state.pendingData = null;
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
     if (!ok) {
+      if (kind === 'contact_save' && data && data.contact) { confirmCallContact(data.contact, data.next || 'call'); return; }
       if (kind === 'mcp_calendar_connect_create' || kind === 'mcp_calendar_create') {
         try { localStorage.removeItem('dk_gcal_pending_create'); } catch (e) {}
       }
@@ -231,6 +387,21 @@
       setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
     }
     if (kind === 'read_news') { playItem(data && data.item); return; }
+    if (kind === 'tool_enable') {
+      var enableDone = function () { if (data && data.raw) handleCommand(data.raw); else replySpeak('Đã bật lại.'); };
+      if (window.dkConn) window.dkConn.setToolEnabled(data.id, true).then(enableDone); else enableDone();
+      return;
+    }
+    if (kind === 'contacts_open_page') {
+      closeLumi();
+      if (window.dkConn) window.dkConn.openContactsPage();
+      return;
+    }
+    if (kind === 'contact_sms') {
+      closeLumi();
+      window.location.href = 'sms:' + data.phone;
+      return;
+    }
     if (kind === 'mcp_calendar_status_retry') {
       askCalendarCreate({ title: data.args.summary, start: new Date(data.args.start), end: new Date(data.args.end) }, data.query);
       return;
@@ -286,6 +457,53 @@
       } else goCreate();
     } else if (kind === 'mcp_calendar_delete') {
       runMcp('calendar.delete', { eventId: data.eventId, summary: data.summary }, 'Xóa lịch ' + data.summary, 'Lịch của bạn');
+    } else if (kind === 'drive_connect') {
+      if (window.dkConn) window.dkConn.connectDrive();
+    } else if (kind === 'notion_connect') {
+      if (window.dkConn) window.dkConn.connectNotion();
+    } else if (kind === 'drive_pick') {
+      closeLumi();
+      if (window.dkConn) window.dkConn.pickDriveFiles();
+    } else if (kind === 'drive_create') {
+      setTitle('Google Drive'); setText('Đang tạo "' + data.name + '"…');
+      window.dkConn.driveCreate(data.kind, data.name, '').then(function (out) {
+        replySpeak(out.ok ? 'Đã tạo ' + (data.kind === 'sheet' ? 'bảng tính' : 'tài liệu') + ' "' + data.name + '" trên Google Drive và đưa vào danh sách file đã cấp.' : ((out.j && out.j.message) || 'Chưa tạo được file trên Google Drive.'));
+      }).catch(function () { replySpeak('Chưa tạo được file do lỗi mạng.'); });
+    } else if (kind === 'drive_append') {
+      setTitle('Google Drive'); setText('Đang đọc file đã cấp để ghi thêm…');
+      window.dkConn.driveList().then(function (out) {
+        var files = (out.j && out.j.selected) || [];
+        if (!files.length) { replySpeak('Bạn chưa cấp file nào nên tôi chưa ghi được. Bấm Chọn file trong mục Google Drive trước nhé.'); return null; }
+        var file = files[0];
+        return window.dkConn.driveRead(file.id).then(function (r) {
+          if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được file để ghi thêm.'); return null; }
+          var next = (r.j.text || '') + '\n' + data.content + '\n';
+          return window.dkConn.driveUpdate(file.id, next).then(function (u) {
+            replySpeak(u.ok ? 'Đã ghi thêm vào file "' + file.name + '".' : ((u.j && u.j.message) || 'Chưa ghi được vào file.'));
+          });
+        });
+      }).catch(function () { replySpeak('Chưa ghi được vào file do lỗi mạng.'); });
+    } else if (kind === 'notion_create') {
+      setTitle('Notion'); setText('Đang tạo trang "' + data.title + '"…');
+      window.dkConn.notionCreate(data.title, '', '').then(function (out) {
+        replySpeak(out.ok ? 'Đã tạo trang Notion "' + data.title + '".' : ((out.j && out.j.message) || 'Chưa tạo được trang Notion.'));
+      }).catch(function () { replySpeak('Chưa tạo được trang Notion do lỗi mạng.'); });
+    } else if (kind === 'contact_save') {
+      if (window.dkConn) window.dkConn.saveContact(data.contact, data.alias);
+      confirmCallContact(data.contact, data.next || 'call');
+    } else if (kind === 'call_number') {
+      closeLumi();
+      if (window.dkConn && window.dkConn.openCallSheet) window.dkConn.openCallSheet({ name: data.name, tel: data.phone });
+      else window.location.href = 'tel:' + data.phone;
+    } else if (kind === 'contact_share_pick') {
+      askContacts(data && data.who ? data.who : '', 'share');
+    } else if (kind === 'contact_share') {
+      closeLumi();
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var link = 'https://www.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude;
+        window.location.href = 'sms:' + data.phone + '?&body=' + encodeURIComponent('Vị trí của tôi: ' + link);
+      }, function () {}, { timeout: 8000 });
     } else if (kind === 'share_location') {
       closeLumi();
       if (!navigator.geolocation) return;
@@ -453,7 +671,7 @@
     var ask = window.dkAiAskText;
     if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
     var deep = /chuyên sâu|chuyen sau|phân tích sâu|phan tich sau/i.test(text);
-    var searchPromise = (window.dkAiNeedsSearch && window.dkAiNeedsSearch(text) && window.dkAiSearchContext)
+    var searchPromise = (toolOn('search') && window.dkAiNeedsSearch && window.dkAiNeedsSearch(text) && window.dkAiSearchContext)
       ? window.dkAiSearchContext(text, deep) : Promise.resolve(null);
     searchPromise.then(function (found) {
       var prompt = 'Bạn là Lumi, trợ lý giọng nói của DriveKit. Chỉ trả lời câu hỏi sau bằng tiếng Việt, ngắn gọn tối đa ' + (deep ? '6' : '3') + ' câu, đúng trọng tâm. '
@@ -466,7 +684,7 @@
       state.busy = false;
       reply = cleanText(reply);
       if (/(^|\s)(tôi|mình)?\s*(đã|vừa)\s+(bật|mở|kích hoạt|gọi|phát|chuyển)/i.test(reply)) {
-        reply = 'Việc đó tôi chưa làm được bằng giọng nói. Tôi làm được: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.';
+        reply = 'Việc đó tôi chưa làm được bằng giọng nói. Tôi làm được: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ đã lưu hoặc chọn một lần, SOS, lưu nhà và về nhà.';
       }
       setTitle('Lumi'); setText(reply);
       speak(reply, listenCommand);
@@ -754,6 +972,126 @@
     });
   }
   window.dkAskCalendarCreate = askCalendarCreate;
+  /* [v379] Tom tat tren may tu noi dung da duoc cap; khong gui file rieng tu len AI ngoai he thong. */
+  function extractSummary(text, title) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return 'File không có chữ để tóm tắt.';
+    var parts = clean.split(/(?<=[.!?…])\s+|\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 25; });
+    if (!parts.length) return clean.slice(0, 600);
+    var scored = parts.map(function (p, i) {
+      var words = norm(p).split(' ');
+      var score = Math.min(words.length, 40) / 40 + (i < 3 ? 0.6 : 0);
+      return { p: p, score: score, i: i };
+    }).sort(function (a, b) { return b.score - a.score; }).slice(0, 5)
+      .sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.p; });
+    return 'Tóm tắt nhanh ' + (title ? '"' + title + '": ' : '') + scored.join(' ').slice(0, 1100);
+  }
+  function connNotReady(id) {
+    var name = id === 'drive' ? 'Google Drive' : 'Notion';
+    if (!window.dkConn) { replySpeak(name + ' chưa sẵn sàng trong bản này.'); return true; }
+    var st = window.dkConn.state(id);
+    if (st === 'connected') return false;
+    if (st === 'unconfigured') { replySpeak('Notion chưa cấu hình phía DriveKit nên chưa kết nối được. Cần tạo Notion public connection và gắn khóa vào máy chủ trước.'); return true; }
+    if (st === 'unknown' || st === 'checking') {
+      window.dkConn.check(id, true).then(function () { replySpeak('Tôi vừa kiểm tra lại ' + name + '. Bạn nói lại yêu cầu nhé.'); });
+      setTitle('Lumi'); setText('Đang kiểm tra kết nối ' + name + '…');
+      return true;
+    }
+    askConfirm(id === 'drive' ? 'drive_connect' : 'notion_connect',
+      'Bạn chưa kết nối ' + name + '. Kết nối để tôi chỉ đọc ' + (id === 'drive' ? 'file bạn tự chọn' : 'trang bạn chia sẻ') + ' không?',
+      {}, { confirm: 'Kết nối' });
+    return true;
+  }
+  function driveSummarize(raw, t) {
+    if (connNotReady('drive')) return;
+    setTitle('Google Drive'); setText('Đang xem danh sách file bạn đã cấp…');
+    window.dkConn.driveList().then(function (out) {
+      var files = (out.j && out.j.selected) || [];
+      if (!out.ok) { replySpeak((out.j && out.j.message) || 'Chưa lấy được danh sách file đã cấp.'); return; }
+      if (!files.length) { replySpeak('Bạn chưa cấp file nào cho DriveKit. Vào My AI, mục Kết nối, Google Drive rồi bấm Chọn file, chọn đúng file muốn tôi đọc nhé. File chưa chọn tôi không thấy.'); return; }
+      var want = t.replace(/.*(tom tat|doc|mo) /, '').replace(/(file|tai lieu|tren drive|google drive|da chon|cho toi|giup toi)/g, '').trim();
+      var file = null;
+      if (want.length > 2) {
+        for (var i = 0; i < files.length; i++) if (norm(files[i].name).indexOf(want) >= 0) { file = files[i]; break; }
+      }
+      if (!file && want.length > 2 && files.length > 1) {
+        replySpeak('Tôi chưa được cấp file khớp tên đó. File đã cấp gồm: ' + files.slice(0, 5).map(function (f) { return f.name; }).join(', ') + '. Bạn nói đúng tên một file trong số này, hoặc bấm Chọn file để cấp thêm.');
+        return;
+      }
+      file = file || files[0];
+      setText('Đang đọc "' + file.name + '"…');
+      window.dkConn.driveRead(file.id).then(function (r) {
+        if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được file này.'); return; }
+        replySpeak(extractSummary(r.j.text, file.name));
+      }).catch(function () { replySpeak('Chưa đọc được file do lỗi mạng.'); });
+    }).catch(function () { replySpeak('Chưa lấy được danh sách file đã cấp do lỗi mạng.'); });
+  }
+  function notionSummarize(raw, t) {
+    if (connNotReady('notion')) return;
+    setTitle('Notion'); setText('Đang xem trang bạn đã chia sẻ cho DriveKit…');
+    window.dkConn.notionList().then(function (out) {
+      var pages = (out.j && out.j.pages) || [];
+      if (!out.ok) { replySpeak((out.j && out.j.message) || 'Chưa lấy được danh sách trang Notion đã chia sẻ.'); return; }
+      if (!pages.length) { replySpeak('Chưa có trang Notion nào được chia sẻ cho DriveKit. Trong Notion, bạn mở trang muốn tôi đọc và chia sẻ cho kết nối DriveKit trước nhé.'); return; }
+      var want = t.replace(/.*(tom tat|doc|tim|mo) /, '').replace(/(trang|notion|cho toi|giup toi)/g, '').trim();
+      var page = null;
+      if (want.length > 2) {
+        for (var i = 0; i < pages.length; i++) if (norm(pages[i].title).indexOf(want) >= 0) { page = pages[i]; break; }
+      }
+      if (!page && want.length > 2 && pages.length > 1) {
+        replySpeak('Trang đó chưa được chia sẻ cho DriveKit. Trang đã chia sẻ gồm: ' + pages.slice(0, 5).map(function (p) { return p.title; }).join(', ') + '.');
+        return;
+      }
+      page = page || pages[0];
+      setText('Đang đọc trang "' + page.title + '"…');
+      window.dkConn.notionRead(page.id).then(function (r) {
+        if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được trang Notion này.'); return; }
+        replySpeak(extractSummary(r.j.text, page.title));
+      }).catch(function () { replySpeak('Chưa đọc được trang Notion do lỗi mạng.'); });
+    }).catch(function () { replySpeak('Chưa lấy được danh sách trang Notion do lỗi mạng.'); });
+  }
+  function handleConnectionIntent(raw, t) {
+    if (/(chia se|gui) vi tri/.test(t) && /(nguoi than|danh ba|gia dinh|me|bo|anh|chi|em|vo|chong)/.test(t)) {
+      var shareWhoM = t.match(/(?:cho|toi) (.+)$/);
+      var shareWho = shareWhoM ? shareWhoM[1].replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim() : '';
+      askContacts(shareWho, 'share');
+      return true;
+    }
+    if (/(chon file|cap file|mo google drive|ket noi google drive|ket noi drive)/.test(t)) {
+      if (connNotReady('drive')) return true;
+      askConfirm('drive_pick', 'Tôi mở khung chọn file của Google để bạn chọn file cấp cho Lumi đọc nhé? File không chọn tôi không thấy.', {}, { confirm: 'Chọn file trên Drive' });
+      return true;
+    }
+    if (/(tao|lap).{0,20}(bang tinh|sheet|trang tinh)/.test(t) || /(tao|lap).{0,20}(tai lieu|file docs|docs|van ban)/.test(t)) {
+      if (connNotReady('drive')) return true;
+      var isSheet = /(bang tinh|sheet|trang tinh)/.test(t);
+      var nameM = raw.match(/(?:tên|ten)\s+(.+)$/i);
+      var name = nameM ? nameM[1].trim() : (isSheet ? 'Bảng tính DriveKit' : 'Tài liệu DriveKit');
+      askConfirm('drive_create', 'Tạo ' + (isSheet ? 'bảng tính' : 'tài liệu') + ' "' + name + '" trên Google Drive của bạn không?',
+        { kind: isSheet ? 'sheet' : 'doc', name: name }, { confirm: 'Có', cancel: 'Không' });
+      return true;
+    }
+    if (/(ghi|them|viet).{0,30}(vao file|file da chon|tai lieu da chon)/.test(t)) {
+      if (connNotReady('drive')) return true;
+      var contentM = raw.match(/(?:nội dung|noi dung|:)\s*(.+)$/i);
+      var content = contentM ? contentM[1].trim() : '';
+      if (!content) { replySpeak('Bạn nói rõ nội dung muốn ghi, ví dụ: ghi vào file đã chọn nội dung mai họp lúc 9 giờ.'); return true; }
+      askConfirm('drive_append', 'Ghi thêm "' + content + '" vào cuối file bạn đã cấp gần nhất không? Tôi đọc file cũ rồi ghi lại kèm nội dung mới.',
+        { content: content }, { confirm: 'Có', cancel: 'Không' });
+      return true;
+    }
+    if (/(drive|file da chon|tai lieu da chon)/.test(t) && /(tom tat|doc|mo|noi dung)/.test(t)) { driveSummarize(raw, t); return true; }
+    if (/notion/.test(t) && /(tao|lap).{0,20}trang/.test(t)) {
+      if (connNotReady('notion')) return true;
+      var titleM = raw.match(/(?:tên|ten)\s+(.+)$/i);
+      var title = titleM ? titleM[1].trim() : 'Trang DriveKit';
+      askConfirm('notion_create', 'Tạo trang Notion "' + title + '" dưới trang bạn đã chia sẻ cho DriveKit không?',
+        { title: title }, { confirm: 'Có', cancel: 'Không' });
+      return true;
+    }
+    if (/notion/.test(t)) { notionSummarize(raw, t); return true; }
+    return false;
+  }
   function handleMcpIntent(raw, t) {
     if (/(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|^tra cuu |dung mcp search|mcp search|^search )/.test(t)) {
       var sq = t.replace(/^(hay |vui long )?(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|tra cuu|dung mcp search|mcp search|search)( cho toi| giup toi| ve| thong tin ve)?\s*/, '').trim();
@@ -815,22 +1153,31 @@
     return false;
   }
   /* [v372] Khung ket noi phai hien truoc khi auth xong de nguoi dung khong tuong tinh nang bi mat. */
+  /* [v379] Logo chi de nhan dien dich vu ket noi, khong ham y chung thuc DriveKit. */
+  var DK_CONNECT_LOGOS = {
+    calendar: '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g><g transform="translate(3.75 3.75)"><path fill="#FFFFFF" d="M148.882,43.618l-47.368-5.263l-57.895,5.263L38.355,96.25l5.263,52.632l52.632,6.579l52.632-6.579l5.263-53.947L148.882,43.618z"/><path fill="#1A73E8" d="M65.211,125.276c-3.934-2.658-6.658-6.539-8.145-11.671l9.132-3.763c0.829,3.158,2.276,5.605,4.342,7.342c2.053,1.737,4.553,2.592,7.474,2.592c2.987,0,5.553-0.908,7.697-2.724s3.224-4.132,3.224-6.934c0-2.868-1.132-5.211-3.395-7.026s-5.105-2.724-8.5-2.724h-5.276v-9.039H76.5c2.921,0,5.382-0.789,7.382-2.368c2-1.579,3-3.737,3-6.487c0-2.447-0.895-4.395-2.684-5.855s-4.053-2.197-6.803-2.197c-2.684,0-4.816,0.711-6.395,2.145s-2.724,3.197-3.447,5.276l-9.039-3.763c1.197-3.395,3.395-6.395,6.618-8.987c3.224-2.592,7.342-3.895,12.342-3.895c3.697,0,7.026,0.711,9.974,2.145c2.947,1.434,5.263,3.421,6.934,5.947c1.671,2.539,2.5,5.382,2.5,8.539c0,3.224-0.776,5.947-2.329,8.184c-1.553,2.237-3.461,3.947-5.724,5.145v0.539c2.987,1.25,5.421,3.158,7.342,5.724c1.908,2.566,2.868,5.632,2.868,9.211s-0.908,6.776-2.724,9.579c-1.816,2.803-4.329,5.013-7.513,6.618c-3.197,1.605-6.789,2.421-10.776,2.421C73.408,129.263,69.145,127.934,65.211,125.276z"/><path fill="#1A73E8" d="M121.25,79.961l-9.974,7.25l-5.013-7.605l17.987-12.974h6.895v61.197h-9.895L121.25,79.961z"/><path fill="#EA4335" d="M148.882,196.25l47.368-47.368l-23.684-10.526l-23.684,10.526l-10.526,23.684L148.882,196.25z"/><path fill="#34A853" d="M33.092,172.566l10.526,23.684h105.263v-47.368H43.618L33.092,172.566z"/><path fill="#4285F4" d="M12.039-3.75C3.316-3.75-3.75,3.316-3.75,12.039v136.842l23.684,10.526l23.684-10.526V43.618h105.263l10.526-23.684L148.882-3.75H12.039z"/><path fill="#188038" d="M-3.75,148.882v31.579c0,8.724,7.066,15.789,15.789,15.789h31.579v-47.368H-3.75z"/><path fill="#FBBC04" d="M148.882,43.618v105.263h47.368V43.618l-23.684-10.526L148.882,43.618z"/><path fill="#1967D2" d="M196.25,43.618V12.039c0-8.724-7.066-15.789-15.789-15.789h-31.579v47.368H196.25z"/></g></g></svg>',
+    drive: '<svg viewBox="0 0 87.3 78" aria-hidden="true" focusable="false"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
+    notion: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z"/></svg>'
+  };
   var MCP_CONNECT_SECTIONS = [
     { title: 'Bản đồ & di chuyển', items: [
-      { id: 'map', label: 'Map', sub: 'Tìm địa điểm, địa chỉ và giao thông', bg: '#dff3e4', fg: '#159947', icon: '<path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/>' },
-      { id: 'directions', label: 'Chỉ đường', sub: 'Tính tuyến và thời gian tới nơi', bg: '#e1ecff', fg: '#2563eb', icon: '<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h.6"/>' },
-      { id: 'metro', label: 'Metro TP.HCM', sub: 'Ước tính ga, giá vé; mua ở app nơi bán', bg: '#eee7ff', fg: '#7c3aed', icon: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>' }
+      { id: 'map', label: 'Map', bg: '#dff3e4', fg: '#159947', icon: '<path fill="#16a34a" stroke="none" d="M12 22s7.5-5.6 7.5-11.5a7.5 7.5 0 1 0-15 0C4.5 16.4 12 22 12 22Z"/><circle cx="12" cy="10.3" r="2.8" fill="#fff" stroke="none"/>' },
+      { id: 'directions', label: 'Chỉ đường', bg: '#e1ecff', fg: '#2563eb', icon: '<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h.6"/>' },
+      { id: 'metro', label: 'Metro TP.HCM', bg: '#eee7ff', fg: '#7c3aed', icon: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>' }
     ] },
     { title: 'Thông tin', items: [
-      { id: 'weather', label: 'Thời tiết', sub: 'Hiện tại và dự báo tại một nơi', bg: '#fff1d6', fg: '#d97706', icon: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18Z"/>' },
-      { id: 'search', label: 'Search', sub: 'Tìm thông tin trên web có nguồn', bg: '#e0e7ff', fg: '#4f46e5', icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>' }
+      { id: 'weather', label: 'Thời tiết', bg: '#fff1d6', fg: '#d97706', icon: '<circle cx="8" cy="8" r="3.4" fill="#f59e0b" stroke="none"/><path fill="#38bdf8" stroke="none" d="M7 19h10.2a4.3 4.3 0 0 0 .7-8.5A6.2 6.2 0 0 0 6 13.2 3.8 3.8 0 0 0 7 19Z"/>' },
+      { id: 'search', label: 'Search', bg: '#e0e7ff', fg: '#4f46e5', icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>' }
     ] },
     { title: 'Năng suất', items: [
-      { id: 'calendar', label: 'Google Calendar', sub: 'FREE đọc lịch; gói trả phí tạo/xóa', bg: '#ffffff', fg: '#2563eb', icon: '' }
+      { id: 'calendar', label: 'Google Calendar', bg: '#ffffff', fg: '#2563eb', icon: '' },
+      { id: 'drive', label: 'Google Drive', bg: '#ffffff', fg: '#a16207', icon: '<path d="M8.5 4h7L21 14l-3 6H6l-3-6L8.5 4Z"/><path d="M3 14h18M8.5 4 12 14l3.5-10M12 14l-3 6"/>' },
+      { id: 'notion', label: 'Notion', bg: '#ffffff', fg: '#000000', icon: '<path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9.5 17V8l6 9V8"/>' },
+      { id: 'contacts', label: 'Danh bạ', bg: '#fff3e4', fg: '#ea580c', icon: '<path fill="#ea580c" stroke="none" d="M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path fill="#fff7ed" stroke="none" d="M5 7h15v3H5zM5 14h15v3H5z" opacity=".55"/><circle cx="12.5" cy="10.2" r="2.1" fill="#fff" stroke="none"/><path fill="#fff" stroke="none" d="M8.6 16.4c.7-1.7 2.1-2.5 3.9-2.5s3.2.8 3.9 2.5c-1.2.7-2.5 1-3.9 1s-2.7-.3-3.9-1Z"/><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="#c2410c" stroke-width="2.2"/>' }
     ] },
     { title: 'Du lịch', items: [
-      { id: 'flights', label: 'Vé máy bay', sub: 'Chỉ tìm/so sánh vé; đặt ở nơi bán', bg: '#e0f2fe', fg: '#0284c7', icon: '<path d="M2.5 12 21 3l-6.5 18-3-7.5L2.5 12Z"/><path d="m11.5 13.5 4-4"/>' },
-      { id: 'hotels', label: 'Khách sạn', sub: 'Chỉ tìm/so sánh giá; đặt ở nơi bán', bg: '#ffe4e6', fg: '#e11d48', icon: '<path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h18M16 10h3a2 2 0 0 1 2 2v9"/><path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1"/>' }
+      { id: 'flights', label: 'Vé máy bay', bg: '#e0f2fe', fg: '#0284c7', icon: '<path fill="#0284c7" stroke="none" d="M21.5 15.5v-2l-8-4.5V4.2a1.7 1.7 0 0 0-3.4 0V9l-8 4.5v2l8-2.3v5l-2.3 1.6v1.7l4-1 4 1v-1.7l-2.3-1.6v-5l8 2.3Z"/>' },
+      { id: 'hotels', label: 'Khách sạn', bg: '#ffe4e6', fg: '#e11d48', icon: '<path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h18M16 10h3a2 2 0 0 1 2 2v9"/><path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1"/>' }
     ] }
   ];
   function mcpConnectGroup(id) {
@@ -838,82 +1185,123 @@
     for (var i = 0; i < groups.length; i++) if (groups[i].id === id) return groups[i];
     return null;
   }
-  function mcpConnectState(item, group) {
-    /* [v375] Trang thai Calendar lay tu token that phia may chu, khong suy tu nhom oauth co dinh. */
-    /* [v378] Nut Calendar chi theo trang thai may chu dung chung voi Lumi, co tren may khong du de hien Ngat ket noi. */
+  function mcpConnectState(item) {
     if (item.id === 'calendar') {
-      var gs = window.dkGcalCurrentState ? window.dkGcalCurrentState() : 'checking';
-      if (gs === 'checking') return { label: 'Đang kiểm tra kết nối Google Calendar', action: 'Đang kiểm tra…', disabled: true };
-      if (gs === 'connected') return { label: 'Đã kết nối Google Calendar', action: 'Ngắt kết nối', disabled: false, danger: true };
-      if (gs === 'unknown') return { label: 'Không kiểm tra được trạng thái Calendar', action: 'Kiểm tra lại', disabled: false };
-      return { label: window.dkGcalReason === 'reauth_required' ? 'Quyền Google Calendar đã hết hiệu lực, cần kết nối lại' : 'Chưa kết nối Google Calendar', action: 'Kết nối', disabled: false };
+      var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
+      if (cal === 'connected') return { on:true, label:'Hủy kết nối' };
+      if (cal === 'checking') return { on:false, label:'Kết nối', busy:true };
+      return { on:false, label:'Kết nối', unknown:cal === 'unknown' };
     }
-    if (!group) return { label: 'Chưa kiểm tra được trạng thái', action: item.id === 'calendar' ? 'Kết nối' : 'Xem', disabled: false };
-    if (group.state === 'ready') return { label: 'Đã sẵn sàng', action: 'Xem', disabled: false };
-    if (group.state === 'ready-fallback') return { label: 'Đang dùng nguồn dự phòng', action: 'Xem', disabled: false };
-    if (group.state === 'oauth') return { label: 'Cần kết nối tài khoản Google', action: 'Kết nối', disabled: false };
-    return { label: 'Cần gắn key phía máy chủ', action: 'Xem', disabled: false };
+    if (item.id === 'drive' || item.id === 'notion') {
+      var st = window.dkConn ? window.dkConn.state(item.id) : 'unknown';
+      if (st === 'connected') return { on:true, label:'Hủy kết nối' };
+      if (st === 'checking') return { on:false, label:'Kết nối', busy:true };
+      return { on:false, label:'Kết nối', unknown:st === 'unknown', unconfigured:st === 'unconfigured' };
+    }
+    var on = toolOn(item.id);
+    return { on:on, label:on ? 'Hủy kết nối' : 'Kết nối' };
   }
   function paintMcpStatus() {
-    var el = document.getElementById('dkMcpStatus');
-    if (!el) return;
-    el.innerHTML = '<div class="dk-connect-note">' + esc(mcpStatusNote) + '</div>' + MCP_CONNECT_SECTIONS.map(function (section) {
-      return '<div class="dk-connect-section"><h4>' + esc(section.title) + '</h4><div class="dk-connect-card">'
-        + section.items.map(function (item) {
-          var group = mcpConnectGroup(item.id);
-          var st = mcpConnectState(item, group);
-          var detail = item.id === 'calendar'
-            ? (window.dkGcalCurrentState && window.dkGcalCurrentState() === 'connected' ? 'Máy chủ đang giữ token Calendar của tài khoản này, Lumi tạo lịch không hỏi kết nối lại.'
-              : window.dkGcalCurrentState && window.dkGcalCurrentState() === 'checking' ? 'Đang hỏi máy chủ xem tài khoản này đã có token Calendar chưa.'
-              : window.dkGcalCurrentState && window.dkGcalCurrentState() === 'unknown' ? 'Chưa hỏi được máy chủ, chưa kết luận đã nối hay chưa.'
-              : 'Máy chủ chưa có token Calendar của tài khoản này.')
-            : (group && group.note ? group.note : 'Đăng nhập để kiểm tra trạng thái thật từ máy chủ.');
-          var icon = item.id === 'calendar'
-            ? '<span class="dk-connect-cal" aria-hidden="true">31</span>'
-            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + item.icon + '</svg>';
-          return '<div class="dk-connect-row" data-connect-id="' + esc(item.id) + '">'
-            + '<span class="dk-connect-icon" style="background:' + item.bg + ';color:' + item.fg + '">' + icon + '</span>'
-            + '<span class="dk-connect-main"><b>' + esc(item.label) + '</b><small>' + esc(item.sub) + '</small>'
-            + '<span class="dk-connect-detail" hidden><strong>' + esc(st.label) + '.</strong> ' + esc(detail) + '</span></span>'
-            + '<button type="button" class="dk-connect-action' + (st.danger ? ' dk-connect-danger' : '') + '" data-connect-action="' + esc(item.id) + '"' + (st.disabled ? ' disabled' : '') + '>' + esc(st.action) + '</button></div>';
-        }).join('') + '</div></div>';
+    var box = document.getElementById('dkMcpStatus');
+    if (!box) return;
+    var html = MCP_CONNECT_SECTIONS.map(function (group) {
+      var rows = group.items.map(function (item) {
+        var st = mcpConnectState(item);
+        var sub = '';
+        if (item.id === 'drive' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="drive">Chọn file trên Drive</button>';
+        if (item.id === 'contacts' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="contacts">Thêm liên hệ</button>';
+        var logo = DK_CONNECT_LOGOS[item.id];
+        var iconHtml = logo
+          ? '<span class="dk-connect-logo">' + logo + '</span>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="' + item.fg + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + item.icon + '</svg>';
+        return '<div class="dk-connect-row" data-connect-row="' + item.id + '" data-connect-id="' + item.id + '">'
+          + '<span class="dk-connect-icon" style="background:' + item.bg + '">' + iconHtml + '</span>'
+          + '<span class="dk-connect-main"><b>' + item.label + '</b></span>'
+          + '<button type="button" class="dk-connect-action' + (st.on ? ' dk-connect-danger' : '') + '" data-connect-action="' + item.id + '"'
+          + (st.busy ? ' disabled aria-busy="true"' : '') + '>' + st.label + '</button>'
+          + sub + '</div>';
+      }).join('');
+      return '<div class="dk-connect-section"><h4>' + group.title + '</h4><div class="dk-connect-card">' + rows + '</div></div>';
     }).join('');
-    el.querySelectorAll('[data-connect-action]').forEach(function (btn) {
-      btn.onclick = function () {
-        var id = btn.getAttribute('data-connect-action');
-        if (id === 'calendar' && btn.textContent.trim() === 'Ngắt kết nối') {
-          btn.textContent = 'Chắc chắn ngắt?';
-          var row0 = btn.closest('.dk-connect-row');
-          var detail0 = row0 && row0.querySelector('.dk-connect-detail');
-          if (detail0) { detail0.hidden = false; detail0.innerHTML = '<strong>Ngắt kết nối Google Calendar?</strong> DriveKit sẽ thu hồi quyền và xóa token đã lưu. Sự kiện đã tạo vẫn còn trên lịch của bạn.'; }
-          return;
-        }
-        if (id === 'calendar' && btn.textContent.trim() === 'Chắc chắn ngắt?') {
-          btn.disabled = true; btn.textContent = 'Đang ngắt…';
-          var done = function () { paintMcpStatus(); };
-          if (window.dkDisconnectGoogleCalendar) window.dkDisconnectGoogleCalendar().then(done).catch(done);
-          else done();
-          return;
-        }
-        if (id === 'calendar' && btn.textContent.trim() === 'Kiểm tra lại') {
-          btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
-          var repaint = function () { paintMcpStatus(); };
-          if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(true).then(repaint).catch(repaint);
-          else repaint();
-          return;
-        }
-        if (id === 'calendar' && btn.textContent.trim() === 'Kết nối') {
-          if (window.dkConnectGoogleCalendar) window.dkConnectGoogleCalendar();
-          else { mcpStatusNote = 'Google Calendar chưa sẵn sàng trong bản này.'; paintMcpStatus(); }
-          return;
-        }
-        var row = btn.closest('.dk-connect-row');
-        var detail = row && row.querySelector('.dk-connect-detail');
-        if (!detail) return;
-        detail.hidden = !detail.hidden;
-        btn.textContent = detail.hidden ? 'Xem' : 'Thu gọn';
+    box.innerHTML = html;
+    box.querySelectorAll('[data-connect-action]').forEach(function (btn) {
+      btn.onclick = function (e) { e.stopPropagation(); mcpConnectAction(btn.getAttribute('data-connect-action'), btn); };
+    });
+    box.querySelectorAll('[data-connect-sub]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        var id = btn.getAttribute('data-connect-sub');
+        if (!window.dkConn) return;
+        if (id === 'drive') window.dkConn.openDrivePage();
+        if (id === 'contacts') window.dkConn.openContactsPage();
       };
     });
+    box.querySelectorAll('[data-connect-row]').forEach(function (row) {
+      row.onclick = function () {
+        var id = row.getAttribute('data-connect-row');
+        if (!window.dkConn) return;
+        if (id === 'contacts') window.dkConn.openContactsPage();
+        if (id === 'drive' && mcpConnectState({ id:'drive' }).on) window.dkConn.openDrivePage();
+      };
+    });
+  }
+  function twoStepCancel(btn, run) {
+    if (btn.textContent.trim() !== 'Chắc chắn hủy?') {
+      btn.textContent = 'Chắc chắn hủy?';
+      setTimeout(function () { if (btn.isConnected) paintMcpStatus(); }, 5000);
+      return;
+    }
+    btn.disabled = true;
+    run();
+  }
+  function mcpConnectAction(id, btn) {
+    if (id === 'calendar') {
+      var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
+      if (cal === 'connected') {
+        twoStepCancel(btn, function () {
+          var done = function () { paintMcpStatus(); };
+          if (window.dkCalendarDisconnect) window.dkCalendarDisconnect().then(done, done); else done();
+        });
+        return;
+      }
+      if (cal === 'unknown' && window.dkCalendarCheck) {
+        btn.disabled = true;
+        window.dkCalendarCheck(true).then(function (next) {
+          paintMcpStatus();
+          if (next !== 'connected' && window.dkCalendarConnect) window.dkCalendarConnect();
+        });
+        return;
+      }
+      if (window.dkCalendarConnect) window.dkCalendarConnect();
+      return;
+    }
+    if (id === 'drive' || id === 'notion') {
+      if (!window.dkConn) return;
+      var st = window.dkConn.state(id);
+      if (st === 'connected') {
+        twoStepCancel(btn, function () { window.dkConn.disconnect(id).then(paintMcpStatus, paintMcpStatus); });
+        return;
+      }
+      if (st === 'unknown') {
+        btn.disabled = true;
+        window.dkConn.check(id, true).then(function (next) {
+          paintMcpStatus();
+          if (next !== 'connected' && next !== 'checking') window.dkConn.connect(id);
+        });
+        return;
+      }
+      window.dkConn.connect(id);
+      return;
+    }
+    if (id === 'contacts') {
+      if (!window.dkConn) return;
+      if (toolOn('contacts')) window.dkConn.disableContactsFlow().then(paintMcpStatus);
+      else window.dkConn.openContactsPage().then(paintMcpStatus);
+      return;
+    }
+    if (!window.dkConn) return;
+    btn.disabled = true;
+    window.dkConn.setToolEnabled(id, !toolOn(id)).then(function () { paintMcpStatus(); });
   }
   function scheduleMcpStatusRetry() {
     if (mcpStatusTimer || mcpStatusRetry >= 20) return;
@@ -928,6 +1316,7 @@
     if (!el) return;
     paintMcpStatus();
     if (window.dkGcalCheckConnected) window.dkGcalCheckConnected().then(function () { paintMcpStatus(); }).catch(function () {});
+    if (window.dkConn) { window.dkConn.check('drive', false); window.dkConn.check('notion', false); }
     if (mcpStatusBusy || (!force && mcpStatusData && Date.now() - mcpStatusAt < 60000)) return;
     if (!window.dkIdToken) {
       mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP.' : 'Đang chờ đăng nhập…';
@@ -1019,7 +1408,10 @@
     }
     if (/(live room|list room|phong live|phong truc tiep|tinh nang live|mo phong|vao phong|bat phong)/.test(t)) { openLiveRoom(); return; }
     if (/(tinh nang cuoc goi|mo cuoc goi|bat cuoc goi|mo goi|bat goi|cuoc goi len)/.test(t)) { openCallFeature(); return; }
-    if (/(danh ba|so nguoi than|lien he nguoi than)/.test(t)) { askContacts(''); return; }
+    if (contactIntent(raw, t, null)) return;
+    var gatedTool = toolForIntent(raw, t);
+    if (gatedTool && !toolOn(gatedTool)) { askEnableTool(gatedTool, raw); return; }
+    if (handleConnectionIntent(raw, t)) return;
     if (/(bat|mo) camera( bien bao)?/.test(t)) {
       var sw = document.getElementById('dkMenuCamSwitch');
       if (window.dkMenuCameraToggle && !(sw && sw.checked)) {
@@ -1059,7 +1451,7 @@
       var digits = String(raw || '').replace(/[^0-9+]/g, '');
       var who = t.replace(/^(goi dien|goi|dien)( cho| toi| den)? ?/, '').trim();
       if (digits.replace(/\D/g, '').length >= 9) {
-        askConfirm('call', 'Bạn có muốn tôi gọi số ' + digits + ' không?', { phone: digits });
+        askConfirm('call_number', 'Gọi số ' + digits + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', { name: digits, phone: digits }, { confirm: 'Có', cancel: 'Không' });
       } else if (who) {
         askContacts(who);
       } else {

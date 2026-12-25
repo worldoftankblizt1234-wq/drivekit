@@ -3317,6 +3317,7 @@ onAuthStateChanged(auth, (user) => {
   // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
   // qua Worker roi luu cac su kien dang cho.
   try{ gcalProcessOAuthReturn(); }catch(e){}
+  try{ if (window.dkConnOnAuth) window.dkConnOnAuth(); }catch(e){}
   updateLoadingProgress(30, "Đã kiểm tra đăng nhập...");
   try { dkRadarPresenceAuth(user); } catch (e) {}
   if (!user) cleanupDataSubscriptions();
@@ -11978,7 +11979,13 @@ function gcalCaptureOAuthCode(){
     const u = new URL(window.location.href);
     const code = u.searchParams.get('code');
     if (!code) return;
-    try{ localStorage.setItem('drivekit_gcal_code', code); localStorage.setItem('drivekit_gcal_state', u.searchParams.get('state') || ''); }catch(e){}
+    /* [v379] Ma OAuth phan loai theo state de code Drive/Notion khong bi luong Calendar nuot mat. */
+    const oauthState = u.searchParams.get('state') || '';
+    try{
+      if (oauthState.indexOf('drive:') === 0){ localStorage.setItem('dk_conn_code_drive', code); localStorage.setItem('dk_conn_state_drive', oauthState); }
+      else if (oauthState.indexOf('notion:') === 0){ localStorage.setItem('dk_conn_code_notion', code); localStorage.setItem('dk_conn_state_notion', oauthState); }
+      else { localStorage.setItem('drivekit_gcal_code', code); localStorage.setItem('drivekit_gcal_state', oauthState); }
+    }catch(e){}
     u.searchParams.delete('code');
     u.searchParams.delete('state');
     u.searchParams.delete('scope');
@@ -21833,6 +21840,25 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     aiLocalUserMsg(userText);
     aiLocalReply(replyText);
   }
+  function aiLocalActions(replyText, actions){
+    aiLocalReply(replyText);
+    if (!actions || !actions.length) return;
+    const list = aiEl('aiChatList');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 'ai-msg ai dk-ai-actions';
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;background:transparent;border:0;padding:0 4px';
+    actions.forEach(function(action){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = action.label;
+      btn.style.cssText = 'padding:9px 14px;border-radius:999px;border:1px solid #b2ddff;background:transparent;color:#175cd3;font-weight:750;cursor:pointer';
+      btn.onclick = function(){ row.remove(); if (action.run) action.run(); };
+      row.appendChild(btn);
+    });
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
+  }
   /* Doc cau tra loi thanh tieng khi user vua noi (khong doc khi go chu) */
   function aiMaybeSpeakReply(text){
     try{
@@ -22202,6 +22228,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // khong goi Worker AI. Dang cho tra loi luong chi duong (aiPendingNav)
     // thi chi cho phep lenh ban do an toan, con lai de aiAsk xu ly cau tra loi.
     try{
+      /* [v379] Danh ba va trang thai tat cong cu phai chan truoc lenh cuc bo/AI de chat khong dung du lieu da huy. */
+      var _dkIntentOut = [];
+      if (window.dkLumiTextIntent && window.dkLumiTextIntent(text, function(reply, actions){ _dkIntentOut.push([reply, actions]); })) {
+        aiLocalUserMsg(text);
+        _dkIntentOut.forEach(function(out){ aiLocalActions(out[0], out[1]); });
+        return;
+      }
       if (/(^|\s)(tc|tài nguyên|tai nguyen|hạn mức|han muc)(\s|$|\?)/i.test(text)) window._dkTcTopic = true;
       let lc = (window.dkLocalCmd && typeof window.dkLocalCmd.classify === 'function') ? window.dkLocalCmd.classify(text) : null;
       // Cau hoi tiep ngan ("Bao nhieu") ngay sau khi dang noi ve TC -> van la hoi so du TC
