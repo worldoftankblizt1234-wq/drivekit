@@ -193,7 +193,7 @@
   }
   function toolForIntent(raw, t) {
     if (/(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|^tra cuu |dung mcp search|mcp search|^search )/.test(t)) return 'search';
-    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|ve metro|ga metro|di metro|tu .+ den|gan nhat)/.test(t)) return 'metro';
+    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|gia metro|tien ve|ve metro|ga metro|di metro|tu .+ den|gan nhat|bao nhieu)/.test(t)) return 'metro';
     if (/(ve may bay|chuyen bay|bay tu|tim bay|dat ve bay)/.test(t)) return 'flights';
     if (/(khach san|phong nghi|dat phong|tim phong)/.test(t)) return 'hotels';
     if (/(thoi tiet|co mua khong|troi mua|mua khong|nang khong|nhiet do|bao nhieu do)/.test(t)) return 'weather';
@@ -1189,7 +1189,7 @@
       runMcp('search.web', { query: sq }, raw, 'Search');
       return true;
     }
-    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|ve metro|ga metro|di metro|tu .+ den|gan nhat)/.test(t)) {
+    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|gia metro|tien ve|ve metro|ga metro|di metro|tu .+ den|gan nhat|bao nhieu)/.test(t)) {
       mcpPosition().then(function (pos) {
         runMcp('metro.plan', pos || {}, raw, 'Metro TP.HCM');
       });
