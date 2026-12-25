@@ -730,6 +730,13 @@
     if ((state.speaking || Date.now() < state.speakUntil) && !/^(dung|dong|tat)( |$)/.test(nt)) return;
     if (state.lastSpoken && nt.length >= 4 && (state.lastSpoken.indexOf(nt) >= 0 || nt.indexOf(state.lastSpoken.slice(0, 80)) >= 0)) return;
     if (state.lastSent && Date.now() - state.lastSent.at < 6000 && nt === state.lastSent.t) return;
+    /* [v386] Nhan giong noi Android gui transcript cong don ca cau cu; cat tien to cau da gui de cau sau khong noi vao cau truoc. */
+    if (state.lastSent && nt.length > state.lastSent.t.length && nt.indexOf(state.lastSent.t) === 0) {
+      var cutWords = state.lastSent.t.split(' ').length;
+      text = text.split(/\s+/).slice(cutWords).join(' ').trim();
+      if (!text) return;
+      nt = norm(text);
+    }
     if (isFinal) {
       if (!(state.cmdFinal && norm(state.cmdFinal).slice(-nt.length) === nt)) {
         state.cmdFinal = (state.cmdFinal + ' ' + text).trim();
@@ -1207,13 +1214,14 @@
       return true;
     }
     if (/(khach san|phong nghi|dat phong|tim phong)/.test(t)) {
-      var hm = t.match(/(?:o|tai) (.+)$/) || t.match(/khach san (.+)$/);
-      var place = hm ? cleanPlace(hm[1].replace(/\btu\b.*$/, '')) : '';
+      var oi = t.lastIndexOf(' o ');
+      var hm = oi >= 0 ? [null, t.slice(oi + 3)] : t.match(/khach san (.+)$/);
+      var place = hm ? cleanPlace(hm[1].replace(/\btu\b.*$/, '').replace(/\b(la bao nhieu|bao nhieu|re nhat|hien tai|nam nguoi|hai nguoi|ba nguoi|bon nguoi|sau nguoi|bay nguoi|tam nguoi|chin nguoi|muoi nguoi)\b.*$/, '')) : '';
       if (!place) { replySpeak('Bạn nói rõ nơi muốn ở nhé. Ví dụ: tìm khách sạn ở Đà Lạt ngày mai, hai người.'); return true; }
       var arrival = mcpDateAt(raw, t, 0);
       var departure = mcpDateAt(raw, t, 1);
       if (departure <= arrival) departure = new Date(arrival.getFullYear(), arrival.getMonth(), arrival.getDate() + 1);
-      var guests = t.match(/(\d+) nguoi/);
+      var guests = t.match(/(\d+) nguoi/) || (function () { var wm = t.match(/\b(hai|ba|bon|nam|sau|bay|tam|chin|muoi) nguoi\b/); return wm ? [wm[0], { hai:2, ba:3, bon:4, nam:5, sau:6, bay:7, tam:8, chin:9, muoi:10 }[wm[1]]] : null; })();
       mcpPosition().then(function (pos) {
         var a = { query: place, arrival: mcpIsoDate(arrival), departure: mcpIsoDate(departure), adults: guests ? Math.min(10, Number(guests[1])) : 2, rooms: 1 };
         runMcp('hotels.search', a, raw, 'Khách sạn');
@@ -1750,6 +1758,7 @@
     startListen();
   }
   function listenCommand() {
+    if (!state.cmdFinal && !state.cmdInterim) setHeard('');
     state.mode = 'command';
     state.blocked = false;
     startListen();
