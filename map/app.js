@@ -11760,6 +11760,54 @@ function gcalConnectOnly(){
   return true;
 }
 window.dkConnectGoogleCalendar = gcalConnectOnly;
+/* [v375] Co tren may chi de ve giao dien ngay; trang thai that hoi Worker noi giu refresh token. */
+let gcalStatusAt = 0;
+function gcalSetConnectedFlag(on){
+  try{ if (on) localStorage.setItem('drivekit_gcal_connected', '1'); else localStorage.removeItem('drivekit_gcal_connected'); }catch(e){}
+}
+window.dkGcalConnected = function(){
+  try{ return localStorage.getItem('drivekit_gcal_connected') === '1'; }catch(e){ return false; }
+};
+window.dkGcalCheckConnected = async function(){
+  const uid = gcalUid();
+  if (!uid || !window.dkIdToken) return null;
+  if (Date.now() - gcalStatusAt < 60000) return window.dkGcalConnected();
+  gcalStatusAt = Date.now();
+  try{
+    const idToken = await window.dkIdToken();
+    if (!idToken) return null;
+    const r = await fetch(WORKER_URL + '/api/calendar/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken }), signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j || typeof j.connected !== 'boolean') return null;
+    const before = window.dkGcalConnected();
+    gcalSetConnectedFlag(j.connected);
+    if (before !== j.connected && window.dkPaintMcpStatus) window.dkPaintMcpStatus();
+    return j.connected;
+  }catch(e){ return null; }
+};
+window.dkDisconnectGoogleCalendar = async function(){
+  const uid = gcalUid();
+  if (!uid){ showCustomToast('Đăng nhập trước rồi mới ngắt kết nối Google Calendar nhé.', 'error'); return false; }
+  try{
+    const idToken = window.dkIdToken ? await window.dkIdToken() : '';
+    const r = await fetch(WORKER_URL + '/api/calendar/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken }), signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    try{
+      localStorage.removeItem('drivekit_gcal_pending');
+      localStorage.removeItem('drivekit_gcal_pending_before_connect');
+      localStorage.removeItem('drivekit_gcal_code');
+      localStorage.removeItem('dk_gcal_pending_create');
+    }catch(e){}
+    gcalSetConnectedFlag(false);
+    gcalStatusAt = Date.now();
+    showCustomToast('Đã ngắt kết nối Google Calendar. Sự kiện đã tạo vẫn còn trên lịch của bạn.', 'success');
+    return true;
+  }catch(e){
+    showCustomToast('Chưa ngắt được kết nối Google Calendar: ' + e.message, 'error');
+    return false;
+  }
+};
 async function gcalSaveTrip(trip, opts){
   const auto = !!(opts && opts.auto);
   const uid = gcalUid();
@@ -11919,6 +11967,18 @@ async function gcalProcessOAuthReturn(){
       return;
     }
     showCustomToast('Đã kết nối Google Calendar.', 'success');
+    gcalSetConnectedFlag(true);
+    gcalStatusAt = Date.now();
+    /* [v375] Su kien Lumi giu cho truoc khi xin quyen phai tao ngay sau khi cap quyen xong. */
+    try{
+      const pendingCreate = JSON.parse(localStorage.getItem('dk_gcal_pending_create') || 'null');
+      if (pendingCreate && pendingCreate.summary && pendingCreate.start){
+        localStorage.removeItem('dk_gcal_pending_create');
+        const rc = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: [pendingCreate] }), signal: AbortSignal.timeout(30000) });
+        const jc = await rc.json().catch(() => ({}));
+        showCustomToast(jc && jc.ok ? ('Đã tạo lịch "' + pendingCreate.summary + '" trên Google Calendar.') : 'Đã kết nối Calendar nhưng chưa tạo được lịch đang chờ, bạn nói Lumi tạo lại nhé.', jc && jc.ok ? 'success' : 'error');
+      }
+    }catch(e){}
     let pending = null;
     try{ pending = JSON.parse(localStorage.getItem('drivekit_gcal_pending') || 'null'); }catch(e){}
     if (pending && pending.connectOnly){

@@ -2427,5 +2427,6 @@ body.light-mode .dk-connect-row + .dk-connect-row{border-top-color:#e7ebf0}
 .dk-connect-detail strong{color:var(--text)}
 .dk-connect-action{background:transparent;color:#1677ff;font-size:1rem;font-weight:600;line-height:1.2;padding:12px 0 12px 8px;white-space:nowrap}
 .dk-connect-action:disabled{color:var(--text-muted);cursor:default}
+.dk-connect-danger{color:#d92d20}
 @media (max-width:380px){.dk-connect-card{padding:2px 14px}.dk-connect-row{grid-template-columns:42px minmax(0,1fr) auto;column-gap:11px}.dk-connect-icon{width:42px;height:42px;border-radius:12px}.dk-connect-main b{font-size:.98rem}.dk-connect-main small{font-size:.84rem}.dk-connect-action{font-size:.95rem}}
 .dk-mcp-thumb{display:block;width:100%;height:110px;object-fit:cover;border-radius:12px;margin-bottom:8px}

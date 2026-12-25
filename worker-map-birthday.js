@@ -1945,6 +1945,30 @@ export default {
           return json({ ok:true, hasRefresh: !!j.refresh_token });
         }catch(e){ return json({ ok:false, error:'exchange failed: ' + e.message }, 502); }
       }
+      /* [v375] Trang thai va ngat ket noi phai xac minh ID token nhu doc lich, vi token nam o KV theo uid. */
+      if((path==='/api/calendar/status'||path==='/api/calendar/disconnect')&&request.method==='POST'){
+        const b = await request.json().catch(() => ({}));
+        const uid = String(b.uid || ''), idToken = String(b.idToken || '');
+        if(!uid || !idToken) return json({ ok:false, error:'missing uid/idToken' }, 400);
+        try{
+          const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
+          const vj = await vr.json().catch(() => ({}));
+          if(!vr.ok || vj.aud !== 'drivekit-c88ef' || vj.sub !== uid) return json({ ok:false, error:'invalid_token' }, 401);
+        }catch(e){ return json({ ok:false, error:'token_verify_failed' }, 502); }
+        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
+        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
+        if(path==='/api/calendar/status') return json({ ok:true, connected: !!refresh });
+        if(refresh){
+          try{
+            await fetch('https://oauth2.googleapis.com/revoke', {
+              method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({ token: refresh })
+            });
+          }catch(e){}
+          await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid);
+        }
+        return json({ ok:true, connected:false });
+      }
       /* [v362] Doc lich phai xac minh ID token vi uid trong body khong du de chung minh chu tai khoan. */
       if(path==='/api/calendar/list'&&request.method==='POST'){
         const b = await request.json().catch(() => ({}));

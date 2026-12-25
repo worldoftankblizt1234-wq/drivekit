@@ -245,7 +245,17 @@
     } else if (kind === 'mcp_actions') {
       mcpOpenAction(data && data.actions && data.actions[0]);
     } else if (kind === 'mcp_calendar_create') {
-      runMcp('calendar.create', data.args, data.query, 'Lịch của bạn');
+      /* [v375] Chua ket noi thi mo xin quyen va giu su kien cho, khong bao da tao khi chua tao. */
+      var goCreate = function () { runMcp('calendar.create', data.args, data.query, 'Lịch của bạn'); };
+      if (window.dkGcalCheckConnected) {
+        window.dkGcalCheckConnected().then(function (connected) {
+          if (connected === false && window.dkConnectGoogleCalendar) {
+            try { localStorage.setItem('dk_gcal_pending_create', JSON.stringify(data.args)); } catch (e) {}
+            replySpeak('Bạn chưa kết nối Google Calendar. Tôi mở Google để xin quyền, cấp xong lịch "' + data.args.summary + '" sẽ được tạo.');
+            setTimeout(function () { window.dkConnectGoogleCalendar(); }, 1600);
+          } else goCreate();
+        }).catch(goCreate);
+      } else goCreate();
     } else if (kind === 'mcp_calendar_delete') {
       runMcp('calendar.delete', { eventId: data.eventId, summary: data.summary }, 'Xóa lịch ' + data.summary, 'Lịch của bạn');
     } else if (kind === 'share_location') {
@@ -614,6 +624,63 @@
   function cleanPlace(s) {
     return String(s || '').replace(/\b(ngay|vao|luc|di|ve|khu hoi|mot chieu|gia re|re nhat)\b.*$/, '').replace(/\s+/g, ' ').trim();
   }
+  /* [v375] Ten viec lay tu cau goc de giu dau; cum lenh lap o dau cau phai bo de khong thanh ten viec. */
+  function parseCalendarCreate(raw, nowIn) {
+    var words = String(raw || '').trim().split(/\s+/).filter(Boolean);
+    var nw = words.map(function (w) { return norm(w); });
+    var triggers = [['tao', 'lich'], ['them', 'lich'], ['dat', 'lich'], ['nhac', 'lich'], ['nhac', 'toi']];
+    var at = -1;
+    for (var i = 0; i + 1 < nw.length; i++) {
+      for (var j = 0; j < triggers.length; j++) {
+        if (nw[i] === triggers[j][0] && nw[i + 1] === triggers[j][1]) at = i + 2;
+      }
+    }
+    if (at < 0) return null;
+    var tm = String(raw).match(/(\d{1,2})\s*[:h]\s*(\d{2})\b/i)
+      || String(raw).match(/(\d{1,2})\s*(?:giờ|gio)\s*(\d{1,2})?\s*(?:phút|phut)?/i)
+      || String(raw).match(/(\d{1,2})\s*h\b/i);
+    if (!tm) return null;
+    var hour = Number(tm[1]), minute = Number(tm[2] || 0);
+    if (hour > 23 || minute > 59) return null;
+    var flat = ' ' + nw.join(' ') + ' ';
+    var afterTime = norm(String(raw).slice(tm.index + tm[0].length));
+    var meridiem = (afterTime.match(/\b(sang|chieu|toi|dem)\b/) || flat.match(/\b(sang|chieu|toi|dem)\b/) || [])[1] || '';
+    if ((meridiem === 'chieu' || meridiem === 'toi') && hour < 12) hour += 12;
+    if (meridiem === 'dem' && hour === 12) hour = 0;
+    if (meridiem === 'sang' && hour === 12) hour = 0;
+    var now = nowIn ? new Date(nowIn) : new Date();
+    var day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var dm = String(raw).match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
+    if (dm && Number(dm[1]) <= 31 && Number(dm[2]) <= 12) {
+      var y = dm[3] ? Number(dm[3]) : now.getFullYear();
+      if (y < 100) y += 2000;
+      day = new Date(y, Number(dm[2]) - 1, Number(dm[1]));
+      if (!dm[3] && day < new Date(now.getFullYear(), now.getMonth(), now.getDate())) day.setFullYear(y + 1);
+    } else if (/ ngay mot /.test(flat)) day.setDate(day.getDate() + 2);
+    else if (/ ngay mai /.test(flat) || / mai /.test(' ' + afterTime + ' ')) day.setDate(day.getDate() + 1);
+    else if (/ tuan sau /.test(flat)) day.setDate(day.getDate() + 7);
+    var dropSeq = [['toi', 'nay'], ['hom', 'nay'], ['sang', 'nay'], ['chieu', 'nay'], ['ngay', 'mai'], ['ngay', 'mot'], ['tuan', 'sau'], ['vao', 'luc']];
+    var kept = [];
+    for (var k = at; k < words.length; k++) {
+      var seq = false;
+      for (var s = 0; s < dropSeq.length; s++) {
+        if (nw[k] === dropSeq[s][0] && nw[k + 1] === dropSeq[s][1]) { k++; seq = true; break; }
+      }
+      if (seq) continue;
+      var w = nw[k];
+      if (/^\d{1,2} \d{2}$/.test(w) || /^\d{1,2}h\d{0,2}$/.test(w) || /^\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?$/.test(words[k])) continue;
+      if (/^\d{1,2}$/.test(w) && (nw[k + 1] === 'gio' || nw[k + 1] === 'h')) { k++; if (/^\d{1,2}$/.test(nw[k + 1] || '')) k++; if (nw[k + 1] === 'phut') k++; continue; }
+      if (w === 'luc' || w === 'gio' || w === 'phut' || w === 'sang' || w === 'chieu' || w === 'dem') continue;
+      if (!kept.length && (w === 'cho' || w === 'toi' || w === 'giup' || w === 'vao' || w === 'ngay')) continue;
+      kept.push(words[k].replace(/[,.!?]+$/, ''));
+    }
+    var title = kept.join(' ').replace(/\s+/g, ' ').trim();
+    if (!title) return null;
+    title = title.charAt(0).toUpperCase() + title.slice(1);
+    var start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+    return { title: title, start: start, end: new Date(start.getTime() + 3600000) };
+  }
+  window.dkParseCalendarCreate = parseCalendarCreate;
   function handleMcpIntent(raw, t) {
     if (/(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|^tra cuu |dung mcp search|mcp search|^search )/.test(t)) {
       var sq = t.replace(/^(hay |vui long )?(tim tren web|tim kiem tren web|tim tren mang|tra cuu tren web|tra tren mang|tra cuu|dung mcp search|mcp search|search)( cho toi| giup toi| ve| thong tin ve)?\s*/, '').trim();
@@ -652,17 +719,13 @@
       });
       return true;
     }
-    if (/(tao lich|them lich|dat lich|nhac toi)/.test(t)) {
-      var cm = t.match(/(?:tao lich|them lich|dat lich|nhac toi) (.+?)(?: luc| vao luc| ngay|$)/);
-      var hour = t.match(/(\d{1,2}) gio(?: (\d{1,2}) phut)?/);
-      if (!cm || !hour) { replySpeak('Bạn nói rõ tên việc và giờ nhé. Ví dụ: tạo lịch họp lúc 9 giờ ngày mai.'); return true; }
-      var day = mcpDateAt(raw, t, 0);
-      var start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(hour[1]), Number(hour[2] || 0));
-      var end = new Date(start.getTime() + 3600000);
-      var title = cleanPlace(cm[1]);
-      askConfirm('mcp_calendar_create', 'Bạn có muốn tạo lịch ' + title + ' lúc ' + start.toLocaleString('vi-VN') + ' không? Việc này tốn một lượt MCP.', {
-        args: { summary: title, start: start.toISOString(), end: end.toISOString() }, query: raw
-      }, { confirm: 'Tạo lịch' });
+    if (/(tao lich|them lich|dat lich|nhac lich|nhac toi)/.test(t)) {
+      var cal = parseCalendarCreate(raw);
+      if (!cal) { replySpeak('Bạn nói rõ tên việc và giờ nhé. Ví dụ: tạo lịch họp lúc 9 giờ ngày mai.'); return true; }
+      var when = cal.start.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+      askConfirm('mcp_calendar_create', 'Tạo lịch "' + cal.title + '" lúc ' + when + ' trên Google Calendar không?', {
+        args: { summary: cal.title, start: cal.start.toISOString(), end: cal.end.toISOString() }, query: raw
+      }, { confirm: 'Có', cancel: 'Không' });
       return true;
     }
     if (/(lich hom nay|lich ngay mai|lich sap toi|co lich gi|lich cua toi|su kien sap toi)/.test(t)) {
@@ -706,6 +769,12 @@
     return null;
   }
   function mcpConnectState(item, group) {
+    /* [v375] Trang thai Calendar lay tu token that phia may chu, khong suy tu nhom oauth co dinh. */
+    var gcalOn = window.dkGcalConnected ? window.dkGcalConnected()
+      : (function () { try { return localStorage.getItem('drivekit_gcal_connected') === '1'; } catch (e) { return false; } })();
+    if (item.id === 'calendar' && gcalOn) {
+      return { label: 'Đã kết nối Google Calendar', action: 'Ngắt kết nối', disabled: false, danger: true };
+    }
     if (!group) return { label: 'Chưa kiểm tra được trạng thái', action: item.id === 'calendar' ? 'Kết nối' : 'Xem', disabled: false };
     if (group.state === 'ready') return { label: 'Đã sẵn sàng', action: 'Xem', disabled: false };
     if (group.state === 'ready-fallback') return { label: 'Đang dùng nguồn dự phòng', action: 'Xem', disabled: false };
@@ -728,12 +797,26 @@
             + '<span class="dk-connect-icon" style="background:' + item.bg + ';color:' + item.fg + '">' + icon + '</span>'
             + '<span class="dk-connect-main"><b>' + esc(item.label) + '</b><small>' + esc(item.sub) + '</small>'
             + '<span class="dk-connect-detail" hidden><strong>' + esc(st.label) + '.</strong> ' + esc(detail) + '</span></span>'
-            + '<button type="button" class="dk-connect-action" data-connect-action="' + esc(item.id) + '"' + (st.disabled ? ' disabled' : '') + '>' + esc(st.action) + '</button></div>';
+            + '<button type="button" class="dk-connect-action' + (st.danger ? ' dk-connect-danger' : '') + '" data-connect-action="' + esc(item.id) + '"' + (st.disabled ? ' disabled' : '') + '>' + esc(st.action) + '</button></div>';
         }).join('') + '</div></div>';
     }).join('');
     el.querySelectorAll('[data-connect-action]').forEach(function (btn) {
       btn.onclick = function () {
         var id = btn.getAttribute('data-connect-action');
+        if (id === 'calendar' && btn.textContent.trim() === 'Ngắt kết nối') {
+          btn.textContent = 'Chắc chắn ngắt?';
+          var row0 = btn.closest('.dk-connect-row');
+          var detail0 = row0 && row0.querySelector('.dk-connect-detail');
+          if (detail0) { detail0.hidden = false; detail0.innerHTML = '<strong>Ngắt kết nối Google Calendar?</strong> DriveKit sẽ thu hồi quyền và xóa token đã lưu. Sự kiện đã tạo vẫn còn trên lịch của bạn.'; }
+          return;
+        }
+        if (id === 'calendar' && btn.textContent.trim() === 'Chắc chắn ngắt?') {
+          btn.disabled = true; btn.textContent = 'Đang ngắt…';
+          var done = function () { paintMcpStatus(); };
+          if (window.dkDisconnectGoogleCalendar) window.dkDisconnectGoogleCalendar().then(done).catch(done);
+          else done();
+          return;
+        }
         if (id === 'calendar' && btn.textContent.trim() === 'Kết nối') {
           if (window.dkConnectGoogleCalendar) window.dkConnectGoogleCalendar();
           else { mcpStatusNote = 'Google Calendar chưa sẵn sàng trong bản này.'; paintMcpStatus(); }
@@ -759,6 +842,7 @@
     var el = document.getElementById('dkMcpStatus');
     if (!el) return;
     paintMcpStatus();
+    if (window.dkGcalCheckConnected) window.dkGcalCheckConnected();
     if (mcpStatusBusy || (!force && mcpStatusData && Date.now() - mcpStatusAt < 60000)) return;
     if (!window.dkIdToken) {
       mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP.' : 'Đang chờ đăng nhập…';
@@ -788,6 +872,7 @@
       paintMcpStatus();
     });
   }
+  window.dkPaintMcpStatus = paintMcpStatus;
   window.dkMcpRefreshStatus = function () {
     mcpStatusAt = 0; mcpStatusRetry = 0;
     if (mcpStatusTimer) { clearTimeout(mcpStatusTimer); mcpStatusTimer = null; }
