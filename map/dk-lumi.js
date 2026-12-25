@@ -231,6 +231,10 @@
       setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
     }
     if (kind === 'read_news') { playItem(data && data.item); return; }
+    if (kind === 'mcp_calendar_status_retry') {
+      askCalendarCreate({ title: data.args.summary, start: new Date(data.args.start), end: new Date(data.args.end) }, data.query);
+      return;
+    }
     if (kind === 'sos') {
       closeLumi();
       if (window.dkSosStart) window.dkSosStart('other');
@@ -275,9 +279,9 @@
             askConfirm('mcp_calendar_connect_create',
               'Chưa kết nối Google Calendar. Kết nối để tạo ' + data.args.summary + ' ' + (data.when || '') + '?',
               data, { confirm: 'Có', cancel: 'Không' });
-          } else replySpeak('Chưa kiểm tra được kết nối Google Calendar lúc này, bạn thử lại sau nhé. Tôi chưa tạo lịch nào.');
+          } else askConfirm('mcp_calendar_status_retry', 'Chưa kiểm tra được kết nối Google Calendar lúc này. Thử kiểm tra lại để tạo ' + data.args.summary + ' ' + (data.when || '') + '?', data, { confirm: 'Thử lại', cancel: 'Để sau' });
         }).catch(function () {
-          replySpeak('Chưa kiểm tra được kết nối Google Calendar lúc này, bạn thử lại sau nhé. Tôi chưa tạo lịch nào.');
+          askConfirm('mcp_calendar_status_retry', 'Chưa kiểm tra được kết nối Google Calendar lúc này. Thử kiểm tra lại để tạo ' + data.args.summary + ' ' + (data.when || '') + '?', data, { confirm: 'Thử lại', cancel: 'Để sau' });
         });
       } else goCreate();
     } else if (kind === 'mcp_calendar_delete') {
@@ -742,10 +746,11 @@
       } else if (connected === false) {
         askConfirm('mcp_calendar_connect_create', 'Chưa kết nối Google Calendar. Kết nối để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
       } else {
-        askConfirm('mcp_calendar_connect_create', 'Chưa kiểm tra được kết nối Google Calendar. Kết nối lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
+        /* [v377] Loi kiem tra trang thai khong phai loi cap quyen; bat cap quyen lai chi tao vong lap. */
+        askConfirm('mcp_calendar_status_retry', 'Chưa kiểm tra được kết nối Google Calendar lúc này. Thử kiểm tra lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Thử lại', cancel: 'Để sau' });
       }
     }).catch(function () {
-      askConfirm('mcp_calendar_connect_create', 'Chưa kiểm tra được kết nối Google Calendar. Kết nối lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Có', cancel: 'Không' });
+      askConfirm('mcp_calendar_status_retry', 'Chưa kiểm tra được kết nối Google Calendar lúc này. Thử kiểm tra lại để tạo ' + cal.title + ' ' + when + '?', data, { confirm: 'Thử lại', cancel: 'Để sau' });
     });
   }
   window.dkAskCalendarCreate = askCalendarCreate;
@@ -837,6 +842,9 @@
     /* [v375] Trang thai Calendar lay tu token that phia may chu, khong suy tu nhom oauth co dinh. */
     var gcalOn = window.dkGcalConnected ? window.dkGcalConnected()
       : (function () { try { return localStorage.getItem('drivekit_gcal_connected') === '1'; } catch (e) { return false; } })();
+    if (item.id === 'calendar' && gcalOn && window.dkGcalLastCheckOk === false) {
+      return { label: 'Chưa kiểm tra được trạng thái Calendar', action: 'Kiểm tra lại', disabled: false };
+    }
     if (item.id === 'calendar' && gcalOn) {
       return { label: 'Đã kết nối Google Calendar', action: 'Ngắt kết nối', disabled: false, danger: true };
     }
@@ -882,6 +890,13 @@
           else done();
           return;
         }
+        if (id === 'calendar' && btn.textContent.trim() === 'Kiểm tra lại') {
+          btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
+          var repaint = function () { paintMcpStatus(); };
+          if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(true).then(repaint).catch(repaint);
+          else repaint();
+          return;
+        }
         if (id === 'calendar' && btn.textContent.trim() === 'Kết nối') {
           if (window.dkConnectGoogleCalendar) window.dkConnectGoogleCalendar();
           else { mcpStatusNote = 'Google Calendar chưa sẵn sàng trong bản này.'; paintMcpStatus(); }
@@ -907,7 +922,7 @@
     var el = document.getElementById('dkMcpStatus');
     if (!el) return;
     paintMcpStatus();
-    if (window.dkGcalCheckConnected) window.dkGcalCheckConnected();
+    if (window.dkGcalCheckConnected) window.dkGcalCheckConnected().then(function () { paintMcpStatus(); }).catch(function () {});
     if (mcpStatusBusy || (!force && mcpStatusData && Date.now() - mcpStatusAt < 60000)) return;
     if (!window.dkIdToken) {
       mcpStatusNote = mcpStatusRetry >= 20 ? 'Đăng nhập để xem trạng thái và quota MCP.' : 'Đang chờ đăng nhập…';

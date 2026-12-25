@@ -10,6 +10,51 @@ const MAPILLARY_ICON_BASE ='https://drive-kit.pages.dev/map/mapillary_sign';
 // KHONG bao gio de trong code.
 const GCAL_CLIENT_ID = '989440698208-g9941a67tjdm9qbr5rkhr89837742cqi.apps.googleusercontent.com';
 const GCAL_REDIRECT_URI = 'https://drive-kit.pages.dev/map/';
+/* [v377] Firebase ID token phai verify bang JWKS securetoken; oauth2 tokeninfo chi nhan Google OAuth ID token nen luon tra 401 cho token Firebase. */
+let gcalJwksCache = null;
+async function verifyFirebaseIdToken(idToken){
+  try{
+    if(!idToken || typeof idToken !== 'string') return null;
+    const parts = idToken.split('.');
+    if(parts.length !== 3) return null;
+    const b64 = (x) => { x = x.replace(/-/g, '+').replace(/_/g, '/'); while(x.length % 4) x += '='; return atob(x); };
+    const header = JSON.parse(b64(parts[0]));
+    const payload = JSON.parse(b64(parts[1]));
+    const now = Math.floor(Date.now() / 1000);
+    if(!payload || payload.exp < now || payload.aud !== 'drivekit-c88ef' || payload.iss !== 'https://securetoken.google.com/drivekit-c88ef' || !payload.sub) return null;
+    if(!gcalJwksCache || gcalJwksCache.at < Date.now() - 3600000){
+      const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+      if(!r.ok) return null;
+      gcalJwksCache = { at: Date.now(), keys: (await r.json()).keys || [] };
+    }
+    const jwk = gcalJwksCache.keys.find(k => k.kid === header.kid);
+    if(!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' }, false, ['verify']);
+    const sig = Uint8Array.from(b64(parts[2]), c => c.charCodeAt(0));
+    const okSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, new TextEncoder().encode(parts[0] + '.' + parts[1]));
+    return okSig ? String(payload.sub) : null;
+  }catch(e){ return null; }
+}
+/* [v377] Google co luc khong tra refresh token du da prompt=consent; access token ngan han van tao duoc lich ngay thay vi bat cap quyen lap vo han. */
+async function gcalAccessToken(env, uid){
+  if(!env.DRIVEKIT_KV) return { error:'kv not configured', status:500 };
+  const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
+  let refreshDead = false;
+  if(refresh){
+    if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return { error:'calendar not configured', status:500 };
+    const tr = await fetch('https://oauth2.googleapis.com/token', {
+      method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
+    });
+    const tj = await tr.json().catch(() => ({}));
+    if(tr.ok && tj.access_token) return { access: tj.access_token };
+    if(tj && tj.error === 'invalid_grant'){ await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid); refreshDead = true; }
+    else return { error:(tj && (tj.error_description || tj.error)) || 'token refresh failed', status:502 };
+  }
+  const stored = await env.DRIVEKIT_KV.get('gcal_access_' + uid);
+  if(stored) return { access: stored, accessOnly:true };
+  return { error: refreshDead ? 'calendar_reauth_required' : 'not_connected', status:401 };
+}
 const CORS ={
   'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers':'Content-Type, Authorization, X-DriveKit-Client'
 };
@@ -1930,14 +1975,9 @@ export default {
         const b = await request.json().catch(() => ({}));
         const code = String(b.code || ''), uid = String(b.uid || ''), idToken = String(b.idToken || '');
         if(!code || !uid) return json({ ok:false, error:'missing code/uid' }, 400);
-        /* [v376] Refresh token luu theo uid da xac minh tu ID token, khong tin uid trong body. */
-        if(idToken){
-          try{
-            const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
-            const vj = await vr.json().catch(() => ({}));
-            if(!vr.ok || vj.aud !== 'drivekit-c88ef' || vj.sub !== uid) return json({ ok:false, error:'invalid_token' }, 401);
-          }catch(e){ return json({ ok:false, error:'token_verify_failed' }, 502); }
-        }
+        /* [v377] Refresh token luu theo uid da xac minh tu Firebase ID token, khong tin uid trong body. */
+        const verifiedUid = await verifyFirebaseIdToken(idToken);
+        if(!verifiedUid || verifiedUid !== uid) return json({ ok:false, error:'invalid_token' }, 401);
         if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
         try{
           const r = await fetch('https://oauth2.googleapis.com/token', {
@@ -1946,21 +1986,25 @@ export default {
             body: new URLSearchParams({ grant_type:'authorization_code', code, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET, redirect_uri:GCAL_REDIRECT_URI })
           });
           const j = await r.json().catch(() => ({}));
-          if(!r.ok || !j.access_token) return json({ ok:false, error:'token_exchange_failed' }, 502);
-          const scopes = String(j.scope || '').split(' ');
+          if(!r.ok || !j.access_token) return json({ ok:false, error:'token_exchange_failed', detail:(j && j.error) || '' }, 502);
+          const scopes = String(j.scope || '').split(' ').filter(Boolean);
           if(scopes.length && !scopes.includes('https://www.googleapis.com/auth/calendar.events')){
             return json({ ok:false, error:'calendar_scope_missing', hasRefresh:false }, 403);
           }
-          /* [v376] Khong co refresh token moi thi chi coi la da noi khi KV con token cu dung duoc. */
-          let stored = false;
+          /* [v377] Khong co refresh token moi: con token cu thi dung tiep, khong thi luu access token ngan han de tao lich ngay. */
           if(j.refresh_token && env.DRIVEKIT_KV){
             await env.DRIVEKIT_KV.put('gcal_refresh_' + uid, j.refresh_token);
-            stored = true;
-          } else if(env.DRIVEKIT_KV){
-            stored = !!(await env.DRIVEKIT_KV.get('gcal_refresh_' + uid));
+            return json({ ok:true, hasRefresh:true, stored:true });
           }
-          if(!stored) return json({ ok:false, error:'no_refresh_token', hasRefresh:false }, 502);
-          return json({ ok:true, hasRefresh:true, stored:true });
+          if(env.DRIVEKIT_KV && await env.DRIVEKIT_KV.get('gcal_refresh_' + uid)){
+            return json({ ok:true, hasRefresh:true, stored:true, keptOld:true });
+          }
+          if(env.DRIVEKIT_KV){
+            const ttl = Math.max(60, Math.min(3300, (Number(j.expires_in) || 3600) - 120));
+            await env.DRIVEKIT_KV.put('gcal_access_' + uid, j.access_token, { expirationTtl: ttl });
+            return json({ ok:true, hasRefresh:false, accessOnly:true, stored:true });
+          }
+          return json({ ok:false, error:'no_refresh_token', hasRefresh:false }, 502);
         }catch(e){ return json({ ok:false, error:'exchange failed: ' + e.message }, 502); }
       }
       /* [v375] Trang thai va ngat ket noi phai xac minh ID token nhu doc lich, vi token nam o KV theo uid. */
@@ -1968,22 +2012,21 @@ export default {
         const b = await request.json().catch(() => ({}));
         const uid = String(b.uid || ''), idToken = String(b.idToken || '');
         if(!uid || !idToken) return json({ ok:false, error:'missing uid/idToken' }, 400);
-        try{
-          const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
-          const vj = await vr.json().catch(() => ({}));
-          if(!vr.ok || vj.aud !== 'drivekit-c88ef' || vj.sub !== uid) return json({ ok:false, error:'invalid_token' }, 401);
-        }catch(e){ return json({ ok:false, error:'token_verify_failed' }, 502); }
+        const verifiedUid = await verifyFirebaseIdToken(idToken);
+        if(!verifiedUid || verifiedUid !== uid) return json({ ok:false, error:'invalid_token' }, 401);
         if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
         const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
-        if(path==='/api/calendar/status') return json({ ok:true, connected: !!refresh, reason: refresh ? 'token_present' : 'no_token' });
-        if(refresh){
+        const accessOnly = refresh ? null : await env.DRIVEKIT_KV.get('gcal_access_' + uid);
+        if(path==='/api/calendar/status') return json({ ok:true, connected: !!(refresh || accessOnly), reason: refresh ? 'token_present' : (accessOnly ? 'access_token_only' : 'no_token') });
+        if(refresh || accessOnly){
           try{
             await fetch('https://oauth2.googleapis.com/revoke', {
               method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
-              body: new URLSearchParams({ token: refresh })
+              body: new URLSearchParams({ token: refresh || accessOnly })
             });
           }catch(e){}
           await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid);
+          await env.DRIVEKIT_KV.delete('gcal_access_' + uid);
         }
         return json({ ok:true, connected:false });
       }
@@ -1992,25 +2035,12 @@ export default {
         const b = await request.json().catch(() => ({}));
         const uid = String(b.uid || ''), idToken = String(b.idToken || '');
         if(!uid || !idToken) return json({ ok:false, error:'missing uid/idToken' }, 400);
+        const verifiedUid = await verifyFirebaseIdToken(idToken);
+        if(!verifiedUid || verifiedUid !== uid) return json({ ok:false, error:'invalid_token' }, 401);
         try{
-          const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
-          const vj = await vr.json().catch(() => ({}));
-          if(!vr.ok || vj.aud !== 'drivekit-c88ef' || vj.sub !== uid) return json({ ok:false, error:'invalid_token' }, 401);
-        }catch(e){ return json({ ok:false, error:'token_verify_failed' }, 502); }
-        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
-        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
-        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
-        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
-        try{
-          const tr = await fetch('https://oauth2.googleapis.com/token', {
-            method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
-          });
-          const tj = await tr.json().catch(() => ({}));
-          if(!tr.ok || !tj.access_token){
-            if(tj && tj.error === 'invalid_grant') { await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid); return json({ ok:false, error:'calendar_reauth_required', reason:'refresh_token_revoked_or_expired' }, 401); }
-            return json({ ok:false, error:(tj && (tj.error_description || tj.error)) || 'token refresh failed' }, 502);
-          }
+          const tok = await gcalAccessToken(env, uid);
+          if(tok.error) return json({ ok:false, error:tok.error }, tok.status || 502);
+          const tj = { access_token: tok.access };
           const timeMin = b.timeMin && !isNaN(Date.parse(b.timeMin)) ? new Date(b.timeMin).toISOString() : new Date().toISOString();
           const timeMax = b.timeMax && !isNaN(Date.parse(b.timeMax)) ? new Date(b.timeMax).toISOString() : new Date(Date.now() + 7*86400000).toISOString();
           const maxResults = Math.min(50, Math.max(1, parseInt(b.maxResults) || 10));
@@ -2033,23 +2063,10 @@ export default {
         const uid = String(b.uid || '');
         const events = Array.isArray(b.events) ? b.events : [];
         if(!uid || !events.length) return json({ ok:false, error:'missing uid/events' }, 400);
-        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
-        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
-        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
-        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
         try{
-          const tr = await fetch('https://oauth2.googleapis.com/token', {
-            method:'POST',
-            headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
-          });
-          const tj = await tr.json().catch(() => ({}));
-          if(!tr.ok || !tj.access_token){
-            const err = (tj && (tj.error_description || tj.error)) || 'token refresh failed';
-            if (tj && tj.error === 'invalid_grant') { await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid); return json({ ok:false, error:'calendar_reauth_required', reason:'refresh_token_revoked_or_expired' }, 401); }
-            return json({ ok:false, error: err }, 502);
-          }
-          const access = tj.access_token;
+          const tok = await gcalAccessToken(env, uid);
+          if(tok.error) return json({ ok:false, error:tok.error }, tok.status || 502);
+          const access = tok.access;
           let created = 0, failed = 0;
           const errors = [];
           const eventIds = [];
@@ -2089,23 +2106,10 @@ export default {
         const uid = String(b.uid || '');
         const eventIds = Array.isArray(b.eventIds) ? b.eventIds.filter(x => typeof x === 'string' && x) : [];
         if(!uid || !eventIds.length) return json({ ok:false, error:'missing uid/eventIds' }, 400);
-        if(!env.DRIVEKIT_KV) return json({ ok:false, error:'kv not configured' }, 500);
-        const refresh = await env.DRIVEKIT_KV.get('gcal_refresh_' + uid);
-        if(!refresh) return json({ ok:false, error:'not_connected' }, 401);
-        if(!env.GOOGLE_CALENDAR_CLIENT_SECRET) return json({ ok:false, error:'calendar not configured' }, 500);
         try{
-          const tr = await fetch('https://oauth2.googleapis.com/token', {
-            method:'POST',
-            headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ grant_type:'refresh_token', refresh_token:refresh, client_id:GCAL_CLIENT_ID, client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET })
-          });
-          const tj = await tr.json().catch(() => ({}));
-          if(!tr.ok || !tj.access_token){
-            const err = (tj && (tj.error_description || tj.error)) || 'token refresh failed';
-            if (tj && tj.error === 'invalid_grant') { await env.DRIVEKIT_KV.delete('gcal_refresh_' + uid); return json({ ok:false, error:'calendar_reauth_required', reason:'refresh_token_revoked_or_expired' }, 401); }
-            return json({ ok:false, error: err }, 502);
-          }
-          const access = tj.access_token;
+          const tok = await gcalAccessToken(env, uid);
+          if(tok.error) return json({ ok:false, error:tok.error }, tok.status || 502);
+          const access = tok.access;
           let deleted = 0, failed = 0;
           for (const id of eventIds.slice(0, 100)){
             try{

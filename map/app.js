@@ -3158,11 +3158,12 @@ window.flyToNearbyPlace = function(lat, lon, name) {
 
 /* ========== TOAST & HELPERS ========== */
 function showCustomToast(message, type = 'info') {
-  const colors = { success: 'linear-gradient(135deg, #10b981, #059669)', danger: 'linear-gradient(135deg, #ef4444, #b91c1c)', warning: 'linear-gradient(135deg, #f59e0b, #d97706)', info: 'linear-gradient(135deg, #3b82f6, #2563eb)' };
-  const icons = { success: 'fa-check-circle', danger: 'fa-exclamation-triangle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
+  /* [v377] Thieu khoa error lam nen toast trong suot, chu trang tren nen trang khong doc duoc. */
+  const colors = { success: 'linear-gradient(135deg, #10b981, #059669)', danger: 'linear-gradient(135deg, #ef4444, #b91c1c)', error: 'linear-gradient(135deg, #ef4444, #b91c1c)', warning: 'linear-gradient(135deg, #f59e0b, #d97706)', info: 'linear-gradient(135deg, #3b82f6, #2563eb)' };
+  const icons = { success: 'fa-check-circle', danger: 'fa-exclamation-triangle', error: 'fa-exclamation-triangle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
   const toast = document.createElement('div');
-  toast.style.cssText = `position:fixed;top:calc(80px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-20px);background:${colors[type]};color:white;padding:14px 20px;border-radius:12px;font-weight:700;font-size:0.9rem;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;opacity:0;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);pointer-events:none;max-width:90vw;text-align:center;`;
-  toast.innerHTML = `${dkFaSvg(icons[type], 'font-size:1.2rem;')}<span>${message}</span>`;
+  toast.style.cssText = `position:fixed;top:calc(80px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-20px);background:${colors[type] || colors.info};color:white;padding:14px 20px;border-radius:12px;font-weight:700;font-size:0.9rem;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;opacity:0;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);pointer-events:none;max-width:90vw;text-align:center;`;
+  toast.innerHTML = `${dkFaSvg(icons[type] || icons.info, 'font-size:1.2rem;')}<span>${message}</span>`;
   document.body.appendChild(toast);
   requestAnimationFrame(() => { toast.style.opacity = '1'; toast.style.transform = 'translateX(-50%) translateY(0)'; });
   if (navigator.vibrate) navigator.vibrate(50);
@@ -3309,7 +3310,7 @@ updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
-  try{window.dkIdToken=async function(){ return currentUser&&currentUser.getIdToken?await currentUser.getIdToken():""; };}catch(e){}
+  try{window.dkIdToken=async function(force){ return currentUser&&currentUser.getIdToken?await currentUser.getIdToken(!!force):""; };}catch(e){}
   try{ if (window.dkMcpRefreshStatus) window.dkMcpRefreshStatus(); }catch(e){}
   isUserAuthChecked = true;
   // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
@@ -11735,6 +11736,13 @@ window.closeIcsGuide = closeIcsGuide;
 const GCAL_CLIENT_ID = '989440698208-g9941a67tjdm9qbr5rkhr89837742cqi.apps.googleusercontent.com';
 const GCAL_REDIRECT_URI = 'https://drive-kit.pages.dev/map/';
 const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+/* [v377] Mot cho duy nhat dung URL OAuth de khong sot access_type/prompt giua cac nut. */
+function gcalAuthUrl(uid){
+  return 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
+    + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
+    + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
+    + '&access_type=offline&prompt=consent&state=' + encodeURIComponent(uid || '');
+}
 function gcalUid(){
   try{ if (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) return currentUser.uid; }catch(e){}
   return null;
@@ -11751,10 +11759,7 @@ function gcalConnectOnly(){
     }
     localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events: [], connectOnly: true }));
   }catch(e){}
-  const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
-    + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
-    + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
-    + '&access_type=offline&prompt=consent';
+  const url = gcalAuthUrl(uid);
   showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
   window.location.href = url;
   return true;
@@ -11768,22 +11773,33 @@ function gcalSetConnectedFlag(on){
 window.dkGcalConnected = function(){
   try{ return localStorage.getItem('drivekit_gcal_connected') === '1'; }catch(e){ return false; }
 };
+window.dkGcalLastCheckOk = null;
 window.dkGcalCheckConnected = async function(force){
   const uid = gcalUid();
   if (!uid || !window.dkIdToken) return null;
   if (!force && Date.now() - gcalStatusAt < 60000) return window.dkGcalConnected();
-  try{
-    const idToken = await window.dkIdToken();
+  const ask = async (fresh) => {
+    const idToken = await window.dkIdToken(fresh);
     if (!idToken) return null;
     const r = await fetch(WORKER_URL + '/api/calendar/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken }), signal: AbortSignal.timeout(15000) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j || typeof j.connected !== 'boolean') return null;
+    return { r, j };
+  };
+  try{
+    let out = await ask(false);
+    /* [v377] Token cu bi tu choi thi lay token moi mot lan, khong ket luan chua kiem tra duoc ngay. */
+    if (out && out.r.status === 401) out = await ask(true);
+    if (!out || !out.r.ok || !out.j || typeof out.j.connected !== 'boolean'){
+      window.dkGcalLastCheckOk = false;
+      return null;
+    }
+    window.dkGcalLastCheckOk = true;
     gcalStatusAt = Date.now();
     const before = window.dkGcalConnected();
-    gcalSetConnectedFlag(j.connected);
-    if (before !== j.connected && window.dkPaintMcpStatus) window.dkPaintMcpStatus();
-    return j.connected;
-  }catch(e){ return null; }
+    gcalSetConnectedFlag(out.j.connected);
+    if (before !== out.j.connected && window.dkPaintMcpStatus) window.dkPaintMcpStatus();
+    return out.j.connected;
+  }catch(e){ window.dkGcalLastCheckOk = false; return null; }
 };
 window.dkDisconnectGoogleCalendar = async function(){
   const uid = gcalUid();
@@ -11830,10 +11846,7 @@ async function gcalSaveTrip(trip, opts){
       return ids.length ? ids : null;
     }
     if (j && j.error === 'not_connected'){
-      const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
-        + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
-        + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
-        + '&access_type=offline&prompt=consent';
+      const url = gcalAuthUrl(uid);
       showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
       window.location.href = url;
       return null;
@@ -11905,10 +11918,7 @@ async function gcalDeleteTrip(trip){
       return true;
     }
     if (j && j.error === 'not_connected'){
-      const url = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + encodeURIComponent(GCAL_CLIENT_ID)
-        + '&redirect_uri=' + encodeURIComponent(GCAL_REDIRECT_URI)
-        + '&response_type=code&scope=' + encodeURIComponent(GCAL_SCOPE)
-        + '&access_type=offline&prompt=consent';
+      const url = gcalAuthUrl(uid);
       showCustomToast('Đang mở Google để xin quyền Calendar...', 'info');
       window.location.href = url;
       return false;
@@ -11943,8 +11953,9 @@ function gcalCaptureOAuthCode(){
     const u = new URL(window.location.href);
     const code = u.searchParams.get('code');
     if (!code) return;
-    try{ localStorage.setItem('drivekit_gcal_code', code); }catch(e){}
+    try{ localStorage.setItem('drivekit_gcal_code', code); localStorage.setItem('drivekit_gcal_state', u.searchParams.get('state') || ''); }catch(e){}
     u.searchParams.delete('code');
+    u.searchParams.delete('state');
     u.searchParams.delete('scope');
     u.searchParams.delete('authuser');
     u.searchParams.delete('prompt');
@@ -11960,6 +11971,7 @@ async function gcalProcessOAuthReturn(){
   /* [v376] Token phai luu theo dung uid luc bam Ket noi; doi tai khoan giua chung thi dung lai thay vi luu lech uid. */
   let pendingUid = '';
   try{ const pp = JSON.parse(localStorage.getItem('drivekit_gcal_pending') || 'null'); pendingUid = (pp && pp.uid) || ''; }catch(e){}
+  try{ const st = localStorage.getItem('drivekit_gcal_state') || ''; if (st && !pendingUid) pendingUid = st; localStorage.removeItem('drivekit_gcal_state'); }catch(e){}
   if (pendingUid && pendingUid !== uid){
     try{ localStorage.removeItem('drivekit_gcal_code'); }catch(e){}
     showCustomToast('Tài khoản DriveKit đã đổi trong lúc kết nối Google Calendar. Bạn vào My AI, mục Kết nối rồi bấm kết nối lại nhé.', 'error');
@@ -11970,12 +11982,23 @@ async function gcalProcessOAuthReturn(){
     const idToken = window.dkIdToken ? await window.dkIdToken() : '';
     const r = await fetch(WORKER_URL + '/api/calendar/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, uid, idToken }), signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
-    if (!(j && j.ok && j.hasRefresh)){
-      gcalSetConnectedFlag(false);
-      showCustomToast('Google chưa cấp quyền dùng lâu dài cho DriveKit nên chưa kết nối xong. Bạn vào My AI, mục Kết nối rồi bấm kết nối lại và cấp đủ quyền Calendar nhé.', 'error');
+    if (!(j && j.ok)){
+      /* [v377] Moi ma loi mot cach xu ly; loi xac minh phien khong phai loi cap quyen Calendar. */
+      const err = (j && j.error) || '';
+      if (err === 'calendar_scope_missing'){
+        gcalSetConnectedFlag(false);
+        showCustomToast('Bạn chưa tick quyền Google Calendar ở màn hình Google. Bấm kết nối lại và tick đủ quyền Calendar nhé.', 'error');
+      } else if (err === 'invalid_token'){
+        showCustomToast('Phiên đăng nhập DriveKit chưa xác minh được với máy chủ nên chưa lưu được quyền Calendar. Lịch đang chờ vẫn được giữ, bạn thử lại sau ít phút nhé.', 'error');
+      } else if (err === 'no_refresh_token'){
+        gcalSetConnectedFlag(false);
+        showCustomToast('Google không cấp quyền dùng lâu dài cho DriveKit. Bạn vào myaccount.google.com, mục Quyền truy cập của bên thứ ba, gỡ DriveKit rồi kết nối lại nhé.', 'error');
+      } else {
+        showCustomToast('Kết nối Google Calendar chưa xong do máy chủ chưa đổi được mã cấp quyền' + (j && j.detail ? ' (' + j.detail + ')' : '') + '. Lịch đang chờ vẫn được giữ, bạn thử lại sau nhé.', 'error');
+      }
       return;
     }
-    showCustomToast('Đã kết nối Google Calendar.', 'success');
+    showCustomToast(j.accessOnly ? 'Đã kết nối Google Calendar cho phiên này.' : 'Đã kết nối Google Calendar.', 'success');
     gcalSetConnectedFlag(true);
     gcalStatusAt = Date.now();
     /* [v375] Su kien Lumi giu cho truoc khi xin quyen phai tao ngay sau khi cap quyen xong. */
@@ -11983,10 +12006,11 @@ async function gcalProcessOAuthReturn(){
       const pendingCreate = JSON.parse(localStorage.getItem('dk_gcal_pending_create') || 'null');
       if (pendingCreate && pendingCreate.savedAt && Date.now() - pendingCreate.savedAt > 30 * 60000) localStorage.removeItem('dk_gcal_pending_create');
       else if (pendingCreate && pendingCreate.summary && pendingCreate.start){
-        localStorage.removeItem('dk_gcal_pending_create');
         const rc = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: [pendingCreate] }), signal: AbortSignal.timeout(30000) });
         const jc = await rc.json().catch(() => ({}));
-        showCustomToast(jc && jc.ok ? ('Đã tạo lịch "' + pendingCreate.summary + '" trên Google Calendar.') : 'Đã kết nối Calendar nhưng chưa tạo được lịch đang chờ, bạn nói Lumi tạo lại nhé.', jc && jc.ok ? 'success' : 'error');
+        /* [v377] Chi xoa lich cho khi tao that thanh cong; loi thi giu lai de thu lai, khong mat viec. */
+        if (jc && jc.ok) localStorage.removeItem('dk_gcal_pending_create');
+        showCustomToast(jc && jc.ok ? ('Đã tạo lịch "' + pendingCreate.summary + '" trên Google Calendar.') : 'Đã kết nối Calendar nhưng chưa tạo được lịch đang chờ. Lịch vẫn được giữ, bạn nói Lumi tạo lại nhé.', jc && jc.ok ? 'success' : 'error');
       }
     }catch(e){}
     let pending = null;
