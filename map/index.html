@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122602" />
+<link rel="stylesheet" href="styles.css?v=2026122603" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -453,7 +453,7 @@
     <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
-    <div class="profile-btn dk-menu-row dk-theme-row"><span><i class="fas fa-sun"></i> Chế độ Sáng / Tối</span><span class="dk-theme-seg"><button onclick="dkSetThemeMode('light',this)"><i class="fas fa-sun"></i> Sáng</button><button onclick="dkSetThemeMode('dark',this)"><i class="fas fa-moon"></i> Tối</button><button onclick="dkSetThemeMode('system',this)"><i class="fas fa-circle-half-stroke"></i> Hệ thống</button></span><input type="checkbox" id="themeToggle" onchange="toggleTheme()" style="display:none"></div>
+    <div class="profile-btn dk-menu-row dk-theme-row"><span><i class="fas fa-sun"></i> Chế độ Sáng / Tối</span><span class="dk-theme-seg"><button data-theme-mode="light" onclick="dkSetThemeMode('light',this)"><i class="fas fa-sun"></i> Sáng</button><button data-theme-mode="dark" onclick="dkSetThemeMode('dark',this)"><i class="fas fa-moon"></i> Tối</button><button data-theme-mode="system" onclick="dkSetThemeMode('system',this)"><i class="fas fa-circle-half-stroke"></i> Hệ thống</button></span><input type="checkbox" id="themeToggle" onchange="toggleTheme()" style="display:none"></div>
     <button class="profile-btn dk-menu-row" onclick="dkOpenCameraPage()"><span><i class="fas fa-camera"></i> Camera đóng góp</span></button>
     <button class="profile-btn" onclick="openSettings()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19"/></svg> Cài đặt</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" id="dkMenuGuideBtn" onclick="dkStartOnboard()"><span><i class="fas fa-circle-question" style="font-size:1.1em;"></i> Hướng dẫn sử dụng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
@@ -1038,10 +1038,10 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122602"></script>
+<script type="module" src="app.js?v=2026122603"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
-<script src="dk-lumi.js?v=2026122602"></script>
+<script src="dk-lumi.js?v=2026122603"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" class="dk-sos-sheet" style="display:none">
   <div class="dk-sheet-handle"></div>

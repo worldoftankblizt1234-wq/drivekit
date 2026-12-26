@@ -3400,32 +3400,46 @@ function initAppUI() {
   if (liveRoomParam) { setTimeout(() => { initViewerLiveRoom(liveRoomParam); }, 1000); }
 }
 
-function initTheme() {
-  if (localStorage.getItem('theme') === 'light') {
-    document.body.classList.add('light-mode');
-    const t = document.getElementById('themeToggle');
-    if (t) t.checked = true;
-  }
+/* [v393] WHY: che do He thong theo gio trong ngay, sang ban ngay va toi buoi toi. */
+function dkThemeMode() {
+  try { return localStorage.getItem('theme') || 'system'; } catch (e) { return 'system'; }
+}
+function dkThemeIsLight(mode) {
+  if (mode === 'light') return true;
+  if (mode === 'dark') return false;
+  const hour = new Date().getHours();
+  return hour >= 6 && hour < 18;
+}
+function dkApplyTheme() {
+  const mode = dkThemeMode();
+  const light = dkThemeIsLight(mode);
+  document.body.classList.toggle('light-mode', light);
+  const t = document.getElementById('themeToggle');
+  if (t) t.checked = light;
+  document.querySelectorAll('.dk-theme-seg button').forEach(function (b) {
+    b.classList.toggle('sel', b.getAttribute('data-theme-mode') === mode);
+  });
   updateThemeColor();
+}
+function initTheme() {
+  dkApplyTheme();
+  setInterval(function () { if (dkThemeMode() === 'system') dkApplyTheme(); }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && dkThemeMode() === 'system') dkApplyTheme();
+  });
 }
 function updateThemeColor() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', document.body.classList.contains('light-mode') ? '#f8fafc' : '#0f172a');
 }
 window.dkSetThemeMode = function(mode, btn) {
-  const t = document.getElementById('themeToggle');
-  const light = mode === 'light' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-  if (t) t.checked = light;
-  document.body.classList.toggle('light-mode', light);
-  try { localStorage.setItem('theme', mode === 'system' ? 'system' : (light ? 'light' : 'dark')); } catch (e) {}
-  document.querySelectorAll('.dk-theme-seg button').forEach(function (b) { b.classList.toggle('sel', b === btn); });
-  updateThemeColor();
+  try { localStorage.setItem('theme', mode); } catch (e) {}
+  dkApplyTheme();
 };
 window.toggleTheme = function() {
   const t = document.getElementById('themeToggle');
-  if (t && t.checked) { document.body.classList.add('light-mode'); localStorage.setItem('theme', 'light'); }
-  else { document.body.classList.remove('light-mode'); localStorage.setItem('theme', 'dark'); }
-  updateThemeColor();
+  try { localStorage.setItem('theme', t && t.checked ? 'light' : 'dark'); } catch (e) {}
+  dkApplyTheme();
 };
 setInterval(() => { if (document.hidden) return; const c = document.getElementById('profileTime'); if (c) c.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }, 1000);
 

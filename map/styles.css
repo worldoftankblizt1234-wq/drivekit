@@ -3750,3 +3750,238 @@ html body .dk-saved-actions button{
 html body .dk-saved-actions button.primary{ background:#2563eb; border-color:#2563eb; color:#ffffff; }
 html body .dk-saved-actions button.danger{ color:#dc2626; border-color:#fecaca; background:#fff5f5; }
 html body .dk-saved-empty{ text-align:center; color:#64748b; font-size:14.5px; font-weight:650; padding:36px 0; }
+
+/* [v393] WHY: giao dien moi phai dung duoc o che do toi, khong de trang choi tren ban do toi. */
+html body:not(.light-mode) div#topBarSplit,
+html body:not(.light-mode) button#wxChip,
+html body:not(.light-mode) .dk-home-left-actions button,
+html body:not(.light-mode) div#homeBottomSheet,
+html body:not(.light-mode) nav#dkBottomNav,
+html body:not(.light-mode) #nearbySearchPanel.dk-nb-panel,
+html body:not(.light-mode) div#layerMenu.dk-layer-sheet,
+html body:not(.light-mode) .dk-report-sheet,
+html body:not(.light-mode) .dk-signs-sheet,
+html body:not(.light-mode) div#poiSheet.dk-poi-sheet,
+html body:not(.light-mode) .dk-sos-ask,
+html body:not(.light-mode) .dk-sos-sheet,
+html body:not(.light-mode) div#aiSheet.dk-ai-sheet,
+html body:not(.light-mode) div#wxCard.dk-wx-sheet,
+html body:not(.light-mode) div#dkProfileSheet.dk-profile-sheet,
+html body:not(.light-mode) .dk-code-card,
+html body:not(.light-mode) .dk-mycode-card,
+html body:not(.light-mode) div#dkConnectPage.dk-connect-page,
+html body:not(.light-mode) div#profileModal.profile-modal,
+html body:not(.light-mode) div#dkCamSignPanel.dk-cam-page,
+html body:not(.light-mode) div#dkSavedPage.dk-saved-page{
+  background:#18181b !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) div#topBarSplit{ border-color:#3f3f46 !important; }
+html body:not(.light-mode) #topSearchInput{ color:#f4f4f5 !important; }
+html body:not(.light-mode) #topSearchInput::placeholder{ color:#a1a1aa !important; }
+html body:not(.light-mode) button#mainMenuBtn.fab-menu,
+html body:not(.light-mode) button#wxChip,
+html body:not(.light-mode) .dk-home-left-actions button{ color:#f4f4f5 !important; }
+html body:not(.light-mode) button#btnCompass.fab-compass,
+html body:not(.light-mode) button#mainLocateBtn.fab-locate,
+html body:not(.light-mode) button#btnLayerMenu.fab-layers{
+  background:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) button#btnCompass::after,
+html body:not(.light-mode) button#mainLocateBtn::after,
+html body:not(.light-mode) button#btnLayerMenu::after,
+html body:not(.light-mode) button#btnAiFab::after{ color:#f4f4f5 !important; text-shadow:0 1px 3px rgba(0,0,0,.8) !important; }
+html body:not(.light-mode) .hb-quick-btn{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .hb-quick-btn .hb-q-ic,
+html body:not(.light-mode) .dk-nb-cat,
+html body:not(.light-mode) .dk-nb-center-btn,
+html body:not(.light-mode) .dk-nb-radius-chip,
+html body:not(.light-mode) .dk-layer-card,
+html body:not(.light-mode) .report-btn,
+html body:not(.light-mode) .dk-sign-row,
+html body:not(.light-mode) .poi-tag-btn,
+html body:not(.light-mode) .dk-sos-ask-btn,
+html body:not(.light-mode) .dk-sos-num,
+html body:not(.light-mode) .dk-sos-chip,
+html body:not(.light-mode) .ai-chip,
+html body:not(.light-mode) .dk-wx-stat,
+html body:not(.light-mode) .dk-prof-toggles,
+html body:not(.light-mode) .dk-prof-quota-box,
+html body:not(.light-mode) .dk-codes-box button,
+html body:not(.light-mode) .dk-points-box,
+html body:not(.light-mode) .dk-connect-card,
+html body:not(.light-mode) .profile-card,
+html body:not(.light-mode) .dk-menu-row,
+html body:not(.light-mode) .dk-saved-grid button,
+html body:not(.light-mode) .dk-cam-card,
+html body:not(.light-mode) .dk-saved-card{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .dk-nb-cat i,
+html body:not(.light-mode) .dk-layer-name,
+html body:not(.light-mode) .dk-saved-card-head b,
+html body:not(.light-mode) .dk-connect-row b,
+html body:not(.light-mode) .dk-connect-card h4,
+html body:not(.light-mode) .profile-card h3,
+html body:not(.light-mode) .dk-menu-row,
+html body:not(.light-mode) .dk-saved-head b{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-nb-sec,
+html body:not(.light-mode) .dk-sheet-head h2,
+html body:not(.light-mode) .dk-report-head h2,
+html body:not(.light-mode) .dk-signs-head h2,
+html body:not(.light-mode) .dk-poi-sheet h3,
+html body:not(.light-mode) .dk-sos-title,
+html body:not(.light-mode) .ai-title,
+html body:not(.light-mode) .dk-wx-head h2,
+html body:not(.light-mode) .dk-mycode-head h2,
+html body:not(.light-mode) .dk-code-card h2,
+html body:not(.light-mode) .dk-connect-head b,
+html body:not(.light-mode) .dk-cam-head b,
+html body:not(.light-mode) .dk-cam-card h3{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-saved-meta,
+html body:not(.light-mode) .dk-connect-sub,
+html body:not(.light-mode) .ai-subtitle,
+html body:not(.light-mode) .dk-wx-desc,
+html body:not(.light-mode) .dk-wx-stat span,
+html body:not(.light-mode) .dk-prof-email,
+html body:not(.light-mode) .dk-code-card p,
+html body:not(.light-mode) .dk-mycode-used,
+html body:not(.light-mode) .dk-cam-status,
+html body:not(.light-mode) .dk-saved-stats span{ color:#a1a1aa !important; }
+html body:not(.light-mode) nav#dkBottomNav .dk-bnav-item{ color:#a1a1aa !important; }
+html body:not(.light-mode) nav#dkBottomNav .dk-bnav-item.active{ color:#60a5fa !important; }
+html body:not(.light-mode) .dk-sheet-handle,
+html body:not(.light-mode) .dk-nb-handle{ background:#52525b !important; }
+html body:not(.light-mode) .dk-nb-close,
+html body:not(.light-mode) .dk-sheet-close,
+html body:not(.light-mode) .dk-report-close,
+html body:not(.light-mode) .ai-close,
+html body:not(.light-mode) .dk-code-x,
+html body:not(.light-mode) .dk-mycode-x{
+  background:#27272a !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) .dk-saved-search,
+html body:not(.light-mode) .dk-sign-search,
+html body:not(.light-mode) #poiNameInput,
+html body:not(.light-mode) .dk-code-input,
+html body:not(.light-mode) .ai-input-wrap,
+html body:not(.light-mode) .dk-prof-name-row,
+html body:not(.light-mode) .dk-lumi-wake-input,
+html body:not(.light-mode) .dk-cam-key-row input,
+html body:not(.light-mode) .dk-cam-stream input{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .ai-input-wrap input,
+html body:not(.light-mode) .dk-prof-name-row input,
+html body:not(.light-mode) .dk-lumi-wake-input input{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .ai-msg.ai{ background:#27272a !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .ai-gps-line{ background:#27272a !important; color:#d4d4d8 !important; }
+html body:not(.light-mode) .dk-saved-chips button,
+html body:not(.light-mode) .dk-theme-seg{ background:#27272a !important; color:#d4d4d8 !important; }
+html body:not(.light-mode) .dk-saved-chips button.sel,
+html body:not(.light-mode) .dk-theme-seg button.sel{ background:#2563eb !important; color:#ffffff !important; }
+html body:not(.light-mode) .dk-saved-stats{ background:#172554 !important; border-color:#1e3a8a !important; }
+html body:not(.light-mode) .dk-saved-actions button,
+html body:not(.light-mode) .dk-connect-actions button,
+html body:not(.light-mode) .dk-menu-btn,
+html body:not(.light-mode) .dk-cam-btn{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .dk-saved-actions button.primary,
+html body:not(.light-mode) .dk-nb-search-btn,
+html body:not(.light-mode) .dk-report-confirm,
+html body:not(.light-mode) .dk-code-apply,
+html body:not(.light-mode) .dk-mycode-copy{ background:#2563eb !important; border-color:#2563eb !important; color:#ffffff !important; }
+html body:not(.light-mode) .dk-saved-actions button.danger{ background:#450a0a !important; border-color:#7f1d1d !important; color:#fca5a5 !important; }
+html body:not(.light-mode) .dk-connect-head,
+html body:not(.light-mode) .dk-saved-head,
+html body:not(.light-mode) .dk-cam-head,
+html body:not(.light-mode) .profile-header{ background:#18181b !important; border-color:#3f3f46 !important; }
+html body:not(.light-mode) .dk-connect-row,
+html body:not(.light-mode) .dk-menu-row,
+html body:not(.light-mode) .dk-prof-toggle-row{ border-color:#3f3f46 !important; }
+html body:not(.light-mode) .dk-saved-back{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-mycode-box{ background:#27272a !important; }
+html body:not(.light-mode) .dk-mycode-code{ background:#18181b !important; color:#f4f4f5 !important; border-color:#52525b !important; }
+
+html body:not(.light-mode) #topBarSplit,
+html body:not(.light-mode) #homeBottomSheet,
+html body:not(.light-mode) #dkBottomNav,
+html body:not(.light-mode) #profileModal .profile-body,
+html body:not(.light-mode) #profileModal{
+  background:#18181b !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) #profileModal .profile-header,
+html body:not(.light-mode) #profileName,
+html body:not(.light-mode) #profileEmail,
+html body:not(.light-mode) #profileTime,
+html body:not(.light-mode) #dkLumiStatus,
+html body:not(.light-mode) .dk-connect-shortcuts button,
+html body:not(.light-mode) .dk-lumi-wake-row,
+html body:not(.light-mode) .dk-lumi-wake-list button{
+  color:#f4f4f5 !important;
+}
+html body:not(.light-mode) #profileModal .profile-card button,
+html body:not(.light-mode) .dk-lumi-wake-input,
+html body:not(.light-mode) .dk-lumi-wake-list button{
+  background:#27272a !important; border-color:#3f3f46 !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) .dk-lumi-wake-input input{ background:transparent !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .hb-quick-label{ color:#f4f4f5 !important; }
+
+html body:not(.light-mode) #topBarSplit #searchBar,
+html body:not(.light-mode) #topBarSplit .floating-search,
+html body:not(.light-mode) #topBarSplit #mainMenuBtn{
+  background:#18181b !important; background-color:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) #topBarSplit #searchBar input,
+html body:not(.light-mode) #topBarSplit .floating-search input{ color:#f4f4f5 !important; }
+html body:not(.light-mode) #homeBottomSheet.hb-state-half,
+html body:not(.light-mode) #homeBottomSheet.hb-state-peek,
+html body:not(.light-mode) #homeBottomSheet.hb-state-full{
+  background:#18181b !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) #homeBottomSheet .hb-quick-btn .hb-q-ic,
+html body:not(.light-mode) #homeBottomSheet .hb-icon{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) #homeBottomSheet .hb-label,
+html body:not(.light-mode) #homeBottomSheet .hb-quick-label{ color:#f4f4f5 !important; }
+html body:not(.light-mode) #dkBottomNav.dk-bottom-nav{
+  background:#18181b !important; color:#f4f4f5 !important; border-top:1px solid #3f3f46 !important;
+}
+html body:not(.light-mode) #wxChip.wx-chip{
+  background:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) #btnCompass.fab-compass,
+html body:not(.light-mode) #mainLocateBtn.fab-locate,
+html body:not(.light-mode) #btnLayerMenu.fab-layers{
+  background:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .dk-lumi-wake-row,
+html body:not(.light-mode) .dk-radar-vis-row,
+html body:not(.light-mode) .dk-menu-row span{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-lumi-wake-input{ background:#27272a !important; }
+
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#topBarSplit,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#topBarSplit #searchBar,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#topBarSplit #mainMenuBtn,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#homeBottomSheet,
+html body:not(.light-mode):not(.navigating):not(.google-nav) nav#dkBottomNav{
+  background:#18181b !important; background-color:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#homeBottomSheet .hb-label,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#homeBottomSheet .hb-quick-label{ color:#f4f4f5 !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#homeBottomSheet .hb-q-ic{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode):not(.navigating):not(.google-nav) nav#dkBottomNav .dk-bnav-item{ color:#a1a1aa !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) nav#dkBottomNav .dk-bnav-item.active{ color:#60a5fa !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterLeft button#btnCompass.fab-compass,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterLeft button#mainLocateBtn.fab-locate,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers{
+  background:#18181b !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers svg path{ stroke:#f4f4f5 !important; }
+html body:not(.light-mode) #mainMenuBtn svg,
+html body:not(.light-mode) #mainLocateBtn svg,
+html body:not(.light-mode) #btnCompass svg{ color:#f4f4f5 !important; stroke:#f4f4f5 !important; }
