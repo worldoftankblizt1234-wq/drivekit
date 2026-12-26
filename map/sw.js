@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v73';
+const SHELL_CACHE = 'drivekit-shell-v85';
 const FIREBASE_CACHE = 'dk-firebase-v1';
 const TILE_CACHE_MAX = 1500;
 const MAP_HOSTS = [

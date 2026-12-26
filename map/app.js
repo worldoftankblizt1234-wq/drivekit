@@ -15308,8 +15308,8 @@ try{
       /* Header premium: title + subtitle ben trai, nut thu gon ben phai */
       html body #homeBottomSheet .hb-head{ padding:0 4px 10px !important; align-items:flex-start !important; }
       html body #homeBottomSheet .hb-title-wrap{ display:flex !important; flex-direction:column !important; gap:2px !important; }
-      html body #homeBottomSheet .hb-title{ font-size:14px !important; font-weight:800 !important; letter-spacing:.1px !important; }
-      html body #homeBottomSheet .hb-subtitle{ font-size:11px !important; font-weight:500 !important; color:#80868B !important; }
+      html body #homeBottomSheet .hb-title{ font-size:13px !important; font-weight:800 !important; letter-spacing:.1px !important; }
+      html body #homeBottomSheet .hb-subtitle{ font-size:10px !important; font-weight:500 !important; color:#80868B !important; }
       html body:not(.light-mode) #homeBottomSheet .hb-subtitle{ color:#64748b !important; }
       html body #homeBottomSheet .hb-toggle{
         width:32px !important; height:32px !important; background:#F1F3F4 !important; font-size:16px !important;
@@ -15321,7 +15321,7 @@ try{
          Sheet co overflow:hidden lam lop chan cuoi cung. max-height KHONG !important de luc keo
          JS set inline maxHeight duoc (inline khong thang !important). */
       html body #homeBottomSheet .hb-grid{
-        grid-template-columns:repeat(5, 1fr) !important; gap:2px !important;
+        grid-template-columns:repeat(6, 1fr) !important; gap:2px !important;
         overflow:hidden !important; max-height:120px; opacity:1; visibility:visible;
         transition:max-height .28s ease, opacity .2s ease, visibility 0s linear 0s !important;
       }
@@ -15340,18 +15340,19 @@ try{
       html body #homeBottomSheet .hb-action:active{ transform:scale(.94) !important; }
       /* Icon gradient 56px + bong do - nhin xin hon icon tron don sac cu */
       html body #homeBottomSheet .hb-icon{
-        width:44px !important; height:44px !important; border-radius:14px !important;
-        box-shadow:0 6px 16px rgba(0,0,0,.16) !important; color:#fff !important;
+        width:38px !important; height:38px !important; border-radius:12px !important;
+        box-shadow:0 4px 12px rgba(0,0,0,.16) !important; color:#fff !important;
         display:flex !important; align-items:center !important; justify-content:center !important;
       }
-      html body #homeBottomSheet .hb-icon svg{ width:24px !important; height:24px !important; }
-      html body #homeBottomSheet .hb-icon i{ font-size:24px !important; }
+      html body #homeBottomSheet .hb-icon svg{ width:20px !important; height:20px !important; }
+      html body #homeBottomSheet .hb-icon i{ font-size:20px !important; }
+      html body #homeBottomSheet .hb-icon--route{ background:linear-gradient(135deg,#00ACC1,#00838F) !important; box-shadow:0 4px 12px rgba(0,131,143,.32) !important; }
       html body #homeBottomSheet .hb-icon--dir{ background:linear-gradient(135deg,#4285F4,#1A73E8) !important; box-shadow:0 6px 16px rgba(26,115,232,.35) !important; }
       html body #homeBottomSheet .hb-icon--nearby{ background:linear-gradient(135deg,#34A853,#188038) !important; box-shadow:0 6px 16px rgba(24,128,56,.32) !important; }
       html body #homeBottomSheet .hb-icon--place{ background:linear-gradient(135deg,#FBBC04,#F29900) !important; box-shadow:0 6px 16px rgba(242,153,0,.32) !important; }
       html body #homeBottomSheet .hb-icon--poi{ background:linear-gradient(135deg,#A142F4,#7C3AED) !important; box-shadow:0 6px 16px rgba(124,58,237,.35) !important; }
       html body #homeBottomSheet .hb-icon--warn{ background:linear-gradient(135deg,#FF6B35,#EA4335) !important; box-shadow:0 6px 16px rgba(234,67,53,.35) !important; }
-      html body #homeBottomSheet .hb-label{ font-size:10px !important; font-weight:700 !important; line-height:1.2 !important; white-space:nowrap !important; }
+      html body #homeBottomSheet .hb-label{ font-size:9px !important; font-weight:700 !important; line-height:1.2 !important; white-space:nowrap !important; }
       /* FAB con lai day cao them 1 chut vi sheet premium cao hon */
       html body:not(.navigating):not(.google-nav) #mainLocateBtn,
       html body:not(.navigating):not(.google-nav) #btnLayerMenu,
@@ -15395,6 +15396,10 @@ try{
         <button type="button" class="hb-toggle" id="hbToggle" title="Thu / mở">˄</button>
       </div>
       <div class="hb-grid">
+        <button type="button" class="hb-action" id="hbRouteImport">
+          <span class="hb-icon hb-icon--route">${dkFaIcon('fa-route')}</span>
+          <span class="hb-label">Nhập tuyến</span>
+        </button>
         <button type="button" class="hb-action" id="hbDir">
           <span class="hb-icon hb-icon--dir">${dkFaIcon('fa-diamond-turn-right')}</span>
           <span class="hb-label">Chỉ đường</span>
@@ -15485,6 +15490,7 @@ try{
     }catch(e){}
 
     const collapseToPeek = ()=>{ sheet.classList.add('hb-collapsed'); sheet.classList.remove('hb-state-half', 'hb-state-full'); sheet.classList.add('hb-state-peek'); const t = sheet.querySelector('#hbToggle'); if (t) t.textContent = '˅'; };
+    sheet.querySelector('#hbRouteImport').addEventListener('click', ()=>{ collapseToPeek(); const b=document.getElementById('dkRouteImportBtn'); if(b) b.click(); else if(typeof showCustomToast==='function') showCustomToast('Nhập tuyến đang tải, bạn thử lại sau vài giây','info'); });
     sheet.querySelector('#hbDir').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openDirections === 'function') window.openDirections(); }catch(e){} });
     sheet.querySelector('#hbNearby').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openNearbySearchPanel === 'function') window.openNearbySearchPanel(); }catch(e){} });
     sheet.querySelector('#hbAddPlace').addEventListener('click', ()=>{ collapseToPeek(); try{ if (typeof window.openQuickPin === 'function') window.openQuickPin(); }catch(e){} });
