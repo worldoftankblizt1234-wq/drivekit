@@ -19074,10 +19074,24 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var rainEl=document.getElementById('wxCardRain');
       if(rainEl){
         var rain=wxChipState.rain;
-        if(!rain) rainEl.textContent='Đang xem mưa từng phút...';
-        else if(rain.currently_raining) rainEl.textContent='Đang mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ trong 4 giờ tới';
-        else if(rain.first_rain_in_minutes!==null && rain.first_rain_in_minutes!==undefined) rainEl.textContent='Khoảng '+rain.first_rain_in_minutes+' phút nữa có mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ';
-        else rainEl.textContent='4 giờ tới chưa thấy mưa tại khu vực này';
+        var rainNote=!rain?'Đang xem mưa từng phút...'
+          :rain.currently_raining?'Đang mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ trong 4 giờ tới'
+          :(rain.first_rain_in_minutes!==null && rain.first_rain_in_minutes!==undefined)?'Khoảng '+rain.first_rain_in_minutes+' phút nữa có mưa · mạnh nhất '+rain.peak_rate_mm_h+' mm/giờ'
+          :'';
+        var pops=[0,0,0,0,0];
+        try{
+          var fc3=wxChipState.fc;
+          if(fc3&&fc3.list&&fc3.list.length){
+            var ns3=Math.floor(Date.now()/1000), si3=0;
+            while(si3<fc3.list.length-1 && fc3.list[si3].dt<ns3-1800) si3++;
+            pops=fc3.list.slice(si3,si3+5).map(function(en){ return Math.round((en.pop||0)*100); });
+            while(pops.length<5) pops.push(pops[pops.length-1]||0);
+          }
+        }catch(e){}
+        var pts=pops.map(function(v,i){ return (i*80)+','+(44-Math.min(100,v)*0.36); }).join(' ');
+        rainEl.innerHTML='<div style="font-weight:800;margin-bottom:4px">Mưa giờ tới</div><svg class="dk-wx-rain-chart" viewBox="0 0 320 52" preserveAspectRatio="none"><polygon points="0,52 '+pts+' 320,52" fill="rgba(37,99,235,.10)"/><polyline points="'+pts+'" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+          +'<div class="dk-wx-rain-axis"><span>0h</span><span>1h</span><span>2h</span><span>3h</span><span>4h</span></div>'
+          +(rainNote?'<div class="dk-wx-rain-note">'+rainNote+'</div>':'');
       }
     }catch(e){}
   }

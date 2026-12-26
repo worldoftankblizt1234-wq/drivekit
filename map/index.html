@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122508" />
+<link rel="stylesheet" href="styles.css?v=2026122614" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -995,7 +995,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122613"></script>
+<script type="module" src="app.js?v=2026122614"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122514"></script>
@@ -1115,21 +1115,38 @@
   function codeModal(){
     var m=document.getElementById('dkCodeModal');
     if(m) return m;
-    m=document.createElement('div'); m.id='dkCodeModal';
-    m.style.cssText='display:none;position:fixed;inset:0;z-index:4000;background:rgba(2,6,23,.62);align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
-    m.innerHTML='<div style="width:100%;max-width:440px;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:20px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5);box-sizing:border-box">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">Nhập mã</b><button id="dkCodeClose" aria-label="Đóng" style="width:34px;height:34px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:18px;font-weight:900;line-height:1">×</button></div>'
-      +'<div style="font-size:.88rem;opacity:.85;margin:8px 0 12px">Nhập mã giới thiệu hoặc gift code để nhận thưởng.</div>'
-      +'<input id="dkCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ví dụ: TETCUNGDUONGVIET" style="width:100%;box-sizing:border-box;padding:15px;border:1.5px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-size:17px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">'
-      +'<div id="dkCodeMsg" style="display:none;font-size:.9rem;margin-top:10px;padding:10px 12px;border-radius:12px"></div>'
-      +'<button id="dkCodeSubmit" style="width:100%;margin-top:14px;padding:15px;border:none;border-radius:14px;background:#2563eb;color:#fff;font-size:16px;font-weight:800">Nhận thưởng</button>'
-      +'<button id="dkCodeCancel" style="width:100%;margin-top:8px;padding:13px;border:1px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-weight:700">Để sau</button></div>';
+    m=document.createElement('div'); m.id='dkCodeModal'; m.className='dk-code-modal';
+    m.innerHTML='<div class="dk-code-card">'
+      +'<div class="dk-code-head"><b>Nhập mã</b><button id="dkCodeClose" aria-label="Đóng">×</button></div>'
+      +'<div class="dk-code-sub">Nhập mã giới thiệu hoặc mã quà tặng để nhận ưu đãi</div>'
+      +'<input id="dkCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã giới thiệu hoặc gift code">'
+      +'<div class="dk-code-note">Nhận phần thưởng sau khi áp dụng mã thành công</div>'
+      +'<div id="dkCodeMsg" style="display:none"></div>'
+      +'<div class="dk-code-actions"><button id="dkCodeCancel">Huỷ</button><button id="dkCodeSubmit">Áp dụng</button></div></div>';
     document.body.appendChild(m);
     function close(){ m.style.display='none'; }
     m.addEventListener('click',function(e){ if(e.target===m) close(); });
     m.querySelector('#dkCodeClose').onclick=close;
     m.querySelector('#dkCodeCancel').onclick=close;
     m.querySelector('#dkCodeInput').addEventListener('keydown',function(e){ if(e.key==='Enter') m.querySelector('#dkCodeSubmit').click(); });
+    return m;
+  }
+  function myCodeModal(){
+    var m=document.getElementById('dkMyCodeModal');
+    if(m) return m;
+    m=document.createElement('div'); m.id='dkMyCodeModal'; m.className='dk-mycode-modal';
+    m.innerHTML='<div class="dk-mycode-sheet"><div class="dk-sheet-handle"></div>'
+      +'<div class="dk-mycode-head"><b>Mã giới thiệu của tôi</b><button id="dkMyCodeClose" aria-label="Đóng">×</button></div>'
+      +'<div class="dk-mycode-box"><div class="dk-mycode-code"><span id="dkMyCodeText">—</span><span class="dk-mycode-copied" id="dkMyCodeCopied" style="display:none">Đã sao chép</span></div>'
+      +'<div class="dk-mycode-used" id="dkMyCodeUsed"></div>'
+      +'<button class="dk-mycode-btn" id="dkMyCodeCopy">Sao chép mã</button>'
+      +'<button class="dk-mycode-btn" id="dkMyCodeShare">Chia sẻ</button></div>'
+      +'<button class="dk-mycode-close-btn" id="dkMyCodeClose2">Đóng</button></div>';
+    document.body.appendChild(m);
+    function close(){ m.style.display='none'; }
+    m.addEventListener('click',function(e){ if(e.target===m) close(); });
+    m.querySelector('#dkMyCodeClose').onclick=close;
+    m.querySelector('#dkMyCodeClose2').onclick=close;
     return m;
   }
   function codeMsg(text, ok){
@@ -1143,7 +1160,7 @@
     var m=codeModal();
     var input=m.querySelector('#dkCodeInput'), submit=m.querySelector('#dkCodeSubmit');
     m.querySelector('#dkCodeMsg').style.display='none';
-    input.value=''; submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
+    input.value=''; submit.disabled=false; submit.textContent='Áp dụng'; submit.style.opacity='1';
     m.style.display='flex';
     setTimeout(function(){ input.focus(); },60);
     submit.onclick=async function(){
@@ -1156,7 +1173,7 @@
         codeMsg(res.ok ? ('Đã nhận: ' + (res.granted||[]).join(', ')) : (res.message || 'Mã không dùng được, kiểm tra lại giúp mình.'), !!res.ok);
         if(res.ok){ input.value=''; setTimeout(function(){ m.style.display='none'; },1600); }
       }catch(e){ codeMsg('Không gửi được mã, kiểm tra mạng rồi thử lại.', false); }
-      submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
+      submit.disabled=false; submit.textContent='Áp dụng'; submit.style.opacity='1';
     };
   };
   window.dkRedeemCodeWith = async function(code){
@@ -1173,9 +1190,22 @@
   window.dkMyReferralCode = async function(){
     if (!API) { alert('Chưa cấu hình hệ mã'); return; }
     var res = await call({ action:'myCode', uid: uid() });
-    if (res.ok) { try { await navigator.clipboard.writeText(res.code); } catch(e){}
-      alert('Mã giới thiệu của bạn: ' + res.code + ' (đã sao chép). Đã có ' + res.used + ' người nhập.'); }
-    else alert('Chưa lấy được mã');
+    if (!res.ok) { alert('Chưa lấy được mã'); return; }
+    var m=myCodeModal();
+    m.querySelector('#dkMyCodeText').textContent=res.code;
+    m.querySelector('#dkMyCodeUsed').innerHTML='Đã có <b>'+(res.used||0)+' người nhập</b>';
+    var copied=m.querySelector('#dkMyCodeCopied');
+    copied.style.display='none';
+    try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
+    m.querySelector('#dkMyCodeCopy').onclick=async function(){
+      try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
+    };
+    m.querySelector('#dkMyCodeShare').onclick=async function(){
+      var text='Nhập mã giới thiệu '+res.code+' trong DriveKit để nhận thưởng nhé!';
+      try { if (navigator.share) { await navigator.share({ title:'Mã giới thiệu DriveKit', text:text }); return; } } catch(e){ return; }
+      try { await navigator.clipboard.writeText(text); copied.style.display=''; } catch(e){}
+    };
+    m.style.display='flex';
   };
   var tries = 0;
   var iv = setInterval(function(){
@@ -1183,9 +1213,9 @@
     if (sheet && !document.getElementById('dkCodesBox')) {
       var box = document.createElement('div');
       box.id = 'dkCodesBox';
-      box.style.cssText = 'display:flex;gap:8px;padding:12px 0 2px';
-      box.innerHTML = '<button style="flex:1;padding:12px;border:none;border-radius:999px;background:#2563eb;color:#fff;font-weight:800" onclick="dkRedeemCode()">Nhập mã</button>'
-        + '<button style="flex:1;padding:12px;border:1px solid #3f3f46;border-radius:999px;background:transparent;color:inherit;font-weight:700" onclick="dkMyReferralCode()">Mã giới thiệu của tôi</button>';
+      box.className='dk-codes-box';
+      box.innerHTML = '<button onclick="dkRedeemCode()">Nhập mã</button>'
+        + '<button onclick="dkMyReferralCode()">Mã giới thiệu của tôi</button>';
       var scroll = document.getElementById('dkProfileScroll');
       var pts = document.getElementById('dkPointsBox');
       var cta = scroll ? scroll.querySelector('.dk-profile-cta') : null;

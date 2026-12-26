@@ -2485,3 +2485,180 @@ body.light-mode .dk-subpage-list{border-color:transparent}
 .picker-dialog-bg{z-index:9998!important}
 .picker-dialog{z-index:9999!important;max-width:96vw!important;max-height:92dvh!important}
 .picker-dialog iframe{max-width:96vw!important}
+
+/* [v392] WHY: cac panel con dung chung dang sheet trang tren thanh dieu huong. */
+.dk-sheet-handle{ width:44px; height:5px; border-radius:99px; background:#d1d5db; margin:10px auto 4px; flex:0 0 auto; }
+html body div#wxCard .dk-wx-rain-title{ font-size:16px; font-weight:800; color:#111827; margin:16px 0 4px; }
+html body div#wxCard .dk-wx-rain-chart{ width:100%; height:52px; display:block; }
+html body div#wxCard .dk-wx-rain-axis{
+  display:flex; justify-content:space-between; font-size:12px; color:#6b7280; font-weight:600;
+  border-top:1px solid #e5e7eb; padding-top:4px;
+}
+html body div#wxCard .dk-wx-rain-note{ font-size:12.5px; color:#1d4ed8; font-weight:700; margin-top:6px; }
+html body .dk-codes-box{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+html body .dk-codes-box button{
+  min-height:48px; border:1.5px solid #9ca3af; border-radius:11px; background:#ffffff;
+  color:#111827; font-size:15px; font-weight:750; cursor:pointer; padding:11px 8px;
+}
+html body .dk-codes-box{ margin-bottom:10px !important; }
+html body .dk-codes-box button{ min-height:44px !important; }
+/* [v392] WHY: modal ma trang tren nen mo, nut hanh dong ro khi nhap ma. */
+html body div#dkCodeModal.dk-code-modal{
+  display:none; position:fixed; inset:0; z-index:4000; background:rgba(15,23,42,.42);
+  align-items:flex-end; justify-content:center; padding:12px 12px calc(76px + var(--safe-bottom,0px));
+  box-sizing:border-box; font-family:var(--font-main);
+}
+html body .dk-code-card{
+  width:100%; max-width:440px; background:#ffffff; color:#111827;
+  border-radius:20px; padding:20px 18px 18px; box-shadow:0 18px 50px rgba(0,0,0,.28); box-sizing:border-box;
+}
+html body .dk-code-head{ display:flex; justify-content:space-between; align-items:center; }
+html body .dk-code-head b{ font-size:22px; font-weight:800; }
+html body .dk-code-head button{
+  width:34px; height:34px; border:none; background:transparent; color:#374151;
+  font-size:26px; line-height:1; cursor:pointer; padding:0;
+}
+html body .dk-code-sub{ font-size:14.5px; color:#374151; margin:8px 0 16px; line-height:1.45; }
+html body .dk-code-note{ font-size:13.5px; color:#4b5563; margin:12px 0 16px; }
+html body .dk-code-actions{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+html body .dk-code-actions button{ min-height:52px; border-radius:12px; font-size:16px; font-weight:800; cursor:pointer; }
+html body div#dkMyCodeModal.dk-mycode-modal{
+  display:none; position:fixed; inset:0; z-index:4000; background:rgba(15,23,42,.42);
+  align-items:flex-end; justify-content:center; font-family:var(--font-main);
+}
+html body .dk-mycode-sheet{
+  width:100%; background:#ffffff; color:#111827; border-radius:28px 28px 0 0;
+  padding:0 16px calc(78px + var(--safe-bottom,0px)); box-sizing:border-box;
+  box-shadow:0 -12px 36px rgba(15,23,42,.22);
+}
+html body .dk-mycode-head{
+  position:relative; text-align:center; padding:10px 0 14px; border-bottom:1px solid #e5e7eb; margin:0 -16px 14px;
+}
+html body .dk-mycode-head b{ font-size:19px; font-weight:750; }
+html body .dk-mycode-head button{
+  position:absolute; right:14px; top:50%; transform:translateY(-50%);
+  width:34px; height:34px; border:none; background:transparent; color:#374151;
+  font-size:26px; line-height:1; cursor:pointer; padding:0;
+}
+html body .dk-mycode-box{
+  border:1.5px solid #d7dce3; border-radius:14px; background:#fbfcfe; padding:14px;
+}
+html body .dk-mycode-code{
+  border:2px dashed #d1d5db; border-radius:12px; background:#f8fafc;
+  padding:16px 12px; text-align:center; display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap;
+}
+html body .dk-mycode-code > span:first-child{ font-size:30px; font-weight:850; letter-spacing:.02em; color:#111827; }
+html body .dk-mycode-copied{
+  background:#d1fae5; color:#047857; border-radius:999px; padding:5px 12px;
+  font-size:13px; font-weight:750;
+}
+html body .dk-mycode-used{ text-align:center; font-size:15px; color:#4b5563; margin:14px 0; }
+html body .dk-mycode-used b{ color:#111827; }
+html body .dk-mycode-btn{
+  width:100%; min-height:52px; border:1.5px solid #9ca3af; border-radius:12px;
+  background:#ffffff; color:#111827; font-size:16px; font-weight:750; cursor:pointer; margin-top:10px;
+}
+html body .dk-mycode-close-btn{
+  width:100%; border:none; background:transparent; color:#111827;
+  font-size:16.5px; font-weight:800; cursor:pointer; padding:18px 0 2px;
+}
+/* [v393] WHY: giao dien moi phai dung duoc o che do toi, khong de trang choi tren ban do toi. */
+html body:not(.light-mode) div#topBarSplit,
+html body:not(.light-mode) button#wxChip,
+html body:not(.light-mode) .dk-home-left-actions button,
+html body:not(.light-mode) div#homeBottomSheet,
+html body:not(.light-mode) nav#dkBottomNav,
+html body:not(.light-mode) #nearbySearchPanel.dk-nb-panel,
+html body:not(.light-mode) div#layerMenu.dk-layer-sheet,
+html body:not(.light-mode) .dk-report-sheet,
+html body:not(.light-mode) .dk-signs-sheet,
+html body:not(.light-mode) div#poiSheet.dk-poi-sheet,
+html body:not(.light-mode) .dk-sos-ask,
+html body:not(.light-mode) .dk-sos-sheet,
+html body:not(.light-mode) div#aiSheet.dk-ai-sheet,
+html body:not(.light-mode) div#wxCard.dk-wx-sheet,
+html body:not(.light-mode) div#dkProfileSheet.dk-profile-sheet,
+html body:not(.light-mode) .dk-code-card,
+html body:not(.light-mode) .dk-mycode-card,
+html body:not(.light-mode) div#dkConnectPage.dk-connect-page,
+html body:not(.light-mode) div#profileModal.profile-modal,
+html body:not(.light-mode) div#dkCamSignPanel.dk-cam-page,
+html body:not(.light-mode) div#dkSavedPage.dk-saved-page{
+  background:#18181b !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) .hb-quick-btn .hb-q-ic,
+html body:not(.light-mode) .dk-nb-cat,
+html body:not(.light-mode) .dk-nb-center-btn,
+html body:not(.light-mode) .dk-nb-radius-chip,
+html body:not(.light-mode) .dk-layer-card,
+html body:not(.light-mode) .report-btn,
+html body:not(.light-mode) .dk-sign-row,
+html body:not(.light-mode) .poi-tag-btn,
+html body:not(.light-mode) .dk-sos-ask-btn,
+html body:not(.light-mode) .dk-sos-num,
+html body:not(.light-mode) .dk-sos-chip,
+html body:not(.light-mode) .ai-chip,
+html body:not(.light-mode) .dk-wx-stat,
+html body:not(.light-mode) .dk-prof-toggles,
+html body:not(.light-mode) .dk-prof-quota-box,
+html body:not(.light-mode) .dk-codes-box button,
+html body:not(.light-mode) .dk-points-box,
+html body:not(.light-mode) .dk-connect-card,
+html body:not(.light-mode) .profile-card,
+html body:not(.light-mode) .dk-menu-row,
+html body:not(.light-mode) .dk-saved-grid button,
+html body:not(.light-mode) .dk-cam-card,
+html body:not(.light-mode) .dk-saved-card{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .dk-nb-sec,
+html body:not(.light-mode) .dk-sheet-head h2,
+html body:not(.light-mode) .dk-report-head h2,
+html body:not(.light-mode) .dk-signs-head h2,
+html body:not(.light-mode) .dk-poi-sheet h3,
+html body:not(.light-mode) .dk-sos-title,
+html body:not(.light-mode) .ai-title,
+html body:not(.light-mode) .dk-wx-head h2,
+html body:not(.light-mode) .dk-mycode-head h2,
+html body:not(.light-mode) .dk-code-card h2,
+html body:not(.light-mode) .dk-connect-head b,
+html body:not(.light-mode) .dk-cam-head b,
+html body:not(.light-mode) .dk-cam-card h3{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-saved-meta,
+html body:not(.light-mode) .dk-connect-sub,
+html body:not(.light-mode) .ai-subtitle,
+html body:not(.light-mode) .dk-wx-desc,
+html body:not(.light-mode) .dk-wx-stat span,
+html body:not(.light-mode) .dk-prof-email,
+html body:not(.light-mode) .dk-code-card p,
+html body:not(.light-mode) .dk-mycode-used,
+html body:not(.light-mode) .dk-cam-status,
+html body:not(.light-mode) .dk-saved-stats span{ color:#a1a1aa !important; }
+html body:not(.light-mode) .dk-sheet-handle,
+html body:not(.light-mode) .dk-nb-handle{ background:#52525b !important; }
+html body:not(.light-mode) .dk-nb-close,
+html body:not(.light-mode) .dk-sheet-close,
+html body:not(.light-mode) .dk-report-close,
+html body:not(.light-mode) .ai-close,
+html body:not(.light-mode) .dk-code-x,
+html body:not(.light-mode) .dk-mycode-x{
+  background:#27272a !important; color:#f4f4f5 !important;
+}
+html body:not(.light-mode) .dk-saved-search,
+html body:not(.light-mode) .dk-sign-search,
+html body:not(.light-mode) #poiNameInput,
+html body:not(.light-mode) .dk-code-input,
+html body:not(.light-mode) .ai-input-wrap,
+html body:not(.light-mode) .dk-prof-name-row,
+html body:not(.light-mode) .dk-lumi-wake-input,
+html body:not(.light-mode) .dk-cam-key-row input,
+html body:not(.light-mode) .dk-cam-stream input{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) .dk-saved-actions button.primary,
+html body:not(.light-mode) .dk-nb-search-btn,
+html body:not(.light-mode) .dk-report-confirm,
+html body:not(.light-mode) .dk-code-apply,
+html body:not(.light-mode) .dk-mycode-copy{ background:#2563eb !important; border-color:#2563eb !important; color:#ffffff !important; }
+html body:not(.light-mode) .dk-mycode-box{ background:#27272a !important; }
+html body:not(.light-mode) .dk-mycode-code{ background:#18181b !important; color:#f4f4f5 !important; border-color:#52525b !important; }
