@@ -4003,3 +4003,9 @@ html body:not(.navigating):not(.google-nav) div#homeBottomSheet.hb-state-half{
   height:122px !important; overflow:hidden !important;
 }
 html body:not(.navigating):not(.google-nav) div#topBarSplit #topSearchInput{ font-size:14px !important; }
+html body .profile-header #profileEmail{
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; max-width:100% !important;
+}
+html body .profile-header #profileName{
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
