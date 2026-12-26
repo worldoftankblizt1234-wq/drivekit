@@ -1362,18 +1362,18 @@
   function mcpConnectState(item) {
     if (item.id === 'calendar') {
       var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
-      if (cal === 'connected') return { on:true, label:'Ngắt kết nối' };
+      if (cal === 'connected') return { on:true, label:'Hủy kết nối' };
       if (cal === 'checking') return { on:false, label:'Kết nối', busy:true };
       return { on:false, label:'Kết nối', unknown:cal === 'unknown' };
     }
     if (item.id === 'drive' || item.id === 'notion' || item.id === 'dropbox') {
       var st = window.dkConn ? window.dkConn.state(item.id) : 'unknown';
-      if (st === 'connected') return { on:true, label:'Ngắt kết nối' };
+      if (st === 'connected') return { on:true, label:'Hủy kết nối' };
       if (st === 'checking') return { on:false, label:'Kết nối', busy:true };
       return { on:false, label:'Kết nối', unknown:st === 'unknown', unconfigured:st === 'unconfigured' };
     }
     var on = toolOn(item.id);
-    return { on:on, label:on ? 'Ngắt kết nối' : 'Kết nối' };
+    return { on:on, label:on ? 'Hủy kết nối' : 'Kết nối' };
   }
   function paintMcpStatus() {
     var box = document.getElementById('dkMcpStatus');
@@ -1382,25 +1382,21 @@
       var rows = group.items.map(function (item) {
         var st = mcpConnectState(item);
         var sub = '';
-        if (item.id === 'drive' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="drive">Chọn file</button>';
-        if (item.id === 'contacts' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="contacts">Thêm SĐT</button>';
+        if (item.id === 'drive' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="drive">Chọn file trên Drive</button>';
+        if (item.id === 'contacts' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="contacts">Thêm liên hệ</button>';
         if (item.id === 'dropbox' && st.on) sub = '<button type="button" class="dk-connect-subbtn" data-connect-sub="dropbox">Mở thư mục DriveKit</button>';
         var logo = DK_CONNECT_LOGOS[item.id];
         var iconHtml = logo
           ? '<span class="dk-connect-logo">' + logo + '</span>'
           : '<svg viewBox="0 0 24 24" fill="none" stroke="' + item.fg + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + item.icon + '</svg>';
-        var status = '';
-        if ((item.id === 'calendar' || item.id === 'drive' || item.id === 'notion' || item.id === 'dropbox') && st.on) status = '<small class="dk-connect-status on">Đã kết nối</small>';
-        else if (item.id === 'notion') status = '<small class="dk-connect-status">Chỉ đọc trang đã chia sẻ</small>';
-        else if (item.id === 'dropbox' && st.unconfigured) status = '<small class="dk-connect-status chip">Sắp ra mắt</small>';
-        else if (item.id === 'contacts') status = '<small class="dk-connect-status">Từ danh bạ máy</small>';
         return '<div class="dk-connect-row" data-connect-row="' + item.id + '" data-connect-id="' + item.id + '">'
-          + '<span class="dk-connect-icon">' + iconHtml + '</span>'
-          + '<span class="dk-connect-main"><b>' + item.label + '</b>' + status + '</span>'
-          + '<span class="dk-connect-actions"><button type="button" class="dk-connect-action' + (st.on ? ' dk-connect-danger' : '') + '" data-connect-action="' + item.id + '"'
-          + (st.busy ? ' disabled aria-busy="true"' : '') + '>' + st.label + '</button>' + sub + '</span></div>';
+          + '<span class="dk-connect-icon" style="background:' + item.bg + '">' + iconHtml + '</span>'
+          + '<span class="dk-connect-main"><b>' + item.label + '</b></span>'
+          + '<button type="button" class="dk-connect-action' + (st.on ? ' dk-connect-danger' : '') + '" data-connect-action="' + item.id + '"'
+          + (st.busy ? ' disabled aria-busy="true"' : '') + '>' + st.label + '</button>'
+          + sub + '</div>';
       }).join('');
-      return '<div class="dk-connect-section"><div class="dk-connect-card"><h4>' + group.title + '</h4>' + rows + '</div></div>';
+      return '<div class="dk-connect-section"><h4>' + group.title + '</h4><div class="dk-connect-card">' + rows + '</div></div>';
     }).join('');
     box.innerHTML = html;
     box.querySelectorAll('[data-connect-action]').forEach(function (btn) {
