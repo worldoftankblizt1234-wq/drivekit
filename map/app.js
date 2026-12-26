@@ -3478,6 +3478,8 @@ window.dkSetAuthMode = function(register) {
   if (tabR) tabR.classList.toggle('active', isRegisterMode);
   const nameField = document.getElementById('authNameField');
   if (nameField) nameField.style.display = isRegisterMode ? '' : 'none';
+  const refField = document.getElementById('authRefField');
+  if (refField) refField.style.display = isRegisterMode ? '' : 'none';
   const pwHint = document.getElementById('authPwHint');
   if (pwHint) pwHint.style.display = isRegisterMode ? '' : 'none';
   const forgot = document.getElementById('authForgot');
@@ -3545,6 +3547,7 @@ if (btnSubmitAuth) {
       if (isRegisterMode) {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
         try { sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
+        try { const rc=(document.getElementById('authRefCode')?.value||'').trim().toUpperCase(); if(rc) localStorage.setItem('dk_pending_ref', rc); } catch (e) {}
         try { await updateProfile(cred.user, { displayName: regName }); } catch (e) {}
         try { await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now() }, { merge: true }); } catch (e) {}
       } else await signInWithEmailAndPassword(auth, email, pass);
@@ -3565,7 +3568,7 @@ if (btnGoogleAuth) {
         if (OP && OP.googleSignIn) {
           const r = await OP.googleSignIn();
           const _gc = await signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken));
-          try { if (isRegisterMode && _gc.user && _gc.user.metadata.creationTime === _gc.user.metadata.lastSignInTime) sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
+          try { if (isRegisterMode && _gc.user && _gc.user.metadata.creationTime === _gc.user.metadata.lastSignInTime) { sessionStorage.setItem('dk_just_registered', '1'); const rc=(document.getElementById('authRefCode')?.value||'').trim().toUpperCase(); if(rc) localStorage.setItem('dk_pending_ref', rc); } } catch (e) {}
           return;
         }
         await signInWithRedirect(auth, provider); return;

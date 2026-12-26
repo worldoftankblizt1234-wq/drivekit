@@ -72,6 +72,10 @@
         <label for="authName">Tên hiển thị</label>
         <input type="text" id="authName" class="auth-input" placeholder="Ví dụ: Minh" maxlength="30" autocomplete="name" />
       </div>
+      <div class="auth-field" id="authRefField" style="display:none;">
+        <label for="authRefCode">Mã giới thiệu (không bắt buộc)</label>
+        <input type="text" id="authRefCode" class="auth-input" placeholder="Nhập mã giới thiệu nếu có" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" />
+      </div>
       <div class="auth-field">
         <label for="authEmail">Email</label>
         <input type="email" id="authEmail" class="auth-input" placeholder="ban@vidu.com" autocomplete="email" inputmode="email" />
@@ -995,7 +999,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122614"></script>
+<script type="module" src="app.js?v=2026122615"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122514"></script>
@@ -1160,6 +1164,9 @@
     var m=codeModal();
     var input=m.querySelector('#dkCodeInput'), submit=m.querySelector('#dkCodeSubmit');
     m.querySelector('#dkCodeMsg').style.display='none';
+    var refUsed=false; try{ refUsed=localStorage.getItem('dk_ref_used_'+uid())==='1'; }catch(e){}
+    var sub=m.querySelector('.dk-code-sub'); if(sub) sub.textContent=refUsed?'Bạn đã nhập mã giới thiệu rồi. Ô này giờ chỉ nhập code quà tặng do admin phát.':'Nhập mã giới thiệu hoặc mã quà tặng để nhận ưu đãi';
+    input.placeholder=refUsed?'Nhập code quà tặng':'Nhập mã giới thiệu hoặc gift code';
     input.value=''; submit.disabled=false; submit.textContent='Áp dụng'; submit.style.opacity='1';
     m.style.display='flex';
     setTimeout(function(){ input.focus(); },60);
@@ -1169,7 +1176,7 @@
       submit.disabled=true; submit.textContent='Đang kiểm tra mã…'; submit.style.opacity='.65';
       try{
         var res = await call({ action:'redeem', uid: uid(), code: code });
-        if (res.ok) applyState(res.state, res.rewards);
+        if (res.ok) { applyState(res.state, res.rewards); if(res.kind==='referral'||res.referral) { try{ localStorage.setItem('dk_ref_used_'+uid(),'1'); }catch(e){} } }
         codeMsg(res.ok ? ('Đã nhận: ' + (res.granted||[]).join(', ')) : (res.message || 'Mã không dùng được, kiểm tra lại giúp mình.'), !!res.ok);
         if(res.ok){ input.value=''; setTimeout(function(){ m.style.display='none'; },1600); }
       }catch(e){ codeMsg('Không gửi được mã, kiểm tra mạng rồi thử lại.', false); }
@@ -1177,12 +1184,40 @@
     };
   };
   window.dkRedeemCodeWith = async function(code){
-    if (!API || !code || !uid()) return;
+    if (!API || !code || !uid()) return false;
     try{
       var res = await call({ action:'redeem', uid: uid(), code: code });
-      if (res.ok) { applyState(res.state, res.rewards); alert('Đã nhận thưởng giới thiệu: ' + (res.granted||[]).join(', ')); }
+      if (res.ok) { applyState(res.state, res.rewards); try{ localStorage.setItem('dk_ref_used_'+uid(),'1'); }catch(e){} alert('Đã nhận thưởng giới thiệu: ' + (res.granted||[]).join(', ')); return true; }
     }catch(e){}
+    return false;
   };
+  // Link chia se ?ref=CODE: tu dien vao o dang ky, dang ky xong tu nhan thuong.
+  try{
+    var refParam=new URLSearchParams(location.search).get('ref');
+    if(refParam){ localStorage.setItem('dk_pending_ref', refParam.trim().toUpperCase()); }
+    var pendingRef=localStorage.getItem('dk_pending_ref')||'';
+    if(pendingRef){
+      var fillRef=function(){
+        var inp=document.getElementById('authRefCode');
+        if(inp && !inp.value) inp.value=pendingRef;
+        if(refParam && window.dkSetAuthMode) window.dkSetAuthMode(true);
+      };
+      if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',fillRef); else fillRef();
+      setTimeout(fillRef,600);
+    }
+    var refTries=0;
+    var refIv=setInterval(async function(){
+      var code=''; try{ code=localStorage.getItem('dk_pending_ref')||''; }catch(e){}
+      if(!code){ clearInterval(refIv); return; }
+      var justReg=false; try{ justReg=sessionStorage.getItem('dk_just_registered')==='1'; }catch(e){}
+      if(uid() && justReg){
+        clearInterval(refIv);
+        var ok=await window.dkRedeemCodeWith(code);
+        try{ localStorage.removeItem('dk_pending_ref'); }catch(e){}
+      }
+      if(++refTries>120) clearInterval(refIv);
+    },1000);
+  }catch(e){}
   window.dkSyncRewardsState = async function(){
     if (!API || !uid()) return;
     try { var res = await call({ action:'myRewards', uid: uid() }); if (res.ok) applyState(res.state, null); } catch(e){}
@@ -1201,7 +1236,7 @@
       try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
     };
     m.querySelector('#dkMyCodeShare').onclick=async function(){
-      var text='Nhập mã giới thiệu '+res.code+' trong DriveKit để nhận thưởng nhé!';
+      var text='Dùng thử DriveKit – bản đồ và dẫn đường cho người Việt. Đăng ký qua link này, mã giới thiệu sẽ tự điền để cả hai cùng nhận thưởng.\n\nMã: '+res.code+'\nhttps://drive-kit.pages.dev/map/?ref='+encodeURIComponent(res.code);
       try { if (navigator.share) { await navigator.share({ title:'Mã giới thiệu DriveKit', text:text }); return; } } catch(e){ return; }
       try { await navigator.clipboard.writeText(text); copied.style.display=''; } catch(e){}
     };
