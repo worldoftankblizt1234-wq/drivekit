@@ -999,7 +999,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122615"></script>
+<script type="module" src="app.js?v=2026122616"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122514"></script>
@@ -1228,7 +1228,7 @@
     if (!res.ok) { alert('Chưa lấy được mã'); return; }
     var m=myCodeModal();
     m.querySelector('#dkMyCodeText').textContent=res.code;
-    m.querySelector('#dkMyCodeUsed').innerHTML='Đã có <b>'+(res.used||0)+' người nhập</b>';
+    m.querySelector('#dkMyCodeUsed').innerHTML='Đã có <b>'+(res.used||0)+' người nhập</b><div style="margin-top:4px">Mỗi người nhập mã của bạn, bạn nhận thưởng một lần. Mời bao nhiêu người cũng được, không giới hạn.</div>';
     var copied=m.querySelector('#dkMyCodeCopied');
     copied.style.display='none';
     try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
