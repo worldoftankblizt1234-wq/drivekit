@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122608" />
+<link rel="stylesheet" href="styles.css?v=2026122609" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -441,15 +441,7 @@
       <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Cụm từ gọi tùy chỉnh" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
       <button type="button" class="profile-btn dk-menu-outline-btn" onclick="dkLumiOpen()"><span>Gọi Lumi ngay</span></button>
     </div>
-    <div class="profile-card" id="dkMenuConnectCard">
-      <h3><span><i class="fas fa-link"></i> Kết nối</span></h3>
-      <div class="dk-menu-connect-grid">
-        <button onclick="dkOpenConnect()"><i class="fas fa-map"></i><span>Map</span></button>
-        <button onclick="dkOpenConnect()"><i class="far fa-calendar"></i><span>Google Calendar</span></button>
-        <button onclick="dkOpenConnect()"><i class="fas fa-magnifying-glass"></i><span>Search</span></button>
-        <button onclick="dkOpenConnect()"><i class="fas fa-user-group"></i><span>Danh bạ</span></button>
-      </div>
-    </div>
+    <button class="profile-btn dk-menu-row" id="dkConnectEntry" onclick="dkOpenConnect()"><span><i class="fas fa-link"></i> Kết nối</span><i class="fas fa-chevron-right dk-menu-chev"></i></button>
     <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
@@ -1038,10 +1030,10 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122608"></script>
+<script type="module" src="app.js?v=2026122609"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
-<script src="dk-lumi.js?v=2026122608"></script>
+<script src="dk-lumi.js?v=2026122609"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" class="dk-sos-sheet" style="display:none">
   <div class="dk-sheet-handle"></div>
