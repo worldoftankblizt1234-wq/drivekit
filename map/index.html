@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122508" />
+<link rel="stylesheet" href="styles.css?v=2026122602" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -97,18 +97,28 @@
   <div id="map"></div>
   <div class="floating-search" id="searchBar" onclick="activateSearch('view')">
     <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-    <input type="text" id="topSearchInput" placeholder="Tìm địa điểm hoặc dán link Google Maps..." readonly />
+    <input type="text" id="topSearchInput" placeholder="Tìm địa điểm, dán link Google Maps" readonly />
     <i class="fas fa-xmark search-clear-btn hidden" id="searchClearBtn" onclick="event.stopPropagation(); clearTopSearch()"></i>
   </div>
   <button class="fab-menu" id="mainMenuBtn" onclick="openMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
   <button class="fab-locate" id="mainLocateBtn" onclick="centerToLocation()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-  <button class="fab-compass" id="btnCompass" type="button" aria-label="La bàn - Về hướng Bắc" title="La bàn - Bấm để về hướng Bắc"><div class="compass-bg"></div><svg id="compassNeedle" class="compass-needle" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2 L15.5 12 L12 10 L8.5 12 Z" fill="#ef4444"/><path d="M12 22 L15.5 12 L12 14 L8.5 12 Z" fill="#e5e7eb"/><circle cx="12" cy="12" r="1.8" fill="#fff"/></svg></button>
-  <button type="button" class="wx-chip" id="wxChip" style="display:none" onclick="wxToggleSheet()"><span id="wxChipIcon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18 a4.5 4.5 0 0 1-.5-9 A6 6 0 0 1 18 10.5 3.5 3.5 0 0 1 17.5 18 Z"/><line x1="17" y1="3" x2="17" y2="5"/><line x1="20" y1="6" x2="18.5" y2="6"/></svg></span><span id="wxChipText">--</span></button>
-  <div class="wx-card" id="wxCard" style="display:none">
-    <div class="wx-card-head"><span>Thời tiết tại vị trí của bạn</span><button type="button" class="wx-card-x" onclick="wxCloseCard()">✕</button></div>
-    <div class="wx-card-main"><span id="wxCardIcon"></span><span id="wxCardTemp">--°</span><span id="wxCardDesc">—</span></div>
-    <div class="wx-card-grid"><span>Cảm giác như <b id="wxCardFeels">--°</b></span><span>Độ ẩm <b id="wxCardHum">--%</b></span><span>Gió <b id="wxCardWind">-- m/s</b></span><span>Mưa giờ tới <b id="wxCardPop">--%</b></span></div>
-    <div id="wxCardRain" style="margin-top:9px;padding:8px 10px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700;line-height:1.35">Đang xem mưa từng phút...</div><div class="wx-card-hours" id="wxCardHours"></div>
+  <button class="fab-compass" id="btnCompass" type="button" aria-label="La bàn - Về hướng Bắc" title="La bàn - Bấm để về hướng Bắc"><div class="compass-bg"></div><svg id="compassNeedle" class="compass-needle" width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.2" stroke="#111827" stroke-width="1.7"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/><path d="M12 4.6 L15 12 L12 10.2 L9 12 Z" fill="#ef4444"/><path d="M12 19.4 L15 12 L12 13.8 L9 12 Z" fill="#9ca3af"/><circle cx="12" cy="12" r="1.8" fill="#fff"/></svg></button>
+  <button type="button" class="wx-chip" id="wxChip" style="display:none" onclick="wxToggleCard()"><span id="wxChipIcon"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.4" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.6"/><path d="M8 2.2v1.6M2.2 8h1.6M4 4l1.1 1.1M12 4l-1.1 1.1" stroke="#f59e0b" stroke-width="1.7"/><path d="M8.5 19.5 a4.2 4.2 0 0 1-.4-8.4 A5.6 5.6 0 0 1 19 12.4 a3.4 3.4 0 0 1-.6 7.1 Z" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.7"/></svg></span><span id="wxChipText">--</span></button>
+  <div class="wx-card dk-wx-sheet" id="wxCard" style="display:none">
+    <div class="dk-sheet-handle"></div>
+    <div class="wx-card-head"><span>Thời tiết tại vị trí của bạn</span><button type="button" class="wx-card-x" onclick="wxToggleSheet()" aria-label="Mở thời tiết chi tiết"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></button></div>
+    <div class="dk-wx-top">
+      <div class="wx-card-main"><span id="wxCardTemp">--°C</span><span id="wxCardIcon"></span><span id="wxCardDesc">—</span></div>
+      <div class="wx-card-grid">
+        <span><small>Cảm giác như</small><b><i class="fas fa-temperature-half"></i> <span id="wxCardFeels">--°C</span></b></span>
+        <span><small>Độ ẩm</small><b><i class="fas fa-droplet"></i> <span id="wxCardHum">--%</span></b></span>
+        <span><small>Gió</small><b><i class="fas fa-wind"></i> <span id="wxCardWind">-- km/h</span></b></span>
+        <span><small>Mưa giờ tới</small><b><i class="fas fa-cloud-rain"></i> <span id="wxCardPop">--%</span></b></span>
+      </div>
+    </div>
+    <div class="dk-wx-rain-title">Mưa giờ tới</div>
+    <div id="wxCardRain"></div>
+    <div class="wx-card-hours" id="wxCardHours"></div>
   </div>
   <div id="wxSheet" style="display:none">
     <div id="wxSheetHandle"><span id="wxSheetGrip"></span><button type="button" id="wxSheetX" onclick="wxCloseSheet()">✕</button></div>
@@ -120,25 +130,31 @@
   <button class="fab-layers" id="btnQuickPin" onclick="event.stopPropagation(); openQuickPin()" style="bottom: calc(140px + var(--safe-bottom)); right: 16px; left: auto; background: var(--success); color: white; border: none; box-shadow: 0 4px 15px rgba(16,185,129,0.4);" title="Ghim nhanh vị trí"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
   <button class="fab-layers" id="btnNearbySearch" onclick="openNearbySearchPanel()" style="bottom: calc(260px + var(--safe-bottom)); right: 16px; left: auto; background: var(--warning); color: white; border: none; box-shadow: 0 4px 15px rgba(245,158,11,0.4);" title="Tìm kiếm xung quanh"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M5 20 a7 7 0 0 1 14 0"/><path d="M12 8.5 V13"/><path d="M8.5 11.5 L12 13 L15.5 11.5"/></svg></button>
   <button class="fab-ai" id="btnAiFab" onclick="openAiSheet()" title="Trợ lý AI"><img src="../assets/ai-icon.png" alt="Trợ lý AI" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/ai-icon.png';"></button>
-  <div class="layer-menu" id="layerMenu">
-    <button class="layer-option active" onclick="changeLayer('trackasia-maplibre', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg> Đường phố</div><div class="layer-desc">Bản đồ đường phố</div></button>
-    <button class="layer-option" onclick="changeLayer('maptiler', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/><path d="M15 12 a2.5 2.5 0 1 0 0.01 0"/></svg> Chi tiết</div><div class="layer-desc">Nhiều chi tiết địa điểm</div></button>
-    <button class="layer-option" onclick="changeLayer('satellite', this)"><div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="7" height="7" rx="1.5" transform="rotate(45 12 12)"/><line x1="8" y1="8" x2="4" y2="4"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="17" y1="7" x2="20" y2="4"/></svg> Vệ tinh</div><div class="layer-desc">Ảnh vệ tinh</div></button>
-    <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;">
-    <div style="display:flex; align-items:center; justify-content:space-between; padding: 8px 14px;">
-      <div class="layer-title" style="font-size: 0.85rem; font-weight: 700; color: var(--text);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444;"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg> Giao thông</div>
+  <div class="dk-home-left-actions" aria-label="Cảnh báo, gọi và SOS">
+    <button type="button" class="dk-home-pill" id="dkHomeWarn" onclick="openReportMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Cảnh báo</span></button>
+    <button type="button" class="dk-home-pill" id="dkHomeCall" onclick="dkBnavGo(this,'call')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg><span>Gọi</span></button>
+    <button type="button" class="dk-home-sos" id="dkHomeSos" onclick="dkBnavGo(this,'sos')" aria-label="SOS">SOS</button>
+  </div>
+  <div class="layer-menu dk-layer-sheet" id="layerMenu">
+    <div class="dk-sheet-handle"></div>
+    <div class="dk-sheet-head"><h2>Lớp bản đồ</h2><button type="button" class="dk-sheet-close" aria-label="Đóng" onclick="document.getElementById('layerMenu').classList.remove('show')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
+    <div class="dk-layer-cards">
+    <button class="layer-option active" onclick="changeLayer('trackasia-maplibre', this)"><span class="dk-layer-thumb"><svg viewBox="0 0 120 64" preserveAspectRatio="none"><rect width="120" height="64" fill="#f2efe6"/><path d="M0 44 C30 38 55 50 120 34" stroke="#fff" stroke-width="7" fill="none"/><path d="M18 64 C26 40 20 22 34 0" stroke="#fff" stroke-width="6" fill="none"/><path d="M62 64 C58 42 74 24 70 0" stroke="#fff" stroke-width="6" fill="none"/><path d="M0 18 L120 10" stroke="#fff" stroke-width="5"/><path d="M8 64 C30 44 52 30 92 8" stroke="#fbbf24" stroke-width="4" fill="none"/><path d="M86 64 C92 44 84 30 98 12 L120 20 L120 64 Z" fill="#c7dde8"/><rect x="38" y="24" width="14" height="9" fill="#e5e0d2"/><rect x="78" y="40" width="12" height="8" fill="#e5e0d2"/></svg></span><span class="dk-layer-name">Đường phố</span><span class="dk-layer-check">✓</span></button>
+    <button class="layer-option" onclick="changeLayer('maptiler', this)"><span class="dk-layer-thumb"><svg viewBox="0 0 120 64" preserveAspectRatio="none"><rect width="120" height="64" fill="#f4f1e9"/><g stroke="#fff" stroke-width="4"><path d="M0 14 L120 8"/><path d="M0 30 L120 26"/><path d="M0 48 L120 42"/><path d="M20 0 L26 64"/><path d="M48 0 L44 64"/><path d="M78 0 L84 64"/><path d="M104 0 L100 64"/></g><path d="M88 64 C94 40 86 24 102 0 L120 0 L120 64 Z" fill="#c7dde8"/><g fill="#e7e2d4"><rect x="28" y="16" width="12" height="8"/><rect x="54" y="34" width="13" height="9"/><rect x="8" y="36" width="11" height="8"/></g><circle cx="60" cy="52" r="4" fill="#2563eb" stroke="#fff" stroke-width="2"/></svg></span><span class="dk-layer-name">Chi tiết</span><span class="dk-layer-check">✓</span></button>
+    <button class="layer-option" onclick="changeLayer('satellite', this)"><span class="dk-layer-thumb dk-layer-thumb-sat"><svg viewBox="0 0 120 64" preserveAspectRatio="none"><rect width="120" height="64" fill="#3f4a3a"/><g fill="#55634c"><rect x="4" y="4" width="26" height="18"/><rect x="38" y="8" width="30" height="20"/><rect x="76" y="2" width="40" height="16"/><rect x="10" y="30" width="34" height="22"/><rect x="54" y="36" width="28" height="24"/><rect x="90" y="28" width="26" height="30"/></g><g fill="#6b7a5e"><rect x="16" y="10" width="10" height="7"/><rect x="48" y="16" width="12" height="8"/><rect x="24" y="40" width="13" height="9"/><rect x="96" y="40" width="11" height="8"/></g><path d="M0 52 C34 44 62 56 120 40" stroke="#8a8f7a" stroke-width="4" fill="none"/><path d="M84 64 C90 42 82 24 98 0" stroke="#4c6b5a" stroke-width="7" fill="none"/></svg></span><span class="dk-layer-name">Vệ tinh</span><span class="dk-layer-check">✓</span></button>
+    </div>
+    <div class="dk-layer-traffic">
+      <div class="layer-title"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #ef4444;"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg> Giao thông</div>
       <label class="switch"><input type="checkbox" id="trafficToggle" onchange="toggleTraffic(this.checked)"><span class="slider"></span></label>
     </div>
     <!-- [v177] Bang Lop 2 nac: mac dinh chi hien 3 nen + giao thong + nut Them;
          bam Them moi hien cac cong tac lop (bat dau AN). -->
-    <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;">
-    <button type="button" class="layer-add-btn" id="btnLayerMore" onclick="dvToggleLayerSection()">
-      <svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span class="ly-more-label">Thêm lớp dữ liệu</span><svg class="dk-ic ly-more-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    <div class="dk-layer-data-box">
+    <button type="button" class="layer-add-btn open" id="btnLayerMore" onclick="dvToggleLayerSection()">
+      <span class="ly-more-label">Thêm lớp dữ liệu</span><svg class="dk-ic ly-more-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
-    <div id="layerDataSection" style="display:none">
-      <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;">
-      <div style="padding: 6px 14px 2px; font-size: 0.7rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Lớp dữ liệu</div>
-      <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0284c7;"><path d="M4 10 v4 h3 l5 5 V5 L7 10 Z"/><path d="M15.5 9 a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5 a8 8 0 0 1 0 11"/></svg> Âm thanh sóng biển / sông</span><label class="switch"><input type="checkbox" id="lyWaveSound" onchange="dkWaveSoundToggle(this.checked)"><span class="slider"></span></label></div>
+    <div id="layerDataSection">
+      <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0284c7;"><path d="M4 10 v4 h3 l5 5 V5 L7 10 Z"/><path d="M15.5 9 a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5 a8 8 0 0 1 0 11"/></svg> Âm thanh sóng biển/sông</span><label class="switch"><input type="checkbox" id="lyWaveSound" onchange="dkWaveSoundToggle(this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#2563eb;"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Đầy đủ dữ liệu</span><label class="switch"><input type="checkbox" id="lyFullData" onchange="dvToggleLayer('fullData', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#0d9488;"><path d="M12 3.5 L14.7 9 L20.5 9.7 L16.4 13.6 L17.4 19.5 L12 16.6 L6.6 19.5 L7.6 13.6 L3.5 9.7 L9.3 9 Z"/></svg> Thư viện địa điểm</span><label class="switch"><input type="checkbox" id="lyLibrary" checked onchange="dvToggleLayer('library', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"/><path d="M16 5 a3.5 3.5 0 0 1 0 6.5"/><path d="M17.5 14.5 a6.5 6.5 0 0 1 4 5.5"/></svg> Địa điểm cộng đồng</span><label class="switch"><input type="checkbox" id="lyCommunity" checked onchange="dvToggleLayer('community', this.checked)"><span class="slider"></span></label></div>
@@ -146,12 +162,13 @@
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ef4444;"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/></svg> Biển báo giao thông</span><label class="switch"><input type="checkbox" id="lySigns" checked onchange="dvToggleLayer('signs', this.checked)"><span class="slider"></span></label></div>
       <div class="dv-layer-row"><span class="dv-layer-label"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> Trạm thu phí</span><label class="switch"><input type="checkbox" id="lyToll" checked onchange="dvToggleLayer('toll', this.checked)"><span class="slider"></span></label></div>
     </div>
+    </div>
   </div>
   <nav class="dk-bottom-nav" id="dkBottomNav">
     <button type="button" class="dk-bnav-item active" onclick="dkBnavGo(this,'map')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 L3 6 v14 l6 -2 6 2 6 -2 V4 l-6 2 Z"/><line x1="9" y1="4" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="20"/></svg><span>Bản đồ</span></button>
     <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'call')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg><span>Gọi</span></button>
     <button type="button" class="dk-bnav-item" id="dkBnavSos" onclick="dkBnavGo(this,'sos')"><span style="width:34px;height:34px;border-radius:50%;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;box-shadow:0 4px 14px rgba(220,38,38,.55);border:2px solid #fff">SOS</span><span style="color:#f87171;font-weight:800">SOS</span></button>
-    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'live')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 a6.5 6.5 0 0 1 13 0"/><path d="M16 5 a3.5 3.5 0 0 1 0 6.5"/><path d="M17.5 14.5 a6.5 6.5 0 0 1 4 5.5"/></svg><span>Live Room</span></button>
+    <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'live')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><path d="M8.5 15.5 a5 5 0 0 1 0-7"/><path d="M15.5 8.5 a5 5 0 0 1 0 7"/><path d="M5.8 18.2 a9 9 0 0 1 0-12.4"/><path d="M18.2 5.8 a9 9 0 0 1 0 12.4"/></svg><span>Live Room</span></button>
     <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'news')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5 H16 V19 H6 a2 2 0 0 1 -2 -2 Z"/><path d="M16 8 H19 a1 1 0 0 1 1 1 V17 a2 2 0 0 1 -2 2"/><line x1="7" y1="9" x2="13" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg><span>Tin tức</span></button>
     <button type="button" class="dk-bnav-item" onclick="dkBnavGo(this,'profile')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg><span>Hồ sơ</span></button>
   </nav>
@@ -210,92 +227,58 @@
   <div class="route-options-header"><h2><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Các tuyến đường gợi ý</h2><button class="report-close" onclick="closeRouteOptions()" style="background:var(--bg-2);color:var(--text);"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
   <div class="route-options-body" id="routeOptionsBody"></div>
 </div>
-<div class="report-modal" id="reportModal">
-  <div class="report-header"><h2>Báo cáo sự cố</h2><button class="report-close" onclick="closeReportMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
-  <div class="report-body" style="grid-template-columns: repeat(3, 1fr);">
-    <button class="report-btn police" onclick="submitReport('police')"><i class="fas fa-shield-alt" style="color:#3b82f6;"></i> CSGT</button>
-    <button class="report-btn accident" onclick="submitReport('accident')"><i class="fas fa-car-crash" style="color:#ef4444;"></i> Tai nạn</button>
-    <button class="report-btn traffic" onclick="submitReport('traffic')"><i class="fas fa-traffic-light" style="color:#f97316;"></i> Kẹt xe</button>
-    <button class="report-btn" onclick="openSignsMenu()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: none;"><i class="fas fa-triangle-exclamation" style="color:white;"></i> Biển báo</button>
-    <button class="report-btn pothole" onclick="submitReport('pothole')"><i class="fas fa-exclamation-circle" style="color:#f59e0b;"></i> Ổ gà</button>
-    <button class="report-btn" onclick="submitReport('flood')"><i class="fas fa-tint" style="color:#06b6d4;"></i> Ngập nước</button>
-    <button class="report-btn" onclick="submitReport('bridge_collapse')"><i class="fas fa-road-circle-xmark" style="color:#dc2626;"></i> Sập cầu</button>
-    <button class="report-btn" onclick="submitReport('road_collapse')"><i class="fas fa-exclamation-triangle" style="color:#b91c1c;"></i> Sập đường</button>
+<div class="report-modal dk-report-sheet" id="reportModal">
+  <div class="dk-sheet-handle"></div>
+  <div class="report-header"><h2>Báo cáo sự cố</h2><button class="report-close" onclick="closeReportMenu()" aria-label="Đóng"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
+  <div class="report-body dk-report-body">
+    <button class="report-btn" data-report-type="police" onclick="dkReportSelect('police', this)"><span class="dk-report-ic"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 15 a8 6.5 0 0 1 16 0 Z" fill="#1d4ed8"/><rect x="2.5" y="15" width="19" height="3" rx="1.5" fill="#111827"/><circle cx="12" cy="11" r="2.2" fill="#fbbf24"/><path d="M5 20 h14 l-1.5 2.5 h-11 Z" fill="#2563eb"/></svg></span><span>CSGT</span></button>
+    <button class="report-btn" data-report-type="accident" onclick="dkReportSelect('accident', this)"><span class="dk-report-ic"><i class="fas fa-car-burst" style="color:#374151;"></i></span><span>Tai nạn</span></button>
+    <button class="report-btn" data-report-type="traffic" onclick="dkReportSelect('traffic', this)"><span class="dk-report-ic"><i class="fas fa-car" style="color:#dc2626;"></i></span><span>Kẹt xe</span></button>
+    <button class="report-btn sel" data-report-type="signs" onclick="dkReportSelect('signs', this)"><span class="dk-report-ic"><i class="fas fa-triangle-exclamation" style="color:#f97316;"></i></span><span>Biển báo</span><span class="dk-report-check">✓</span></button>
+    <button class="report-btn" data-report-type="pothole" onclick="dkReportSelect('pothole', this)"><span class="dk-report-ic"><i class="fas fa-triangle-exclamation" style="color:#eab308;"></i></span><span>Ổ gà</span></button>
+    <button class="report-btn" data-report-type="flood" onclick="dkReportSelect('flood', this)"><span class="dk-report-ic"><i class="fas fa-car" style="color:#334155;"></i><i class="fas fa-water" style="color:#0284c7;font-size:1rem;display:block;margin-top:-4px;"></i></span><span>Ngập nước</span></button>
+    <button class="report-btn" data-report-type="bridge_collapse" onclick="dkReportSelect('bridge_collapse', this)"><span class="dk-report-ic"><i class="fas fa-bridge" style="color:#475569;"></i></span><span>Sập cầu</span></button>
+    <button class="report-btn" data-report-type="road_collapse" onclick="dkReportSelect('road_collapse', this)"><span class="dk-report-ic"><i class="fas fa-road" style="color:#374151;"></i></span><span>Sập đường</span></button>
+    <button class="dk-report-confirm" onclick="dkReportConfirm()">Báo cáo</button>
   </div>
 </div>
-<div class="report-modal" id="signsMenuModal" style="z-index: 2600;">
-  <div class="report-header" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
-    <h2>Chọn loại biển báo</h2><button class="report-close" onclick="closeSignsMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+<div class="report-modal dk-signs-sheet" id="signsMenuModal" style="z-index: 2600;">
+  <div class="dk-sheet-handle"></div>
+  <div class="report-header">
+    <button class="dk-signs-back" onclick="closeSignsMenu()" aria-label="Quay lại"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 5 7.5 12 14.5 19"/></svg></button>
+    <h2>Biển báo</h2><span class="dk-signs-head-spacer"></span>
   </div>
-  <div class="report-body" style="display:flex; flex-direction:column; gap:12px; padding:20px;">
-    <button class="report-btn" onclick="selectSignsType('speed_camera')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#e11d48;"><path d="M4 8 H7 L9 4.5 H15 L17 8 H20 a1 1 0 0 1 1 1 V20 a1 1 0 0 1-1 1 H4 a1 1 0 0 1-1-1 V9 a1 1 0 0 1 1-1 Z"/><circle cx="12" cy="13.5" r="3.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Camera tốc độ</span></button>
-    <button class="report-btn" onclick="selectSignsType('penalty_camera')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#8b5cf6;"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 L21.5 7 V17 L15.5 13.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Camera phạt nguội</span></button>
-    <button class="report-btn" onclick="selectSignsType('speed_limit')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><path d="M4 14 a8 8 0 1 1 16 0"/><line x1="12" y1="14" x2="15.5" y2="9.5"/><line x1="4" y1="18" x2="20" y2="18"/></svg> <span style="margin-left:12px; font-size:1rem;">Biển báo tốc độ</span></button>
-    <button class="report-btn" onclick="selectSignsType('toll')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> <span style="margin-left:12px; font-size:1rem;">Trạm thu phí</span></button>
-    <button class="report-btn" onclick="openSignPicker()" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#dc2626;"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Biển báo khác — chọn theo hình</span></button>
-  </div>
-</div>
-
-<div class="report-modal" id="signPickerModal" style="z-index: 2650;">
-  <div class="report-header" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
-    <h2>Chọn biển báo</h2><button class="report-close" onclick="closeSignPicker()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-  </div>
-  <div style="padding:12px 16px 4px;">
-    <input id="signPickerSearch" type="text" placeholder="Tìm biển: tốc độ 40, cấm rẽ trái..." oninput="renderSignPicker()" style="width:100%;padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:10px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:14px;box-sizing:border-box;">
-    <div id="signPickerTabs" style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
-      <button class="active" onclick="dkSignGroupTab('all', this)">Tất cả</button>
-      <button onclick="dkSignGroupTab('Biển cấm', this)">Biển cấm</button>
+  <div class="report-body dk-signs-body">
+    <div class="dk-sign-row"><span class="dk-sign-row-label"><i class="fas fa-camera" style="color:#374151;"></i> Camera tốc độ</span><label class="switch"><input type="checkbox" id="dkSignCamSpeed" onchange="dkSignToggle('speed_camera', this)"><span class="slider"></span></label></div>
+    <div class="dk-sign-row"><span class="dk-sign-row-label"><i class="fas fa-video" style="color:#374151;"></i> Camera phạt nguội</span><label class="switch"><input type="checkbox" id="dkSignCamPenalty" onchange="dkSignToggle('penalty_camera', this)"><span class="slider"></span></label></div>
+    <div class="dk-sign-row dk-sign-row-speed">
+      <div class="dk-sign-row-top"><span class="dk-sign-row-label"><span class="dk-speed-badge">50</span> Biển báo tốc độ</span><label class="switch"><input type="checkbox" id="dkSignSpeedOn" checked onchange="dkSignToggle('speed_limit', this)"><span class="slider"></span></label></div>
+      <div class="dk-speed-chips" id="dkSpeedChips"><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(10)">10</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(20)">20</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(30)">30</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(40)">40</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(50)">50</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(60)">60</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(70)">70</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(80)">80</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(90)">90</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(100)">100</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(110)">110</button><button type="button" class="dk-speed-chip" onclick="submitSpeedLimit(120)">120</button></div>
+    </div>
+    <div class="dk-sign-row"><span class="dk-sign-row-label"><i class="fas fa-ticket" style="color:#374151;"></i> Trạm thu phí</span><label class="switch"><input type="checkbox" id="dkSignToll" onchange="dkSignToggle('toll', this)"><span class="slider"></span></label></div>
+    <div class="dk-sign-search"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="signPickerSearch" type="text" placeholder="Biển báo khác" oninput="renderSignPicker()"></div>
+    <div id="signPickerTabs">
+      <button class="active" onclick="dkSignGroupTab('Biển cấm', this)">Biển cấm</button>
       <button onclick="dkSignGroupTab('Cảnh báo', this)">Cảnh báo</button>
       <button onclick="dkSignGroupTab('Hiệu lệnh', this)">Hiệu lệnh</button>
       <button onclick="dkSignGroupTab('Chỉ dẫn', this)">Chỉ dẫn</button>
       <button onclick="dkSignGroupTab('Biển phụ', this)">Biển phụ</button>
       <button onclick="dkSignGroupTab('Cao tốc', this)">Cao tốc</button>
     </div>
-  </div>
-  <div id="signPickerGrid" style="overflow-y:auto;padding:12px 16px 20px;"></div>
-</div>
-<style>
-#signPickerTabs button{padding:6px 12px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:13px;cursor:pointer;}
-#signPickerTabs button.active{background:#f59e0b;color:#fff;border-color:#f59e0b;font-weight:700;}
-#signPickerGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-.dk-sign-pick{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);cursor:pointer;font-size:12px;line-height:1.25;text-align:center;}
-.dk-sign-pick img{width:44px;height:44px;}
-.dk-sign-pick-note{grid-column:1/-1;text-align:center;font-size:12px;color:#64748b;padding:6px;}
-#dkNavSignChip{display:flex;align-items:center;gap:10px;margin:6px 10px 0;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.95);color:#0f172a;box-shadow:0 4px 14px rgba(15,23,42,.25);cursor:pointer;}
-#dkNavSignChip.hidden{display:none;}
-#dkNavSignChip .dk-sign-icons{display:flex;align-items:center;gap:2px;flex:none;}
-#dkNavSignChip .dk-sign-icons img{width:34px;height:34px;}
-#dkNavSignChip .dk-sign-more{font-weight:800;font-size:13px;color:#b45309;}
-#dkNavSignChip .dk-sign-txt{display:flex;flex-direction:column;min-width:0;}
-#dkNavSignChip .dk-sign-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#dkNavSignChip .dk-sign-txt small{font-size:11px;color:#64748b;}
-</style>
-
-<div class="report-modal" id="speedLimitModal" style="z-index: 2700;">
-  <div class="report-header" style="background: #10b981;"><h2>Chọn tốc độ tối đa</h2><button class="report-close" onclick="closeSpeedLimitMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
-  <div class="report-body" style="grid-template-columns: repeat(4, 1fr); gap:8px; padding:20px;">
-    <button class="report-btn" onclick="submitSpeedLimit(10)">10</button>
-    <button class="report-btn" onclick="submitSpeedLimit(15)">15</button>
-    <button class="report-btn" onclick="submitSpeedLimit(20)">20</button>
-    <button class="report-btn" onclick="submitSpeedLimit(30)">30</button>
-    <button class="report-btn" onclick="submitSpeedLimit(40)">40</button>
-    <button class="report-btn" onclick="submitSpeedLimit(50)">50</button>
-    <button class="report-btn" onclick="submitSpeedLimit(60)">60</button>
-    <button class="report-btn" onclick="submitSpeedLimit(70)">70</button>
-    <button class="report-btn" onclick="submitSpeedLimit(80)">80</button>
-    <button class="report-btn" onclick="submitSpeedLimit(90)">90</button>
-    <button class="report-btn" onclick="submitSpeedLimit(100)">100</button>
-    <button class="report-btn" onclick="submitSpeedLimit(110)">110</button>
-    <button class="report-btn" onclick="submitSpeedLimit(120)">120</button>
+    <div id="signPickerGrid"></div>
   </div>
 </div>
-<div class="report-modal" id="nearbySearchPanel" style="z-index: 2600;">
-  <div class="report-header" style="background: linear-gradient(135deg, #f59e0b, #d97706);"><h2><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M5 20 a7 7 0 0 1 14 0"/><path d="M12 8.5 V13"/><path d="M8.5 11.5 L12 13 L15.5 11.5"/></svg> Tìm kiếm xung quanh</h2><button class="report-close" onclick="closeNearbySearchPanel()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
-  <div class="report-body" style="display:flex; flex-direction:column; gap:16px; padding:20px;">
-    <div style="display:flex; gap:10px;">
-      <button class="btn btn-primary" onclick="setNearbyCenterToGPS()" style="flex:1; padding:12px; border-radius:10px; font-weight:700; background:var(--primary); color:white;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L19 21 L12 17 L5 21 Z"/></svg> Vị trí của tôi</button>
-      <button class="btn btn-outline" id="btnPickOnMap" onclick="toggleNearbyPickMode()" style="flex:1; padding:12px; border-radius:10px; font-weight:700; border: 1px solid var(--border); color: var(--text); background:transparent;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg> Chọn điểm khác</button>
+<div class="report-modal" id="signPickerModal" style="display:none"></div>
+<div class="report-modal" id="speedLimitModal" style="display:none"></div>
+<div class="report-modal dk-nb-panel" id="nearbySearchPanel" style="z-index: 2600;">
+  <div class="dk-nb-handle"></div><div class="report-header"><h2>Tìm kiếm xung quanh</h2><button class="report-close" onclick="closeNearbySearchPanel()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>
+  <div class="report-body dk-nb-body">
+    <p class="dk-nb-sec">Chọn tâm tìm kiếm</p>
+    <div class="dk-nb-center-row">
+      <button class="dk-nb-center-btn sel" id="dkNbCenterGps" onclick="setNearbyCenterToGPS(event)"><svg class="dk-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-6.5-5.2-6.5-10.2A6.5 6.5 0 0 1 18.5 10.8C18.5 15.8 12 21 12 21Z"/><circle cx="12" cy="10.6" r="2.4" fill="#2563eb"/></svg> Vị trí của tôi</button>
+      <button class="dk-nb-center-btn" id="btnPickOnMap" onclick="toggleNearbyPickMode()"><svg class="dk-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-6.5-5.2-6.5-10.2A6.5 6.5 0 0 1 18.5 10.8C18.5 15.8 12 21 12 21Z"/><circle cx="12" cy="10.6" r="2.4" fill="#ffffff"/></svg> Chọn điểm khác</button>
     </div>
+    <p class="dk-nb-sec">Chọn danh mục</p>
     <div id="dkNbCatGrid"></div>
     <div class="form-group" style="display:none">
       <label>Danh mục tìm kiếm</label>
@@ -303,27 +286,28 @@
         <option value="gas_station">Cây xăng</option><option value="ev_charging_station">Trạm sạc xe điện</option><option value="restaurant">Nhà hàng</option><option value="cafe">Quán cà phê</option><option value="fast_food_restaurant">Đồ ăn nhanh</option><option value="convenience_store">Cửa hàng tiện lợi</option><option value="superstore">Siêu thị</option><option value="atm">ATM</option><option value="parking">Bãi đỗ xe</option><option value="hotel">Khách sạn</option><option value="hospital">Bệnh viện</option><option value="medical">Y tế</option><option value="pharmacy_and_drug_store">Nhà thuốc</option><option value="public_restroom">Nhà vệ sinh công cộng</option><option value="police_station">Đồn cảnh sát</option><option value="school">Trường học</option><option value="shopping">Mua sắm</option><option value="beauty">Làm đẹp / Spa</option><option value="entertainment">Giải trí</option><option value="sport">Thể thao / Gym</option><option value="clinic">Phòng khám</option><option value="government">Cơ quan / Bưu điện</option><option value="car_dealer">Showroom xe</option><option value="travel">Du lịch / Sân bay</option><option value="realestate">Bất động sản</option><option value="services">Dịch vụ</option><option value="pet">Thú cưng</option><option value="worship">Chùa / Nhà thờ</option><option value="bus_station">Bến xe</option><option value="train_station">Ga tàu</option>
       </select>
     </div>
+    <p class="dk-nb-sec">Chọn bán kính</p>
     <div id="dkNbRadiusChips"></div>
-    <div class="form-group" style="display:none">
-      <label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>Bán kính tìm kiếm</span><span id="radiusLabel" style="color:var(--primary); font-weight:900;">2.0 km</span></label>
-      <input type="range" id="nearbyRadius" min="0.5" max="10.0" step="0.5" value="2.0" oninput="document.getElementById('radiusLabel').textContent = this.value + ' km'" style="width:100%; accent-color:var(--primary);">
+    <div class="dk-nb-slider-wrap">
+      <span id="radiusLabel" style="display:none">2,0 km</span>
+      <input type="range" id="nearbyRadius" min="0.5" max="10.0" step="0.5" value="2.0" oninput="document.getElementById('radiusLabel').textContent = this.value + ' km'; if(window.dkNbSyncRadius) window.dkNbSyncRadius();">
     </div>
-    <button class="btn btn-primary" onclick="fetchNearbyPlaces()" style="padding:16px; border-radius:10px; font-size:1.1rem; font-weight:800; margin-top:10px; background:var(--primary); color:white;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg> TÌM KIẾM</button>
+    <button class="dk-nb-search-btn" onclick="fetchNearbyPlaces()">TÌM KIẾM</button>
   </div>
 </div>
 <script>
 /* [v296] Luoi danh muc + nut ban kinh cho Quanh day, dong bo select/slider cu. */
 (function dkNbGridInit() {
-  var DK_NB_MAIN = ['gas_station','ev_charging_station','restaurant','cafe','convenience_store','superstore','atm','parking','hotel','hospital','pharmacy_and_drug_store','public_restroom','police_station','school','shopping','repair'];
+  var DK_NB_MAIN = ['gas_station','ev_charging_station','restaurant','cafe','fast_food_restaurant','convenience_store','superstore','parking','hotel','hospital','pharmacy_and_drug_store','atm','public_restroom','police_station','school','services'];
   var DK_NB_STYLE = {
     gas_station: ['#f59e0b','fa-gas-pump'], ev_charging_station: ['#16a34a','fa-charging-station'],
-    restaurant: ['#ea580c','fa-utensils'], cafe: ['#92400e','fa-mug-hot'],
+    restaurant: ['#ea580c','fa-utensils'], cafe: ['#92400e','fa-mug-hot'], fast_food_restaurant: ['#b45309','fa-burger'],
     convenience_store: ['#0ea5e9','fa-store'], superstore: ['#2563eb','fa-cart-shopping'],
     atm: ['#059669','fa-money-bill'], parking: ['#334155','fa-square-parking'],
     hotel: ['#9333ea','fa-bed'], hospital: ['#dc2626','fa-hospital'],
     pharmacy_and_drug_store: ['#16a34a','fa-pills'], public_restroom: ['#0284c7','fa-restroom'],
     police_station: ['#1d4ed8','fa-shield-halved'], school: ['#7c3aed','fa-graduation-cap'],
-    shopping: ['#db2777','fa-bag-shopping'], repair: ['#475569','fa-screwdriver-wrench']
+    shopping: ['#db2777','fa-bag-shopping'], repair: ['#475569','fa-screwdriver-wrench'], services: ['#475569','fa-gear'], medical: ['#dc2626','fa-kit-medical'], clinic: ['#0891b2','fa-stethoscope'], beauty: ['#db2777','fa-spa'], entertainment: ['#7c3aed','fa-ticket'], sport: ['#16a34a','fa-dumbbell'], government: ['#334155','fa-landmark'], car_dealer: ['#2563eb','fa-car'], travel: ['#0284c7','fa-plane'], realestate: ['#b45309','fa-building'], pet: ['#ea580c','fa-paw'], worship: ['#92400e','fa-place-of-worship'], bus_station: ['#0f766e','fa-bus'], train_station: ['#334155','fa-train']
   };
   function build() {
     var grid = document.getElementById('dkNbCatGrid');
@@ -336,7 +320,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'dk-nb-cat' + (extra ? ' dk-nb-cat-extra' : '');
       b.dataset.value = opt.value;
-      b.innerHTML = '<span class="dk-nb-cat-ic" style="background:' + st[0] + '"><i class="fas ' + st[1] + '"></i></span><span class="dk-nb-cat-lb">' + opt.text + '</span>';
+      b.innerHTML = '<i class="fas ' + st[1] + '"></i><span>' + opt.text + '</span>';
       b.onclick = function () { select.value = opt.value; sync(); };
       return b;
     }
@@ -345,9 +329,9 @@
       if (o) grid.appendChild(cell(o, false));
     });
     var more = document.createElement('button');
-    more.type = 'button'; more.className = 'dk-nb-more'; more.textContent = 'Xem thêm danh mục';
+    more.type = 'button'; more.className = 'dk-nb-more'; more.innerHTML = 'Xem thêm danh mục <span aria-hidden="true">›</span>';
     more.onclick = function () {
-      grid.querySelectorAll('.dk-nb-cat-extra').forEach(function (el) { el.style.display = 'flex'; });
+      grid.querySelectorAll('.dk-nb-cat-extra').forEach(function (el) { el.classList.add('dk-nb-show'); });
       more.style.display = 'none';
     };
     grid.appendChild(more);
@@ -378,6 +362,7 @@
         el.classList.toggle('sel', parseFloat(el.dataset.r) === parseFloat(radius.value));
       });
     }
+    window.dkNbSyncRadius = sync;
     sync();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
@@ -396,14 +381,15 @@
   </div>
   <div id="nearbyResultsList" style="flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;"></div>
 </div>
-<div class="ai-sheet" id="aiSheet">
-  <div class="sheet-swipe-hint" onclick="closeAiSheet()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
+<div class="ai-sheet dk-ai-sheet" id="aiSheet">
+  <div class="dk-sheet-handle" onclick="closeAiSheet()"></div>
   <div class="ai-header">
     <div class="ai-title">
-      <span class="ai-avatar"><img src="../assets/ai-icon.png" alt="Trợ lý AI" onerror="this.onerror=null;this.src='https://drive-kit.pages.dev/assets/ai-icon.png';"></span>
-      <div class="ai-title-text"><h3>Trợ lý AI</h3><span class="ai-subtitle">Hỏi đáp · Tìm địa điểm · Lập kế hoạch · Phân tích tuyến đường</span> <span class="ai-version" id="aiAppVersion" style="font-size:11px;color:var(--text-muted)"></span><span id="aiTcChip" style="font-size:11px;color:var(--text-muted)"></span></div>
+      <span class="ai-avatar" aria-hidden="true">✦</span>
+      <div class="ai-title-text"><h3>Trợ lý AI</h3><span class="ai-subtitle">Hỏi đáp, Tìm địa điểm, Lập kế hoạch,<br>Phân tích tuyến đường</span><span class="ai-version" id="aiAppVersion" style="display:none"></span></div>
     </div>
-    <button class="ai-menu" onclick="aiOpenHistoryDrawer()" aria-label="Lịch sử chat"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+    <span class="ai-tc-box" id="aiTcChip">TC</span>
+    <button class="ai-menu" onclick="aiOpenHistoryDrawer()" aria-label="Lịch sử chat"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12 a8.5 8.5 0 1 1 2.5 6"/><polyline points="3.5 12 3.5 16.5 8 16.5"/><polyline points="12 7.5 12 12 15 13.5"/></svg><small>Lịch sử</small></button>
     <button class="ai-close" onclick="closeAiSheet()" aria-label="Đóng"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
   </div>
   <div class="ai-drawer hidden" id="aiHistoryDrawer">
@@ -416,13 +402,13 @@
     <button class="ai-clear-all" type="button" onclick="aiClearHistory()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg> Xóa tất cả lịch sử</button>
   </div>
   <div class="ai-chips" id="aiChips">
-    <button class="ai-chip" onclick="aiQuickAction('qa')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6 a2 2 0 0 1 2-2 h12 a2 2 0 0 1 2 2 v8 a2 2 0 0 1-2 2 H9 L4 20 Z"/><path d="M8 9 h8 M8 12.5 h5"/></svg> Hỏi đáp</button>
+    <button class="ai-chip" onclick="aiQuickAction('qa')"><i class="fas fa-circle-question"></i><svg style="display:none" class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6 a2 2 0 0 1 2-2 h12 a2 2 0 0 1 2 2 v8 a2 2 0 0 1-2 2 H9 L4 20 Z"/><path d="M8 9 h8 M8 12.5 h5"/></svg> Hỏi đáp</button>
     <button class="ai-chip" onclick="aiQuickAction('place')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg> Tìm địa điểm</button>
-    <button class="ai-chip" onclick="aiQuickAction('plan')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Lập kế hoạch</button>
-    <button class="ai-chip" onclick="aiQuickAction('route')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 V21 H21"/><polyline points="7 15 11 10 14 12.5 20 6"/></svg> Phân tích tuyến đường</button>
-    <button class="ai-chip" onclick="aiQuickAction('advanced')"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5 a2.8 2.8 0 0 0-2.6 4 A2.8 2.8 0 0 0 6.5 12 a2.8 2.8 0 0 0 2.5 4.5 A2.8 2.8 0 0 0 12 20 V4 a2.8 2.8 0 0 0-2.5-.5 Z"/><path d="M14.5 3.5 a2.8 2.8 0 0 1 2.6 4 A2.8 2.8 0 0 1 17.5 12 a2.8 2.8 0 0 1-2.5 4.5 A2.8 2.8 0 0 1 12 20"/></svg> Phân tích nâng cao</button>
+    <button class="ai-chip" onclick="aiQuickAction('plan')"><i class="fas fa-calendar-check"></i><svg style="display:none" class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19 H15 a3 3 0 0 0 0-6 H9 a3 3 0 0 1 0-6 h6.5"/></svg> Lập kế hoạch</button>
+    <button class="ai-chip" onclick="aiQuickAction('route')"><i class="fas fa-arrow-right-arrow-left"></i><svg style="display:none" class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 V21 H21"/><polyline points="7 15 11 10 14 12.5 20 6"/></svg> Phân tích tuyến đường</button>
+    <button class="ai-chip" onclick="aiQuickAction('advanced')"><i class="fas fa-chart-line"></i><svg style="display:none" class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5 a2.8 2.8 0 0 0-2.6 4 A2.8 2.8 0 0 0 6.5 12 a2.8 2.8 0 0 0 2.5 4.5 A2.8 2.8 0 0 0 12 20 V4 a2.8 2.8 0 0 0-2.5-.5 Z"/><path d="M14.5 3.5 a2.8 2.8 0 0 1 2.6 4 A2.8 2.8 0 0 1 17.5 12 a2.8 2.8 0 0 1-2.5 4.5 A2.8 2.8 0 0 1 12 20"/></svg> Phân tích nâng cao</button>
   </div>
-  <div class="ai-gps" id="aiGpsLine">📍 GPS: chưa có vị trí</div>
+  <div class="ai-gps" id="aiGpsLine">GPS —</div>
   <div class="ai-chat" id="aiChatList"></div>
   <div class="ai-error hidden" id="aiError"></div>
   <div class="ai-input-row">
@@ -433,44 +419,92 @@
 </div>
 <div class="profile-modal" id="profileModal">
   <div class="profile-header">
-    <button class="profile-close" onclick="closeMenu()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-    <div class="profile-avatar" id="profileAvatar" onclick="dkOpenProfile()" style="cursor:pointer;" title="Mở Hồ sơ"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg></div>
-    <div class="profile-name" id="profileName" onclick="dkOpenProfile()" style="cursor:pointer;">Đang tải...</div>
-    <div class="profile-email" id="profileEmail">...</div>
-    <div id="profilePlan" style="font-size:0.78rem; font-weight:700; color:var(--primary); margin-top:2px;"></div>
-    <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">Chạm vào ảnh để mở Hồ sơ</div>
-    <div class="profile-time" id="profileTime">00:00:00</div>
+    <div class="profile-avatar" id="profileAvatar" onclick="dkOpenProfile()" title="Mở Hồ sơ"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20 a7.5 7.5 0 0 1 15 0"/></svg></div>
+    <div class="profile-head-main">
+      <div class="profile-name-row"><div class="profile-name" id="profileName" onclick="dkOpenProfile()">Đang tải...</div><div class="profile-time" id="profileTime">00:00</div></div>
+      <div class="profile-email" id="profileEmail">...</div>
+      <div id="profilePlan"></div>
+    </div>
+    <button class="profile-close" onclick="closeMenu()" aria-label="Đóng menu"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
   </div>
   <div class="profile-body">
     <div class="profile-card" id="liveRoomCard">
-      <h3><span><i class="fas fa-users" style="color:#10b981;font-size:1.1em;"></i> Live Room</span></h3>
-      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Chia sẻ vị trí theo thời gian thực với cả phòng.</div>
-      <button class="profile-btn" onclick="openLiveRoomFrame()" style="background:var(--primary); color:white; border:none; justify-content:center; width:100%;"><span><i class="fas fa-users" style="font-size:1.1em;"></i> Mở Live Room</span></button>
+      <h3><span><i class="fas fa-tower-broadcast"></i> Live Room</span></h3>
+      <button class="profile-btn dk-menu-outline-btn" onclick="openLiveRoomFrame()"><span>Mở Live Room</span></button>
     </div>
     <div class="profile-card" id="dkMyAiCard">
-      <h3><span>My AI — Lumi</span></h3>
-      <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">Gọi “Hey Lumi”, “Hello Lumi”, “Chào Lumi”, “Hi Lumi” hoặc “Ê Lumi”. Thêm câu gọi riêng của bạn, lưu trên máy này. Chỉ nghe khi app đang mở và đã cấp quyền micro.</div>
+      <h3><span>✦ My AI - Lumi</span></h3>
+      <div class="dk-menu-wake-line">Hey Lumi, Hello Lumi, Chào Lumi, Hi Lumi, Ê Lumi</div>
       <div class="profile-btn" style="cursor:default;"><span><b>Nghe câu gọi Lumi</b></span><label class="switch"><input type="checkbox" id="dkLumiEnabled" onchange="dkLumiToggleEnabled(this.checked)"><span class="slider"></span></label></div>
       <div id="dkLumiStatus" style="font-size:0.8rem;color:var(--text-muted);margin-top:8px;">Đang tắt nghe câu gọi.</div>
       <div id="dkLumiWakeList" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;"></div>
-      <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Câu gọi riêng, ví dụ: Lumi ơi" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
-      <button type="button" class="profile-btn" style="justify-content:center;width:100%;margin-top:10px;" onclick="dkLumiOpen()">Gọi Lumi ngay</button>
-      <button type="button" class="profile-btn dk-connect-entry" id="dkConnectEntry" onclick="dkOpenConnect()" aria-haspopup="dialog" style="margin-top:10px;margin-bottom:0;"><span class="dk-connect-entry-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7Z"/><path d="M12 16v5"/></svg><span><b>Kết nối</b><small>Map, Google Calendar, Search và dịch vụ cho Lumi</small></span></span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
+      <div style="display:flex;gap:8px;"><input type="text" id="dkLumiWakeInput" maxlength="40" placeholder="Cụm từ gọi tùy chỉnh" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:16px;"><button type="button" class="profile-btn" style="width:auto;justify-content:center;" onclick="dkLumiAddWake()">Thêm</button></div>
+      <button type="button" class="profile-btn dk-menu-outline-btn" onclick="dkLumiOpen()"><span>Gọi Lumi ngay</span></button>
+    </div>
+    <div class="profile-card" id="dkMenuConnectCard">
+      <h3><span><i class="fas fa-link"></i> Kết nối</span></h3>
+      <div class="dk-menu-connect-grid">
+        <button onclick="dkOpenConnect()"><i class="fas fa-map"></i><span>Map</span></button>
+        <button onclick="dkOpenConnect()"><i class="far fa-calendar"></i><span>Google Calendar</span></button>
+        <button onclick="dkOpenConnect()"><i class="fas fa-magnifying-glass"></i><span>Search</span></button>
+        <button onclick="dkOpenConnect()"><i class="fas fa-user-group"></i><span>Danh bạ</span></button>
+      </div>
     </div>
     <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
-    <div class="profile-btn" style="cursor: default;"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5 A8.5 8.5 0 0 1 9.5 4 A8.5 8.5 0 1 0 20 14.5 Z"/></svg> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
-    <div class="profile-btn" style="cursor: default;"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8 H7 L9 4.5 H15 L17 8 H20 a1 1 0 0 1 1 1 V20 a1 1 0 0 1-1 1 H4 a1 1 0 0 1-1-1 V9 a1 1 0 0 1 1-1 Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span><b>Camera biển báo</b><small style="display:block;color:var(--text-muted);">Gạt là camera tự bật, khung lớn đọc biển</small></span></span><label class="switch"><input type="checkbox" id="dkMenuCamSwitch" onchange="dkMenuCameraToggle(this.checked)"><span class="slider"></span></label></div>
-    <button class="profile-btn" onclick="dkMenuCameraGemini()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L13.8 10.2 L21 12 L13.8 13.8 L12 21 L10.2 13.8 L3 12 L10.2 10.2 Z"/></svg> Nhập API Gemini cho camera</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
+    <div class="profile-btn dk-menu-row dk-theme-row"><span><i class="fas fa-sun"></i> Chế độ Sáng / Tối</span><span class="dk-theme-seg"><button onclick="dkSetThemeMode('light',this)"><i class="fas fa-sun"></i> Sáng</button><button onclick="dkSetThemeMode('dark',this)"><i class="fas fa-moon"></i> Tối</button><button onclick="dkSetThemeMode('system',this)"><i class="fas fa-circle-half-stroke"></i> Hệ thống</button></span><input type="checkbox" id="themeToggle" onchange="toggleTheme()" style="display:none"></div>
+    <button class="profile-btn dk-menu-row" onclick="dkOpenCameraPage()"><span><i class="fas fa-camera"></i> Camera đóng góp</span></button>
     <button class="profile-btn" onclick="openSettings()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 v3 M12 18.5 v3 M2.5 12 h3 M18.5 12 h3 M5 5 l2.1 2.1 M16.9 16.9 L19 19 M19 5 l-2.1 2.1 M7.1 16.9 L5 19"/></svg> Cài đặt</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" id="dkMenuGuideBtn" onclick="dkStartOnboard()"><span><i class="fas fa-circle-question" style="font-size:1.1em;"></i> Hướng dẫn sử dụng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="dkOpenOffline()"><span><i class="fas fa-download" style="font-size:1.1em;"></i> Tải offline</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
-    <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 H18 V21 L12 16.5 L6 21 Z"/></svg> Lộ trình đã lưu <button onclick="clearAllSavedRoutes()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="savedRoutesList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có lộ trình nào</div></div></div>
-    <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="13" rx="2"/><path d="M9 8 V6 a3 3 0 0 1 6 0 v2"/><line x1="9" y1="12" x2="15" y2="12"/><circle cx="9" cy="21" r="0.8"/><circle cx="15" cy="21" r="0.8"/></svg> Chuyến đi đã lưu <button onclick="clearAllSavedTrips()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="savedTripsList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có chuyến đi nào</div></div></div>
-    <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12 a8.5 8.5 0 1 1 2.5 6"/><polyline points="3.5 12 3.5 16.5 8 16.5"/><polyline points="12 7.5 12 12 15 13.5"/></svg> Lịch sử chuyến đi <button onclick="clearAllHistory()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="historyList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có chuyến đi nào</div></div></div>
-    <div class="profile-card"><h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14 a4 4 0 0 0 6 .4 l3-3 a4 4 0 0 0-5.6-5.6 L12 7"/><path d="M14 10 a4 4 0 0 0-6-.4 l-3 3 a4 4 0 0 0 5.6 5.6 L12 17"/></svg> Link đã chia sẻ <button onclick="clearAllSharedLinks()" style="background:transparent;color:var(--danger);font-size:0.8rem;padding:4px;" title="Xoá tất cả"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 H20"/><path d="M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 v2"/><path d="M6.5 7 L7.5 21 H16.5 L17.5 7"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></h3><div class="history-list" id="sharedLinksList"><div style="text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa có link nào</div></div></div>
+    <div class="dk-menu-saved-grid">
+      <button onclick="dkOpenSavedPage('routes')"><i class="fas fa-route"></i> Lộ trình đã lưu</button>
+      <button onclick="dkOpenSavedPage('trips')"><i class="far fa-calendar-check"></i> Chuyến đi đã lưu</button>
+      <button onclick="dkOpenSavedPage('history')"><i class="fas fa-clock-rotate-left"></i> Lịch sử chuyến đi</button>
+      <button onclick="dkOpenSavedPage('links')"><i class="fas fa-link"></i> Link đã chia sẻ</button>
+    </div>
     <button class="profile-btn logout" onclick="logout()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 H20 V20 H14"/><polyline points="10 8 14 12 10 16"/><line x1="14" y1="12" x2="3" y2="12"/></svg> Đăng xuất</span></button>
+  </div>
+</div>
+<div id="dkSavedPage" class="dk-saved-page" hidden>
+  <div class="dk-saved-head">
+    <button class="dk-saved-back" onclick="dkCloseSavedPage()" aria-label="Quay lại menu">‹</button>
+    <b id="dkSavedTitle">Lộ trình đã lưu</b>
+    <button class="dk-saved-head-action" id="dkSavedHeadAction" onclick="dkSavedHeadAction()"></button>
+  </div>
+  <div class="dk-saved-body">
+    <section class="dk-saved-section" data-saved-section="routes">
+      <input class="dk-saved-search" id="dkSavedRouteSearch" placeholder="Tìm tên tuyến đường, điểm dừng..." oninput="renderSavedRoutesList()">
+      <div class="dk-saved-chips" data-saved-chips="routes">
+        <button class="sel" onclick="dkSavedFilter('routes','all',this)">Tất cả</button>
+        <button onclick="dkSavedFilter('routes','motorbike',this)">Xe máy</button>
+        <button onclick="dkSavedFilter('routes','car',this)">Ô tô</button>
+        <button onclick="dkSavedFilter('routes','poi',this)">Có POI</button>
+      </div>
+      <div id="savedRoutesList"></div>
+    </section>
+    <section class="dk-saved-section" data-saved-section="trips" hidden>
+      <div class="dk-saved-chips" data-saved-chips="trips">
+        <button class="sel" onclick="dkSavedFilter('trips','all',this)">Tất cả</button>
+        <button onclick="dkSavedFilter('trips','upcoming',this)">Sắp tới</button>
+        <button onclick="dkSavedFilter('trips','planning',this)">Đang lên kế hoạch</button>
+        <button onclick="dkSavedFilter('trips','saved',this)">Đã lưu</button>
+      </div>
+      <div id="savedTripsList"></div>
+    </section>
+    <section class="dk-saved-section" data-saved-section="history" hidden>
+      <div class="dk-saved-stats" id="dkHistoryStats"></div>
+      <div id="historyList"></div>
+    </section>
+    <section class="dk-saved-section" data-saved-section="links" hidden>
+      <div class="dk-saved-chips" data-saved-chips="links">
+        <button class="sel" onclick="dkSavedFilter('links','all',this)">Tất cả</button>
+        <button onclick="dkSavedFilter('links','open',this)">Đang mở</button>
+        <button onclick="dkSavedFilter('links','off',this)">Đã tắt</button>
+      </div>
+      <div id="sharedLinksList"></div>
+    </section>
   </div>
 </div>
 <div class="dk-connect-page" id="dkConnectPage" role="dialog" aria-modal="true" aria-label="Kết nối" hidden>
@@ -484,31 +518,40 @@
   </div>
 </div>
 <div id="dkProfileBackdrop" onclick="dkCloseProfile()" style="display:none; position:fixed; inset:0; z-index:2890; background:rgba(0,0,0,0.35);"></div>
-<div id="dkProfileSheet" style="position:fixed; bottom:64px; left:0; right:0; z-index:2900; background:var(--card); border-top-left-radius:20px; border-top-right-radius:20px; transform:translateY(calc(105% + 110px)); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); display:flex; flex-direction:column; max-height:86vh; box-shadow:0 -10px 40px rgba(0,0,0,0.3); border-top:1px solid var(--border);">
-  <div class="sheet-swipe-hint" id="dkProfileSwipeHandle" onclick="dkCloseProfile()"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span></div></div>
-  <div id="dkProfileScroll" style="padding:4px 16px 20px; overflow-y:auto;">
-    <h3 style="margin:4px 0 12px; font-size:1.1rem;">Hồ sơ</h3>
-    <div style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
-      <div id="dkProfAvatar" style="width:72px; height:72px; border-radius:50%; overflow:hidden; flex:none; background:var(--bg-2); display:flex; align-items:center; justify-content:center;"></div>
-      <div style="flex:1; min-width:0;">
-        <div id="dkProfEmail" style="font-size:0.85rem; color:var(--text-muted); word-break:break-all;">...</div>
-        <div id="dkProfPlan" style="font-size:0.85rem; font-weight:700; color:var(--primary); margin:2px 0 8px;">Gói FREE</div>
-        <button onclick="document.getElementById('dkAvatarFile').click()" style="padding:8px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-weight:600; font-size:0.85rem;">Đổi ảnh đại diện</button>
+<div id="dkProfileSheet" class="dk-profile-sheet">
+  <div class="dk-sheet-handle" id="dkProfileSwipeHandle" onclick="dkCloseProfile()"></div>
+  <div id="dkProfileScroll">
+    <div class="dk-prof-head">
+      <div class="dk-prof-avatar-col">
+        <div class="dk-prof-avatar-wrap">
+          <div id="dkProfAvatar"></div>
+          <span class="dk-prof-cam"><i class="fas fa-camera"></i></span>
+        </div>
+        <button class="dk-prof-avatar-btn" onclick="document.getElementById('dkAvatarFile').click()">Đổi ảnh đại diện</button>
         <input type="file" id="dkAvatarFile" accept="image/*" style="display:none;" onchange="dkAvatarPicked(this)" />
       </div>
+      <div class="dk-prof-head-main">
+        <div id="dkProfDisplayName">...</div>
+        <div id="dkProfEmail">...</div>
+        <div id="dkProfPlan">PLUS</div>
+        <div class="dk-prof-name-row">
+          <input type="text" id="dkProfName" maxlength="30" placeholder="Tên hiển thị" />
+          <button onclick="dkSaveName()">Lưu</button>
+        </div>
+      </div>
     </div>
-    <div style="font-size:0.85rem; font-weight:600; margin-bottom:6px;">Tên hiển thị</div>
-    <div style="display:flex; gap:8px; margin-bottom:6px;">
-      <input type="text" id="dkProfName" maxlength="30" placeholder="Tên của bạn" style="flex:1; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-size:0.95rem;" />
-      <button onclick="dkSaveName()" style="padding:11px 16px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-weight:600;">Lưu</button>
+    <div class="dk-prof-toggles">
+      <div class="dk-radar-vis-row dk-radar-vis-sheet"><span class="dk-radar-vis-main"><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
     </div>
-    <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:16px;">Tên này hiện trong Live Room và khi bạn đóng góp địa điểm, báo cáo.</div>
-    <div class="dk-radar-vis-row dk-radar-vis-sheet"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
-    <h3 style="margin:8px 0 4px; font-size:1.05rem;">Hạn mức của bạn</h3>
-    <div id="dkQuotaReset" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;"></div>
-    <div id="dkQuotaList"><div style="font-size:0.85rem; color:var(--text-muted);">Đang tải hạn mức...</div></div>
-    <button onclick="dkCloseProfile(); openPricingBuy();" class="dk-profile-cta">Xem bảng giá, nâng cấp gói</button>
-    <button onclick="dkCloseProfile()" style="width:100%; margin-top:16px; padding:12px; border-radius:12px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); font-weight:600;">Đóng</button>
+    <div class="dk-prof-quota-box">
+      <h3>Hạn mức của bạn</h3>
+      <div id="dkQuotaReset"></div>
+      <div id="dkQuotaList"><div class="dk-prof-loading">Đang tải hạn mức...</div></div>
+    </div>
+    <div class="dk-prof-bottom">
+      <button onclick="dkCloseProfile(); openPricingBuy();" class="dk-profile-cta">Xem bảng giá, nâng cấp gói</button>
+      <button onclick="dkCloseProfile()" class="dk-prof-close-btn">Đóng</button>
+    </div>
   </div>
 </div>
 <div id="dkOffRect" style="display:none; position:fixed; left:10%; right:10%; top:20%; bottom:190px; border:2.5px solid #3b82f6; border-radius:10px; box-shadow:0 0 0 9999px rgba(0,0,0,0.35); z-index:2400; pointer-events:none;"><div style="position:absolute; top:-26px; left:0; right:0; text-align:center; color:#fff; font-size:0.8rem; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,0.8);">Kéo bản đồ để chọn vùng tải</div></div>
@@ -598,35 +641,35 @@
   <div class="sheet-swipe-hint" id="poiDetailSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
   <div id="poiDetailContent"></div>
 </div>
-<div class="poi-sheet" id="poiSheet">
-  <div class="sheet-swipe-hint" id="poiSheetSwipeHandle"><div class="sheet-swipe-bar"></div><div class="sheet-swipe-text"><span>Vuốt xuống để đóng</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div></div>
-  <h3><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--success);"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg> Thêm địa điểm cộng đồng</h3>
+<div class="poi-sheet dk-poi-sheet" id="poiSheet">
+  <div class="dk-sheet-handle"></div>
+  <h3>Thêm địa điểm cộng đồng</h3>
   <div class="poi-coords" id="poiCoords">—</div>
   <div class="poi-tag-grid" id="poiTagGrid">
-    <button class="poi-tag-btn" data-tag="supermarket" onclick="selectPoiTag('supermarket', this)"><i class="fas fa-shopping-cart"></i> Siêu thị</button>
-    <button class="poi-tag-btn" data-tag="rest_stop" onclick="selectPoiTag('rest_stop', this)" style="border-color: #3b82f6; color: #3b82f6; position: relative;"><i class="fas fa-bed"></i> Trạm nghỉ<span style="position:absolute; top:-6px; right:-6px; background:#3b82f6; color:white; font-size:0.55rem; padding:2px 6px; border-radius:8px; font-weight:800;">HOT</span></button>
-    <button class="poi-tag-btn" data-tag="gas_station" onclick="selectPoiTag('gas_station', this)"><i class="fas fa-gas-pump"></i> Cây xăng</button>
-    <button class="poi-tag-btn" data-tag="toll_station" onclick="selectPoiTag('toll_station', this)" style="border-color: #f59e0b; color: #f59e0b; position: relative;"><i class="fas fa-money-bill"></i> Trạm thu phí<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="cafe" onclick="selectPoiTag('cafe', this)"><i class="fas fa-coffee"></i> Cafe</button>
-    <button class="poi-tag-btn" data-tag="restaurant" onclick="selectPoiTag('restaurant', this)"><i class="fas fa-utensils"></i> Nhà hàng</button>
-    <button class="poi-tag-btn" data-tag="pharmacy" onclick="selectPoiTag('pharmacy', this)"><i class="fas fa-prescription-bottle-medical"></i> Nhà thuốc</button>
-    <button class="poi-tag-btn" data-tag="atm" onclick="selectPoiTag('atm', this)"><i class="fas fa-credit-card"></i> ATM</button>
-    <button class="poi-tag-btn" data-tag="repair" onclick="selectPoiTag('repair', this)"><i class="fas fa-wrench"></i> Sửa xe</button>
-    <button class="poi-tag-btn" data-tag="hotel" onclick="selectPoiTag('hotel', this)"><i class="fas fa-hotel"></i> Khách sạn</button>
-    <button class="poi-tag-btn" data-tag="hospital" onclick="selectPoiTag('hospital', this)" style="border-color: #e11d48; color: #e11d48; position: relative;"><i class="fas fa-hospital"></i> Bệnh viện<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="parking" onclick="selectPoiTag('parking', this)" style="border-color: #0ea5e9; color: #0ea5e9; position: relative;"><i class="fas fa-square-parking"></i> Bãi đỗ<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="ev_charging" onclick="selectPoiTag('ev_charging', this)" style="border-color: #84cc16; color: #84cc16; position: relative;"><i class="fas fa-charging-station"></i> Sạc EV<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="market" onclick="selectPoiTag('market', this)" style="border-color: #f97316; color: #f97316; position: relative;"><i class="fas fa-store"></i> Cửa hàng<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="wc" onclick="selectPoiTag('wc', this)" style="border-color: #14b8a6; color: #14b8a6; position: relative;"><i class="fas fa-restroom"></i> WC<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="car_wash" onclick="selectPoiTag('car_wash', this)" style="border-color: #a855f7; color: #a855f7; position: relative;"><i class="fas fa-soap"></i> Rửa xe<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="electronics" onclick="selectPoiTag('electronics', this)" style="border-color: #0891b2; color: #0891b2; position: relative;"><i class="fas fa-mobile-screen-button"></i> Điện thoại &amp; Điện tử<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="eatery" onclick="selectPoiTag('eatery', this)" style="border-color: #ea580c; color: #ea580c; position: relative;"><i class="fas fa-bowl-food"></i> Quán ăn<span class="poi-new-badge">MỚI</span></button>
-    <button class="poi-tag-btn" data-tag="other" onclick="selectPoiTag('other', this)" style="border-color: #64748b; color: #64748b; position: relative;"><i class="fas fa-map-pin"></i> Địa điểm khác<span class="poi-new-badge">MỚI</span></button>
+    <button class="poi-tag-btn" data-tag="supermarket" onclick="selectPoiTag('supermarket', this)"><i class="fas fa-shopping-cart" style="color:#ef4444;" ></i> Siêu thị</button>
+    <button class="poi-tag-btn" data-tag="rest_stop" onclick="selectPoiTag('rest_stop', this)" style="border-color: #3b82f6; color: #3b82f6; position: relative;"><i class="fas fa-car" style="color:#0284c7;" ></i> Trạm nghỉ</button>
+    <button class="poi-tag-btn" data-tag="gas_station" onclick="selectPoiTag('gas_station', this)"><i class="fas fa-gas-pump" style="color:#2563eb;" ></i> Cây xăng</button>
+    <button class="poi-tag-btn" data-tag="toll_station" onclick="selectPoiTag('toll_station', this)" style="border-color: #f59e0b; color: #f59e0b; position: relative;"><i class="fas fa-ticket" style="color:#475569;" ></i> Trạm thu phí</button>
+    <button class="poi-tag-btn" data-tag="cafe" onclick="selectPoiTag('cafe', this)"><i class="fas fa-coffee" style="color:#92400e;" ></i> Cafe</button>
+    <button class="poi-tag-btn" data-tag="restaurant" onclick="selectPoiTag('restaurant', this)"><i class="fas fa-utensils" style="color:#f97316;" ></i> Nhà hàng</button>
+    <button class="poi-tag-btn" data-tag="pharmacy" onclick="selectPoiTag('pharmacy', this)"><i class="fas fa-prescription-bottle-medical" style="color:#ec4899;" ></i> Nhà thuốc</button>
+    <button class="poi-tag-btn" data-tag="atm" onclick="selectPoiTag('atm', this)"><i class="fas fa-credit-card" style="color:#16a34a;" ></i> ATM</button>
+    <button class="poi-tag-btn" data-tag="repair" onclick="selectPoiTag('repair', this)"><i class="fas fa-wrench" style="color:#475569;" ></i> Sửa xe</button>
+    <button class="poi-tag-btn" data-tag="hotel" onclick="selectPoiTag('hotel', this)"><i class="fas fa-hotel" style="color:#2563eb;" ></i> Khách sạn</button>
+    <button class="poi-tag-btn" data-tag="hospital" onclick="selectPoiTag('hospital', this)" style="border-color: #e11d48; color: #e11d48; position: relative;"><i class="fas fa-hospital" style="color:#dc2626;" ></i> Bệnh viện</button>
+    <button class="poi-tag-btn" data-tag="parking" onclick="selectPoiTag('parking', this)" style="border-color: #0ea5e9; color: #0ea5e9; position: relative;"><i class="fas fa-square-parking" style="color:#2563eb;" ></i> Bãi đỗ</button>
+    <button class="poi-tag-btn" data-tag="ev_charging" onclick="selectPoiTag('ev_charging', this)" style="border-color: #84cc16; color: #84cc16; position: relative;"><i class="fas fa-charging-station" style="color:#16a34a;" ></i> Sạc EV</button>
+    <button class="poi-tag-btn" data-tag="market" onclick="selectPoiTag('market', this)" style="border-color: #f97316; color: #f97316; position: relative;"><i class="fas fa-store" style="color:#f97316;" ></i> Cửa hàng</button>
+    <button class="poi-tag-btn" data-tag="wc" onclick="selectPoiTag('wc', this)" style="border-color: #14b8a6; color: #14b8a6; position: relative;"><i class="fas fa-restroom" style="color:#0284c7;" ></i> WC</button>
+    <button class="poi-tag-btn" data-tag="car_wash" onclick="selectPoiTag('car_wash', this)" style="border-color: #a855f7; color: #a855f7; position: relative;"><i class="fas fa-soap" style="color:#2563eb;" ></i> Rửa xe</button>
+    <button class="poi-tag-btn" data-tag="electronics" onclick="selectPoiTag('electronics', this)" style="border-color: #0891b2; color: #0891b2; position: relative;"><i class="fas fa-mobile-screen-button" style="color:#2563eb;" ></i> Điện thoại &amp; Điện tử</button>
+    <button class="poi-tag-btn" data-tag="eatery" onclick="selectPoiTag('eatery', this)" style="border-color: #ea580c; color: #ea580c; position: relative;"><i class="fas fa-burger" style="color:#f97316;" ></i> Quán ăn</button>
+    <button class="poi-tag-btn" data-tag="other" onclick="selectPoiTag('other', this)" style="border-color: #64748b; color: #64748b; position: relative;"><i class="fas fa-ellipsis" style="color:#64748b;" ></i> Địa điểm khác</button>
   </div>
-  <input type="text" class="poi-input-name" id="poiNameInput" placeholder="Nhập tên địa điểm..." maxlength="80" />
+  <input type="text" class="poi-input-name" id="poiNameInput" placeholder="Nhập tên địa điểm" maxlength="80" />
   <div class="poi-actions">
-    <button class="poi-btn cancel" onclick="closePoiSheet()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg> Huỷ</button>
-    <button class="poi-btn save" id="poiSaveBtn" onclick="submitCommunityPoi()" disabled><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg> Lưu địa điểm</button>
+    <button class="poi-btn cancel" onclick="closePoiSheet()">Huỷ</button>
+    <button class="poi-btn save" id="poiSaveBtn" onclick="submitCommunityPoi()" disabled>Lưu địa điểm</button>
   </div>
 </div>
 <div class="report-modal" id="settingsModal" style="z-index: 2600;">
@@ -995,68 +1038,55 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122601"></script>
+<script type="module" src="app.js?v=2026122602"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
-<script src="dk-lumi.js?v=2026122514"></script>
+<script src="dk-lumi.js?v=2026122602"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
-<div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
-  <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
-    <span style="width:40px;height:40px;border-radius:50%;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;border:2px solid #fff">SOS</span>
-    <div><div style="font-size:19px;font-weight:800;color:#fff">Khẩn cấp</div>
-    <div id="dkSosLoc" style="font-size:12px;color:#a1a1aa">Đang lấy vị trí…</div></div>
+<div id="dkSosSheet" class="dk-sos-sheet" style="display:none">
+  <div class="dk-sheet-handle"></div>
+  <div class="dk-sos-title"><i class="fas fa-tower-broadcast"></i> Khẩn cấp</div>
+  <div class="dk-sos-loc"><i class="fas fa-location-dot"></i><span id="dkSosLoc">Vị trí hiện tại</span></div>
+  <div class="dk-sos-nums">
+    <button class="dk-sos-num" onclick="dkSosPickNum(this,'115')"><i class="fas fa-briefcase-medical"></i><span><b>115</b><small>Cấp cứu</small></span></button>
+    <button class="dk-sos-num" onclick="dkSosPickNum(this,'113')"><i class="fas fa-shield-halved"></i><span><b>113</b><small>Công an</small></span></button>
+    <button class="dk-sos-num" onclick="dkSosPickNum(this,'114')"><i class="fas fa-fire"></i><span><b>114</b><small>Cứu hỏa</small></span></button>
+    <button class="dk-sos-num" onclick="dkSosPickNum(this,'112')"><i class="fas fa-phone-volume"></i><span><b>112</b><small>Tổng đài</small></span></button>
   </div>
-  <div style="display:flex;gap:10px;margin:14px 0">
-    <button class="dk-sos-num" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:14px 0;font-weight:800;font-size:15px" onclick="dkSosPickNum(this,'115')">115<br><span style="font-size:11px;font-weight:600">Cấp cứu</span></button>
-    <button class="dk-sos-num" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:14px 0;font-weight:800;font-size:15px" onclick="dkSosPickNum(this,'113')">113<br><span style="font-size:11px;font-weight:600;color:#a1a1aa">Công an</span></button>
-    <button class="dk-sos-num" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:14px 0;font-weight:800;font-size:15px" onclick="dkSosPickNum(this,'114')">114<br><span style="font-size:11px;font-weight:600;color:#a1a1aa">Cứu hỏa</span></button>
-    <button class="dk-sos-num" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:14px 0;font-weight:800;font-size:15px" onclick="dkSosPickNum(this,'112')">112<br><span style="font-size:11px;font-weight:600;color:#a1a1aa">Tổng đài</span></button>
+  <div id="dkSosConfirm" style="display:none">
+    <div id="dkSosConfirmText">Gọi 112?</div>
+    <button id="dkSosConfirmCall">Gọi ngay</button>
+    <button class="dk-sos-confirm-no" onclick="document.getElementById('dkSosConfirm').style.display='none'">Thôi</button>
   </div>
-  
-  <div id="dkSosConfirm" style="display:none;align-items:center;gap:10px;background:#3f1d1d;border:1px solid #dc2626;border-radius:18px;padding:12px 14px;margin-bottom:14px">
-    <div style="flex:1"><div id="dkSosConfirmText" style="font-weight:800;color:#fff">Gọi 112?</div>
-    </div>
-    <button id="dkSosConfirmCall" style="background:#dc2626;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-weight:900">Gọi ngay</button>
-    <button onclick="document.getElementById('dkSosConfirm').style.display='none'" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:12px 16px;font-weight:700">Thôi</button>
+  <div id="dkSosTypes" style="display:none">
+    <button class="dk-sos-type" onclick="dkSosPickType(this)">Tai nạn</button>
+    <button class="dk-sos-type" onclick="dkSosPickType(this)">Hỏng xe</button>
+    <button class="dk-sos-type" onclick="dkSosPickType(this)">Hết xăng</button>
+    <button class="dk-sos-type" onclick="dkSosPickType(this)">Cần kéo xe</button>
+    <button class="dk-sos-type" onclick="dkSosPickType(this)">Khác</button>
   </div>
-  <div id="dkSosTypes" style="display:none;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:10px">
-    <button class="dk-sos-type" onclick="dkSosPickType(this)" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:9px 14px;font-weight:700">Tai nạn</button>
-    <button class="dk-sos-type" onclick="dkSosPickType(this)" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:9px 14px;font-weight:700">Hỏng xe</button>
-    <button class="dk-sos-type" onclick="dkSosPickType(this)" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:9px 14px;font-weight:700">Hết xăng</button>
-    <button class="dk-sos-type" onclick="dkSosPickType(this)" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:9px 14px;font-weight:700">Cần kéo xe</button>
-    <button class="dk-sos-type" onclick="dkSosPickType(this)" style="background:#27272a;color:#d4d4d8;border:0;border-radius:999px;padding:9px 14px;font-weight:700">Khác</button>
+  <div id="dkSosStatus">
+    <div class="dk-sos-radius"><b>500 m / 1 km / 2,5 km</b><span class="dk-sos-dots"><i></i><i></i><i class="on"></i></span><button onclick="dkSosEnd()">Hủy SOS</button></div>
+    <div class="dk-sos-status-text" id="dkSosStatusText">Bán kính 500 m · 0:00</div>
+    <div class="dk-sos-bar"><div id="dkSosStatusBar"></div></div>
   </div>
-  <div id="dkSosStatus" style="background:#27272a;border-radius:18px;padding:14px">
-    <div style="font-weight:800;color:#fff">Đang tìm tài xế cùng tuyến đường…</div>
-    <div id="dkSosStatusText" style="font-size:13px;color:#a1a1aa;margin-top:4px">Bán kính 500 m · 0:00</div>
-    <div style="height:6px;background:#3f3f46;border-radius:99px;margin-top:10px"><div id="dkSosStatusBar" style="width:20%;height:6px;background:#dc2626;border-radius:99px"></div></div>
-    <button style="width:100%;background:#3f3f46;color:#f87171;border:0;border-radius:999px;padding:12px;font-weight:800;margin-top:12px" onclick="dkSosEnd()">Hủy SOS</button>
+  <div id="dkSosRescue">
+    <button class="dk-sos-rescue-main dk-sos-num" onclick="dkSosPickNum(this,'19006010','VETC Cứu hộ 1900 6010')"><span><i class="fas fa-truck-pickup"></i> Cứu hộ xe</span><b>1900 6010</b></button>
+    <button class="dk-sos-rescue-sub" onclick="dkSosTowNear()">Gara / kéo xe gần nhất <small>Theo vị trí hiện tại</small></button>
   </div>
-  
-  
-  <div id="dkSosRescue" style="margin-top:14px">
-    <div style="font-weight:800;color:#fff;margin-bottom:8px">Cứu hộ xe</div>
-    <div style="display:flex;gap:10px">
-      <button class="dk-sos-num" onclick="dkSosPickNum(this,'19006010','VETC Cứu hộ 1900 6010')" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:13px 0;font-weight:800;font-size:14px">VETC Cứu hộ<br><span style="font-size:11px;font-weight:600">1900 6010 · nhánh 1</span></button>
-      <button onclick="dkSosTowNear()" style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:13px 0;font-weight:700;font-size:13px">Gara / kéo xe gần nhất<br><span style="font-size:11px;color:#a1a1aa;font-weight:600">Theo vị trí hiện tại</span></button>
-    </div>
+  <div id="dkSosExternal">
+    <button onclick="dkSosCallFamily()"><i class="fas fa-phone"></i> Gọi người thân</button>
+    <button onclick="dkSosShare()"><i class="fas fa-paper-plane"></i> Chia sẻ vị trí</button>
+    <button onclick="dkSosCopy()"><i class="fas fa-copy"></i> Sao chép tọa độ</button>
   </div>
-  <div id="dkSosExternal" style="margin-top:14px">
-    <div style="font-weight:800;color:#fff;margin-bottom:8px">Kết nối ra ngoài</div>
-    <div style="display:flex;gap:10px">
-      <button style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:13px 0;font-weight:700;font-size:13px" onclick="dkSosCallFamily()">Gọi người thân<br><span style="font-size:11px;color:#a1a1aa;font-weight:600">Danh bạ khẩn cấp</span></button>
-      <button style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:13px 0;font-weight:700;font-size:13px" onclick="dkSosShare()">Chia sẻ vị trí<br><span style="font-size:11px;color:#a1a1aa;font-weight:600">Zalo · SMS · link</span></button>
-      <button style="flex:1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:13px 0;font-weight:700;font-size:13px" onclick="dkSosCopy()">Sao chép tọa độ<br><span style="font-size:11px;color:#a1a1aa;font-weight:600">10.8231, 106.6297</span></button>
-    </div>
-  </div>
-  <div id="dkSosComing" style="display:none;margin-top:12px">
-    <div style="font-weight:800;color:#fff;margin-bottom:8px">Có <span id="dkSosComingCount">0</span> người đang tới</div>
+  <div id="dkSosComing" style="display:none">
+    <div class="dk-sos-coming-title">Có <span id="dkSosComingCount">0</span> người đang tới</div>
     <div id="dkSosComingList"></div>
-    <div style="display:flex;gap:10px;margin-top:12px">
-      <button style="flex:1;background:#fff;color:#111;border:0;border-radius:999px;padding:13px;font-weight:800" onclick="dkSosEnough()">Đã đủ người</button>
-      <button style="flex:1;background:#27272a;color:#f87171;border:0;border-radius:999px;padding:13px;font-weight:800" onclick="dkSosEnd()">Kết thúc SOS</button>
-    </div>
+  </div>
+  <div class="dk-sos-bottom">
+    <button onclick="dkSosCallFamily()"><i class="fas fa-phone"></i> Gọi</button>
+    <button onclick="dkSosEnough()">Đã đủ người</button>
+    <button class="dk-sos-end" onclick="dkSosEnd()">Kết thúc SOS</button>
   </div>
 </div>
 <div id="dkSosRecv" style="display:none;position:fixed;left:14px;right:14px;bottom:96px;z-index:9998;background:#18181b;color:#eee;border-radius:24px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.5);font-family:sans-serif">
@@ -1078,15 +1108,15 @@
 
 
 
-<div id="dkSosAsk" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#18181b;color:#eee;border-radius:24px 24px 0 0;padding:14px 16px 22px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
-  <div style="width:44px;height:5px;border-radius:99px;background:#3f3f46;margin:0 auto 12px"></div>
-  <div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:12px">Bạn bị gì?</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <button onclick="dkSosStart('accident')" style="background:#27272a;color:#fff;border:0;border-radius:18px;padding:16px 0;font-weight:800;font-size:15px">Tai nạn</button>
-    <button onclick="dkSosStart('breakdown')" style="background:#27272a;color:#fff;border:0;border-radius:18px;padding:16px 0;font-weight:800;font-size:15px">Hỏng xe</button>
-    <button onclick="dkSosStart('fuel')" style="background:#27272a;color:#fff;border:0;border-radius:18px;padding:16px 0;font-weight:800;font-size:15px">Hết xăng</button>
-    <button onclick="dkSosStart('tow')" style="background:#27272a;color:#fff;border:0;border-radius:18px;padding:16px 0;font-weight:800;font-size:15px">Cần kéo xe</button>
-    <button onclick="dkSosStart('other')" style="grid-column:1/-1;background:#27272a;color:#fff;border:0;border-radius:18px;padding:16px 0;font-weight:800;font-size:15px">Khác</button>
+<div id="dkSosAsk" class="dk-sos-ask" style="display:none">
+  <div class="dk-sheet-handle"></div>
+  <div class="dk-sos-ask-title">Bạn bị gì?</div>
+  <div class="dk-sos-ask-grid">
+    <button onclick="dkSosStart('accident')"><i class="fas fa-car-burst" style="color:#dc2626;"></i> Tai nạn</button>
+    <button onclick="dkSosStart('breakdown')"><i class="fas fa-screwdriver-wrench" style="color:#374151;"></i> Hỏng xe</button>
+    <button onclick="dkSosStart('fuel')"><i class="fas fa-gas-pump" style="color:#374151;"></i> Hết xăng</button>
+    <button onclick="dkSosStart('tow')"><i class="fas fa-truck-pickup" style="color:#374151;"></i> Cần kéo xe</button>
+    <button onclick="dkSosStart('other')"><i class="fas fa-circle-question" style="color:#374151;"></i> Khác</button>
   </div>
 </div>
 
@@ -1115,21 +1145,38 @@
   function codeModal(){
     var m=document.getElementById('dkCodeModal');
     if(m) return m;
-    m=document.createElement('div'); m.id='dkCodeModal';
-    m.style.cssText='display:none;position:fixed;inset:0;z-index:4000;background:rgba(2,6,23,.62);align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
-    m.innerHTML='<div style="width:100%;max-width:440px;background:var(--card,#111827);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:20px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5);box-sizing:border-box">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.05rem">Nhập mã</b><button id="dkCodeClose" aria-label="Đóng" style="width:34px;height:34px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:18px;font-weight:900;line-height:1">×</button></div>'
-      +'<div style="font-size:.88rem;opacity:.85;margin:8px 0 12px">Nhập mã giới thiệu hoặc gift code để nhận thưởng.</div>'
-      +'<input id="dkCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ví dụ: TETCUNGDUONGVIET" style="width:100%;box-sizing:border-box;padding:15px;border:1.5px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-size:17px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">'
-      +'<div id="dkCodeMsg" style="display:none;font-size:.9rem;margin-top:10px;padding:10px 12px;border-radius:12px"></div>'
-      +'<button id="dkCodeSubmit" style="width:100%;margin-top:14px;padding:15px;border:none;border-radius:14px;background:#2563eb;color:#fff;font-size:16px;font-weight:800">Nhận thưởng</button>'
-      +'<button id="dkCodeCancel" style="width:100%;margin-top:8px;padding:13px;border:1px solid var(--border,#334155);border-radius:14px;background:transparent;color:inherit;font-weight:700">Để sau</button></div>';
+    m=document.createElement('div'); m.id='dkCodeModal'; m.className='dk-code-modal';
+    m.innerHTML='<div class="dk-code-card">'
+      +'<div class="dk-code-head"><b>Nhập mã</b><button id="dkCodeClose" aria-label="Đóng">×</button></div>'
+      +'<div class="dk-code-sub">Nhập mã giới thiệu hoặc mã quà tặng để nhận ưu đãi</div>'
+      +'<input id="dkCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã giới thiệu hoặc gift code">'
+      +'<div class="dk-code-note">Nhận phần thưởng sau khi áp dụng mã thành công</div>'
+      +'<div id="dkCodeMsg" style="display:none"></div>'
+      +'<div class="dk-code-actions"><button id="dkCodeCancel">Huỷ</button><button id="dkCodeSubmit">Áp dụng</button></div></div>';
     document.body.appendChild(m);
     function close(){ m.style.display='none'; }
     m.addEventListener('click',function(e){ if(e.target===m) close(); });
     m.querySelector('#dkCodeClose').onclick=close;
     m.querySelector('#dkCodeCancel').onclick=close;
     m.querySelector('#dkCodeInput').addEventListener('keydown',function(e){ if(e.key==='Enter') m.querySelector('#dkCodeSubmit').click(); });
+    return m;
+  }
+  function myCodeModal(){
+    var m=document.getElementById('dkMyCodeModal');
+    if(m) return m;
+    m=document.createElement('div'); m.id='dkMyCodeModal'; m.className='dk-mycode-modal';
+    m.innerHTML='<div class="dk-mycode-sheet"><div class="dk-sheet-handle"></div>'
+      +'<div class="dk-mycode-head"><b>Mã giới thiệu của tôi</b><button id="dkMyCodeClose" aria-label="Đóng">×</button></div>'
+      +'<div class="dk-mycode-box"><div class="dk-mycode-code"><span id="dkMyCodeText">—</span><span class="dk-mycode-copied" id="dkMyCodeCopied" style="display:none">Đã sao chép</span></div>'
+      +'<div class="dk-mycode-used" id="dkMyCodeUsed"></div>'
+      +'<button class="dk-mycode-btn" id="dkMyCodeCopy">Sao chép mã</button>'
+      +'<button class="dk-mycode-btn" id="dkMyCodeShare">Chia sẻ</button></div>'
+      +'<button class="dk-mycode-close-btn" id="dkMyCodeClose2">Đóng</button></div>';
+    document.body.appendChild(m);
+    function close(){ m.style.display='none'; }
+    m.addEventListener('click',function(e){ if(e.target===m) close(); });
+    m.querySelector('#dkMyCodeClose').onclick=close;
+    m.querySelector('#dkMyCodeClose2').onclick=close;
     return m;
   }
   function codeMsg(text, ok){
@@ -1143,7 +1190,7 @@
     var m=codeModal();
     var input=m.querySelector('#dkCodeInput'), submit=m.querySelector('#dkCodeSubmit');
     m.querySelector('#dkCodeMsg').style.display='none';
-    input.value=''; submit.disabled=false; submit.textContent='Nhận thưởng'; submit.style.opacity='1';
+    input.value=''; submit.disabled=false; submit.textContent='Áp dụng'; submit.style.opacity='1';
     m.style.display='flex';
     setTimeout(function(){ input.focus(); },60);
     submit.onclick=async function(){
@@ -1173,9 +1220,22 @@
   window.dkMyReferralCode = async function(){
     if (!API) { alert('Chưa cấu hình hệ mã'); return; }
     var res = await call({ action:'myCode', uid: uid() });
-    if (res.ok) { try { await navigator.clipboard.writeText(res.code); } catch(e){}
-      alert('Mã giới thiệu của bạn: ' + res.code + ' (đã sao chép). Đã có ' + res.used + ' người nhập.'); }
-    else alert('Chưa lấy được mã');
+    if (!res.ok) { alert('Chưa lấy được mã'); return; }
+    var m=myCodeModal();
+    m.querySelector('#dkMyCodeText').textContent=res.code;
+    m.querySelector('#dkMyCodeUsed').innerHTML='Đã có <b>'+(res.used||0)+' người nhập</b>';
+    var copied=m.querySelector('#dkMyCodeCopied');
+    copied.style.display='none';
+    try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
+    m.querySelector('#dkMyCodeCopy').onclick=async function(){
+      try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
+    };
+    m.querySelector('#dkMyCodeShare').onclick=async function(){
+      var text='Nhập mã giới thiệu '+res.code+' trong DriveKit để nhận thưởng nhé!';
+      try { if (navigator.share) { await navigator.share({ title:'Mã giới thiệu DriveKit', text:text }); return; } } catch(e){ return; }
+      try { await navigator.clipboard.writeText(text); copied.style.display=''; } catch(e){}
+    };
+    m.style.display='flex';
   };
   var tries = 0;
   var iv = setInterval(function(){
@@ -1183,12 +1243,12 @@
     if (sheet && !document.getElementById('dkCodesBox')) {
       var box = document.createElement('div');
       box.id = 'dkCodesBox';
-      box.style.cssText = 'display:flex;gap:8px;padding:12px 0 2px';
-      box.innerHTML = '<button style="flex:1;padding:12px;border:none;border-radius:999px;background:#2563eb;color:#fff;font-weight:800" onclick="dkRedeemCode()">Nhập mã</button>'
-        + '<button style="flex:1;padding:12px;border:1px solid #3f3f46;border-radius:999px;background:transparent;color:inherit;font-weight:700" onclick="dkMyReferralCode()">Mã giới thiệu của tôi</button>';
+      box.className='dk-codes-box';
+      box.innerHTML = '<button onclick="dkRedeemCode()">Nhập mã</button>'
+        + '<button onclick="dkMyReferralCode()">Mã giới thiệu của tôi</button>';
       var scroll = document.getElementById('dkProfileScroll');
       var pts = document.getElementById('dkPointsBox');
-      var cta = scroll ? scroll.querySelector('.dk-profile-cta') : null;
+      var cta = scroll ? scroll.querySelector('.dk-prof-bottom') : null;
       if (pts && pts.parentNode === scroll) scroll.insertBefore(box, pts);
       else if (scroll && cta) scroll.insertBefore(box, cta);
       else if (scroll) scroll.appendChild(box);
@@ -1396,31 +1456,36 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
   var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none">Camera biển báo</button>');
-  var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;top:70px;bottom:76px;z-index:2700;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:#0b1220;color:#fff;border:1px solid #1e293b;border-radius:18px;padding:10px;font-weight:700;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-10px;margin:-10px -10px 0;padding:8px 10px 4px;background:#0b1220;z-index:2"><span style="font-size:1rem;font-weight:800">Camera biển báo</span><button id="dkCamSignClose" aria-label="Đóng" style="width:28px;height:28px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:15px;font-weight:800;line-height:1">×</button></div>'
-    +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;height:52dvh;object-fit:cover;border-radius:14px;background:#000"></video>'
-    +'<div id="dkCamSignCard" style="display:none;margin-top:8px;background:#111827;color:#fff;border:1px solid #334155;border-radius:12px;padding:10px 12px;font-size:.95rem;font-weight:800"></div>'
-    +'<div style="font-size:.85rem;font-weight:800;margin:8px 0 2px">Thiết bị ngoài</div>'
-    +'<div id="dkExtStatus" style="font-size:.75rem;font-weight:700;opacity:.85;margin:2px 0 6px">Chưa nối thiết bị ngoài.</div>'
-    +'<button id="dkExtDisconnect" style="display:none;width:100%;padding:8px;border:1px solid #dc2626;border-radius:10px;background:transparent;color:#f87171;font-size:13px;font-weight:800">Ngắt kết nối</button>'
-    +'<button id="dkExtReconnect" style="display:none;width:100%;margin-top:6px;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800"></button>'
-    +'<div style="font-size:.78rem;font-weight:800;margin:10px 0 2px">Camera USB (OTG)</div>'
-    +'<button id="dkCamUsb" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:700">Tìm camera USB</button>'
-    +'<div id="dkCamList" style="display:none;margin-top:8px;max-height:120px;overflow-y:auto"></div>'
-    +'<div style="font-size:.78rem;font-weight:800;margin:10px 0 2px">Luồng camera Wi-Fi / RTSP</div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:2px 0 5px">Web thường bị trình duyệt chặn luồng trong mạng nội bộ. Dùng thật cần app cầu nối hoặc bản APK.</div>'
-    +'<input id="dkCamStreamUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.1/stream" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
-    +'<button id="dkCamStreamGo" style="width:100%;margin-top:6px;padding:8px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:13px;font-weight:800">Nối luồng</button>'
-    +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.8rem;font-weight:800"><input id="dkCamGeminiTick" type="checkbox" style="width:18px;height:18px">Dùng Gemini bằng key của tôi</label>'
-    +'<div id="dkCamGeminiBox" style="display:none;margin-top:6px"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
-    +'<button id="dkCamGeminiDelete" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800">Xóa key</button></div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Nhận diện biển báo 107 lớp và camera giao thông chạy trên máy chủ khi có mạng. Mất mạng thì dùng mô hình trong máy, lần đầu tải khoảng 19,2 MB rồi lưu trên máy.</div>'
-    +'<div id="dkCamDualResults" style="display:none;font-size:.78rem;font-weight:800;margin:6px 0;line-height:1.6"></div>'
-    +'<div id="dkCamSignStatus" style="font-size:.75rem;font-weight:700;margin:6px 0">Chưa bật camera.</div>'
-    +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
-    +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:9px;border:none;border-radius:10px;background:#22c55e;color:#06130c;font-size:13px;font-weight:800">Bật camera</button>'
-    +'<button id="dkCamSignStop" style="flex:1;padding:9px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:700">Tắt</button></div></div>');
+  var panel=el('<div id="dkCamSignPanel" class="dk-cam-page" style="display:none">'
+    +'<div class="dk-cam-head"><button id="dkCamSignClose" aria-label="Quay lại">‹</button><b>Camera biển báo</b><button id="dkCamGear" aria-label="Cài đặt camera"><i class="fas fa-gear"></i></button></div>'
+    +'<div class="dk-cam-body">'
+    +'<video id="dkCamSignVideo" autoplay playsinline muted></video>'
+    +'<div id="dkCamSignCard" style="display:none"></div>'
+    +'<div class="dk-cam-card">'
+    +'<div class="dk-cam-toggle-row"><span>Bật camera phát hiện</span><label class="switch dk-cam-switch"><input type="checkbox" id="dkCamOnSwitch"><span class="slider"></span></label></div>'
+    +'<button id="dkCamSignStart" class="dk-cam-main-btn">Bật camera phát hiện</button>'
+    +'<button id="dkCamSignStop" class="dk-cam-stop-btn" style="display:none">Tắt camera</button>'
+    +'<div class="dk-cam-toggle-row dk-cam-toggle-row2"><span>Phát hiện biển báo</span><label class="switch dk-cam-switch"><input type="checkbox" id="dkCamDetectSwitch" checked><span class="slider"></span></label></div>'
+    +'<div id="dkCamSignStatus">Chưa bật camera.</div>'
+    +'<div id="dkCamModelLoad" style="display:none"><div id="dkCamModelLoadText">Đang tải mô hình đọc biển lần đầu: 0%</div><div class="dk-cam-loadbar"><div id="dkCamModelLoadBar"></div></div></div>'
+    +'<div id="dkCamDualResults" style="display:none"></div>'
+    +'</div>'
+    +'<div class="dk-cam-card" id="dkCamGeminiCard"><h3>API Gemini</h3>'
+    +'<label class="dk-cam-gemini-tick"><input type="checkbox" id="dkCamGeminiTick">Dùng Gemini bằng key của tôi</label>'
+    +'<div id="dkCamGeminiBox" style="display:none"><div class="dk-cam-key-row"><span class="dk-cam-key-wrap"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn"><button id="dkCamGeminiEye" aria-label="Hiện key"><i class="far fa-eye"></i></button></span><button id="dkCamGeminiSave"><i class="far fa-floppy-disk"></i> Lưu</button></div>'
+    +'<div class="dk-cam-note">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
+    +'<button id="dkCamGeminiDelete" class="dk-cam-delete-key">Xóa key</button></div></div>'
+    +'<div class="dk-cam-card"><div class="dk-cam-ext-head"><div><h3>Kết nối cam ngoài</h3><div id="dkExtStatus">Chưa kết nối</div></div><button id="dkCamUsb"><i class="fas fa-expand"></i> Quét thiết bị</button></div>'
+    +'<div class="dk-cam-ext-row"><span><i class="fas fa-wifi"></i> Wi-Fi</span><span><i class="fas fa-video"></i> RTSP</span><span><i class="fab fa-usb"></i> USB</span><button id="dkCamExtToggle">Kết nối</button></div>'
+    +'<div id="dkCamExtBox" style="display:none">'
+    +'<button id="dkExtDisconnect" style="display:none">Ngắt kết nối</button>'
+    +'<button id="dkExtReconnect" style="display:none"></button>'
+    +'<div id="dkCamList" style="display:none"></div>'
+    +'<div class="dk-cam-note">Web thường bị trình duyệt chặn luồng trong mạng nội bộ. Dùng thật cần app cầu nối hoặc bản APK.</div>'
+    +'<input id="dkCamStreamUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.1/stream">'
+    +'<button id="dkCamStreamGo">Nối luồng</button></div></div>'
+    +'<div class="dk-cam-note dk-cam-footnote">Nhận diện biển báo 107 lớp và camera giao thông chạy trên máy chủ khi có mạng. Mất mạng thì dùng mô hình trong máy, lần đầu tải khoảng 19,2 MB rồi lưu trên máy.</div>'
+    +'</div></div>');
   document.body.appendChild(btn); document.body.appendChild(panel);
   var drag=null, moved=false, tx=0, ty=0;
   btn.style.touchAction='none'; btn.style.willChange='transform'; btn.style.userSelect='none'; btn.style.webkitUserSelect='none';
@@ -1443,7 +1508,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var box=document.getElementById('dkExtStatus'), dis=document.getElementById('dkExtDisconnect');
     if(state==='connected'){ box.textContent='Đã nối: '+extName; dis.style.display='block'; }
     else if(state==='connecting'){ box.textContent='Đang nối: '+extName; dis.style.display='block'; }
-    else { box.textContent='Chưa nối thiết bị ngoài.'; dis.style.display='none'; }
+    else { box.textContent='Chưa kết nối'; dis.style.display='none'; }
   }
   function extSave(method,label,url){
     try{ localStorage.setItem('dk_ext_device_v1',JSON.stringify({method:method,label:label||'',url:url||''})); }catch(e){}
@@ -1745,7 +1810,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     }finally{ if(timer) clearTimeout(timer); }
   }
   async function reportFrame(){
-    var v=document.getElementById('dkCamSignVideo'); if(document.hidden||!v.videoWidth) return;
+    var v=document.getElementById('dkCamSignVideo'); var _det=document.getElementById('dkCamDetectSwitch'); if(_det&&!_det.checked) return; if(document.hidden||!v.videoWidth) return;
     if(signBusy) return; /* bo khung thua, khong xep hang */
     signBusy=true;
     try{
@@ -1874,9 +1939,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var dkCamRunning=false;
   var _startBtn=document.getElementById('dkCamSignStart'), _stopBtn=document.getElementById('dkCamSignStop');
   var _origStart=_startBtn.onclick, _origStop=_stopBtn.onclick;
-  _startBtn.onclick=function(){ dkCamRunning=true; return _origStart.apply(this,arguments); };
-  _stopBtn.onclick=function(){ dkCamRunning=false; var sw=document.getElementById('dkMenuCamSwitch'); if(sw) sw.checked=false; return _origStop.apply(this,arguments); };
-  document.getElementById('dkCamSignClose').addEventListener('click',function(){ var sw=document.getElementById('dkMenuCamSwitch'); if(sw&&sw.checked){ sw.checked=false; _stopBtn.click(); } });
+  _startBtn.onclick=function(){ dkCamRunning=true; var sw=document.getElementById('dkCamOnSwitch'); if(sw) sw.checked=true; var st=document.getElementById('dkCamSignStop'); if(st) st.style.display='block'; return _origStart.apply(this,arguments); };
+  _stopBtn.onclick=function(){ dkCamRunning=false; var sw=document.getElementById('dkCamOnSwitch'); if(sw) sw.checked=false; var st=document.getElementById('dkCamSignStop'); if(st) st.style.display='none'; return _origStop.apply(this,arguments); };
+  document.getElementById('dkCamSignClose').addEventListener('click',function(){ if(dkCamRunning) _stopBtn.click(); });
   window.dkMenuCameraToggle=function(on){
     if(on){
       try{ if(typeof closeMenu==='function') closeMenu(); }catch(e){}
@@ -1887,6 +1952,20 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       panel.style.display='none';
     }
   };
+  window.dkOpenCameraPage=function(){
+    try{ if(typeof closeMenu==='function') closeMenu(); }catch(e){}
+    panel.style.display='block';
+  };
+  var _camOn=document.getElementById('dkCamOnSwitch');
+  if(_camOn) _camOn.onchange=function(){ if(_camOn.checked){ if(!dkCamRunning) _startBtn.click(); } else { _stopBtn.click(); } };
+  var _gear=document.getElementById('dkCamGear');
+  if(_gear) _gear.onclick=function(){ var c=document.getElementById('dkCamGeminiCard'); if(c) c.scrollIntoView({behavior:'smooth',block:'center'}); };
+  var _extToggle=document.getElementById('dkCamExtToggle');
+  if(_extToggle) _extToggle.onclick=function(){ var b=document.getElementById('dkCamExtBox'); var open=b.style.display==='none'; b.style.display=open?'block':'none'; _extToggle.textContent=open?'Thu gọn':'Kết nối'; };
+  var _eye=document.getElementById('dkCamGeminiEye');
+  if(_eye) _eye.onclick=function(){ var k=document.getElementById('dkCamGeminiKey'); k.type=k.type==='password'?'text':'password'; };
+  var _saveKey=document.getElementById('dkCamGeminiSave');
+  if(_saveKey) _saveKey.onclick=function(){ var k=document.getElementById('dkCamGeminiKey'); try{ if(k.value.trim()) localStorage.setItem('dk_gemini_key',k.value.trim()); }catch(e){} status('Đã lưu key Gemini trên máy này.'); };
   window.dkMenuCameraGemini=function(){
     try{ if(typeof closeMenu==='function') closeMenu(); }catch(e){}
     panel.style.display='block';
@@ -1901,12 +1980,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
 (function(){
   var API='https://ai.adofminh123.workers.dev/api/points';
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
-  var items=[['tc','0,5 TC',1],['chat_kb','2 KB lưu chat',1],['routing','1 lượt định tuyến',1],['weather','2 lượt thời tiết nâng cao',1],['plus_day','1 ngày PLUS',200],['premium_day','1 ngày PREMIUM',250],['connect_day','1 ngày CONNECT',280]];
+  var items=[['tc','TC',1],['chat_kb','Lưu trữ trò chuyện',1],['routing','Chỉ đường',1],['weather','Thời tiết',1],['plus_day','1 ngày PLUS',200],['premium_day','1 ngày PREMIUM',250],['connect_day','1 ngày CONNECT',280]];
   function render(box,points){
-    box.innerHTML='<div style="font-weight:800;margin-bottom:6px">Điểm đóng góp: '+points+'</div>'
-      +'<div style="font-size:.85rem;opacity:.85;margin-bottom:8px">Một đóng góp được xác nhận cộng 1 điểm.</div>'
-      +items.map(function(it){ return '<button data-item="'+it[0]+'" style="display:flex;justify-content:space-between;width:100%;padding:11px 12px;margin:4px 0;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit"><span>'+it[1]+'</span><b>'+it[2]+' điểm</b></button>'; }).join('')
-      +'<div class="dkPtsMsg" style="font-size:.85rem;margin-top:6px"></div>';
+    box.innerHTML='<div class="dk-pts-head"><b>Điểm đóng góp</b><span><strong>'+Number(points||0).toLocaleString('vi-VN')+' điểm</strong><small>Điểm đóng góp</small></span></div>'
+      +'<div class="dk-pts-row"><span>Đổi điểm:</span>'
+      +items.map(function(it){ return '<button data-item="'+it[0]+'" title="'+it[2]+' điểm">'+it[1]+'</button>'; }).join('')
+      +'</div><div class="dkPtsMsg"></div>';
     box.querySelectorAll('button[data-item]').forEach(function(b){
       b.onclick=async function(){
         var tok=''; try{ tok=window.dkIdToken?await window.dkIdToken():''; }catch(e){}
@@ -1922,10 +2001,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var sheet=document.getElementById('dkProfileSheet'); tries++;
     if(sheet && !document.getElementById('dkPointsBox')){
       var box=document.createElement('div'); box.id='dkPointsBox';
-      box.style.cssText='margin:10px 0;padding:12px;border:1px solid var(--border,#334155);border-radius:16px';
+      box.className='dk-points-box';
       box.innerHTML='Đang tải điểm…';
       var scroll=document.getElementById('dkProfileScroll');
-      var cta=scroll?scroll.querySelector('.dk-profile-cta'):null;
+      var cta=scroll?scroll.querySelector('.dk-prof-bottom'):null;
       if(scroll&&cta) scroll.insertBefore(box,cta);
       else if(scroll) scroll.appendChild(box);
       else sheet.appendChild(box);
