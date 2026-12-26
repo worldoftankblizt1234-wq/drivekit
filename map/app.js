@@ -19164,7 +19164,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var cur=wxChipState.cur; if(!cur) { chip.style.display='none'; return; }
       var w=cur.weather&&cur.weather[0];
       var ic=document.getElementById('wxChipIcon'); if(ic) ic.innerHTML=wxOwmImg(w?w.icon:'01d');
-      var tx=document.getElementById('wxChipText'); if(tx){ var t0=Math.round(cur.main.temp); var t1=wxChipState.destTemp; tx.textContent=(t1===null||t1===undefined)?(t0+'°'):(t0+'° → '+t1+'°'); }
+      var tx=document.getElementById('wxChipText'); if(tx){ var t0=Math.round(cur.main.temp); var t1=wxChipState.destTemp; tx.textContent=(t1===null||t1===undefined)?('Thời tiết '+t0+'°C'):(t0+'°C → '+t1+'°C'); }
       chip.style.display='flex';
     }catch(e){}
   }

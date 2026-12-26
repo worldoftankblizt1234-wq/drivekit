@@ -3997,3 +3997,9 @@ html body:not(.light-mode) #dkLumiWakeInput{
   background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
 }
 html body:not(.light-mode) #dkLumiWakeInput::placeholder{ color:#a1a1aa !important; }
+/* [v395] WHY: cum trai phai nam tren sheet va khong bi sheet che mat SOS. */
+.dk-home-left-actions{ bottom:calc(286px + var(--safe-bottom,0px)) !important; z-index:1200 !important; }
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet.hb-state-half{
+  height:122px !important; overflow:hidden !important;
+}
+html body:not(.navigating):not(.google-nav) div#topBarSplit #topSearchInput{ font-size:14px !important; }
