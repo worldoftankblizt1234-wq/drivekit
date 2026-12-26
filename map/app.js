@@ -2108,6 +2108,16 @@ window.closeSettings = function() {
 /* ========== MENU ========== */
 window.openMenu = function() {
   document.getElementById('profileModal').classList.add('open');
+  if (!window.__dkMenuOutsideClose) {
+    window.__dkMenuOutsideClose = true;
+    document.addEventListener('pointerdown', function (e) {
+      const modal = document.getElementById('profileModal');
+      if (!modal || !modal.classList.contains('open')) return;
+      if (modal.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('#mainMenuBtn')) return;
+      closeMenu();
+    }, true);
+  }
   renderHistoryList();
   renderSavedRoutesList();
   renderSavedTripsList();
