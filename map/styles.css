@@ -4009,3 +4009,10 @@ html body .profile-header #profileEmail{
 html body .profile-header #profileName{
   white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
 }
+html body .dk-menu-connect-grid button{
+  min-width:0 !important; padding:8px 2px !important; gap:6px !important;
+}
+html body .dk-menu-connect-grid i{ font-size:20px !important; }
+html body .dk-menu-connect-grid span{
+  font-size:11.5px !important; font-weight:650 !important; white-space:nowrap !important;
+}
