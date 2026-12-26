@@ -3311,7 +3311,9 @@ onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
   try{ if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(); }catch(e){}
-  try{window.dkIdToken=async function(force){ return currentUser&&currentUser.getIdToken?await currentUser.getIdToken(!!force):""; };}catch(e){}
+  try{window.dkIdToken=async function(force){ var t=currentUser&&currentUser.getIdToken?await currentUser.getIdToken(!!force):""; window._dkLastIdToken=t||""; return t; };}catch(e){}
+  /* [v391] Token di kem moi loi goi du lieu ca nhan de Worker lay uid tu token da xac minh. */
+  window.dkAuthHeaders=async function(extra){ var h=Object.assign({},extra||{}); try{ var t=window.dkIdToken?await window.dkIdToken():""; if(t)h.Authorization='Bearer '+t; }catch(e){} return h; };
   try{ if (window.dkMcpRefreshStatus) window.dkMcpRefreshStatus(); }catch(e){}
   isUserAuthChecked = true;
   // [v134] Google Calendar: neu vua di OAuth ve (co ?code=), doi token
@@ -3762,7 +3764,7 @@ async function dkLoadQuota() {
   html += dkQuotaRow('Lưu trữ hành trình', 100 - (journeyBytes / journeyCap) * 100, `Đã dùng ${(journeyBytes / 1024).toFixed(0)} KB / ${lim.journeyMB} MB · ${(_fsSavedTrips || []).length} chuyến đi đã lưu`);
   let chatBytes = 0;
   try {
-    const r = await fetch('https://ai.adofminh123.workers.dev/chat-history?uid=' + encodeURIComponent(auth.currentUser.uid) + '&limit=200', { signal: AbortSignal.timeout(8000) });
+    const r = await fetch('https://ai.adofminh123.workers.dev/chat-history?uid=' + encodeURIComponent(auth.currentUser.uid) + '&limit=200', { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(8000) });
     const d = await r.json().catch(() => ({}));
     const msgs = (d && (d.messages || d.history)) || [];
     chatBytes = msgs.reduce((s, m) => s + String(m.content || '').length, 0);
@@ -11860,7 +11862,7 @@ async function gcalSaveTrip(trip, opts){
   const tripId = (trip && (trip.id || trip._id)) || null;
   try{ localStorage.setItem('drivekit_gcal_pending', JSON.stringify({ uid, events, tripName: trip.name || trip.city || '', tripId, auto })); }catch(e){}
   try{
-    const r = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events }), signal: AbortSignal.timeout(30000) });
+    const r = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), events }), signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
     if (j && j.ok){
       try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
@@ -11935,7 +11937,7 @@ async function gcalDeleteTrip(trip){
   const ids = (trip && Array.isArray(trip.gcalEventIds)) ? trip.gcalEventIds.filter(x => typeof x === 'string' && x) : [];
   if (!ids.length){ showCustomToast('Chuyến này chưa lưu lên Google Calendar.', 'info'); return false; }
   try{
-    const r = await fetch(WORKER_URL + '/api/calendar/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, eventIds: ids }), signal: AbortSignal.timeout(30000) });
+    const r = await fetch(WORKER_URL + '/api/calendar/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), eventIds: ids }), signal: AbortSignal.timeout(30000) });
     const j = await r.json().catch(() => ({}));
     if (j && j.ok){
       const n = j.deleted || ids.length;
@@ -12038,7 +12040,7 @@ async function gcalProcessOAuthReturn(){
       const pendingCreate = JSON.parse(localStorage.getItem('dk_gcal_pending_create') || 'null');
       if (pendingCreate && pendingCreate.savedAt && Date.now() - pendingCreate.savedAt > 30 * 60000) localStorage.removeItem('dk_gcal_pending_create');
       else if (pendingCreate && pendingCreate.summary && pendingCreate.start){
-        const rc = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: [pendingCreate] }), signal: AbortSignal.timeout(30000) });
+        const rc = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), events: [pendingCreate] }), signal: AbortSignal.timeout(30000) });
         const jc = await rc.json().catch(() => ({}));
         /* [v377] Chi xoa lich cho khi tao that thanh cong; loi thi giu lai de thu lai, khong mat viec. */
         if (jc && jc.ok) localStorage.removeItem('dk_gcal_pending_create');
@@ -12061,7 +12063,7 @@ async function gcalProcessOAuthReturn(){
     }
     if (pending && Array.isArray(pending.events) && pending.events.length){
       try{
-        const r2 = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, events: pending.events }), signal: AbortSignal.timeout(30000) });
+        const r2 = await fetch(WORKER_URL + '/api/calendar/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), events: pending.events }), signal: AbortSignal.timeout(30000) });
         const j2 = await r2.json().catch(() => ({}));
         if (j2 && j2.ok){
           try{ localStorage.removeItem('drivekit_gcal_pending'); }catch(e){}
@@ -19462,7 +19464,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!conv) return;
       if (!confirm('Xóa đoạn chat này?')) return;
       const uid = aiChatUid();
-      try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+      try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv), { method: 'DELETE', headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) }); }catch(e){}
       try{ aiLocalDeleteConv(conv); }catch(e){}
       if (conv === aiConvId()){
         aiSetConvId(aiNewConvId());
@@ -19495,7 +19497,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // loi oan khi Worker/D1 cham mot nhip. Luu chay ngam, khong chan UI.
     for (let attempt = 0; attempt < 2; attempt++){
       try{
-        const r = await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
+        const r = await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
         if (r.ok){ if (aiChatLog === logRef) aiChatLogSaved = logRef.length; return; }
         if (attempt === 0){ await new Promise(res => setTimeout(res, 3000)); continue; }
         if (!aiSaveErrShown){
@@ -19527,7 +19529,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const url = storedConv
         ? AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
         : AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
-      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const r = await fetch(url, { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
       if (!r.ok) return false;
       const j = await r.json();
       const msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -19536,7 +19538,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
         // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
-        try{ await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
+        try{ await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
       if (!msgs.length){
         // [v274] D1 trong nhung may co ban local: nap local roi day len D1.
@@ -19563,7 +19565,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiClearHistory(){
     if (!confirm('Xóa toàn bộ lịch sử trò chuyện với AI trên mọi máy?')) return;
     const uid = aiChatUid();
-    try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', signal: AbortSignal.timeout(10000) }); }catch(e){}
+    try{ if (uid) await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid), { method: 'DELETE', headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) }); }catch(e){}
     try{ aiLocalClearAll(); }catch(e){}
     aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiWelcomed = true;
     const list = aiEl('aiChatList');
@@ -19621,7 +19623,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       else box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đang tải...</div>';
       let d1convs = [];
       try{
-        const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { signal: AbortSignal.timeout(10000) });
+        const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
         const j = r.ok ? await r.json() : {};
         d1convs = Array.isArray(j.convs) ? j.convs : [];
       }catch(e){ d1convs = []; }
@@ -19654,7 +19656,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let msgs = [];
       if (uid){
         try{
-          const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { signal: AbortSignal.timeout(10000) });
+          const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
           if (r.ok){
             const j = await r.json();
             msgs = Array.isArray(j.messages) ? j.messages : [];
@@ -19696,7 +19698,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const uid = aiChatUid();
       const unsaved = aiChatLog.slice(aiChatLogSaved);
-      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + 'chat-history', new Blob([JSON.stringify({ uid, conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
+      if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + 'chat-history', new Blob([JSON.stringify({ uid, idToken: window._dkLastIdToken || '', conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
     }catch(e){}
   });
   let aiBusy = false;
