@@ -3985,3 +3985,15 @@ html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight
 html body:not(.light-mode) #mainMenuBtn svg,
 html body:not(.light-mode) #mainLocateBtn svg,
 html body:not(.light-mode) #btnCompass svg{ color:#f4f4f5 !important; stroke:#f4f4f5 !important; }
+html body:not(.light-mode) #profileModal .profile-btn,
+html body:not(.light-mode) #profileModal .profile-btn b,
+html body:not(.light-mode) #profileModal .profile-btn span,
+html body:not(.light-mode) #profileModal .dk-radar-vis-text b{
+  color:#f4f4f5 !important;
+}
+html body:not(.light-mode) #profileModal .dk-radar-vis-text small,
+html body:not(.light-mode) #profileModal .profile-card p{ color:#a1a1aa !important; }
+html body:not(.light-mode) #dkLumiWakeInput{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important;
+}
+html body:not(.light-mode) #dkLumiWakeInput::placeholder{ color:#a1a1aa !important; }
