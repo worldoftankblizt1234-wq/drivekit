@@ -4088,3 +4088,19 @@ html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-label{
 html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-handle{
   margin:0 auto 6px !important;
 }
+html body:not(.light-mode) #btnCompass svg,
+html body:not(.light-mode) #btnCompass svg *,
+html body:not(.light-mode) #mainLocateBtn svg,
+html body:not(.light-mode) #mainLocateBtn svg *,
+html body:not(.light-mode) #btnLayerMenu svg,
+html body:not(.light-mode) #btnLayerMenu svg *,
+html body:not(.light-mode) #mainMenuBtn svg,
+html body:not(.light-mode) #mainMenuBtn svg *,
+html body:not(.light-mode) #searchBar svg,
+html body:not(.light-mode) #searchBar svg *{
+  color:#f4f4f5 !important; stroke:#f4f4f5 !important;
+}
+html body:not(.light-mode) #btnCompass .dk-ic,
+html body:not(.light-mode) #mainLocateBtn .dk-ic,
+html body:not(.light-mode) #btnLayerMenu .dk-ic,
+html body:not(.light-mode) #mainMenuBtn .dk-ic{ color:#f4f4f5 !important; }
