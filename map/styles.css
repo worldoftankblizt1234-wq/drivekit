@@ -4051,3 +4051,40 @@ html body:not(.navigating):not(.google-nav) div#homeBottomSheet.hb-state-half .d
 html body:not(.navigating):not(.google-nav) div#homeBottomSheet.hb-state-peek .dk360-btn{
   display:none !important;
 }
+/* [v401] WHY: nut noi va sheet phai nho gon, ban do la chinh. */
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#btnCompass.fab-compass,
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#mainLocateBtn.fab-locate,
+html body:not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers,
+html body:not(.navigating):not(.google-nav) button#btnAiFab.fab-ai{
+  width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important;
+  right:12px !important;
+}
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#btnCompass.fab-compass{ top:calc(132px + var(--safe-top,0px)) !important; }
+html body:not(.navigating):not(.google-nav) div#fabClusterLeft button#mainLocateBtn.fab-locate{ top:calc(188px + var(--safe-top,0px)) !important; }
+html body:not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers{ top:calc(244px + var(--safe-top,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnAiFab.fab-ai{ top:calc(300px + var(--safe-top,0px)) !important; }
+html body:not(.navigating):not(.google-nav) button#btnCompass::after,
+html body:not(.navigating):not(.google-nav) button#mainLocateBtn::after,
+html body:not(.navigating):not(.google-nav) button#btnLayerMenu::after,
+html body:not(.navigating):not(.google-nav) button#btnAiFab::after{
+  font-size:9.5px !important; top:40px !important;
+}
+.dk-home-pill{ height:34px !important; font-size:13px !important; padding:0 13px !important; }
+.dk-home-sos{ width:46px !important; height:46px !important; font-size:14px !important; }
+.dk-home-left-actions{ bottom:calc(252px + var(--safe-bottom,0px)) !important; gap:6px !important; }
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet.hb-state-half{
+  height:96px !important; padding:6px 12px 8px !important;
+}
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-icon{
+  width:42px !important; height:42px !important; border-radius:13px !important;
+}
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-icon svg,
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-icon i{
+  width:20px !important; height:20px !important; font-size:19px !important;
+}
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-label{
+  font-size:10px !important;
+}
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet .hb-handle{
+  margin:0 auto 6px !important;
+}
