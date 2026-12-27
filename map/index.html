@@ -1415,7 +1415,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
-  var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='';
+  var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='', dkCloudErr='', dkGeminiErr='', dkScanSource='';
   var dkCanvas=null, dkInput=null, dkReadingGen=0;
   var dkCvTracker=null, dkCvTimer=null, dkCvCanvas=null, dkCvLastScanAt=0, dkCvErrors=0, dkCvOffUntil=0;
   function dkCvHealthy(){ return !!(window.DKCvTrigger&&Date.now()>=dkCvOffUntil); }
@@ -1589,8 +1589,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function geminiOn(){ var t=document.getElementById('dkCamGeminiTick'); return !!(t&&t.checked&&geminiKey()); }
   (function(){
     var tick=document.getElementById('dkCamGeminiTick'), box=document.getElementById('dkCamGeminiBox'), inp=document.getElementById('dkCamGeminiKey');
-    tick.checked=false; box.style.display='none'; inp.value=geminiKey();
-    tick.onchange=function(){ box.style.display=tick.checked?'block':'none'; if(tick.checked) inp.focus(); };
+    try{ tick.checked=localStorage.getItem('dk_gemini_on')==='1'&&!!geminiKey(); }catch(e){ tick.checked=false; } box.style.display=tick.checked?'block':'none'; inp.value=geminiKey();
+    tick.onchange=function(){ box.style.display=tick.checked?'block':'none'; try{ localStorage.setItem('dk_gemini_on',tick.checked?'1':'0'); }catch(e){} if(tick.checked&&!geminiKey()){ status('Chưa có key Gemini, dán key vào ô dưới.'); inp.focus(); } };
     inp.oninput=function(){ try{ if(inp.value.trim()) localStorage.setItem('dk_gemini_key',inp.value.trim()); else localStorage.removeItem('dk_gemini_key'); }catch(e){} };
     document.getElementById('dkCamGeminiDelete').onclick=function(){ inp.value=''; try{ localStorage.removeItem('dk_gemini_key'); }catch(e){} status('Đã xóa key Gemini trên máy này.'); };
   })();
@@ -1601,16 +1601,20 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     c.width=Math.max(1,Math.round(v.videoWidth*scale)); c.height=Math.max(1,Math.round(v.videoHeight*scale));
     c.getContext('2d').drawImage(v,0,0,c.width,c.height);
     var img=c.toDataURL('image/jpeg',0.7), data=img.split(',')[1]||'';
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},body:JSON.stringify({contents:[{parts:[{text:'Day la bien bao giao thong Viet Nam nao? Tra loi dung ma bien, vi du P.102, W.201, R.301, hoac NONE neu khong co bien.'},{inline_data:{mime_type:'image/jpeg',data:data}}]}]})});
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},body:JSON.stringify({contents:[{parts:[{text:'Trong anh co bien bao giao thong Viet Nam hoac camera giao thong gan tren cot/gia treo khong? Neu co bien, tra loi dung ma bien vi du P.102, W.201, R.301. Neu chi co camera giao thong, tra loi CAMERA. Neu khong co ca hai, tra loi NONE.'},{inline_data:{mime_type:'image/jpeg',data:data}}]}]})});
     if(!r.ok) throw new Error('gemini '+r.status);
     var j=await r.json(), parts=(((j.candidates||[])[0]||{}).content||{}).parts||[];
     var text=parts.map(function(x){return x.text||'';}).join('').trim().toUpperCase().replace(/\s+/g,'');
+    if(text==='CAMERA') return {sign:'CAMERA',image:img};
     if(!text||text==='NONE'||!/^[A-Z]+\.[0-9]/.test(text)) return '';
     return {sign:text,image:img};
   }
   async function reportGemini(v){
-    var g=await geminiReadFrame(v);
+    var g;
+    try{ g=await geminiReadFrame(v); dkGeminiErr=''; }
+    catch(e){ dkGeminiErr=String(e&&e.message||e); status('Gemini lỗi ('+dkGeminiErr+'), kiểm tra key hoặc hạn mức. Vẫn quét bằng máy chủ/mô hình trong máy.'); return false; }
     if(!g||!g.sign) return false;
+    if(g.sign==='CAMERA'){ status('Gemini thấy camera giao thông phía trước.'); return true; }
     var now=Date.now();
     if(lastSignSent[g.sign]&&now-lastSignSent[g.sign]<=60000){ status('Gemini thấy biển '+g.sign+', đã báo gần đây.'); return true; }
     lastSignSent[g.sign]=now;
@@ -1815,12 +1819,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     });
     return kept;
   }
-  function showDual(signDets,camDets){
+  function showDual(signDets,camDets,weakSign,weakCam){
     var box=document.getElementById('dkCamDualResults'); if(!box) return;
     box.style.display='flex';
-    var s=signDets.length?(signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):'chưa thấy';
-    var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):'chưa thấy';
-    var chip='flex:1;min-width:0;background:var(--card-2,#1e293b);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    var s=signDets.length?(signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
+    var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):(weakCam?('yếu '+Math.round(weakCam.conf*100)+'%'):'chưa thấy');
+    var chip='flex:1;min-width:0;background:var(--card-2,#1e293b);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:normal;overflow-wrap:anywhere';
     box.innerHTML='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>';
   }
   var dkLastPostPos=null, dkLastPostPosAt=0;
@@ -1876,9 +1880,16 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       }
       return (j.detections||[]).map(function(d){
         return {sign:d.sign,conf:d.conf,x:d.x*size,y:d.y*size,w:d.w*size,h:d.h*size};
-      }).filter(function(d){ return SIGN_CLASSES.indexOf(d.sign)>=0&&d.conf>=0.45; })
+      }).filter(function(d){ return SIGN_CLASSES.indexOf(d.sign)>=0&&d.conf>=0.10; })
         .sort(function(a,b){ return b.conf-a.conf; });
     }finally{ if(timer) clearTimeout(timer); }
+  }
+  function scanStatusText(weakSign,weakCam){
+    var t='Đang quét ('+(dkScanSource||'máy chủ')+').';
+    if(weakCam) t+=' Camera yếu nhất '+Math.round(weakCam.conf*100)+'% (cần 45% mới cảnh báo).';
+    else if(weakSign) t+=' Biển yếu nhất '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'% (cần 60%).';
+    if(dkCloudErr&&dkScanSource==='trong máy') t+=' Máy chủ: '+dkCloudErr+'.';
+    return t;
   }
   async function reportFrame(){
     var v=document.getElementById('dkCamSignVideo'); if(document.hidden||!v.videoWidth) return;
@@ -1891,26 +1902,29 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
            khong bao cao nhu bien bao. May chu truoc, trong may du phong. */
         var allDets=null;
         if(navigator.onLine&&Date.now()>=dkCloudDownUntil){
-          try{ allDets=await cloudDetect(v); }
-          catch(eCloud){ allDets=null; dkCloudDownUntil=Math.max(dkCloudDownUntil,Date.now()+15000); }
-        }
+          try{ allDets=await cloudDetect(v); dkScanSource='máy chủ'; dkCloudErr=''; }
+          catch(eCloud){ allDets=null; dkCloudErr=String(eCloud&&eCloud.message||eCloud); dkCloudDownUntil=Math.max(dkCloudDownUntil,Date.now()+15000); status('Máy chủ nhận diện lỗi ('+dkCloudErr+'), đang quét bằng mô hình trong máy.'); }
+        }else if(!navigator.onLine){ dkCloudErr='mất mạng'; }
         if(!allDets){
+          dkScanSource='trong máy';
           await loadModelReady();
           var input=frameInput(v);
           /* Chi thoi gian suy luan trong may moi tinh vao ap luc RAM.
              Cho may chu/mang cham va tai mo hinh lan dau khong phai
              thieu RAM; truoc day tinh chung lam camera nghi vinh vien. */
           var _dkOn0=Date.now();
-          allDets=await detectWith(ortSession,SIGN_CLASSES,0.45,input);
+          allDets=await detectWith(ortSession,SIGN_CLASSES,0.10,input);
           if(window.dkPerfNoteInference) window.dkPerfNoteInference(Date.now()-_dkOn0);
         }
         /* model co dinh 640, khong doi kich thuoc duoc */
         if(dkLastCrop){ allDets.forEach(function(d){ d.x=(0.225+(d.x/dkModelSize)*0.55)*dkModelSize; d.w=d.w*0.55; }); }
         var dets=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf>=0.6; });
-        var camDets=allDets.filter(function(d){ return d.sign==='Camera'; });
+        var camDets=allDets.filter(function(d){ return d.sign==='Camera'&&d.conf>=0.45; });
+        var weakSign=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf<0.6; })[0]||null;
+        var weakCam=allDets.filter(function(d){ return d.sign==='Camera'&&d.conf<0.45; })[0]||null;
         if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen();
         if(window.DKResource) window.DKResource.trackSign(dets);
-        showDual(dets,camDets);
+        showDual(dets,camDets,weakSign,weakCam);
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
           lastCamWarnAt=Date.now();
@@ -1928,15 +1942,20 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           status(camDets.length?'Đang quét.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
         }else if(geminiOn()&&!(window.DKResource&&window.DKResource.trackedSignFresh(6000))){
           /* Bien vua thay xong thi khong hoi Gemini lai cho cung mot bien */
-          if(!(await reportGemini(v))) status('Đang quét.');
+          if(!(await reportGemini(v))&&!dkGeminiErr) status(scanStatusText(weakSign,weakCam));
         }else{
-          status('Đang quét.');
+          status(scanStatusText(weakSign,weakCam));
         }
       }
     }catch(e){
       var used=false;
       if(geminiOn()){ try{ used=await reportGemini(v); }catch(e2){} }
-      if(!used) status('Không tải được mô hình gộp trên máy. Kiểm tra mạng rồi bật lại camera.');
+      if(!used&&!dkGeminiErr){
+        var m=String(e&&e.message||e);
+        if(m.indexOf('ort load')>=0) status('Không tải được thư viện nhận diện trong máy (mạng/CDN). Máy chủ: '+(dkCloudErr||'chưa rõ')+'.');
+        else if(m.indexOf('model ')===0) status('Không tải được mô hình trong máy ('+m+'). Kiểm tra mạng rồi bật lại camera.');
+        else status('Quét trong máy lỗi: '+m+'. Máy chủ: '+(dkCloudErr||'chưa rõ')+'.');
+      }
     }finally{ signBusy=false; framePending=false; }
   }
   document.getElementById('dkCamSignStart').onclick=async function(){
