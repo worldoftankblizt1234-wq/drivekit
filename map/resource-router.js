@@ -31,6 +31,7 @@
     batteryLevel: null, batteryCharging: null,
     inferenceEmaMs: null, lastInferenceMs: 0, frameEmaMs: null,
     heapRatio: null, pressure: 0, pressureSince: Date.now(), pressureVotes: 0,
+    lastInferenceAt: 0, lastPressureEvalAt: 0, visionPauseSince: 0,
     ttsBusy: 0, navVoiceAt: 0, navVoiceCategory: '',
     trackedSign: null, trackedCameraAt: 0,
     jobs: {}, residents: {}, voiceReleasers: {}, loads: { chat: false, threeD: false },
@@ -104,8 +105,17 @@
   /* Ap luc 0 binh thuong, 1 nong/cham, 2 rat nong/thieu RAM/pin yeu.
      Tang muc can 3 lan do xau lien tiep, ha muc can 45 giay tot lien tuc
      va dang sac hoac pin con nhieu: tranh nhip quet nhay qua lai. */
+  function freshEma() {
+    /* WHY 2026-12-28: EMA suy luan cu khong duoc giu ap luc mai mai.
+       Khi camera nghi quet thi khong co mau moi, EMA dong bang >2200
+       lam visionPaused dung vinh vien tren REDMI 4GB. Mau qua 20 giay
+       coi nhu het han, ap luc chi con dua vao heap hien tai. */
+    if (state.inferenceEmaMs === null) return null;
+    if (state.lastInferenceAt && now() - state.lastInferenceAt > 20000) return null;
+    return state.inferenceEmaMs;
+  }
   function rawPressure() {
-    var ema = state.inferenceEmaMs, heap = sampleHeap(), p = 0;
+    var ema = freshEma(), heap = sampleHeap(), p = 0;
     if ((ema !== null && ema > 900) || (heap !== null && heap > 0.62) ||
         (state.frameEmaMs !== null && state.frameEmaMs > 70)) p = 1;
     if ((ema !== null && ema > 1500) || (heap !== null && heap > 0.75) ||
@@ -142,7 +152,7 @@
 
   function noteInference(ms) {
     if (!(ms > 0)) return;
-    state.lastInferenceMs = ms; state.metrics.scans++;
+    state.lastInferenceMs = ms; state.lastInferenceAt = now(); state.metrics.scans++;
     state.inferenceEmaMs = state.inferenceEmaMs === null ? ms : (state.inferenceEmaMs * 0.7 + ms * 0.3);
     updatePressure();
   }
@@ -345,9 +355,39 @@
      duong khong bao gio bi dung. Tu chay lai khi ap luc ha. */
   function visionPaused() {
     if (tier() === 'strong') return false;
+    /* Do lai ap luc khi dang nghi (toi da 2 giay/lan) de heap ha xuong
+       thi tu quet lai; truoc day ham nay chi doc trang thai cu nen
+       khong bao gio ha muc duoc khi khong con luot suy luan nao. */
+    var t = now();
+    if (t - state.lastPressureEvalAt >= 2000) {
+      state.lastPressureEvalAt = t;
+      updatePressure();
+    }
     var heap = sampleHeap();
-    return pressure() >= 2 && ((heap !== null && heap > 0.78) ||
-      (state.inferenceEmaMs !== null && state.inferenceEmaMs > 2200));
+    var ema = freshEma();
+    var paused = pressure() >= 2 && ((heap !== null && heap > 0.78) ||
+      (ema !== null && ema > 2200));
+    if (!paused) { state.visionPauseSince = 0; return false; }
+    if (!state.visionPauseSince) state.visionPauseSince = t;
+    /* Nghi co han 25 giay roi cho quet thu mot luot (may chu truoc,
+       rat nhe RAM) de kiem chung may da on chua; con cang thi
+       noteInference se nang ap luc lai va nghi tiep. Heap qua cao
+       (>=0.88) thi van giu nghi de tranh sap trinh hien thi. */
+    if (t - state.visionPauseSince >= 25000 && !(heap !== null && heap >= 0.88)) {
+      state.visionPauseSince = 0;
+      state.pressure = 1; state.pressureSince = t; state.pressureVotes = 0;
+      state.inferenceEmaMs = null;
+      return false;
+    }
+    return true;
+  }
+  /* Nguoi dung bam Bat camera la lenh thu quet ngay: xoa ap luc cu
+     de it nhat luot quet dau tien duoc chay, khong bi trang thai
+     cua phien truoc chan ngay tu dau. */
+  function visionManualReset() {
+    state.pressure = 0; state.pressureSince = now(); state.pressureVotes = 0;
+    state.inferenceEmaMs = null; state.visionPauseSince = 0;
+    state.lastPressureEvalAt = 0;
   }
   function setLoad(name, on) {
     if (name !== 'chat' && name !== 'threeD') return;
@@ -363,6 +403,7 @@
   window.DKResource = {
     PRIORITY: PRIORITY,
     setLoad: setLoad, combinedLoad: combinedLoad, visionPaused: visionPaused,
+    visionManualReset: visionManualReset,
     tier: tier, budget: budget, pressure: pressure,
     noteGps: noteGps, noteInference: noteInference, noteFrame: noteFrame,
     noteTtsBusy: noteTtsBusy, noteNavVoice: noteNavVoice,

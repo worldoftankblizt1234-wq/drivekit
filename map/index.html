@@ -997,7 +997,7 @@
 <script src="places-pack.js?v=2026121510"></script>
 <script src="dictionary-signs.js?v=2026121325"></script>
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
-<script src="resource-router.js?v=2026122102"></script>
+<script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
 <script type="module" src="app.js?v=2026122701"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
@@ -1461,10 +1461,16 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function deviceId(){ var id=localStorage.getItem('dk_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('dk_device_id',id);} return id; }
   function el(html){ var d=document.createElement('div'); d.innerHTML=html; return d.firstElementChild; }
   var btn=el('<button id="dkCamSignBtn" style="position:fixed;right:12px;bottom:150px;z-index:2600;padding:11px 14px;border:none;border-radius:999px;background:#111827;color:#fff;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none">Camera biển báo</button>');
-  var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:10px;right:10px;top:70px;bottom:76px;z-index:2700;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:#0b1220;color:#fff;border:1px solid #1e293b;border-radius:18px;padding:10px;font-weight:700;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-10px;margin:-10px -10px 0;padding:8px 10px 4px;background:#0b1220;z-index:2"><span style="font-size:1rem;font-weight:800">Camera biển báo</span><button id="dkCamSignClose" aria-label="Đóng" style="width:28px;height:28px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:15px;font-weight:800;line-height:1">×</button></div>'
-    +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;height:52dvh;object-fit:cover;border-radius:14px;background:#000"></video>'
-    +'<div id="dkCamSignCard" style="display:none;margin-top:8px;background:#111827;color:#fff;border:1px solid #334155;border-radius:12px;padding:10px 12px;font-size:.95rem;font-weight:800"></div>'
+  var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;left:8px;right:8px;bottom:calc(74px + var(--safe-bottom,0px));max-height:64dvh;z-index:2700;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--card,#0b1220);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:18px;padding:4px 12px 12px;font-weight:700;box-shadow:0 18px 50px rgba(0,0,0,.45)">'
+    +'<div style="display:flex;justify-content:center;padding:4px 0 2px"><span style="width:44px;height:5px;border-radius:99px;background:var(--border,#475569)"></span></div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0 6px"><span style="font-size:1rem;font-weight:800">Camera biển báo</span><button id="dkCamSignClose" aria-label="Đóng" style="width:28px;height:28px;border:none;border-radius:50%;background:#dc2626;color:#fff;font-size:15px;font-weight:800;line-height:1">×</button></div>'
+    +'<video id="dkCamSignVideo" autoplay playsinline muted style="width:100%;height:24dvh;min-height:130px;object-fit:cover;border-radius:14px;background:#000"></video>'
+    +'<div id="dkCamDualResults" style="display:none;gap:8px;margin-top:8px"></div>'
+    +'<div id="dkCamSignStatus" style="font-size:.78rem;font-weight:700;margin:7px 0 0">Chưa bật camera.</div>'
+    +'<div id="dkCamModelLoad" style="display:none;margin:8px 0 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
+    +'<div style="display:flex;gap:8px;margin-top:9px"><button id="dkCamSignStart" style="flex:1;padding:11px;border:none;border-radius:12px;background:#22c55e;color:#06130c;font-size:14px;font-weight:800">Bật camera</button>'
+    +'<button id="dkCamSignStop" style="flex:1;padding:11px;border:1px solid var(--border,#334155);border-radius:12px;background:transparent;color:inherit;font-size:14px;font-weight:700">Tắt</button></div>'
+    +'<details id="dkCamMore" style="margin-top:10px;border-top:1px solid var(--border,#334155);padding-top:8px"><summary style="font-size:.82rem;font-weight:800;cursor:pointer">Thiết bị ngoài &amp; Gemini</summary>'
     +'<div style="font-size:.85rem;font-weight:800;margin:8px 0 2px">Thiết bị ngoài</div>'
     +'<div id="dkExtStatus" style="font-size:.75rem;font-weight:700;opacity:.85;margin:2px 0 6px">Chưa nối thiết bị ngoài.</div>'
     +'<button id="dkExtDisconnect" style="display:none;width:100%;padding:8px;border:1px solid #dc2626;border-radius:10px;background:transparent;color:#f87171;font-size:13px;font-weight:800">Ngắt kết nối</button>'
@@ -1473,19 +1479,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     +'<button id="dkCamUsb" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:700">Tìm camera USB</button>'
     +'<div id="dkCamList" style="display:none;margin-top:8px;max-height:120px;overflow-y:auto"></div>'
     +'<div style="font-size:.78rem;font-weight:800;margin:10px 0 2px">Luồng camera Wi-Fi / RTSP</div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:2px 0 5px">Web thường bị trình duyệt chặn luồng trong mạng nội bộ. Dùng thật cần app cầu nối hoặc bản APK.</div>'
+    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:2px 0 5px">Web có thể bị chặn luồng nội bộ.</div>'
     +'<input id="dkCamStreamUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.1/stream" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
     +'<button id="dkCamStreamGo" style="width:100%;margin-top:6px;padding:8px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:13px;font-weight:800">Nối luồng</button>'
     +'<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.8rem;font-weight:800"><input id="dkCamGeminiTick" type="checkbox" style="width:18px;height:18px">Dùng Gemini bằng key của tôi</label>'
     +'<div id="dkCamGeminiBox" style="display:none;margin-top:6px"><input id="dkCamGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán key Gemini của bạn" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:16px;font-weight:700">'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này. Gemini tính phí vào key của bạn.</div>'
+    +'<div style="font-size:.72rem;font-weight:700;opacity:.8;margin:5px 0">Key chỉ lưu trên máy này.</div>'
     +'<button id="dkCamGeminiDelete" style="width:100%;padding:8px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:800">Xóa key</button></div>'
-    +'<div style="font-size:.72rem;font-weight:700;opacity:.85;margin:6px 0">Nhận diện biển báo 107 lớp và camera giao thông chạy trên máy chủ khi có mạng. Mất mạng thì dùng mô hình trong máy, lần đầu tải khoảng 19,2 MB rồi lưu trên máy.</div>'
-    +'<div id="dkCamDualResults" style="display:none;font-size:.78rem;font-weight:800;margin:6px 0;line-height:1.6"></div>'
-    +'<div id="dkCamSignStatus" style="font-size:.75rem;font-weight:700;margin:6px 0">Chưa bật camera.</div>'
-    +'<div id="dkCamModelLoad" style="display:none;margin:8px 0"><div id="dkCamModelLoadText" style="font-size:.75rem;font-weight:700;margin-bottom:4px">Đang tải mô hình đọc biển lần đầu: 0%</div><div style="height:10px;border-radius:999px;background:rgba(148,163,184,.35);overflow:hidden"><div id="dkCamModelLoadBar" style="height:100%;width:0%;border-radius:999px;background:#22c55e;transition:width .2s"></div></div></div>'
-    +'<div style="display:flex;gap:8px"><button id="dkCamSignStart" style="flex:1;padding:9px;border:none;border-radius:10px;background:#22c55e;color:#06130c;font-size:13px;font-weight:800">Bật camera</button>'
-    +'<button id="dkCamSignStop" style="flex:1;padding:9px;border:1px solid var(--border,#334155);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:700">Tắt</button></div></div>');
+    +'</details></div>');
   document.body.appendChild(btn); document.body.appendChild(panel);
   var drag=null, moved=false, tx=0, ty=0;
   btn.style.touchAction='none'; btn.style.willChange='transform'; btn.style.userSelect='none'; btn.style.webkitUserSelect='none';
@@ -1542,6 +1543,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
        chiem het CPU/GPU cua ban do va dan duong; khung hinh thua bi bo,
        khong xep hang cho quet don dap. */
     var gen=++dkReadingGen;
+    /* Bat camera la lenh cua nguoi dung: xoa ap luc cu de luot quet
+       dau tien luon duoc chay (may chu truoc), khong bi chan ngay. */
+    try{ if(window.DKResource&&window.DKResource.visionManualReset) window.DKResource.visionManualReset(); }catch(e){}
     try{ if(window.DKResource) window.DKResource.acquire('vision',window.DKResource.PRIORITY.vision); }catch(e){}
     dkCvStart(gen);
     if(timer) clearTimeout(timer);
@@ -1549,8 +1553,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       if(gen!==dkReadingGen) return;
       dkSyncCombinedLoad();
       if(window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused()){
-        status('Máy đang thiếu RAM nên camera tạm nghỉ quét để giữ bản đồ và dẫn đường, sẽ tự quét lại khi máy ổn định.');
-        timer=setTimeout(loop,5000); return;
+        status('Máy đang căng RAM, camera nghỉ quét ít giây rồi tự quét lại.');
+        timer=setTimeout(loop,3000); return;
       }
       var t0=Date.now();
       Promise.resolve(reportFrame()).catch(function(){}).then(function(){
@@ -1808,12 +1812,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   function showDual(signDets,camDets){
     var box=document.getElementById('dkCamDualResults'); if(!box) return;
-    box.style.display='block';
-    var s=signDets.length?('Biển: '+signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):'Biển: chưa thấy chắc chắn';
-    var c=camDets.length?('Camera giao thông phía trước: '+Math.round(camDets[0].conf*100)+'%'):'Camera: chưa thấy';
-    box.innerHTML='<span style="color:#22c55e">'+s+'</span><br><span style="color:#f59e0b">'+c+'</span>';
-    var card=document.getElementById('dkCamSignCard');
-    if(card){ card.style.display='block'; card.innerHTML=signDets.length?('Biển '+signDets[0].sign+' · '+Math.round(signDets[0].conf*100)+'%'):(camDets.length?'Camera giao thông phía trước · '+Math.round(camDets[0].conf*100)+'%':'Chưa thấy biển chắc chắn'); }
+    box.style.display='flex';
+    var s=signDets.length?(signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):'chưa thấy chắc chắn';
+    var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):'chưa thấy';
+    var chip='flex:1;min-width:0;background:var(--card-2,#1e293b);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    box.innerHTML='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>';
   }
   var dkLastPostPos=null, dkLastPostPosAt=0;
   function postSign(body,done){
@@ -1878,7 +1881,6 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     signBusy=true;
     try{
       {
-        var _dkT0=Date.now();
         /* Mot lan quet cho ca bien lan camera: nguong camera 0.45,
            nguong bien giu 0.6 nhu cu. Lop Camera tach rieng,
            khong bao cao nhu bien bao. May chu truoc, trong may du phong. */
@@ -1890,10 +1892,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         if(!allDets){
           await loadModelReady();
           var input=frameInput(v);
+          /* Chi thoi gian suy luan trong may moi tinh vao ap luc RAM.
+             Cho may chu/mang cham va tai mo hinh lan dau khong phai
+             thieu RAM; truoc day tinh chung lam camera nghi vinh vien. */
+          var _dkOn0=Date.now();
           allDets=await detectWith(ortSession,SIGN_CLASSES,0.45,input);
+          if(window.dkPerfNoteInference) window.dkPerfNoteInference(Date.now()-_dkOn0);
         }
-        var _dkMs=Date.now()-_dkT0;
-        if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
         /* model co dinh 640, khong doi kich thuoc duoc */
         if(dkLastCrop){ allDets.forEach(function(d){ d.x=(0.225+(d.x/dkModelSize)*0.55)*dkModelSize; d.w=d.w*0.55; }); }
         var dets=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf>=0.6; });
@@ -2020,6 +2025,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   window.dkMenuCameraGemini=function(){
     try{ if(typeof closeMenu==='function') closeMenu(); }catch(e){}
     panel.style.display='block';
+    var more=document.getElementById('dkCamMore'); if(more) more.open=true;
     var tick=document.getElementById('dkCamGeminiTick');
     if(tick&&!tick.checked){ tick.checked=true; tick.dispatchEvent(new Event('change')); }
     var key=document.getElementById('dkCamGeminiKey');
@@ -2210,7 +2216,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       '<div style="font-size:.85rem;font-weight:800">Góp ảnh biển báo</div>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:.78rem;font-weight:700;line-height:1.45">' +
       '<input id="dkSignPhotoConsent" type="checkbox" style="width:18px;height:18px;flex:none;margin-top:1px">' +
-      '<span>Tôi đồng ý gửi ảnh biển báo kèm vị trí GPS để Đường Việt huấn luyện AI đọc biển. Máy tự chụp 3 khung khi thấy biển, ảnh chỉ gửi khi tôi bấm Gửi, duyệt đạt sẽ được cộng điểm tích lũy (mức đổi gói/TC sẽ thông báo khi chốt).</span></label>' +
+      '<span>Đồng ý gửi ảnh biển kèm GPS để huấn luyện AI. Chỉ gửi khi tôi bấm Gửi, duyệt đạt được cộng điểm.</span></label>' +
       '<div id="dkSignPhotoStatus" style="font-size:.75rem;font-weight:700;opacity:.9;margin:6px 0"></div>' +
       '<button id="dkSignPhotoSend" style="width:100%;padding:9px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-size:13px;font-weight:800">Gửi ảnh</button>';
     panel.appendChild(box);
@@ -2233,7 +2239,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var n = queue().length;
     el.textContent = msg || (n
       ? 'Đang giữ ' + n + ' biển trên máy này, chưa gửi. Bấm Gửi ảnh khi dừng xe và có mạng.'
-      : 'Chưa có biển nào đang chờ gửi. Bật camera, máy tự chụp khi thấy biển.');
+      : 'Chưa có ảnh chờ gửi.');
     var btn = document.getElementById('dkSignPhotoSend');
     if (btn) btn.textContent = n ? 'Gửi ảnh (' + n + ')' : 'Gửi ảnh';
   }
