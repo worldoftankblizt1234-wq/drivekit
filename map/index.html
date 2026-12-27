@@ -1432,7 +1432,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       var wait=200;
       try{
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-        wait=eff==='weak'?334:200;
+        wait=eff==='weak'?500:(eff==='strong'?200:350);
         var v=document.getElementById('dkCamSignVideo');
         var paused=window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused();
         if(!document.hidden&&v&&v.videoWidth&&!signBusy&&!paused&&dkCvHealthy()){
@@ -1699,19 +1699,29 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   /* [v403] WHY: khung nho lam vat xa con vai pixel, khong canh bao som duoc;
      ideal thay vi exact de may khong co 4K van mo duoc o muc cao nhat may cho. */
   var dkCropFlip=false, dkLastCrop=false, dkTeleTried=false;
+  /* WHY: 2026-12-27 REDMI 4GB lag/out <2 phut khi camera xin 4K30 +
+     apply max + zoom 3 cung ban do. Model chi can 640, crop giua van
+     giu vat xa; may <=4GB cap 720p15, 6GB cap 1080p24, >=8GB moi 4K30. */
+  function dkCamProfile(){
+    var mem=(navigator&&navigator.deviceMemory)||null;
+    if(mem!==null&&mem<=4) return {w:1280,h:720,fps:15,zoom:2};
+    if(mem!==null&&mem<8) return {w:1920,h:1080,fps:24,zoom:2.5};
+    return {w:3840,h:2160,fps:30,zoom:3};
+  }
   function dkCamVideoConstraints(deviceId){
-    var v={width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30,max:30}};
+    var p=dkCamProfile();
+    var v={width:{ideal:p.w,max:p.w},height:{ideal:p.h,max:p.h},frameRate:{ideal:p.fps,max:p.fps}};
     if(deviceId) v.deviceId={exact:deviceId}; else v.facingMode='environment';
     return {video:v,audio:false};
   }
   async function dkCamApplyMaxRes(track){
     try{
-      var caps=track&&track.getCapabilities?track.getCapabilities():null;
+      var p=dkCamProfile(), caps=track&&track.getCapabilities?track.getCapabilities():null;
       if(!caps) return;
       var cur=track.getSettings?track.getSettings():{};
-      var w=caps.width&&caps.width.max, h=caps.height&&caps.height.max;
-      if(w&&h&&(w>(cur.width||0)||h>(cur.height||0))){
-        await track.applyConstraints({width:{ideal:w},height:{ideal:h},frameRate:{ideal:30,max:30}});
+      var w=Math.min(p.w,(caps.width&&caps.width.max)||p.w), h=Math.min(p.h,(caps.height&&caps.height.max)||p.h);
+      if(w&&h&&((cur.width||0)>w||(cur.height||0)>h)){
+        await track.applyConstraints({width:{ideal:w,max:w},height:{ideal:h,max:h},frameRate:{ideal:p.fps,max:p.fps}});
       }
     }catch(e){}
   }
@@ -1733,7 +1743,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       await dkCamApplyMaxRes(track);
       var caps=track.getCapabilities?track.getCapabilities():null;
       if(caps&&caps.zoom&&caps.zoom.max>1){
-        await track.applyConstraints({advanced:[{zoom:Math.min(3,caps.zoom.max)}]});
+        await track.applyConstraints({advanced:[{zoom:Math.min(dkCamProfile().zoom,caps.zoom.max)}]});
       }
     }catch(e){}
     return stream;
