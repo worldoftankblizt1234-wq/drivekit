@@ -2662,3 +2662,129 @@ html body:not(.light-mode) .dk-code-apply,
 html body:not(.light-mode) .dk-mycode-copy{ background:#2563eb !important; border-color:#2563eb !important; color:#ffffff !important; }
 html body:not(.light-mode) .dk-mycode-box{ background:#27272a !important; }
 html body:not(.light-mode) .dk-mycode-code{ background:#18181b !important; color:#f4f4f5 !important; border-color:#52525b !important; }
+
+/* [v403] WHY: be mat trang co dinh o ca hai giao dien lam che do toi nua sang nua toi;
+   lop nay tra moi be mat ve dung theme, thanh tren trong suot de khong lo khoi den sau pill. */
+html body div#topBarSplit{ background:transparent !important; background-color:transparent !important; box-shadow:none !important; }
+html body button#dkRouteImportBtn{ display:none !important; }
+html body div#homeBottomSheet.hb-state-peek.hb-collapsed .hb-grid{ max-height:80px !important; }
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search,
+html body:not(.light-mode) div#searchBar.floating-search{
+  background:#27272a !important; background-color:#27272a !important; color:#f4f4f5 !important;
+  border:1px solid #3f3f46 !important; box-shadow:0 4px 18px rgba(0,0,0,.45) !important; }
+html body:not(.light-mode) div#searchBar.floating-search input{ color:#f4f4f5 !important; background:transparent !important; }
+html body:not(.light-mode) div#searchBar.floating-search input::placeholder{ color:#a1a1aa !important; }
+html body:not(.light-mode) div#searchBar.floating-search .dk-ic,
+html body:not(.light-mode) div#searchBar.floating-search i{ color:#a1a1aa !important; }
+html body:not(.light-mode) button#mainMenuBtn.fab-menu,
+html body:not(.light-mode) button#wxChip.wx-chip{
+  background:#27272a !important; background-color:#27272a !important; color:#f4f4f5 !important;
+  border:1px solid #3f3f46 !important; box-shadow:0 3px 12px rgba(0,0,0,.45) !important; }
+html body:not(.light-mode) button#mainMenuBtn.fab-menu svg,
+html body:not(.light-mode) button#mainMenuBtn.fab-menu svg *{ color:#f4f4f5 !important; stroke:#f4f4f5 !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnCompass.fab-compass,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#mainLocateBtn.fab-locate,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnLayerMenu.fab-layers,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnReport,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnRestStopFilter,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnQuickPin,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnNearbySearch,
+html body:not(.light-mode):not(.navigating):not(.google-nav) button#btnAiFab.fab-ai{
+  background:#27272a !important; background-color:#27272a !important; color:#f4f4f5 !important;
+  border:1px solid #3f3f46 !important; box-shadow:0 3px 12px rgba(0,0,0,.45) !important; }
+html body:not(.light-mode) button#btnCompass svg, html body:not(.light-mode) button#mainLocateBtn svg,
+html body:not(.light-mode) button#btnLayerMenu svg, html body:not(.light-mode) button#btnReport svg,
+html body:not(.light-mode) button#btnRestStopFilter svg, html body:not(.light-mode) button#btnQuickPin svg,
+html body:not(.light-mode) button#btnNearbySearch svg{ color:#f4f4f5 !important; }
+html body:not(.light-mode) button#mainLocateBtn svg *, html body:not(.light-mode) button#btnLayerMenu svg *,
+html body:not(.light-mode) button#btnReport svg *, html body:not(.light-mode) button#btnRestStopFilter svg *,
+html body:not(.light-mode) button#btnQuickPin svg *, html body:not(.light-mode) button#btnNearbySearch svg *{ stroke:#f4f4f5 !important; }
+html body:not(.light-mode) button#btnLayerMenu svg path{ fill:#f4f4f5 !important; }
+html body:not(.light-mode) button#btnAiFab.fab-ai::after{ color:#93c5fd !important; }
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#homeBottomSheet,
+html body:not(.light-mode) div#nearbyResultsSheet,
+html body:not(.light-mode) div#poiDetailSheet.poi-detail-sheet,
+html body:not(.light-mode) div#dkProfileSheet,
+html body:not(.light-mode) div#dkOffSheet{
+  background:#18181b !important; background-color:#18181b !important; color:#f4f4f5 !important;
+  border-top:1px solid #3f3f46 !important; box-shadow:0 -8px 30px rgba(0,0,0,.5) !important; }
+html body:not(.light-mode) div#homeBottomSheet .hb-title,
+html body:not(.light-mode) div#homeBottomSheet .hb-label{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#homeBottomSheet .hb-subtitle{ color:#a1a1aa !important; }
+html body:not(.light-mode) div#homeBottomSheet .hb-handle{ background:#52525b !important; background-color:#52525b !important; }
+html body:not(.light-mode) div#homeBottomSheet .hb-toggle{ background:#27272a !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) div#suggestionsBox.suggestions-box{
+  background:#27272a !important; color:#f4f4f5 !important; border:1px solid #3f3f46 !important; }
+html body:not(.light-mode) div#suggestionsBox .sug-item{ color:#f4f4f5 !important; border-bottom:1px solid #3f3f46 !important; }
+html body:not(.light-mode) div#suggestionsBox .sug-item:hover{ background:#3f3f46 !important; }
+html body:not(.light-mode) #nearbyResultsList{ background:#18181b !important; }
+html body:not(.light-mode) #nearbyResultsTitle{ color:#f4f4f5 !important; }
+html body:not(.light-mode) #nearbyResultsCount,
+html body:not(.light-mode) .nearby-result-meta,
+html body:not(.light-mode) .nearby-result-distance{ color:#a1a1aa !important; }
+html body:not(.light-mode) .nearby-result-item{ background:#27272a !important; box-shadow:0 3px 14px rgba(0,0,0,.4) !important; }
+html body:not(.light-mode) .nearby-result-name{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .poi-detail-btn{ background:#27272a !important; color:#93c5fd !important; }
+html body:not(.light-mode) .poi-detail-btn.primary{ background:#2563eb !important; color:#fff !important; }
+html body:not(.light-mode) .poi-detail-coords,
+html body:not(.light-mode) #poiDetailExtra .poi-detail-coords{
+  background:#27272a !important; color:#f4f4f5 !important; box-shadow:none !important; }
+html body:not(.light-mode) .poi-detail-coords-text{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#dkProfileSheet h3,
+html body:not(.light-mode) #dkProfEmail{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#dkProfileSheet input{
+  background:#27272a !important; color:#f4f4f5 !important; border:1px solid #3f3f46 !important; }
+html body:not(.light-mode) .dk-qrow .dk-qtop{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-qbar{ background:#3f3f46 !important; }
+html body:not(.light-mode) .dk-qsub,
+html body:not(.light-mode) .dk-statcell .k{ color:#a1a1aa !important; }
+html body:not(.light-mode) .dk-statcell{ background:#27272a !important; box-shadow:none !important; }
+html body:not(.light-mode) .dk-statcell .v{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-radar-vis-sheet{ background:#27272a !important; border-color:#3f3f46 !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-radar-vis-sheet .dk-radar-vis-text small{ color:#a1a1aa !important; }
+html body:not(.light-mode) div#dkRadarPersonSheet{ background:#18181b !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-rps-txt small{ color:#a1a1aa !important; }
+html body:not(.light-mode) .dk-rps-x{ background:#27272a !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-rps-handle{ background:#52525b !important; }
+html body:not(.light-mode) .dk-code-card,
+html body:not(.light-mode) .dk-mycode-sheet{ background:#18181b !important; color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-code-sub,
+html body:not(.light-mode) .dk-code-note,
+html body:not(.light-mode) .dk-mycode-used{ color:#a1a1aa !important; }
+html body:not(.light-mode) .dk-code-head button,
+html body:not(.light-mode) .dk-mycode-head button{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-mycode-head{ border-bottom-color:#3f3f46 !important; }
+html body:not(.light-mode) .dk-mycode-box{ background:#27272a !important; border-color:#3f3f46 !important; }
+html body:not(.light-mode) .dk-mycode-code{ background:#18181b !important; border-color:#52525b !important; }
+html body:not(.light-mode) .dk-mycode-code > span:first-child{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .dk-mycode-btn{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#52525b !important; }
+html body:not(.light-mode) .dk-mycode-close-btn{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#dkRouteImportSheet{
+  background:#18181b !important; color:#f4f4f5 !important; border:1px solid #3f3f46 !important; }
+html body:not(.light-mode) div#dkRouteImportSheet p{ color:#a1a1aa !important; }
+html body:not(.light-mode) div#dkRouteImportSheet input{
+  background:#27272a !important; color:#f4f4f5 !important; border-color:#3f3f46 !important; }
+html body:not(.light-mode) div#dkRouteImportSheet button#dkRiClose{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#dkRouteImportSheet button#dkRiClear{
+  background:#27272a !important; border-color:#3f3f46 !important; }
+html body:not(.light-mode) .loading-screen{ background:#18181b !important; }
+html body:not(.light-mode) .loading-brand{ color:#f4f4f5 !important; }
+html body:not(.light-mode) .loading-bar{ background:#3f3f46 !important; }
+html body:not(.light-mode) .sheet-swipe-bar{ background:#52525b !important; }
+html body:not(.light-mode) .sheet-swipe-text{ color:#a1a1aa !important; }
+html body:not(.light-mode) #nearbyResultsSheet .sheet-swipe-hint,
+html body:not(.light-mode) .poi-detail-sheet .sheet-swipe-hint,
+html body:not(.light-mode) #dkProfileSheet .sheet-swipe-hint{ background:#18181b !important; }
+html body:not(.light-mode) div#wxCard{
+  background:#18181b !important; color:#f4f4f5 !important; border:1px solid #3f3f46 !important; }
+html body:not(.light-mode) div#wxCard .wx-card-head,
+html body:not(.light-mode) div#wxCard .wx-card-grid,
+html body:not(.light-mode) div#wxCard .wx-card-hours,
+html body:not(.light-mode) div#wxCard .dk-wx-rain-axis{ color:#a1a1aa !important; }
+html body:not(.light-mode) div#wxCard .wx-card-x,
+html body:not(.light-mode) div#wxCard .wx-card-grid b,
+html body:not(.light-mode) div#wxCard .wx-card-hours b,
+html body:not(.light-mode) div#wxCard .dk-wx-rain-title{ color:#f4f4f5 !important; }
+html body:not(.light-mode) div#wxCard .wx-card-hours,
+html body:not(.light-mode) div#wxCard .dk-wx-rain-axis{ border-top-color:#3f3f46 !important; }
