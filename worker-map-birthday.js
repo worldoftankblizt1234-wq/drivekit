@@ -964,13 +964,14 @@ async function handleRoute(from, to, mode, env, nocache=false, specs=null){
       if(gRoutes&&gRoutes.length){ routes=gRoutes; provider='Geoapify'; }
     }catch(e){ lastErr=e; }
   }
-  // Fallback 3: TomTom.
-  if(!routes){
+  // Fallback 3: TomTom. Also ask TomTom when Geoapify returned only one
+  // route, because TomTom can return real alternatives in one request.
+  if(!routes || routes.length < 2){
     try{
       const tt=await fetchTomTomRoute(from, to, mode, env, specs);
       const tRoutes=tomtomToWebRoutes(tt, mode);
-      if(tRoutes&&tRoutes.length){ routes=tRoutes; provider='TomTom'; }
-    }catch(e){ lastErr=e; }
+      if(tRoutes&&tRoutes.length && (!routes || tRoutes.length > routes.length)){ routes=tRoutes; provider='TomTom'; }
+    }catch(e){ if(!routes) lastErr=e; }
   }
   // Fallback cuoi: LocationIQ (chi o to + di bo, khong co xe may).
   if(!routes){
