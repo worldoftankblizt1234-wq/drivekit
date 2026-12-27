@@ -999,7 +999,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122102"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122616"></script>
+<script type="module" src="app.js?v=2026122701"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122514"></script>
@@ -1695,13 +1695,63 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       return s;
     });
   }
+
+  /* [v403] WHY: khung nho lam vat xa con vai pixel, khong canh bao som duoc;
+     ideal thay vi exact de may khong co 4K van mo duoc o muc cao nhat may cho. */
+  var dkCropFlip=false, dkLastCrop=false, dkTeleTried=false;
+  function dkCamVideoConstraints(deviceId){
+    var v={width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30,max:30}};
+    if(deviceId) v.deviceId={exact:deviceId}; else v.facingMode='environment';
+    return {video:v,audio:false};
+  }
+  async function dkCamApplyMaxRes(track){
+    try{
+      var caps=track&&track.getCapabilities?track.getCapabilities():null;
+      if(!caps) return;
+      var cur=track.getSettings?track.getSettings():{};
+      var w=caps.width&&caps.width.max, h=caps.height&&caps.height.max;
+      if(w&&h&&(w>(cur.width||0)||h>(cur.height||0))){
+        await track.applyConstraints({width:{ideal:w},height:{ideal:h},frameRate:{ideal:30,max:30}});
+      }
+    }catch(e){}
+  }
+  async function dkCamApplyTele(stream){
+    try{
+      var track=stream&&stream.getVideoTracks&&stream.getVideoTracks()[0];
+      if(!track) return stream;
+      if(!dkTeleTried&&navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
+        dkTeleTried=true;
+        var devs=await navigator.mediaDevices.enumerateDevices();
+        var tele=devs.filter(function(d){ return d.kind==='videoinput'&&/tele|zoom|3x|5x/i.test(d.label||''); })[0];
+        var cur=track.getSettings&&track.getSettings().deviceId;
+        if(tele&&tele.deviceId&&tele.deviceId!==cur){
+          var s2=await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints(tele.deviceId));
+          stream.getTracks().forEach(function(t){t.stop();});
+          return dkCamApplyTele(s2);
+        }
+      }
+      await dkCamApplyMaxRes(track);
+      var caps=track.getCapabilities?track.getCapabilities():null;
+      if(caps&&caps.zoom&&caps.zoom.max>1){
+        await track.applyConstraints({advanced:[{zoom:Math.min(3,caps.zoom.max)}]});
+      }
+    }catch(e){}
+    return stream;
+  }
+  function dkEstDistanceM(det){
+    if(!det||!det.w) return null;
+    return Math.max(5,Math.round(320/det.w));
+  }
   function frameInput(v){
-    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78), scale=Math.min(size/v.videoWidth,size/roiH);
-    var nw=Math.round(v.videoWidth*scale), nh=Math.round(roiH*scale);
+    dkCropFlip=!dkCropFlip; dkLastCrop=dkCropFlip;
+    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78);
+    var srcX=dkLastCrop?Math.round(v.videoWidth*0.225):0, srcW=dkLastCrop?Math.round(v.videoWidth*0.55):v.videoWidth;
+    var scale=Math.min(size/srcW,size/roiH);
+    var nw=Math.round(srcW*scale), nh=Math.round(roiH*scale);
     if(!dkCanvas){ dkCanvas=document.createElement('canvas'); } if(dkCanvas.width!==size){ dkCanvas.width=size; dkCanvas.height=size; dkInput=null; }
     var ctx=dkCanvas.getContext('2d',{willReadFrequently:true}); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
     var ox=Math.round((size-nw)/2), oy=Math.round((size-nh)/2);
-    ctx.drawImage(v,0,0,v.videoWidth,roiH,ox,oy,nw,nh);
+    ctx.drawImage(v,srcX,0,srcW,roiH,ox,oy,nw,nh);
     if(!dkInput){ dkInput=new Float32Array(3*size*size); }
     dkInput.fill(0.4470588); /* 114/255 cho vung dem */
     var img=ctx.getImageData(ox,oy,nw,nh).data;
@@ -1786,11 +1836,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      (Ultralytics, Roboflow, Cloady, Render). Loi/mat mang/het luot thi
      roi ve mo hinh trong may. Anh chi xu ly roi bo, khong luu. */
   async function cloudDetect(v){
-    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78), scale=Math.min(size/v.videoWidth,size/roiH);
-    var nw=Math.round(v.videoWidth*scale), nh=Math.round(roiH*scale);
+    dkCropFlip=!dkCropFlip; dkLastCrop=dkCropFlip;
+    var size=dkModelSize, roiH=Math.round(v.videoHeight*0.78);
+    var srcX=dkLastCrop?Math.round(v.videoWidth*0.225):0, srcW=dkLastCrop?Math.round(v.videoWidth*0.55):v.videoWidth;
+    var scale=Math.min(size/srcW,size/roiH);
+    var nw=Math.round(srcW*scale), nh=Math.round(roiH*scale);
     var c=document.createElement('canvas'); c.width=size; c.height=size;
     var ctx=c.getContext('2d'); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
-    ctx.drawImage(v,0,0,v.videoWidth,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
+    ctx.drawImage(v,srcX,0,srcW,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
     var blob=await new Promise(function(res){ c.toBlob(res,'image/jpeg',0.72); });
     if(!blob) throw new Error('frame');
     var form=new FormData(); form.append('file',blob,'frame.jpg');
@@ -1832,6 +1885,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var _dkMs=Date.now()-_dkT0;
         if(window.dkPerfNoteInference) window.dkPerfNoteInference(_dkMs);
         /* model co dinh 640, khong doi kich thuoc duoc */
+        if(dkLastCrop){ allDets.forEach(function(d){ d.x=(0.225+(d.x/dkModelSize)*0.55)*dkModelSize; d.w=d.w*0.55; }); }
         var dets=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf>=0.6; });
         var camDets=allDets.filter(function(d){ return d.sign==='Camera'; });
         if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen();
@@ -1840,7 +1894,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
           lastCamWarnAt=Date.now();
-          try{ if(typeof showCustomToast==='function') showCustomToast('Phía trước có camera giao thông', 'warning'); }catch(e){}
+          try{ if(typeof showCustomToast==='function') showCustomToast('Phía trước có camera giao thông'+(dkEstDistanceM(camDets[0])?' cách khoảng '+dkEstDistanceM(camDets[0])+'m':''), 'warning'); }catch(e){}
         }
         var now=Date.now();
         var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
@@ -1868,7 +1922,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.getElementById('dkCamSignStart').onclick=async function(){
     try{
       stopActiveSource(); extSet('off');
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:8,max:8}},audio:false});
+      stream=await dkCamApplyTele(await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints()));
       document.getElementById('dkCamSignVideo').srcObject=stream;
       status('Camera đang quay nền đọc biển báo.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
       startReading();
@@ -1902,7 +1956,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         b.onclick=async function(){
           try{
             stopActiveSource(); extSource='usb'; extSet('connecting',cam.label||'camera USB');
-            stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cam.deviceId},width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:8,max:8}},audio:false});
+            stream=await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints(cam.deviceId));
+            await dkCamApplyMaxRes(stream.getVideoTracks()[0]);
             document.getElementById('dkCamSignVideo').srcObject=stream;
             list.style.display='none';
             extSet('connected',cam.label||'camera USB'); extSave('usb',cam.label||'camera USB','');
