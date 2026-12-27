@@ -1236,7 +1236,7 @@
       try { await navigator.clipboard.writeText(res.code); copied.style.display=''; } catch(e){}
     };
     m.querySelector('#dkMyCodeShare').onclick=async function(){
-      var text='Dùng thử DriveKit – bản đồ và dẫn đường cho người Việt. Đăng ký qua link này, mã giới thiệu sẽ tự điền để cả hai cùng nhận thưởng.\n\nMã: '+res.code+'\nhttps://drive-kit.pages.dev/map/?ref='+encodeURIComponent(res.code);
+      var text='Dùng thử DriveKit – bản đồ và dẫn đường cho người Việt. Cả hai đều nhận được phần thưởng.\n\nMã: '+res.code+'\nhttps://drive-kit.pages.dev/map/?ref='+encodeURIComponent(res.code);
       try { if (navigator.share) { await navigator.share({ title:'Mã giới thiệu DriveKit', text:text }); return; } } catch(e){ return; }
       try { await navigator.clipboard.writeText(text); copied.style.display=''; } catch(e){}
     };
