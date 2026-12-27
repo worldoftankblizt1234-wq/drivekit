@@ -2788,3 +2788,71 @@ html body:not(.light-mode) div#wxCard .wx-card-hours b,
 html body:not(.light-mode) div#wxCard .dk-wx-rain-title{ color:#f4f4f5 !important; }
 html body:not(.light-mode) div#wxCard .wx-card-hours,
 html body:not(.light-mode) div#wxCard .dk-wx-rain-axis{ border-top-color:#3f3f46 !important; }
+
+/* Dark-mode repair 2026-12-27: settled Google-style white controls on the light
+   basemap, black icons on white, dark sheets below. Final layer wins over the
+   conflicting injected white-background + white-icon rules. */
+html body:not(.light-mode) div#topBarSplit{
+  background:transparent !important; background-color:transparent !important; box-shadow:none !important;
+}
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search,
+html body:not(.light-mode) div#suggestionsBox.suggestions-box{
+  background:#ffffff !important; background-color:#ffffff !important; color:#1f2937 !important;
+  border:1px solid #e5e7eb !important; box-shadow:0 4px 18px rgba(15,23,42,.18) !important;
+}
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search input{
+  color:#1f2937 !important; background:transparent !important;
+}
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search input::placeholder{ color:#6b7280 !important; }
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search .dk-ic,
+html body:not(.light-mode) div#topBarSplit div#searchBar.floating-search i{ color:#475569 !important; }
+html body:not(.light-mode) div#suggestionsBox .sug-item{
+  color:#1f2937 !important; border-bottom:1px solid #f1f3f4 !important;
+}
+html body:not(.light-mode) div#suggestionsBox .sug-item:hover{ background:#f1f3f4 !important; }
+html body:not(.light-mode) div#topBarSplit button#mainMenuBtn.fab-menu,
+html body:not(.light-mode) button#wxChip.wx-chip,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterLeft button#btnCompass.fab-compass,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterLeft button#mainLocateBtn.fab-locate,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight button#btnLayerMenu.fab-layers,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight button#btnReport,
+html body:not(.light-mode):not(.navigating):not(.google-nav) div#fabClusterRight button#btnRestStopFilter{
+  background:#ffffff !important; background-color:#ffffff !important; color:#0f172a !important;
+  border:1px solid #e5e7eb !important; box-shadow:0 3px 12px rgba(15,23,42,.22) !important;
+}
+html body:not(.light-mode) div#topBarSplit button#mainMenuBtn.fab-menu svg,
+html body:not(.light-mode) div#topBarSplit button#mainMenuBtn.fab-menu svg *,
+html body:not(.light-mode) button#wxChip.wx-chip svg,
+html body:not(.light-mode) button#wxChip.wx-chip svg *,
+html body:not(.light-mode) div#fabClusterLeft button#mainLocateBtn svg,
+html body:not(.light-mode) div#fabClusterLeft button#mainLocateBtn svg *,
+html body:not(.light-mode) div#fabClusterRight button#btnLayerMenu svg,
+html body:not(.light-mode) div#fabClusterRight button#btnLayerMenu svg *,
+html body:not(.light-mode) div#fabClusterRight button#btnReport svg,
+html body:not(.light-mode) div#fabClusterRight button#btnReport svg *,
+html body:not(.light-mode) div#fabClusterRight button#btnRestStopFilter svg,
+html body:not(.light-mode) div#fabClusterRight button#btnRestStopFilter svg *{
+  color:#0f172a !important; stroke:#0f172a !important;
+}
+html body:not(.light-mode) div#fabClusterRight button#btnLayerMenu svg path{ fill:none !important; }
+html body:not(.light-mode) button#wxChip.wx-chip #wxChipText{ color:#0f172a !important; }
+
+/* Quick actions: all six must fit a 360px phone, including Cảnh báo. */
+html body div#homeBottomSheet{ padding-left:10px !important; padding-right:10px !important; }
+html body div#homeBottomSheet .hb-grid{
+  display:grid !important; grid-template-columns:repeat(6,minmax(0,1fr)) !important;
+  gap:4px !important; width:100% !important; overflow:hidden !important;
+}
+html body div#homeBottomSheet .hb-action{
+  min-width:0 !important; width:auto !important; padding:4px 0 2px !important; gap:4px !important;
+}
+html body div#homeBottomSheet .hb-icon{
+  width:min(44px,100%) !important; height:auto !important; aspect-ratio:1/1 !important;
+  min-width:0 !important; border-radius:14px !important; box-shadow:none !important;
+}
+html body div#homeBottomSheet .hb-icon svg,
+html body div#homeBottomSheet .hb-icon i{ width:20px !important; height:20px !important; font-size:20px !important; }
+html body div#homeBottomSheet .hb-label{
+  max-width:100% !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  white-space:nowrap !important; font-size:10px !important;
+}
