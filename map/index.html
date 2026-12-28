@@ -1328,7 +1328,7 @@ function dkPerfEffective() {
 }
 window.dkPerfCamIntervalMs = function() {
   var e = dkPerfEffective();
-  return e === 'weak' ? 5000 : (e === 'strong' ? 900 : 3000);
+  return e === 'weak' ? 3000 : (e === 'strong' ? 900 : 1500);
 };
 function dkPerfSuspendExtras(on) {
   window.__dkPerfWantSuspend = !!on;
@@ -1416,7 +1416,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
   var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='', dkCloudErr='', dkGeminiErr='', dkScanSource='';
-  var dkCanvas=null, dkInput=null, dkReadingGen=0;
+  var dkCanvas=null, dkInput=null, dkReadingGen=0, dkCloudCanvas=null, dkGeminiCanvas=null, dkCropCanvas=null, dkScanPending=false, dkLastScanMs=0, dkWarmAt=0, dkLastStatus='', dkLastDual='';
   var dkCvTracker=null, dkCvTimer=null, dkCvCanvas=null, dkCvLastScanAt=0, dkCvErrors=0, dkCvOffUntil=0;
   function dkCvHealthy(){ return !!(window.DKCvTrigger&&Date.now()>=dkCvOffUntil); }
   function dkCvStop(){ if(dkCvTimer) clearTimeout(dkCvTimer); dkCvTimer=null; dkCvTracker=null; }
@@ -1432,11 +1432,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       var wait=200;
       try{
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-        wait=eff==='weak'?500:(eff==='strong'?200:350);
+        wait=eff==='weak'?700:(eff==='strong'?250:500);
         var v=document.getElementById('dkCamSignVideo');
         var paused=window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused();
         if(!document.hidden&&v&&v.videoWidth&&!signBusy&&!paused&&dkCvHealthy()){
-          var W=320, roiH=Math.round(v.videoHeight*0.78), H=Math.max(1,Math.round(W*roiH/v.videoWidth));
+          var W=256, roiH=Math.round(v.videoHeight*0.78), H=Math.max(1,Math.round(W*roiH/v.videoWidth));
           if(!dkCvCanvas) dkCvCanvas=document.createElement('canvas');
           if(dkCvCanvas.width!==W||dkCvCanvas.height!==H){ dkCvCanvas.width=W; dkCvCanvas.height=H; }
           var ctx=dkCvCanvas.getContext('2d',{willReadFrequently:true});
@@ -1446,9 +1446,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           try{ var snap=window.DKResource&&window.DKResource.snapshot?window.DKResource.snapshot():null; if(snap&&typeof snap.speedKmh==='number') speed=snap.speedKmh/3.6; }catch(e){}
           var triggers=dkCvTracker.update(boxes,speed);
           dkCvErrors=0;
-          if(triggers.length&&Date.now()-dkCvLastScanAt>=5000){
+          if(triggers.length&&Date.now()-dkCvLastScanAt>=1200){
             dkCvLastScanAt=Date.now();
-            Promise.resolve(reportFrame()).catch(function(){});
+            if(signBusy) dkScanPending=true; /* khung moi nhat cho ngay, khong xep hang khung cu */
+            else Promise.resolve(reportFrame()).catch(function(){});
           }
         }
       }catch(e){
@@ -1502,7 +1503,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   });
   btn.onclick=function(e){ e.preventDefault(); e.stopPropagation(); };
   document.addEventListener('click',function(e){ if(e.target && e.target.id==='dkCamSignClose'){ panel.style.display='none'; } });
-  function status(t){ document.getElementById('dkCamSignStatus').textContent=t; }
+  function status(t){ if(t===dkLastStatus) return; dkLastStatus=t; var e=document.getElementById('dkCamSignStatus'); if(e) e.textContent=t; }
   function dkCamSetRunningUI(on){
     var a=document.getElementById('dkCamSignStart'), b=document.getElementById('dkCamSignStop');
     if(a){ a.disabled=!!on; a.textContent=on?'Đang quét':'Bật camera'; a.style.opacity=on?'.65':'1'; }
@@ -1552,11 +1553,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
        dau tien luon duoc chay (may chu truoc), khong bi chan ngay. */
     try{ if(window.DKResource&&window.DKResource.visionManualReset) window.DKResource.visionManualReset(); }catch(e){}
     try{ if(window.DKResource) window.DKResource.acquire('vision',window.DKResource.PRIORITY.vision); }catch(e){}
-    dkCvStart(gen);
+    dkCvStart(gen); dkWarmCloud();
     if(timer) clearTimeout(timer);
     (function loop(){
       if(gen!==dkReadingGen) return;
-      dkSyncCombinedLoad();
+      dkSyncCombinedLoad(); dkReleaseOrtForHeap();
       if(window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused()){
         status('Máy đang căng RAM, camera nghỉ quét ít giây rồi tự quét lại.');
         timer=setTimeout(loop,3000); return;
@@ -1568,12 +1569,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var base=window.dkPerfCamIntervalMs?window.dkPerfCamIntervalMs():5000;
         var period=window.DKResource?window.DKResource.visionPeriodMs(base):base;
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-        var minIdle=eff==='strong'?500:Math.max(2500,Math.round(elapsed*2));
+        /* WHY 2026-12-28: nghi toi thieu 2,5s + chu ky san 3-4s +
+           CV khoe thi gian 12s cong don lam ket qua ve sau khi da qua
+           bien 5-6s. May chu khong ton CPU may, chi nghi ngan; suy
+           luan trong may moi nghi dai hon de nhuong ban do. */
+        var minIdle=eff==='strong'?200:(dkScanSource==='trong máy'?800:250);
         var wait=Math.max(minIdle,period-elapsed);
-        /* WHY: CV khoe thi quet dinh ky gian ra de tiet kiem luot may
-           chu, nhung van giu nhip thua cho bien trang va camera ma
-           loc mau khong bat tin cay. */
-        if(dkCvHealthy()) wait=Math.max(wait,12000);
+        if(dkScanPending){ dkScanPending=false; wait=0; }
         try{
           if(window.DKResource&&window.DKResource.combinedLoad&&window.DKResource.combinedLoad()===2&&wait>=2500){
             status('Đang chạy cùng chatbot và 3D nên camera quét chậm lại để giữ bản đồ và dẫn đường ổn định.');
@@ -1582,6 +1584,35 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         timer=setTimeout(loop,wait);
       });
     })();
+  }
+  function dkWarmCloud(){
+    /* Ham nong may chu ngay khi bat camera bang 1 khung xam nho,
+       tranh luot quet dau tien chiu khoi dong lanh 16-28s. */
+    if(!navigator.onLine||Date.now()-dkWarmAt<120000) return;
+    dkWarmAt=Date.now();
+    try{
+      var c=document.createElement('canvas'); c.width=320; c.height=320;
+      var x=c.getContext('2d'); x.fillStyle='rgb(114,114,114)'; x.fillRect(0,0,320,320);
+      c.toBlob(function(blob){
+        c.width=0; c.height=0;
+        if(!blob) return;
+        var f=new FormData(); f.append('file',blob,'warm.jpg');
+        fetch(SIGN_ROUTER,{method:'POST',body:f}).then(function(r){ return r.text(); }).catch(function(){});
+      },'image/jpeg',0.5);
+    }catch(e){}
+  }
+  function dkReleaseOrtForHeap(){
+    /* Heap cao ma may chu con dung duoc: nha mo hinh trong may
+       (WASM heap lon nhat) thay vi nghi quet toan bo. */
+    try{
+      var m=performance&&performance.memory;
+      if(m&&m.jsHeapSizeLimit&&(m.usedJSHeapSize/m.jsHeapSizeLimit)>0.82&&ortSession&&navigator.onLine){
+        if(ortSession.release) ortSession.release();
+        ortSession=null; ortLoading=null; dkInput=null;
+        if(dkCanvas){ dkCanvas.width=0; dkCanvas.height=0; dkCanvas=null; }
+        try{ if(window.DKResource) window.DKResource.releaseResident('vision'); }catch(e){}
+      }
+    }catch(e){}
   }
   function modelLoadShow(pct,label){ var w=document.getElementById('dkCamModelLoad'); if(!w) return; w.style.display='block'; document.getElementById('dkCamModelLoadBar').style.width=pct+'%'; document.getElementById('dkCamModelLoadText').textContent='Đang tải '+(label||'mô hình')+' lần đầu: '+pct+'%'; }
   function modelLoadHide(){ var w=document.getElementById('dkCamModelLoad'); if(w) w.style.display='none'; }
@@ -1597,7 +1628,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   async function geminiReadFrame(v){
     if(!geminiOn()||Date.now()-lastGeminiAt<15000) return '';
     lastGeminiAt=Date.now();
-    var c=document.createElement('canvas'), scale=Math.min(1,640/Math.max(v.videoWidth,1));
+    if(!dkGeminiCanvas) dkGeminiCanvas=document.createElement('canvas');
+    var c=dkGeminiCanvas, scale=Math.min(1,512/Math.max(v.videoWidth,1));
     c.width=Math.max(1,Math.round(v.videoWidth*scale)); c.height=Math.max(1,Math.round(v.videoHeight*scale));
     c.getContext('2d').drawImage(v,0,0,c.width,c.height);
     var img=c.toDataURL('image/jpeg',0.7), data=img.split(',')[1]||'';
@@ -1825,7 +1857,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var s=signDets.length?(signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
     var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):(weakCam?('yếu '+Math.round(weakCam.conf*100)+'%'):'chưa thấy');
     var chip='flex:1;min-width:0;background:var(--card-2,#1e293b);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:normal;overflow-wrap:anywhere';
-    box.innerHTML='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>';
+    var html='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>'; if(html!==dkLastDual){ dkLastDual=html; box.innerHTML=html; }
   }
   var dkLastPostPos=null, dkLastPostPosAt=0;
   function postSign(body,done){
@@ -1863,14 +1895,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var srcX=dkLastCrop?Math.round(v.videoWidth*0.225):0, srcW=dkLastCrop?Math.round(v.videoWidth*0.55):v.videoWidth;
     var scale=Math.min(size/srcW,size/roiH);
     var nw=Math.round(srcW*scale), nh=Math.round(roiH*scale);
-    var c=document.createElement('canvas'); c.width=size; c.height=size;
+    if(!dkCloudCanvas) dkCloudCanvas=document.createElement('canvas'); var c=dkCloudCanvas; if(c.width!==size){ c.width=size; c.height=size; }
     var ctx=c.getContext('2d'); ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
     ctx.drawImage(v,srcX,0,srcW,roiH,(size-nw)/2,(size-nh)/2,nw,nh);
-    var blob=await new Promise(function(res){ c.toBlob(res,'image/jpeg',0.72); });
+    var blob=await new Promise(function(res){ c.toBlob(res,'image/jpeg',0.58); });
     if(!blob) throw new Error('frame');
     var form=new FormData(); form.append('file',blob,'frame.jpg');
     var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
-    var timer=ctl?setTimeout(function(){ ctl.abort(); },9000):null;
+    var timer=ctl?setTimeout(function(){ ctl.abort(); },6000):null;
     try{
       var r=await fetch(SIGN_ROUTER,{method:'POST',body:form,signal:ctl?ctl.signal:undefined});
       var j=await r.json().catch(function(){ return {}; });
@@ -1885,7 +1917,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     }finally{ if(timer) clearTimeout(timer); }
   }
   function scanStatusText(weakSign,weakCam){
-    var t='Đang quét ('+(dkScanSource||'máy chủ')+').';
+    var t='Đang quét ('+(dkScanSource||'máy chủ')+(dkLastScanMs?', '+(dkLastScanMs/1000).toFixed(1).replace('.',',')+'s':'')+').';
     if(weakCam) t+=' Camera yếu nhất '+Math.round(weakCam.conf*100)+'% (cần 45% mới cảnh báo).';
     else if(weakSign) t+=' Biển yếu nhất '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'% (cần 60%).';
     if(dkCloudErr&&dkScanSource==='trong máy') t+=' Máy chủ: '+dkCloudErr+'.';
@@ -1894,7 +1926,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   async function reportFrame(){
     var v=document.getElementById('dkCamSignVideo'); if(document.hidden||!v.videoWidth) return;
     if(signBusy) return; /* bo khung thua, khong xep hang */
-    signBusy=true;
+    signBusy=true; var _dkScan0=Date.now();
     try{
       {
         /* Mot lan quet cho ca bien lan camera: nguong camera 0.45,
@@ -1934,15 +1966,17 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
         if(fresh.length){
           fresh.forEach(function(d){ lastSignSent[d.sign]=now; });
-          var crop=''; try{ var d0=fresh[0], cc=document.createElement('canvas'); var sx=Math.max(0,(d0.x-d0.w)/dkModelSize*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/dkModelSize*v.videoHeight*0.78), sw=Math.min(v.videoWidth-sx,d0.w*2/dkModelSize*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/dkModelSize*v.videoHeight*0.78); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
+          var crop=''; try{ var d0=fresh[0]; if(!dkCropCanvas) dkCropCanvas=document.createElement('canvas'); var cc=dkCropCanvas; var sx=Math.max(0,(d0.x-d0.w)/dkModelSize*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/dkModelSize*v.videoHeight*0.78), sw=Math.min(v.videoWidth-sx,d0.w*2/dkModelSize*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/dkModelSize*v.videoHeight*0.78); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
           postSign({sign:fresh[0].sign,image:crop},function(j){
             status(j&&j.ok?('Máy đọc biển '+fresh[0].sign+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+fresh[0].sign+', máy chủ chưa nhận báo cáo.');
           });
         }else if(dets.length||camDets.length){
           status(camDets.length?'Đang quét.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
         }else if(geminiOn()&&!(window.DKResource&&window.DKResource.trackedSignFresh(6000))){
-          /* Bien vua thay xong thi khong hoi Gemini lai cho cung mot bien */
-          if(!(await reportGemini(v))&&!dkGeminiErr) status(scanStatusText(weakSign,weakCam));
+          /* Gemini chay nen, khong chan vong quet: truoc day await
+             Gemini lam signBusy giu vai giay, ket qua bien ve cham. */
+          status(scanStatusText(weakSign,weakCam));
+          Promise.resolve(reportGemini(v)).catch(function(){});
         }else{
           status(scanStatusText(weakSign,weakCam));
         }
@@ -1956,7 +1990,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         else if(m.indexOf('model ')===0) status('Không tải được mô hình trong máy ('+m+'). Kiểm tra mạng rồi bật lại camera.');
         else status('Quét trong máy lỗi: '+m+'. Máy chủ: '+(dkCloudErr||'chưa rõ')+'.');
       }
-    }finally{ signBusy=false; framePending=false; }
+    }finally{ dkLastScanMs=Date.now()-_dkScan0; signBusy=false; framePending=false; }
   }
   document.getElementById('dkCamSignStart').onclick=async function(){
     try{
@@ -2027,6 +2061,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
     if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};
+    [dkCloudCanvas,dkGeminiCanvas,dkCropCanvas,dkCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } }); dkCloudCanvas=dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null; dkScanPending=false;
     extSet('off');
     dkCamSetRunningUI(false); status('Đã tắt camera.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(false);
   };
@@ -2139,7 +2174,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var UPLOAD_API = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/functions/v1/sign-upload';
   var QKEY = 'dk_sign_photo_queue_v2', CKEY = 'dk_sign_photo_consent_v1';
   function queue() { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } }
-  function saveQueue(q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-5))); } catch (e) {} }
+  function saveQueue(q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-3))); } catch (e) {} }
   function consented() { return localStorage.getItem(CKEY) === '1'; }
 
   // GPS liên tục khi đã đồng ý, để khung hình nào cũng có vị trí + hướng.
@@ -2214,16 +2249,17 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if (!lastPos || Date.now() - lastPos.ts > 10000) return false; // chưa có GPS tươi
     var v = document.getElementById('dkCamSignVideo');
     if (!v || !v.videoWidth) return false;
+    if(!groups[sign]&&Object.keys(groups).length>=6) finalize(Object.keys(groups)[0]);
     var g = groups[sign] || (groups[sign] = { frames: [], lastSeen: 0, conf: conf });
     g.lastSeen = Date.now(); g.conf = Math.max(g.conf || 0, conf || 0);
     var last = g.frames[g.frames.length - 1];
     if (last && Date.now() - last.ts < 2500) return true; // khung quá sát nhau
     if (g.frames.length >= 3) return true;
     var c = document.createElement('canvas');
-    var scale = Math.min(1, 640 / Math.max(v.videoWidth, 1));
+    var scale = Math.min(1, 480 / Math.max(v.videoWidth, 1));
     c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    g.frames.push({ image: c.toDataURL('image/jpeg', 0.6),
+    g.frames.push({ image: c.toDataURL('image/jpeg', 0.55),
       lat: lastPos.lat, lng: lastPos.lng, heading: lastPos.heading,
       bearingOffset: ((cx == null ? 0.5 : cx) - 0.5) * 60, ts: Date.now() });
     if (g.frames.length >= 3) finalize(sign);

@@ -270,7 +270,7 @@
     var period = base * budget().cpu.visionFactor;
     var v = speedKmh();
     if (v !== null) {
-      if (v < 3) period *= 3;
+      if (v < 3) period *= 1.6;
       else if (v < 20) period *= 1.5;
       else if (v >= 40) period *= 0.75;
     }
@@ -289,8 +289,8 @@
     /* Dan duong la uu tien cao nhat: camera quet thua han khi dang di,
        khong rut ngan chu ky chi vi xe chay nhanh. May 4GB da sap trinh
        hien thi o nhip cu nen san chu ky tinh bang giay. */
-    var floor = tier() === 'strong' ? 1200 : (isNavigating() ? 4000 : 3000);
-    if (combined === 2 && tier() !== 'strong') floor = Math.max(floor, 6000);
+    var floor = tier() === 'strong' ? 900 : (isNavigating() ? 1600 : 1400);
+    if (combined === 2 && tier() !== 'strong') floor = Math.max(floor, 3000);
     return Math.round(clamp(Math.max(period, floor), 700, 10000));
   }
   function cameraModelEvery() {
