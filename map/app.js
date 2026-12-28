@@ -55,7 +55,7 @@ try{ if (typeof window !== 'undefined'){ window.ensureNavMinimap = window.ensure
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, remove, onDisconnect, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query, where, getDocs, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAYxZYEnoxtzpUMaYfQXYWF3lojUX51R48",
@@ -3331,6 +3331,7 @@ onAuthStateChanged(auth, (user) => {
     if (pe) pe.textContent = user.email;
     if (pa) pa.innerHTML = user.photoURL ? `<img src="${user.photoURL}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" onerror="this.outerHTML=window.DK_DEFAULT_AVATAR_SVG||''">` : DK_DEFAULT_AVATAR_SVG;
     dkRefreshPlanChip();
+    try { dkCheckGender(user); } catch (e) {}
     try { dkRefreshPayPlan(); } catch (e) {}
     if (isAppReadyToShow && !wasLoggedIn) { applyScreenState(); return; }
     const params = new URLSearchParams(window.location.search);
@@ -3480,6 +3481,8 @@ window.dkSetAuthMode = function(register) {
   if (nameField) nameField.style.display = isRegisterMode ? '' : 'none';
   const refField = document.getElementById('authRefField');
   if (refField) refField.style.display = isRegisterMode ? '' : 'none';
+  const genderField = document.getElementById('authGenderField');
+  if (genderField) genderField.style.display = isRegisterMode ? '' : 'none';
   const pwHint = document.getElementById('authPwHint');
   if (pwHint) pwHint.style.display = isRegisterMode ? '' : 'none';
   const forgot = document.getElementById('authForgot');
@@ -3531,6 +3534,41 @@ window.dkForgotPw = async function() {
     if (txt) txt.textContent = v.length < 6 ? 'Mật khẩu ít nhất 6 ký tự.' : (score <= 2 ? 'Mật khẩu còn yếu. Thêm số và chữ hoa để mạnh hơn.' : (score <= 3 ? 'Mật khẩu tạm ổn. Thêm ký tự đặc biệt sẽ mạnh hơn.' : 'Mật khẩu mạnh.'));
   });
 })();
+/* Gioi tinh: nam/nu/khac, dung tang qua 8/3 va 19/11. Khong bat buoc khi dang ky. */
+window.dkAuthGender = '';
+window.dkPickAuthGender = function(g, btn) {
+  window.dkAuthGender = (window.dkAuthGender === g) ? '' : g;
+  document.querySelectorAll('#authGenderField .dk-gender-btn').forEach(b => b.classList.toggle('sel', b.dataset.gender === window.dkAuthGender));
+  try { if (window.dkAuthGender) localStorage.setItem('dk_pending_gender', window.dkAuthGender); else localStorage.removeItem('dk_pending_gender'); } catch (e) {}
+};
+window.dkSaveGender = async function(g) {
+  const sheet = document.getElementById('dkGenderSheet'); if (sheet) sheet.classList.remove('open');
+  try { localStorage.setItem('dk_gender', g); localStorage.removeItem('dk_pending_gender'); localStorage.removeItem('dk_gender_snooze_until'); } catch (e) {}
+  if (auth.currentUser) { try { await setDoc(doc(fsdb, 'users', auth.currentUser.uid), { gender: g, genderAt: Date.now() }, { merge: true }); } catch (e) {} }
+  try { showCustomToast('Đã lưu. Tới ngày lễ Đường Việt sẽ tặng quà cho bạn nhé.', 'success'); } catch (e) {}
+};
+window.dkGenderLater = function() {
+  const sheet = document.getElementById('dkGenderSheet'); if (sheet) sheet.classList.remove('open');
+  try { localStorage.setItem('dk_gender_snooze_until', String(Date.now() + 30 * 24 * 3600 * 1000)); } catch (e) {}
+};
+async function dkCheckGender(user) {
+  if (!user) return;
+  try {
+    const pending = localStorage.getItem('dk_pending_gender');
+    if (pending && ['nam','nu','khac'].includes(pending)) { await window.dkSaveGender(pending); return; }
+    if (localStorage.getItem('dk_gender')) return;
+    const snooze = Number(localStorage.getItem('dk_gender_snooze_until') || 0);
+    if (snooze > Date.now()) return;
+  } catch (e) {}
+  let gender = '';
+  try { const snap = await getDoc(doc(fsdb, 'users', user.uid)); if (snap.exists()) gender = snap.data().gender || ''; } catch (e) { return; }
+  if (gender) { try { localStorage.setItem('dk_gender', gender); } catch (e) {} return; }
+  setTimeout(() => {
+    if (!auth.currentUser) return;
+    if (typeof isNavigating !== 'undefined' && isNavigating) return;
+    const sheet = document.getElementById('dkGenderSheet'); if (sheet) sheet.classList.add('open');
+  }, 2500);
+}
 if (btnSubmitAuth) {
   btnSubmitAuth.addEventListener('click', async () => {
     const email = document.getElementById('authEmail').value;
@@ -3549,7 +3587,7 @@ if (btnSubmitAuth) {
         try { sessionStorage.setItem('dk_just_registered', '1'); } catch (e) {}
         try { const rc=(document.getElementById('authRefCode')?.value||'').trim().toUpperCase(); if(rc) localStorage.setItem('dk_pending_ref', rc); } catch (e) {}
         try { await updateProfile(cred.user, { displayName: regName }); } catch (e) {}
-        try { await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now() }, { merge: true }); } catch (e) {}
+        try { const _g = window.dkAuthGender || ''; await setDoc(doc(fsdb, 'users', cred.user.uid), { name: regName, email, createdAt: Date.now(), ...(_g ? { gender: _g, genderAt: Date.now() } : {}) }, { merge: true }); if (_g) { localStorage.setItem('dk_gender', _g); localStorage.removeItem('dk_pending_gender'); } } catch (e) {}
       } else await signInWithEmailAndPassword(auth, email, pass);
     } catch (err) { dkAuthShowError(getAuthErrorMessage(err.code)); }
     finally { btnSubmitAuth.disabled = false; btnSubmitAuth.textContent = isRegisterMode ? 'Tạo tài khoản' : 'Đăng nhập'; }

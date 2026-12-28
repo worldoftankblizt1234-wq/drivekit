@@ -351,6 +351,20 @@ async function dkSaveRefRewards(){
 </script>
 </section>
     <div class="form-group">
+      <label>Lọc theo giới tính (tặng quà 8/3 · 19/11)</label>
+      <select id="userGenderFilter" class="form-control" onchange="renderUsers()">
+        <option value="">Tất cả</option><option value="nam">Nam</option><option value="nu">Nữ</option><option value="khac">Khác</option><option value="none">Chưa chọn</option>
+      </select>
+      <div id="genderCounts" style="font-size:0.8rem;color:var(--text-muted);margin-top:6px"></div>
+    </div>
+    <div class="form-group" style="border:1px solid var(--border,#333);border-radius:12px;padding:12px">
+      <label><b>Tặng TC theo giới tính</b></label>
+      <select id="giftGender" class="form-control"><option value="nu">Nữ (8/3)</option><option value="nam">Nam (19/11)</option><option value="khac">Khác</option></select>
+      <input type="number" id="giftTc" class="form-control" placeholder="Số TC mỗi người, ví dụ 200" min="1" style="margin-top:8px" />
+      <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="giftByGender()">Tặng cho nhóm đã chọn</button>
+      <div id="giftStatus" style="font-size:0.8rem;margin-top:6px"></div>
+    </div>
+    <div class="form-group">
       <label>Tìm user (email / tên / UID)</label>
       <input type="text" id="userSearchInput" class="form-control" placeholder="Nhập để lọc..." oninput="renderUsers()" />
     </div>
@@ -391,9 +405,9 @@ async function dkSaveRefRewards(){
     <div style="flex: 1; overflow-y: auto;">
       <table>
         <thead>
-          <tr><th>Email</th><th>Tên</th><th>Role</th><th>Gói</th><th>TC đã dùng</th><th>Ngày tạo</th><th>Đăng nhập cuối</th><th>Thao tác</th></tr>
+          <tr><th>Email</th><th>Tên</th><th>Giới tính</th><th>Role</th><th>Gói</th><th>TC đã dùng</th><th>Ngày tạo</th><th>Đăng nhập cuối</th><th>Thao tác</th></tr>
         </thead>
-        <tbody id="usersTableBody"><tr><td colspan="8" style="text-align:center;padding:20px">Bấm "Tải lại danh sách" để xem user.</td></tr></tbody>
+        <tbody id="usersTableBody"><tr><td colspan="9" style="text-align:center;padding:20px">Bấm "Tải lại danh sách" để xem user.</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -576,6 +590,11 @@ window.loadUsers = async function() {
       return;
     }
     _usersCache = j.users || [];
+    try {
+      const gs = await getDocs(collection(oldDb, 'users'));
+      const byUid = {}; gs.forEach(d => { const v = d.data() || {}; if (v.gender) byUid[d.id] = v.gender; });
+      _usersCache.forEach(u => { if (!u.gender && byUid[u.uid]) u.gender = byUid[u.uid]; });
+    } catch (e) { /* Worker ban moi se tra gender san; doc truc tiep loi thi bo qua */ }
     st.textContent = 'Đã tải ' + _usersCache.length + ' user.';
     renderUsers();
   } catch (e) { st.textContent = 'Lỗi mạng: ' + e.message; }
@@ -583,14 +602,18 @@ window.loadUsers = async function() {
 window.renderUsers = function() {
   const tb = document.getElementById('usersTableBody');
   const q = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
-  const list = _usersCache.filter(u => !q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.uid || '').toLowerCase().includes(q));
+  const gf = (document.getElementById('userGenderFilter') || {}).value || '';
+  const list = _usersCache.filter(u => (!q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.uid || '').toLowerCase().includes(q)) && (!gf || (gf === 'none' ? !u.gender : u.gender === gf)));
+  const gc = document.getElementById('genderCounts');
+  if (gc) { const c = g => _usersCache.filter(u => u.gender === g).length; gc.textContent = 'Nam ' + c('nam') + ' · Nữ ' + c('nu') + ' · Khác ' + c('khac') + ' · Chưa chọn ' + _usersCache.filter(u => !u.gender).length; }
   document.getElementById('users-count').textContent = list.length + ' user';
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px">Không có user nào khớp.</td></tr>'; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px">Không có user nào khớp.</td></tr>'; return; }
   const fmtDate = (t) => t ? new Date(t).toLocaleDateString('vi-VN') : '—';
   tb.innerHTML = list.map(u => `
     <tr>
       <td>${u.email || '—'}<div style="font-size:0.7rem;color:var(--text-muted)">${u.uid}</div></td>
       <td>${u.name || '—'}</td>
+      <td>${{nam:'Nam',nu:'Nữ',khac:'Khác'}[u.gender] || '—'}</td>
       <td>${u.role === 'admin' ? '<b style="color:#0f766e">Admin</b>' : 'User'}${u.disabled ? ' <span style="color:#b91c1c">(đã khóa)</span>' : ''}</td>
       <td>${(u.plan || 'free').toUpperCase()}</td>
       <td>${u.tc_used || 0}</td>
@@ -616,6 +639,19 @@ window.deleteUser = async function(uid, email) {
   } catch (e) { st.textContent = 'Lỗi mạng khi xóa: ' + e.message; }
 };
 
+window.giftByGender = async function() {
+  const gender = document.getElementById('giftGender').value;
+  const tc = Math.floor(Number(document.getElementById('giftTc').value) || 0);
+  const st = document.getElementById('giftStatus');
+  const n = _usersCache.filter(u => u.gender === gender).length;
+  if (tc <= 0) { st.textContent = 'Nhập số TC mỗi người trước đã.'; return; }
+  if (!confirm('Tặng ' + tc + ' TC cho ' + n + ' user giới tính ' + ({nam:'Nam',nu:'Nữ',khac:'Khác'}[gender]) + '?')) return;
+  st.textContent = 'Đang tặng...';
+  try {
+    const j = await adminApi('/admin/users/gift-gender', { gender, tc });
+    st.textContent = j.ok ? ('Đã tặng ' + tc + ' TC cho ' + j.gifted + ' user.') : ('Chưa tặng được: ' + (j.error || 'Worker chưa cập nhật bản có tặng theo giới tính'));
+  } catch (e) { st.textContent = 'Lỗi mạng: ' + e.message; }
+};
 window.switchMode = function(mode) {
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));

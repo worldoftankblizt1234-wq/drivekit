@@ -763,6 +763,23 @@ async function adminListUsers(env) {
     for (const row of (rows.results || [])) byUid[row.uid] = row;
     for (const u of users) { const t = byUid[u.uid]; u.plan = t ? t.plan : 'free'; u.tc_used = t ? t.tc_used : 0; u.payg = t ? t.payg_balance : 0; u.role = TC_ADMIN_UIDS.has(u.uid) || (u.email && TC_ADMIN_EMAILS.has(u.email.toLowerCase())) ? 'admin' : 'user'; }
   } catch (e) {}
+  // Ghep gioi tinh tu Firestore users/{uid}.gender (tang qua 8/3, 19/11)
+  try {
+    const fsBase = 'https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents';
+    const byUid = {};
+    let pageToken = '';
+    for (let page = 0; page < 5; page++) {
+      const r = await fbAdminFetch(token, 'GET', fsBase + '/users?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''));
+      if (!r.ok) break;
+      for (const d of (r.json.documents || [])) {
+        const g = d.fields && d.fields.gender && d.fields.gender.stringValue;
+        if (g) byUid[String(d.name).split('/').pop()] = g;
+      }
+      pageToken = r.json.nextPageToken || '';
+      if (!pageToken) break;
+    }
+    for (const u of users) u.gender = byUid[u.uid] || '';
+  } catch (e) {}
   users.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return { users };
 }
@@ -1018,7 +1035,7 @@ export default {
       await env.CHAT_D1.prepare(`UPDATE tc_accounts SET payg_balance = ?1, updated_at = ?2 WHERE uid = ?3`).bind(row.payg_balance, Date.now(), uid).run();
       return new Response(JSON.stringify({ ok: true, credited: tcAmount, bonus, tc: tcView(row) }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
-    if ((_path === '/admin/users/list' || _path === '/admin/users/delete') && request.method === 'POST') {
+    if ((_path === '/admin/users/list' || _path === '/admin/users/delete' || _path === '/admin/users/gift-gender') && request.method === 'POST') {
       let b = {};
       try { b = await request.json(); } catch (e) {}
       const auth = await tcVerifyFirebaseToken(b.idToken);
@@ -1026,6 +1043,23 @@ export default {
       if (_path === '/admin/users/list') {
         const out = await adminListUsers(env);
         return new Response(JSON.stringify(out.error ? { ok: false, ...out } : { ok: true, users: out.users }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
+      if (_path === '/admin/users/gift-gender') {
+        const gender = String(b.gender || '');
+        const tcAmount = Math.floor(Number(b.tc) || 0);
+        if (!['nam', 'nu', 'khac'].includes(gender) || tcAmount <= 0 || tcAmount > 100000) return new Response(JSON.stringify({ ok: false, error: 'bad_gift' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+        const out = await adminListUsers(env);
+        if (out.error) return new Response(JSON.stringify({ ok: false, error: out.error }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+        await tcEnsureTable(env);
+        let gifted = 0;
+        for (const u of out.users) {
+          if (u.gender !== gender) continue;
+          const row = await tcGetAccount(env, u.uid);
+          row.payg_balance += tcAmount;
+          await env.CHAT_D1.prepare(`UPDATE tc_accounts SET payg_balance = ?1, updated_at = ?2 WHERE uid = ?3`).bind(row.payg_balance, Date.now(), u.uid).run();
+          gifted++;
+        }
+        return new Response(JSON.stringify({ ok: true, gifted, gender, tc: tcAmount }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
       }
       const targetUid = String(b.uid || '');
       if (!targetUid) return new Response(JSON.stringify({ ok: false, error: 'missing_uid' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });

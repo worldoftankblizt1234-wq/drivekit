@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026122703" />
+<link rel="stylesheet" href="styles.css?v=2026122805" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -71,6 +71,14 @@
       <div class="auth-field" id="authNameField" style="display:none;">
         <label for="authName">Tên hiển thị</label>
         <input type="text" id="authName" class="auth-input" placeholder="Ví dụ: Minh" maxlength="30" autocomplete="name" />
+      </div>
+      <div class="auth-field" id="authGenderField" style="display:none;">
+        <label>Giới tính (để nhận quà ngày lễ)</label>
+        <div class="dk-gender-row" role="radiogroup" aria-label="Giới tính">
+          <button type="button" class="dk-gender-btn" data-gender="nam" onclick="dkPickAuthGender('nam',this)">Nam</button>
+          <button type="button" class="dk-gender-btn" data-gender="nu" onclick="dkPickAuthGender('nu',this)">Nữ</button>
+          <button type="button" class="dk-gender-btn" data-gender="khac" onclick="dkPickAuthGender('khac',this)">Khác</button>
+        </div>
       </div>
       <div class="auth-field" id="authRefField" style="display:none;">
         <label for="authRefCode">Mã giới thiệu (không bắt buộc)</label>
@@ -999,7 +1007,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122701"></script>
+<script type="module" src="app.js?v=2026122805"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122514"></script>
@@ -2340,5 +2348,31 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
 
 </script>
 <script defer src="route-import.js?v=2026122109"></script>
+<style>
+.dk-gender-row{display:flex;gap:8px}
+.dk-gender-btn{flex:1;padding:11px 0;border-radius:12px;border:1.5px solid var(--border,#d1d5db);background:var(--surface,#fff);color:var(--text,#111827);font-weight:700;font-size:.95rem;cursor:pointer}
+.dk-gender-btn.sel{background:#111827;color:#fff;border-color:#111827}
+body:not(.light-mode) .dk-gender-btn.sel{background:#fff;color:#111827;border-color:#fff}
+#dkGenderSheet{position:fixed;inset:0;z-index:12000;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}
+#dkGenderSheet.open{display:flex}
+.dk-gender-card{width:min(440px,100%);background:var(--surface,#fff);color:var(--text,#111827);border-radius:22px 22px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.dk-gender-grip{width:44px;height:4px;border-radius:99px;background:#9ca3af;margin:4px auto 14px}
+.dk-gender-card h3{margin:0 0 6px;font-size:1.15rem}
+.dk-gender-card p{margin:0 0 16px;color:var(--text-muted,#6b7280);font-size:.92rem;line-height:1.45}
+.dk-gender-later{width:100%;margin-top:12px;padding:12px;border:0;background:none;color:var(--text-muted,#6b7280);font-weight:700;cursor:pointer}
+</style>
+<div id="dkGenderSheet" role="dialog" aria-modal="true" aria-label="Chọn giới tính">
+  <div class="dk-gender-card">
+    <div class="dk-gender-grip"></div>
+    <h3>Bạn là nam hay nữ?</h3>
+    <p>Chọn để Đường Việt tặng quà đúng người vào ngày Quốc tế Phụ nữ 8/3 và Quốc tế Đàn ông 19/11. Chỉ dùng cho việc tặng quà.</p>
+    <div class="dk-gender-row">
+      <button type="button" class="dk-gender-btn" onclick="dkSaveGender('nam')">Nam</button>
+      <button type="button" class="dk-gender-btn" onclick="dkSaveGender('nu')">Nữ</button>
+      <button type="button" class="dk-gender-btn" onclick="dkSaveGender('khac')">Khác</button>
+    </div>
+    <button type="button" class="dk-gender-later" onclick="dkGenderLater()">Để sau</button>
+  </div>
+</div>
 </body>
 </html>
