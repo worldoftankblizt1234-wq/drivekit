@@ -10294,9 +10294,13 @@ function dkCallStartHeartbeat(st) {
   }, 15000);
 }
 async function dkCallJoinAgora(st) {
-  var t = await dkCallApi('/agora-token', { channel: st.channel, call_id: st.callId });
+  /* Ve va thu vien tai song song, khong cho nhau. */
+  var both = await Promise.all([
+    dkCallApi('/agora-token', { channel: st.channel, call_id: st.callId }),
+    dkCallLoadScript(DK_AGORA_SDK)
+  ]);
+  var t = both[0];
   dkApplyServerCallQuota(st, t);
-  await dkCallLoadScript(DK_AGORA_SDK);
   var client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
   st.client = client;
   client.on('user-published', async function(user, mediaType){
@@ -10308,8 +10312,9 @@ async function dkCallJoinAgora(st) {
   });
   client.on('user-unpublished', function(user){ st.peers.delete(String(user.uid)); dkCallBubbleRender(); });
   client.on('user-left', function(user){
+    var hadPeer = st.peers.has(String(user.uid));
     st.peers.delete(String(user.uid));
-    if (dkCall === st && st.startedAt && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
+    if (dkCall === st && (st.startedAt || hadPeer) && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
   });
   await client.join(t.appId, st.channel, t.token, currentUser.uid);
   var track = await AgoraRTC.createMicrophoneAudioTrack();
@@ -10319,9 +10324,12 @@ async function dkCallJoinAgora(st) {
   if (st.role === 'caller' && !st.startedAt) { try { await track.setMuted(true); } catch (e) {} }
 }
 async function dkCallJoinLiveKit(st) {
-  var t = await dkCallApi('/livekit-token', { room: st.channel, call_id: st.callId, name: dkCallMyName() });
+  var both = await Promise.all([
+    dkCallApi('/livekit-token', { room: st.channel, call_id: st.callId, name: dkCallMyName() }),
+    dkCallLoadScript(DK_LIVEKIT_SDK)
+  ]);
+  var t = both[0];
   dkApplyServerCallQuota(st, t);
-  await dkCallLoadScript(DK_LIVEKIT_SDK);
   var room = new LivekitClient.Room();
   st.room = room;
   room.on(LivekitClient.RoomEvent.TrackSubscribed, function(track, pub, participant){
@@ -10332,22 +10340,28 @@ async function dkCallJoinLiveKit(st) {
     }
   });
   room.on(LivekitClient.RoomEvent.ParticipantDisconnected, function(p){
+    var hadPeer = st.peers.has(p.identity);
     st.peers.delete(p.identity);
-    if (dkCall === st && st.startedAt && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
+    if (dkCall === st && (st.startedAt || hadPeer) && !st.ended) dkCallHangup('Người kia đã rời cuộc gọi');
   });
   await room.connect(t.url, t.token);
   await room.localParticipant.setMicrophoneEnabled(!(st.role === 'caller' && !st.startedAt));
 }
+function dkCallJoinTimeout(p, ms) {
+  return Promise.race([p, new Promise(function(_, reject){
+    setTimeout(function(){ reject(new Error('timeout vao kenh thoai')); }, ms);
+  })]);
+}
 async function dkCallJoin(st) {
   try {
-    await dkCallJoinAgora(st);
+    await dkCallJoinTimeout(dkCallJoinAgora(st), 15000);
     st.provider = 'agora';
   } catch (e1) {
     console.warn('[dkCall] Agora fail, fallback LiveKit:', e1);
     try { if (st.localTrack) { st.localTrack.stop(); st.localTrack.close(); } } catch (e) {}
-    try { if (st.client) await st.client.leave(); } catch (e) {}
+    try { if (st.client) st.client.leave().catch(function(){}); } catch (e) {}
     st.client = null; st.localTrack = null;
-    try { await dkCallJoinLiveKit(st); }
+    try { await dkCallJoinTimeout(dkCallJoinLiveKit(st), 15000); }
     catch (e2) { throw new Error('Agora: ' + ((e1 && e1.message) || e1) + ' | LiveKit: ' + ((e2 && e2.message) || e2)); }
     st.provider = 'livekit';
   }
@@ -10534,8 +10548,7 @@ window.dkDirectCallStart = async function(peerUid) {
   dkCallBubbleRender();
   dkRingOutStart(); /* nhac cho den khi nguoi kia bat may/tu choi/ban/het cho */
   dkCallStartTimer(st);
-  st.sessionSec = await dkCallSessionSec();
-  if (dkCall !== st) return;
+  dkCallSessionSec().then(function(v){ st.sessionSec = v; }).catch(function(){});
   try {
     await set(ref(db, 'call_invites/' + peerUid), {
       fromUid: currentUser.uid, fromName: dkCallMyName(),
@@ -10621,17 +10634,20 @@ window.dkIncomingAccept = async function() {
     role: 'callee', peerUid: inv.fromUid, peerName: inv.fromName, peerPhoto: inv.fromPhoto || null,
     channel: inv.channel, callId: dkNewCallId(), provider: null, client: null, room: null, localTrack: null,
     audioEls: [], peers: new Set(), muted: false, minimized: false,
-    ringingSince: inv.ts || Date.now(), startedAt: Date.now(),
+    ringingSince: inv.ts || Date.now(), startedAt: 0,
     sessionSec: DK_CALL_SESSION_MIN.FREE * 60,
     timerInt: null, heartbeatInt: null, inviteUnsub: null, inviteTs: inv.ts, ringTimeout: null, ended: false
   };
   dkCallPresenceSync();
   dkCallBubbleRender();
   dkCallStartTimer(st);
-  st.sessionSec = await dkCallSessionSec();
-  if (dkCall !== st) return;
+  dkCallSessionSec().then(function(v){ st.sessionSec = v; }).catch(function(){});
   try {
     await dkCallJoin(st);
+    if (dkCall !== st) return;
+    st.startedAt = Date.now();
+    dkCallPresenceSync();
+    dkCallBubbleRender();
     await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'accepted' });
   } catch (e) {
     try { await update(ref(db, 'call_invites/' + currentUser.uid), { state: 'declined' }); } catch (e2) {}
@@ -10665,6 +10681,8 @@ function dkCallAuth(user) {
     dkIncoming = inv;
     dkIncomingRender();
     dkCallRingStart();
+    /* Tai truoc thu vien goi trong luc chuong reo, bam nghe la vao kenh ngay. */
+    dkCallLoadScript(DK_AGORA_SDK).catch(function(){});
     setTimeout(function(){
       if (dkIncoming && dkIncoming.ts === inv.ts) {
         dkIncoming = null; dkCallRingStop(); dkIncomingRender();
