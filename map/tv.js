@@ -161,5 +161,26 @@
 
   function close() { stop(); cur = -1; sheet.classList.remove('open'); render(); }
 
-  window.dkOpenTv = function () { build(); sheet.classList.add('open'); };
+  window.dkOpenTv = function (query) {
+    build(); sheet.classList.add('open');
+    if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; filter = 'Tất cả'; render(); } }
+  };
+  window.dkCloseTv = function () { if (sheet) close(); };
+  window.dkTvPlayByName = function (query) {
+    build(); sheet.classList.add('open');
+    var q = norm(query).replace(/\b(kenh|dai|truyen hinh|tv)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    var best = -1, bestScore = 0;
+    CHANNELS.forEach(function (ch, i) {
+      var n = norm(ch.name);
+      var score = 0;
+      if (n === q || n === q + ' tv' || n === 'kenh ' + q) score = 100;
+      else if (q && n.indexOf(q) >= 0) score = 80 - Math.abs(n.length - q.length);
+      else if (q) { q.split(' ').forEach(function (w) { if (w.length > 1 && n.indexOf(w) >= 0) score += 10; }); }
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    if (best < 0 || bestScore < 10) return null;
+    var inp = document.getElementById('dkTvSearch'); if (inp) inp.value = '';
+    filter = 'Tất cả'; play(best);
+    return CHANNELS[best].name;
+  };
 })();

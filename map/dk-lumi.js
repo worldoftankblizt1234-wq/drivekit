@@ -351,10 +351,34 @@
     if (/(danh ba|so nguoi than|lien he nguoi than)/.test(t)) return readContactsList(emit);
     return false;
   }
+  function tvIntent(raw, t, emit) {
+    var isTv = /(^| )(tv|ti vi|truyen hinh)( |$)/.test(t) || /(mo|bat|xem|tim|tat|dong|dung) kenh /.test(t) || /^kenh /.test(t);
+    if (!isTv) return false;
+    if (/(tat|dong|dung|ngung)/.test(t)) {
+      if (window.dkCloseTv) window.dkCloseTv();
+      emit('Đã tắt truyền hình.');
+      return true;
+    }
+    var m = t.match(/(?:mo|bat|xem|phat|chuyen(?: sang| qua)?) kenh (.+)$/) || t.match(/^kenh (.+)$/);
+    if (m && window.dkTvPlayByName) {
+      var name = window.dkTvPlayByName(m[1].trim());
+      emit(name ? ('Đang mở kênh ' + name + '. Nhớ chỉ xem khi đã đỗ xe an toàn nhé.') : 'Tôi chưa tìm thấy kênh đó. Bạn nói tên kênh khác nhé, ví dụ kênh Đà Nẵng.');
+      return true;
+    }
+    m = t.match(/tim kenh (.+)$/);
+    if (m && window.dkOpenTv) { window.dkOpenTv(m[1].trim()); emit('Đã mở truyền hình và tìm kênh ' + m[1].trim() + ' cho bạn.'); return true; }
+    if (/(mo|bat|xem|vao)/.test(t) && window.dkOpenTv) {
+      window.dkOpenTv();
+      emit('Đã mở truyền hình. Bạn chọn kênh muốn xem, nhớ chỉ xem khi đã đỗ xe an toàn nhé.');
+      return true;
+    }
+    return false;
+  }
   /* [v379] Chat va voice dung chung intent de trang thai tat cong cu khong lech giua hai duong. */
   window.dkLumiTextIntent = function (raw, emit) {
     var t = norm(raw);
     if (!t || !emit) return false;
+    if (tvIntent(raw, t, function (msg) { emit(msg, []); })) return true;
     if (contactIntent(raw, t, emit)) return true;
     if (/dropbox/.test(t) && dropboxIntent(raw, t, emit)) return true;
     var tool = toolForIntent(raw, t);
@@ -1647,6 +1671,7 @@
       askConfirm('incident', guide, null, { confirm: 'Bật SOS', alt: 'Mở danh bạ', cancel: 'Không cần' });
       return;
     }
+    if (tvIntent(raw, t, function (msg) { setTitle('Lumi'); setText(msg); speak(msg, closeLumi); })) return;
     if (/(live room|list room|phong live|phong truc tiep|tinh nang live|mo phong|vao phong|bat phong)/.test(t)) { openLiveRoom(); return; }
     if (/(tinh nang cuoc goi|mo cuoc goi|bat cuoc goi|mo goi|bat goi|cuoc goi len)/.test(t)) { openCallFeature(); return; }
     if (contactIntent(raw, t, null)) return;
@@ -1751,7 +1776,7 @@
       return;
     }
     if (/(^| )(mo|bat|kich hoat|vao|chuyen sang|su dung)( |$)/.test(t) && (t.indexOf('tinh nang') >= 0 || t.indexOf('che do') >= 0 || /(^| )(mo|bat) .+ len$/.test(t))) {
-      replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
+      replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, truyền hình, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
       return;
     }
     routeOrAi(raw, t);
