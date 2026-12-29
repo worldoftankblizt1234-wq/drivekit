@@ -92,6 +92,7 @@
       '.dk-tv-empty{padding:24px 0;text-align:center;color:var(--text-muted,#6b7280)}' +
       '.dk-gt-tabs{display:flex;gap:8px;margin:2px 16px 4px}' +
       '.dk-gt-tab{flex:1;padding:12px;border-radius:14px;border:1px solid var(--border,#e5e7eb);background:var(--bg-2,#f8fafc);color:var(--text,#111827);font-size:1rem;font-weight:800;cursor:pointer}' +
+      '.dk-gt-tab i{margin-right:8px;color:inherit}' +
       '.dk-gt-tab.sel{background:#111827;color:#fff;border-color:#111827}' +
       'body:not(.light-mode) .dk-gt-tab.sel{background:#fff;color:#111827;border-color:#fff}' +
       '#dkFmBar{display:none;align-items:center;gap:12px;margin:10px 16px 0;padding:12px 14px;border-radius:16px;background:#111827;color:#fff}' +
@@ -103,7 +104,7 @@
     sheet.id = 'dkTvSheet';
     sheet.innerHTML =
       '<div class="dk-tv-head"><button class="dk-tv-x" id="dkTvClose" aria-label="Đóng">✕</button><h2>Giải trí</h2></div>' +
-      '<div class="dk-gt-tabs"><button class="dk-gt-tab" id="dkGtTabFm">📻 FM</button><button class="dk-gt-tab" id="dkGtTabTv">📺 TV</button></div>' +
+      '<div class="dk-gt-tabs"><button class="dk-gt-tab" id="dkGtTabFm"><i class="fas fa-radio" aria-hidden="true"></i> FM</button><button class="dk-gt-tab" id="dkGtTabTv"><i class="fas fa-tv" aria-hidden="true"></i> TV</button></div>' +
       '<div class="dk-tv-warn" id="dkGtWarn">⚠️ Không xem truyền hình khi đang lái xe. Chỉ xem khi đã đỗ xe an toàn hoặc để hành khách xem. Nghe FM thì cứ nghe thoải mái.</div>' +
       '<div id="dkFmBar"><button id="dkFmToggle" aria-label="Phát hoặc dừng FM">⏸</button><div class="dk-fm-now" id="dkFmNow"></div></div>' +
       '<div id="dkTvWrap"><video id="dkTvVideo" controls playsinline></video><div id="dkTvOverlay"><div id="dkTvOverlayMsg"></div><button id="dkTvOverlayBtn"></button></div></div>' +
