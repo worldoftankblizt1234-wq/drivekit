@@ -1,6 +1,6 @@
-// Đường Việt — Truyền hình. Phát trong app bằng luồng HLS công khai trên
-// CDN của chính đài (VTV Digital, đài địa phương, SCTV), kiểm chứng từng
-// kênh còn sống + cho phép nhúng (CORS) trước khi đưa vào danh sách.
+// Đường Việt — Giải trí: FM + Truyền hình trong một mục. Phát trong app
+// bằng luồng công khai trên CDN của chính đài, kiểm chứng từng đài/kênh
+// còn sống + cho phép nhúng (CORS) trước khi đưa vào danh sách.
 (function () {
   var CHANNELS = [
     { name: 'VTV1', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv1/master.m3u8' },
@@ -39,6 +39,23 @@
     { name: 'SCTV19', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv19/master.m3u8' },
     { name: 'SCTV20', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv20/master.m3u8' },
   ];
+
+  var FM = [
+    { name: 'VOV Giao thông Hà Nội', freq: 'FM 91', group: 'Giao thông', url: 'https://play.vovgiaothong.vn/live/gthn/playlist.m3u8' },
+    { name: 'VOV Giao thông TP.HCM', freq: 'FM 91', group: 'Giao thông', url: 'https://play.vovgiaothong.vn/live/gthcm/playlist.m3u8' },
+    { name: 'VOV Giao thông Mê Kông', freq: 'FM 90', group: 'Giao thông', url: 'https://str.vov.gov.vn/vovlive/vovgtMeKong.sdp_aac/playlist.m3u8' },
+    { name: 'VOV1 — Thời sự', freq: 'FM 100', group: 'Quốc gia', url: 'https://audio-lss.vov.vn/live/vov1.m3u8' },
+    { name: 'VOV2 — Văn hóa Xã hội', freq: 'FM 96.5', group: 'Quốc gia', url: 'https://audio-lss.vov.vn/live/vov2.m3u8' },
+    { name: 'VOV3 — Âm nhạc', freq: 'FM 102.7', group: 'Quốc gia', url: 'https://audio-lss.vov.vn/live/vov3.m3u8' },
+    { name: 'VOV4 — Dân tộc', freq: '', group: 'Quốc gia', url: 'https://audio-lss.vov.vn/live/vov4.m3u8' },
+    { name: 'VOV5 — Đối ngoại', freq: '', group: 'Quốc gia', url: 'https://audio-lss.vov.vn/live/vov5.m3u8' },
+    { name: 'Hải Phòng FM', freq: 'FM 102.2', group: 'Địa phương', url: 'https://cdn.thhp.vn/live/285c1421f29d05045909836b37313898e2f/playlist.m3u8' },
+    { name: 'Đồng Tháp Radio', freq: '', group: 'Địa phương', url: 'https://618b88f69e53b.streamlock.net/THDTR/thdtradio/playlist.m3u8' },
+    { name: 'Hà Nội Community Radio', freq: '', group: 'Địa phương', url: 'https://ha-noi-community-radio.radiocult.fm/stream' },
+    { name: 'RFI Tiếng Việt', freq: '', group: 'Quốc tế', url: 'https://rfienvietnamien64k.ice.infomaniak.ch/rfienvietnamien-64.mp3' },
+    { name: 'RVA Tiếng Việt', freq: '', group: 'Quốc tế', url: 'https://livestream.rvasia.org:8443/Vietnamese.mp3' },
+  ];
+  var tab = 'fm', fmCur = -1, fmHls = null, fmFilter = 'Tất cả';
   var hls = null, cur = -1, filter = 'Tất cả', sheet = null;
 
   function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'); }
@@ -72,13 +89,23 @@
       '.dk-tv-row.playing .dk-tv-name b{color:#2563eb}' +
       '.dk-tv-badge{font-size:.72rem;font-weight:800;padding:4px 8px;border-radius:999px;background:#dcfce7;color:#166534}' +
       '.dk-tv-badge.ext{background:#e0e7ff;color:#3730a3}' +
-      '.dk-tv-empty{padding:24px 0;text-align:center;color:var(--text-muted,#6b7280)}';
+      '.dk-tv-empty{padding:24px 0;text-align:center;color:var(--text-muted,#6b7280)}' +
+      '.dk-gt-tabs{display:flex;gap:8px;margin:2px 16px 4px}' +
+      '.dk-gt-tab{flex:1;padding:12px;border-radius:14px;border:1px solid var(--border,#e5e7eb);background:var(--bg-2,#f8fafc);color:var(--text,#111827);font-size:1rem;font-weight:800;cursor:pointer}' +
+      '.dk-gt-tab.sel{background:#111827;color:#fff;border-color:#111827}' +
+      'body:not(.light-mode) .dk-gt-tab.sel{background:#fff;color:#111827;border-color:#fff}' +
+      '#dkFmBar{display:none;align-items:center;gap:12px;margin:10px 16px 0;padding:12px 14px;border-radius:16px;background:#111827;color:#fff}' +
+      'body:not(.light-mode) #dkFmBar{background:#fff;color:#111827}' +
+      '#dkFmBar .dk-fm-now{flex:1;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '#dkFmToggle{width:46px;height:46px;border-radius:50%;border:0;background:#2563eb;color:#fff;font-size:18px;cursor:pointer;flex:none}';
     document.head.appendChild(st);
     sheet = document.createElement('div');
     sheet.id = 'dkTvSheet';
     sheet.innerHTML =
-      '<div class="dk-tv-head"><button class="dk-tv-x" id="dkTvClose" aria-label="Đóng">✕</button><h2>Truyền hình</h2></div>' +
-      '<div class="dk-tv-warn">⚠️ Không xem truyền hình khi đang lái xe. Chỉ xem khi đã đỗ xe an toàn hoặc để hành khách xem.</div>' +
+      '<div class="dk-tv-head"><button class="dk-tv-x" id="dkTvClose" aria-label="Đóng">✕</button><h2>Giải trí</h2></div>' +
+      '<div class="dk-gt-tabs"><button class="dk-gt-tab" id="dkGtTabFm">📻 FM</button><button class="dk-gt-tab" id="dkGtTabTv">📺 TV</button></div>' +
+      '<div class="dk-tv-warn" id="dkGtWarn">⚠️ Không xem truyền hình khi đang lái xe. Chỉ xem khi đã đỗ xe an toàn hoặc để hành khách xem. Nghe FM thì cứ nghe thoải mái.</div>' +
+      '<div id="dkFmBar"><button id="dkFmToggle" aria-label="Phát hoặc dừng FM">⏸</button><div class="dk-fm-now" id="dkFmNow"></div></div>' +
       '<div id="dkTvWrap"><video id="dkTvVideo" controls playsinline></video><div id="dkTvOverlay"><div id="dkTvOverlayMsg"></div><button id="dkTvOverlayBtn"></button></div></div>' +
       '<div class="dk-tv-now" id="dkTvNow"></div>' +
       '<input class="dk-tv-search" id="dkTvSearch" type="search" placeholder="Tìm kênh">' +
@@ -86,19 +113,111 @@
       '<div class="dk-tv-list" id="dkTvList"></div>';
     document.body.appendChild(sheet);
     document.getElementById('dkTvClose').onclick = close;
+    document.getElementById('dkGtTabFm').onclick = function () { setTab('fm'); };
+    document.getElementById('dkGtTabTv').onclick = function () { setTab('tv'); };
+    document.getElementById('dkFmToggle').onclick = fmToggle;
     document.getElementById('dkTvSearch').oninput = render;
+    setTab(tab);
+  }
+
+
+  function setTab(t) {
+    tab = t;
+    var fmBtn = document.getElementById('dkGtTabFm'), tvBtn = document.getElementById('dkGtTabTv');
+    if (fmBtn) fmBtn.classList.toggle('sel', t === 'fm');
+    if (tvBtn) tvBtn.classList.toggle('sel', t === 'tv');
+    var warn = document.getElementById('dkGtWarn');
+    if (warn) warn.style.display = t === 'tv' ? 'block' : 'none';
+    var search = document.getElementById('dkTvSearch');
+    if (search) search.placeholder = t === 'fm' ? 'Tìm đài FM' : 'Tìm kênh TV';
+    renderChips(); render();
+  }
+  function renderChips() {
     var chips = document.getElementById('dkTvChips');
-    ['Tất cả', 'Địa phương', 'SCTV', 'Quốc gia'].forEach(function (g) {
+    if (!chips) return;
+    chips.innerHTML = '';
+    var groups = tab === 'fm' ? ['Tất cả', 'Giao thông', 'Quốc gia', 'Địa phương', 'Quốc tế'] : ['Tất cả', 'Địa phương', 'SCTV', 'Quốc gia'];
+    var curFilter = tab === 'fm' ? fmFilter : filter;
+    groups.forEach(function (g) {
       var b = document.createElement('button');
-      b.className = 'dk-tv-chip' + (g === filter ? ' sel' : '');
+      b.className = 'dk-tv-chip' + (g === curFilter ? ' sel' : '');
       b.textContent = g;
-      b.onclick = function () { filter = g; chips.querySelectorAll('.dk-tv-chip').forEach(function (c) { c.classList.toggle('sel', c.textContent === g); }); render(); };
+      b.onclick = function () { if (tab === 'fm') fmFilter = g; else filter = g; renderChips(); render(); };
       chips.appendChild(b);
     });
-    render();
+  }
+  var fmAudio = null, fmTimer = null;
+  function fmStop() {
+    if (fmTimer) { clearTimeout(fmTimer); fmTimer = null; }
+    if (fmHls) { try { fmHls.destroy(); } catch (e) {} fmHls = null; }
+    if (fmAudio) { fmAudio.pause(); fmAudio.removeAttribute('src'); fmAudio.load(); }
+  }
+  function fmBar(msg, show) {
+    var bar = document.getElementById('dkFmBar');
+    if (!bar) return;
+    bar.style.display = show ? 'flex' : 'none';
+    if (msg) document.getElementById('dkFmNow').textContent = msg;
+    document.getElementById('dkFmToggle').textContent = (fmAudio && !fmAudio.paused) ? '⏸' : '▶';
+  }
+  function fmToggle() {
+    if (!fmAudio || fmCur < 0) return;
+    if (fmAudio.paused) { fmAudio.play().catch(function () {}); fmBar('Đang nghe: ' + FM[fmCur].name, true); }
+    else { fmAudio.pause(); fmBar('Đã dừng: ' + FM[fmCur].name, true); }
+    setTimeout(function () { fmBar(null, true); }, 300);
+  }
+  function fmPlay(i) {
+    var st = FM[i];
+    fmCur = i; render();
+    stop(); cur = -1;
+    var wrap = document.getElementById('dkTvWrap'); if (wrap) wrap.style.display = 'none';
+    var now = document.getElementById('dkTvNow'); if (now) now.style.display = 'none';
+    if (!fmAudio) { fmAudio = document.createElement('audio'); fmAudio.preload = 'none'; document.body.appendChild(fmAudio); }
+    fmStop();
+    fmBar('Đang tải ' + st.name + '…', true);
+    fmAudio.onplaying = function () { if (fmTimer) { clearTimeout(fmTimer); fmTimer = null; } fmBar('Đang nghe: ' + st.name, true); };
+    fmAudio.onerror = function () { if (fmCur === i && !fmHls) fmBar('Không nghe được ' + st.name + ', thử đài khác nhé', true); };
+    fmTimer = setTimeout(function () { if (fmCur === i && fmAudio.paused) fmBar('Đài ' + st.name + ' chưa phát được, kiểm tra mạng rồi bấm lại', true); }, 20000);
+    function go() {
+      if (fmCur !== i) return;
+      fmAudio.play().catch(function () { fmBar(st.name + ' đã sẵn sàng, bấm ▶ để nghe', true); });
+    }
+    if (/\.m3u8(\?|$)/.test(st.url)) {
+      loadHls(function () {
+        if (fmCur !== i) return;
+        if (window.Hls && window.Hls.isSupported()) {
+          fmHls = new window.Hls({ maxBufferLength: 20 });
+          fmHls.loadSource(st.url); fmHls.attachMedia(fmAudio);
+          fmHls.on(window.Hls.Events.MANIFEST_PARSED, go);
+          fmHls.on(window.Hls.Events.ERROR, function (ev, d) {
+            if (d && d.fatal && fmCur === i) fmBar('Không nghe được ' + st.name + ' (' + (d.details || d.type || 'lỗi luồng') + '), thử đài khác nhé', true);
+          });
+        } else { fmAudio.src = st.url; go(); }
+      });
+    } else { fmAudio.src = st.url; go(); }
+  }
+  function renderFm() {
+    var q = norm(document.getElementById('dkTvSearch').value);
+    var list = document.getElementById('dkTvList');
+    list.innerHTML = '';
+    var n = 0;
+    FM.forEach(function (st, i) {
+      if (fmFilter !== 'Tất cả' && st.group !== fmFilter) return;
+      if (q && norm(st.name + ' ' + st.freq).indexOf(q) < 0) return;
+      n++;
+      var row = document.createElement('button');
+      row.className = 'dk-tv-row' + (i === fmCur ? ' playing' : '');
+      row.innerHTML = '<span class="dk-tv-num">' + n + '</span><span class="dk-tv-name"><b></b><small></small></span>' +
+        '<span class="dk-tv-badge">Nghe trong app</span>';
+      row.querySelector('b').textContent = st.name;
+      row.querySelector('small').textContent = (st.freq ? st.freq + ' · ' : '') + st.group;
+      row.onclick = function () { fmPlay(i); };
+      list.appendChild(row);
+    });
+    if (!n) list.innerHTML = '<div class="dk-tv-empty">Không tìm thấy đài nào.</div>';
   }
 
   function render() {
+    if (tab === 'fm') return renderFm();
     var q = norm(document.getElementById('dkTvSearch').value);
     var list = document.getElementById('dkTvList');
     list.innerHTML = '';
@@ -150,6 +269,7 @@
     });
   }
   function play(i) {
+    fmStop(); fmCur = -1; fmBar(null, false);
     var ch = CHANNELS[i];
     cur = i; recoveries = 0; render();
     var v = document.getElementById('dkTvVideo');
@@ -205,15 +325,46 @@
     document.head.appendChild(s);
   }
 
-  function close() { stop(); cur = -1; overlay(null); document.getElementById('dkTvWrap').style.display = 'none'; document.getElementById('dkTvNow').style.display = 'none'; sheet.classList.remove('open'); render(); }
+  function close() { stop(); fmStop(); fmCur = -1; fmBar(null, false); cur = -1; overlay(null); document.getElementById('dkTvWrap').style.display = 'none'; document.getElementById('dkTvNow').style.display = 'none'; sheet.classList.remove('open'); render(); }
 
+  window.dkOpenGiaiTri = function (t) {
+    build(); sheet.classList.add('open'); loadHls(function () {});
+    setTab(t === 'tv' ? 'tv' : 'fm');
+  };
   window.dkOpenTv = function (query) {
     build(); sheet.classList.add('open'); loadHls(function () {});
-    if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; filter = 'Tất cả'; render(); } }
+    setTab('tv');
+    if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; filter = 'Tất cả'; renderChips(); render(); } }
+  };
+  window.dkOpenFm = function (query) {
+    build(); sheet.classList.add('open'); loadHls(function () {});
+    setTab('fm');
+    if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; fmFilter = 'Tất cả'; renderChips(); render(); } }
   };
   window.dkCloseTv = function () { if (sheet) close(); };
+  window.dkCloseGiaiTri = window.dkCloseTv;
+  window.dkFmPlayByName = function (query) {
+    build(); sheet.classList.add('open'); loadHls(function () {});
+    setTab('fm');
+    var q = norm(query).replace(/\b(dai|fm|radio|phat thanh)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    var best = -1, bestScore = 0;
+    FM.forEach(function (st, i) {
+      var n = norm(st.name), f = norm(st.freq);
+      var score = 0;
+      if (q && (n === q || f === 'fm ' + q || f.replace('fm ', '') === q)) score = 100;
+      else if (q && n.indexOf(q) >= 0) score = 80 - Math.abs(n.length - q.length);
+      else if (q) { q.split(' ').forEach(function (w) { if (w.length > 1 && (n.indexOf(w) >= 0 || f.indexOf(w) >= 0)) score += 10; }); }
+      if (/giao thong/.test(q) && /giao thong/.test(n)) score += 15;
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    if (best < 0 || bestScore < 10) return null;
+    var inp = document.getElementById('dkTvSearch'); if (inp) inp.value = '';
+    fmFilter = 'Tất cả'; renderChips(); fmPlay(best);
+    return FM[best].name;
+  };
   window.dkTvPlayByName = function (query) {
     build(); sheet.classList.add('open'); loadHls(function () {});
+    setTab('tv');
     var q = norm(query).replace(/\b(kenh|dai|truyen hinh|tv)\b/g, ' ').replace(/\s+/g, ' ').trim();
     var best = -1, bestScore = 0;
     CHANNELS.forEach(function (ch, i) {
@@ -226,7 +377,7 @@
     });
     if (best < 0 || bestScore < 10) return null;
     var inp = document.getElementById('dkTvSearch'); if (inp) inp.value = '';
-    filter = 'Tất cả'; play(best);
+    filter = 'Tất cả'; renderChips(); play(best);
     return CHANNELS[best].name;
   };
 })();

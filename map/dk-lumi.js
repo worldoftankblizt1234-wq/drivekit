@@ -352,12 +352,23 @@
     return false;
   }
   function tvIntent(raw, t, emit) {
+    var isFm = /(^| )(fm|radio|giai tri)( |$)/.test(t) || /(mo|bat|nghe|tim|tat|dong|dung) dai /.test(t) || /^dai /.test(t);
     var isTv = /(^| )(tv|ti vi|truyen hinh)( |$)/.test(t) || /(mo|bat|xem|tim|tat|dong|dung) kenh /.test(t) || /^kenh /.test(t);
-    if (!isTv) return false;
+    if (!isTv && !isFm) return false;
     if (/(tat|dong|dung|ngung)/.test(t)) {
-      if (window.dkCloseTv) window.dkCloseTv();
-      emit('Đã tắt truyền hình.');
+      if (window.dkCloseGiaiTri) window.dkCloseGiaiTri(); else if (window.dkCloseTv) window.dkCloseTv();
+      emit(isFm && !isTv ? 'Đã tắt FM.' : 'Đã tắt truyền hình.');
       return true;
+    }
+    if (isFm && !isTv) {
+      var fm = t.match(/(?:mo|bat|nghe|phat|chuyen(?: sang| qua)?) (?:dai |fm |radio )?(.+)$/);
+      var fmQuery = fm ? fm[1].replace(/^(fm|radio|giai tri) ?/, '').trim() : '';
+      if (fmQuery && window.dkFmPlayByName) {
+        var fmName = window.dkFmPlayByName(fmQuery);
+        if (fmName) { emit('Đang mở đài ' + fmName + ' cho bạn nghe.'); return true; }
+      }
+      if (window.dkOpenFm) { window.dkOpenFm(); emit('Đã mở mục Giải trí, tab FM. Bạn chọn đài muốn nghe nhé.'); return true; }
+      return false;
     }
     var m = t.match(/(?:mo|bat|xem|phat|chuyen(?: sang| qua)?) kenh (.+)$/) || t.match(/^kenh (.+)$/);
     if (m && window.dkTvPlayByName) {
