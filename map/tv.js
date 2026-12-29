@@ -3,14 +3,31 @@
 // VTVgo vì VTV không công bố luồng nhúng cho bên thứ ba — không dùng nguồn lậu.
 (function () {
   var CHANNELS = [
-    // Phát trực tiếp trong app (luồng công khai của đài, kiểm tra 2026-12-29)
+    { name: 'An Giang TV1', group: 'Địa phương', url: 'https://luuchieu.truyenhinhso.vn/media/live/EC0F7C1B237EB60327827853/index.m3u8' },
+    { name: 'Cần Thơ TV2', group: 'Địa phương', url: 'https://live.canthotv.vn/cs2/live.stream/playlist.m3u8' },
     { name: 'Đà Nẵng TV1', group: 'Địa phương', url: 'https://live.mediatech.vn/live/285b59a111d76974225a8e3004bfc31a509/chunklist.m3u8' },
     { name: 'Đà Nẵng TV2', group: 'Địa phương', url: 'https://live.mediatech.vn/live/2859145290d0d7947ef88b6240123b62474/chunklist.m3u8' },
-    { name: 'Nghệ An TV', group: 'Địa phương', url: 'https://live.mediatech.vn/live/2859591eef2e92249b682db021f4247c364/chunklist.m3u8' },
-    { name: 'Quảng Ngãi TV', group: 'Địa phương', url: 'https://live.mediatech.vn/live/285aaa79b4b265a457d81bb72bc32e2c114/chunklist.m3u8' },
     { name: 'Đắk Lắk TV', group: 'Địa phương', url: 'https://cdn.drt.vn/live/285a27750861b964c27af22091662a74f2f/chunklist.m3u8' },
     { name: 'Hà Giang TV', group: 'Địa phương', url: 'https://vtvgolive-ott4.vtvdigital.vn/live/hagiangtv/chunklist_2.m3u8' },
-    // Kênh quốc gia: xem trên VTVgo chính thức (miễn phí)
+    { name: 'Lạng Sơn TV', group: 'Địa phương', url: 'https://stream.langsontv.vn/live/285c78da0c246524c90917842f8de03bd21/playlist.m3u8' },
+    { name: 'Lào Cai TV', group: 'Địa phương', url: 'https://live.baolaocai.vn/channel2/stream.m3u8' },
+    { name: 'Nghệ An TV', group: 'Địa phương', url: 'https://live.mediatech.vn/live/2859591eef2e92249b682db021f4247c364/chunklist.m3u8' },
+    { name: 'Quảng Ngãi TV', group: 'Địa phương', url: 'https://live.mediatech.vn/live/285aaa79b4b265a457d81bb72bc32e2c114/chunklist.m3u8' },
+    { name: 'Tây Ninh TV', group: 'Địa phương', url: 'https://live-hq.evgcdn.net/live/2851dc2c9af68834814a89e61db0faee561/chunklist.m3u8' },
+    { name: 'Thái Nguyên TV', group: 'Địa phương', url: 'https://streaming.thainguyentv.vn/hls/livestream.m3u8' },
+    { name: 'Tiền Giang TV', group: 'Địa phương', url: 'https://618b88f69e53b.streamlock.net/THDT2/thdttv2/chunklist.m3u8' },
+    { name: 'SCTV2', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv2/master.m3u8' },
+    { name: 'SCTV3', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/bsod999cuteptgyoutuber/1234567890/manifest/sctv3/master.m3u8' },
+    { name: 'SCTV4', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv4/master.m3u8' },
+    { name: 'SCTV6', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv6/master.m3u8' },
+    { name: 'SCTV7', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv7/master.m3u8' },
+    { name: 'SCTV9', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv9/master.m3u8' },
+    { name: 'SCTV13', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv13/master.m3u8' },
+    { name: 'SCTV14', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv14/master.m3u8' },
+    { name: 'SCTV16', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv16/master.m3u8' },
+    { name: 'SCTV18', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv18/master.m3u8' },
+    { name: 'SCTV19', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv19/master.m3u8' },
+    { name: 'SCTV20', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv20/master.m3u8' },
     { name: 'VTV1', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
     { name: 'VTV2', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
     { name: 'VTV3', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
@@ -67,7 +84,7 @@
     document.getElementById('dkTvClose').onclick = close;
     document.getElementById('dkTvSearch').oninput = render;
     var chips = document.getElementById('dkTvChips');
-    ['Tất cả', 'Địa phương', 'Quốc gia'].forEach(function (g) {
+    ['Tất cả', 'Địa phương', 'SCTV', 'Quốc gia'].forEach(function (g) {
       var b = document.createElement('button');
       b.className = 'dk-tv-chip' + (g === filter ? ' sel' : '');
       b.textContent = g;
@@ -91,7 +108,7 @@
       row.innerHTML = '<span class="dk-tv-num">' + n + '</span><span class="dk-tv-name"><b></b><small></small></span>' +
         (ch.url ? '<span class="dk-tv-badge">Xem trong app</span>' : '<span class="dk-tv-badge ext">VTVgo</span>');
       row.querySelector('b').textContent = ch.name;
-      row.querySelector('small').textContent = ch.group === 'Quốc gia' ? 'Truyền hình quốc gia' : 'Truyền hình địa phương';
+      row.querySelector('small').textContent = ch.group === 'Quốc gia' ? 'Truyền hình quốc gia' : (ch.group === 'SCTV' ? 'Truyền hình cáp SCTV' : 'Truyền hình địa phương');
       row.onclick = function () { play(i); };
       list.appendChild(row);
     });
