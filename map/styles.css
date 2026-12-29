@@ -2856,3 +2856,24 @@ html body div#homeBottomSheet .hb-label{
   max-width:100% !important; overflow:hidden !important; text-overflow:ellipsis !important;
   white-space:nowrap !important; font-size:10px !important;
 }
+
+/* Bottom nav 7 muc: cot deu, khong chong chu tren dien thoai hep */
+html body nav#dkBottomNav.dk-bottom-nav{
+  left:8px !important; right:8px !important; bottom:10px !important;
+  display:grid !important; grid-template-columns:repeat(7,minmax(0,1fr)) !important;
+  gap:0 !important; padding:6px 2px !important; border-radius:24px !important;
+}
+html body nav#dkBottomNav .dk-bnav-item{
+  min-width:0 !important; width:auto !important; padding:5px 0 4px !important;
+  gap:3px !important; font-size:9px !important; line-height:1.15 !important;
+  letter-spacing:-.2px !important; border-radius:16px !important; overflow:hidden !important;
+}
+html body nav#dkBottomNav .dk-bnav-item.active{ padding-left:0 !important; padding-right:0 !important; }
+html body nav#dkBottomNav .dk-bnav-item .dk-ic{ width:20px !important; height:20px !important; flex:none !important; }
+html body nav#dkBottomNav .dk-bnav-item > span{
+  max-width:100% !important; white-space:nowrap !important; overflow:hidden !important;
+  text-overflow:clip !important; text-align:center !important;
+}
+html body nav#dkBottomNav #dkBnavSos > span:first-child{
+  width:30px !important; height:30px !important; font-size:10px !important; flex:none !important;
+}
