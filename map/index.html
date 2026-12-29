@@ -1422,6 +1422,46 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
   var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
+  /* Ten bien tieng Viet cho moi lop mo hinh: lay tu danh muc san co
+     (dictionary-signs.js) + bang bo sung cho lop gop/lop dac biet.
+     Hien "ma - ten", giong doc chi doc ten. */
+  var DK_SIGN_NAME_EXTRA={'B.8a':'Cấm xe sơ-mi rơ-moóc','Camera':'Camera giao thông','DenDo':'Đèn đỏ','DenXanh':'Đèn xanh','HF10-chuong-ngai-vat':'Chướng ngại vật','HF31-cam-xe-may-re':'Cấm xe máy rẽ','HF44-cam-xe-buyt':'Cấm xe buýt','HF71-cam-oto-quay-dau-re-trai':'Cấm ô tô quay đầu và rẽ trái','I.420':'Bắt đầu khu đông dân cư','I.421':'Hết khu đông dân cư','P.111':'Cấm xe gắn máy, xe ba bánh','P.122':'Dừng lại','P.124b1':'Cấm ô tô quay đầu','P.133':'Hết cấm vượt','P.134':'Hết hạn chế tốc độ tối đa','P.135':'Hết tất cả các lệnh cấm','W.201':'Chỗ ngoặt nguy hiểm','W.202':'Nhiều chỗ ngoặt nguy hiểm liên tiếp','W.203':'Đường bị hẹp','W.205':'Nơi giao nhau của đường đồng cấp'};
+  var dkSignCatByVn=null;
+  function dkSignNameOf(code){
+    var c=String(code||'');
+    if(DK_SIGN_NAME_EXTRA[c]) return DK_SIGN_NAME_EXTRA[c];
+    var m=c.match(/^P\.127\*(\d+)$/); if(m) return 'Tốc độ tối đa '+m[1]+' km/h';
+    m=c.match(/^R\.306\*(\d+)$/); if(m) return 'Tốc độ tối thiểu '+m[1]+' km/h';
+    m=c.match(/^P\.134\*(\d+)$/); if(m) return 'Hết hạn chế tốc độ tối đa '+m[1]+' km/h';
+    m=c.match(/^S\.505a\*(.+)$/); if(m) return 'Biển phụ loại xe: '+m[1].toLowerCase();
+    if(!dkSignCatByVn){
+      dkSignCatByVn={};
+      try{ (window.DK_SIGN_CATALOG||[]).forEach(function(e){
+        if(!e||!e.vn||dkSignCatByVn[e.vn]) return;
+        var nm=String(e.name||'');
+        if(nm.indexOf(e.vn+' ')===0) nm=nm.slice(e.vn.length+1);
+        dkSignCatByVn[e.vn]=nm;
+      }); }catch(e){}
+    }
+    if(dkSignCatByVn[c]) return dkSignCatByVn[c];
+    var names=[],seen={};
+    Object.keys(dkSignCatByVn).forEach(function(k){
+      if(k.indexOf(c)===0&&!seen[dkSignCatByVn[k]]){ seen[dkSignCatByVn[k]]=1; names.push(dkSignCatByVn[k]); }
+    });
+    if(names.length===1) return names[0];
+    var base2=c.replace(/[a-z]\d?$/,'');
+    if(base2!==c&&dkSignCatByVn[base2]) return dkSignCatByVn[base2];
+    return '';
+  }
+  function dkSignLabel(code){
+    var c=String(code||''), nm=dkSignNameOf(c);
+    if(!nm) return c;
+    return /^[A-Z]+\.\d/.test(c)?(c.replace(/\*.*$/,'')+' — '+nm):nm;
+  }
+  function dkSpeakSignName(code){
+    var nm=dkSignNameOf(code);
+    if(nm&&typeof window.dkSpeakWarning==='function'){ try{ window.dkSpeakWarning('Phía trước có biển '+nm); }catch(e){} }
+  }
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
   var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='', dkCloudErr='', dkGeminiErr='', dkScanSource='';
   var dkCanvas=null, dkInput=null, dkReadingGen=0, dkCloudCanvas=null, dkGeminiCanvas=null, dkCropCanvas=null, dkScanPending=false, dkLastScanMs=0, dkWarmAt=0, dkLastStatus='', dkLastDual='';
@@ -1656,9 +1696,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(!g||!g.sign) return false;
     if(g.sign==='CAMERA'){ status('Gemini thấy camera giao thông phía trước.'); return true; }
     var now=Date.now();
-    if(lastSignSent[g.sign]&&now-lastSignSent[g.sign]<=60000){ status('Gemini thấy biển '+g.sign+', đã báo gần đây.'); return true; }
+    if(lastSignSent[g.sign]&&now-lastSignSent[g.sign]<=60000){ status('Gemini thấy biển '+dkSignLabel(g.sign)+', đã báo gần đây.'); return true; }
     lastSignSent[g.sign]=now;
-    postSign({sign:g.sign,image:g.image},function(j){ status(j&&j.ok?('Gemini đọc biển '+g.sign+'. Biển xác nhận gần đây: '+(j.confirmed||0)):'Gemini đọc biển '+g.sign+', máy chủ chưa nhận báo cáo.'); });
+    postSign({sign:g.sign,image:g.image},function(j){ status(j&&j.ok?('Gemini đọc biển '+dkSignLabel(g.sign)+'. Biển xác nhận gần đây: '+(j.confirmed||0)):'Gemini đọc biển '+dkSignLabel(g.sign)+', máy chủ chưa nhận báo cáo.'); });
     return true;
   }
   async function fetchModelWithProgress(url,totalBytes,label){
@@ -1914,7 +1954,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function showDual(signDets,camDets,weakSign,weakCam){
     var box=document.getElementById('dkCamDualResults'); if(!box) return;
     box.style.display='flex';
-    var s=signDets.length?(signDets[0].sign+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
+    var s=signDets.length?(dkSignLabel(signDets[0].sign)+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+dkSignLabel(weakSign.sign)+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
     var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):(weakCam?('yếu '+Math.round(weakCam.conf*100)+'%'):'chưa thấy');
     var chip='flex:1;min-width:0;background:var(--card-2,#1e293b);color:var(--text,#fff);border:1px solid var(--border,#334155);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:normal;overflow-wrap:anywhere';
     var html='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>'; if(html!==dkLastDual){ dkLastDual=html; box.innerHTML=html; }
@@ -2017,7 +2057,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function scanStatusText(weakSign,weakCam){
     var t='Đang quét ('+(dkScanSource||'máy chủ')+(dkLastScanMs?', '+(dkLastScanMs/1000).toFixed(1).replace('.',',')+'s':'')+').';
     if(weakCam) t+=' Camera yếu nhất '+Math.round(weakCam.conf*100)+'% (cần 45% mới cảnh báo).';
-    else if(weakSign) t+=' Biển yếu nhất '+weakSign.sign+' '+Math.round(weakSign.conf*100)+'% (cần 60%).';
+    else if(weakSign) t+=' Biển yếu nhất '+dkSignLabel(weakSign.sign)+' '+Math.round(weakSign.conf*100)+'% (cần 60%).';
     if(dkCloudErr) t+=' Máy chủ: '+dkCloudErr+'.';
     if(dkTilesSkipped) t+=' Bỏ bớt tile zoom lượt này để giữ nhịp quét.';
     return t;
@@ -2090,12 +2130,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
         if(fresh.length){
           fresh.forEach(function(d){ lastSignSent[d.sign]=now; });
+          dkSpeakSignName(fresh[0].sign);
           var crop=''; try{ var d0=fresh[0]; if(!dkCropCanvas) dkCropCanvas=document.createElement('canvas'); var cc=dkCropCanvas; var sx=Math.max(0,(d0.x-d0.w)/dkModelSize*v.videoWidth), sy=Math.max(0,(d0.y-d0.h)/dkModelSize*v.videoHeight*0.78), sw=Math.min(v.videoWidth-sx,d0.w*2/dkModelSize*v.videoWidth), sh=Math.min(v.videoHeight-sy,d0.h*2/dkModelSize*v.videoHeight*0.78); cc.width=320; cc.height=Math.max(1,Math.round(320*sh/Math.max(sw,1))); cc.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,cc.width,cc.height); crop=cc.toDataURL('image/jpeg',0.7); }catch(e){}
           postSign({sign:fresh[0].sign,image:crop},function(j){
-            status(j&&j.ok?('Máy đọc biển '+fresh[0].sign+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+fresh[0].sign+', máy chủ chưa nhận báo cáo.');
+            status(j&&j.ok?('Máy đọc biển '+dkSignLabel(fresh[0].sign)+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+dkSignLabel(fresh[0].sign)+', máy chủ chưa nhận báo cáo.');
           });
         }else if(dets.length||camDets.length){
-          status(camDets.length?'Đang quét.':'Máy thấy biển '+dets[0].sign+', đã báo gần đây.');
+          status(camDets.length?'Đang quét.':'Máy thấy biển '+dkSignLabel(dets[0].sign)+', đã báo gần đây.');
         }else if(geminiOn()&&!(window.DKResource&&window.DKResource.trackedSignFresh(6000))){
           /* Gemini chay nen, khong chan vong quet: truoc day await
              Gemini lam signBusy giu vai giay, ket qua bien ve cham. */

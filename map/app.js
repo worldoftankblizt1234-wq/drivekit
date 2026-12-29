@@ -9383,6 +9383,7 @@ function checkPoiProximity(lat, lng) {
     }
   });
 }
+window.dkSpeakWarning = function (text) { speak(text, 'warning'); };
 function speak(text, category = 'nav') {
   try{ if(window.DKResource) window.DKResource.noteNavVoice(category); }catch(e){}
   const mode = voiceSettings[category];
