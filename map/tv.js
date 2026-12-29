@@ -1,8 +1,18 @@
-// Đường Việt — Truyền hình. Kênh phát trong app chỉ dùng luồng công khai của
-// chính đài (CDN của đài, cho phép nhúng). Kênh VTV mở trang chính thức
-// VTVgo vì VTV không công bố luồng nhúng cho bên thứ ba — không dùng nguồn lậu.
+// Đường Việt — Truyền hình. Phát trong app bằng luồng HLS công khai trên
+// CDN của chính đài (VTV Digital, đài địa phương, SCTV), kiểm chứng từng
+// kênh còn sống + cho phép nhúng (CORS) trước khi đưa vào danh sách.
 (function () {
   var CHANNELS = [
+    { name: 'VTV1', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv1/master.m3u8' },
+    { name: 'VTV2', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv2/master.m3u8' },
+    { name: 'VTV3', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv3/master.m3u8' },
+    { name: 'VTV4', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv4/master.m3u8' },
+    { name: 'VTV5', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv5/master.m3u8' },
+    { name: 'VTV5 Tây Nam Bộ', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv5tnb/master.m3u8' },
+    { name: 'VTV5 Tây Nguyên', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv5tn/master.m3u8' },
+    { name: 'VTV7', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv7/master.m3u8' },
+    { name: 'VTV8', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv8/master.m3u8' },
+    { name: 'VTV9', group: 'Quốc gia', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/vtv9/master.m3u8' },
     { name: 'An Giang TV1', group: 'Địa phương', url: 'https://luuchieu.truyenhinhso.vn/media/live/EC0F7C1B237EB60327827853/index.m3u8' },
     { name: 'Cần Thơ TV2', group: 'Địa phương', url: 'https://live.canthotv.vn/cs2/live.stream/playlist.m3u8' },
     { name: 'Đà Nẵng TV1', group: 'Địa phương', url: 'https://live.mediatech.vn/live/285b59a111d76974225a8e3004bfc31a509/chunklist.m3u8' },
@@ -28,15 +38,6 @@
     { name: 'SCTV18', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv18/master.m3u8' },
     { name: 'SCTV19', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv19/master.m3u8' },
     { name: 'SCTV20', group: 'SCTV', url: 'https://vtvgolive-sctvdrm.vtvdigital.vn/manifest/sctv20/master.m3u8' },
-    { name: 'VTV1', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV2', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV3', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV4', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV5', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV5 Tây Nam Bộ', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV7', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV8', group: 'Quốc gia', ext: 'https://vtvgo.vn' },
-    { name: 'VTV9', group: 'Quốc gia', ext: 'https://vtvgo.vn' }
   ];
   var hls = null, cur = -1, filter = 'Tất cả', sheet = null;
 
@@ -53,7 +54,10 @@
       '.dk-tv-x{width:40px;height:40px;border-radius:12px;border:1px solid var(--border,#e5e7eb);background:var(--bg-2,#f8fafc);color:var(--text,#111827);font-size:18px;cursor:pointer}' +
       '.dk-tv-warn{margin:0 16px 10px;padding:10px 12px;border-radius:12px;background:#fef3c7;color:#92400e;font-size:.86rem;font-weight:700;line-height:1.4}' +
       'body:not(.light-mode) .dk-tv-warn{background:#451a03;color:#fcd34d}' +
-      '#dkTvVideo{width:100%;aspect-ratio:16/9;background:#000;display:none}' +
+      '#dkTvWrap{position:relative;display:none;background:#000}' +
+      '#dkTvVideo{width:100%;aspect-ratio:16/9;background:#000;display:block}' +
+      '#dkTvOverlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.55);color:#fff;text-align:center;padding:16px;font-weight:700}' +
+      '#dkTvOverlay button{padding:12px 26px;border-radius:999px;border:0;background:#fff;color:#111827;font-size:1rem;font-weight:800;cursor:pointer}' +
       '.dk-tv-now{padding:8px 16px 0;font-weight:800;display:none}' +
       '.dk-tv-search{margin:10px 16px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--border,#e5e7eb);background:#fff;color:#1f2937;font-size:1rem;width:calc(100% - 32px);box-sizing:border-box}' +
       '.dk-tv-chips{display:flex;gap:8px;padding:12px 16px 4px;overflow-x:auto}' +
@@ -75,7 +79,7 @@
     sheet.innerHTML =
       '<div class="dk-tv-head"><button class="dk-tv-x" id="dkTvClose" aria-label="Đóng">✕</button><h2>Truyền hình</h2></div>' +
       '<div class="dk-tv-warn">⚠️ Không xem truyền hình khi đang lái xe. Chỉ xem khi đã đỗ xe an toàn hoặc để hành khách xem.</div>' +
-      '<video id="dkTvVideo" controls playsinline></video>' +
+      '<div id="dkTvWrap"><video id="dkTvVideo" controls playsinline></video><div id="dkTvOverlay"><div id="dkTvOverlayMsg"></div><button id="dkTvOverlayBtn"></button></div></div>' +
       '<div class="dk-tv-now" id="dkTvNow"></div>' +
       '<input class="dk-tv-search" id="dkTvSearch" type="search" placeholder="Tìm kênh">' +
       '<div class="dk-tv-chips" id="dkTvChips"></div>' +
@@ -106,7 +110,7 @@
       var row = document.createElement('button');
       row.className = 'dk-tv-row' + (i === cur ? ' playing' : '');
       row.innerHTML = '<span class="dk-tv-num">' + n + '</span><span class="dk-tv-name"><b></b><small></small></span>' +
-        (ch.url ? '<span class="dk-tv-badge">Xem trong app</span>' : '<span class="dk-tv-badge ext">VTVgo</span>');
+        '<span class="dk-tv-badge">Xem trong app</span>';
       row.querySelector('b').textContent = ch.name;
       row.querySelector('small').textContent = ch.group === 'Quốc gia' ? 'Truyền hình quốc gia' : (ch.group === 'SCTV' ? 'Truyền hình cáp SCTV' : 'Truyền hình địa phương');
       row.onclick = function () { play(i); };
@@ -115,35 +119,71 @@
     if (!n) list.innerHTML = '<div class="dk-tv-empty">Không tìm thấy kênh nào.</div>';
   }
 
+  var playTimer = null, recoveries = 0;
+  function overlay(msg, btn, fn) {
+    var o = document.getElementById('dkTvOverlay');
+    if (!msg) { o.style.display = 'none'; return; }
+    document.getElementById('dkTvOverlayMsg').textContent = msg;
+    var b = document.getElementById('dkTvOverlayBtn');
+    b.textContent = btn || ''; b.style.display = btn ? 'block' : 'none';
+    b.onclick = fn || null;
+    o.style.display = 'flex';
+  }
   function stop() {
+    if (playTimer) { clearTimeout(playTimer); playTimer = null; }
     var v = document.getElementById('dkTvVideo');
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
   }
-
+  function fail(ch, detail) {
+    if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+    document.getElementById('dkTvNow').textContent = 'Không phát được ' + ch.name + (detail ? ' (' + detail + ')' : '');
+    overlay('Kênh ' + ch.name + ' chưa phát được. Kiểm tra mạng rồi thử lại, hoặc chọn kênh khác.', 'Thử lại', function () { play(cur); });
+  }
+  function tryPlay(ch) {
+    var v = document.getElementById('dkTvVideo');
+    var pr = v.play();
+    if (pr && pr.catch) pr.catch(function (e) {
+      if (e && e.name === 'NotAllowedError') {
+        overlay(ch.name + ' đã sẵn sàng', '▶ Bấm để phát', function () { overlay(null); v.play().catch(function () {}); });
+      }
+    });
+  }
   function play(i) {
     var ch = CHANNELS[i];
-    if (ch.ext) { window.open(ch.ext, '_blank', 'noopener'); return; }
-    cur = i; render();
+    cur = i; recoveries = 0; render();
     var v = document.getElementById('dkTvVideo');
     var now = document.getElementById('dkTvNow');
-    v.style.display = 'block'; now.style.display = 'block';
-    now.textContent = 'Đang phát: ' + ch.name;
+    document.getElementById('dkTvWrap').style.display = 'block';
+    now.style.display = 'block';
+    now.textContent = 'Đang tải ' + ch.name + '…';
+    overlay('Đang tải ' + ch.name + '…', null, null);
     stop();
-    if (v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.src = ch.url; v.play().catch(function () {});
-    } else {
-      loadHls(function () {
-        if (!window.Hls || !window.Hls.isSupported()) { now.textContent = 'Máy này không phát được kênh trực tiếp.'; return; }
+    v.onplaying = function () {
+      if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+      overlay(null); now.textContent = 'Đang phát: ' + ch.name;
+    };
+    v.onerror = function () { if (cur === i && !hls) fail(ch, 'lỗi phát'); };
+    playTimer = setTimeout(function () { if (cur === i && v.paused) fail(ch, 'quá lâu không có hình'); }, 20000);
+    loadHls(function () {
+      if (cur !== i) return;
+      if (window.Hls && window.Hls.isSupported()) {
         hls = new window.Hls({ maxBufferLength: 20, capLevelToPlayerSize: true });
         hls.loadSource(ch.url); hls.attachMedia(v);
-        hls.on(window.Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () {}); });
+        hls.on(window.Hls.Events.MANIFEST_PARSED, function () { tryPlay(ch); });
         hls.on(window.Hls.Events.ERROR, function (ev, d) {
-          if (d && d.fatal) now.textContent = 'Kênh ' + ch.name + ' đang lỗi hoặc tạm ngừng phát. Thử kênh khác nhé.';
+          if (!d || !d.fatal || cur !== i) return;
+          if (recoveries < 2 && d.type === window.Hls.ErrorTypes.NETWORK_ERROR) { recoveries++; hls.startLoad(); return; }
+          if (recoveries < 2 && d.type === window.Hls.ErrorTypes.MEDIA_ERROR) { recoveries++; hls.recoverMediaError(); return; }
+          fail(ch, d.details || d.type || 'lỗi luồng');
         });
-      });
-    }
-    sheet.scrollTop = 0;
+      } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+        v.src = ch.url; tryPlay(ch);
+      } else {
+        fail(ch, 'máy không hỗ trợ phát trực tiếp');
+      }
+    });
+    var list = document.getElementById('dkTvList'); if (list) list.scrollTop = 0;
   }
 
   var hlsLoading = false, hlsQueue = [];
@@ -154,20 +194,26 @@
     hlsLoading = true;
     var s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js';
-    s.onload = function () { hlsQueue.splice(0).forEach(function (f) { f(); }); };
-    s.onerror = function () { hlsLoading = false; hlsQueue.splice(0).forEach(function (f) { f(); }); };
+    s.onload = function () { hlsLoading = false; hlsQueue.splice(0).forEach(function (f) { f(); }); };
+    s.onerror = function () {
+      hlsLoading = false;
+      var s2 = document.createElement('script');
+      s2.src = 'https://unpkg.com/hls.js@1.5.20/dist/hls.min.js';
+      s2.onload = s2.onerror = function () { hlsQueue.splice(0).forEach(function (f) { f(); }); };
+      document.head.appendChild(s2);
+    };
     document.head.appendChild(s);
   }
 
-  function close() { stop(); cur = -1; sheet.classList.remove('open'); render(); }
+  function close() { stop(); cur = -1; overlay(null); document.getElementById('dkTvWrap').style.display = 'none'; document.getElementById('dkTvNow').style.display = 'none'; sheet.classList.remove('open'); render(); }
 
   window.dkOpenTv = function (query) {
-    build(); sheet.classList.add('open');
+    build(); sheet.classList.add('open'); loadHls(function () {});
     if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; filter = 'Tất cả'; render(); } }
   };
   window.dkCloseTv = function () { if (sheet) close(); };
   window.dkTvPlayByName = function (query) {
-    build(); sheet.classList.add('open');
+    build(); sheet.classList.add('open'); loadHls(function () {});
     var q = norm(query).replace(/\b(kenh|dai|truyen hinh|tv)\b/g, ' ').replace(/\s+/g, ' ').trim();
     var best = -1, bestScore = 0;
     CHANNELS.forEach(function (ch, i) {
