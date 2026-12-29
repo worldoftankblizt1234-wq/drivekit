@@ -245,17 +245,34 @@
     <button class="report-btn" onclick="selectSignsType('penalty_camera')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#8b5cf6;"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 L21.5 7 V17 L15.5 13.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Camera phạt nguội</span></button>
     <button class="report-btn" onclick="selectSignsType('speed_limit')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10b981;"><path d="M4 14 a8 8 0 1 1 16 0"/><line x1="12" y1="14" x2="15.5" y2="9.5"/><line x1="4" y1="18" x2="20" y2="18"/></svg> <span style="margin-left:12px; font-size:1rem;">Biển báo tốc độ</span></button>
     <button class="report-btn" onclick="selectSignsType('toll')" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#f59e0b;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.5 9.5h.01M18.5 14.5h.01"/></svg> <span style="margin-left:12px; font-size:1rem;">Trạm thu phí</span></button>
-    <button class="report-btn" onclick="openSignPicker()" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#dc2626;"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Biển báo khác — chọn theo hình</span></button>
+    <button class="report-btn" onclick="openSignPicker()" style="flex-direction:row; justify-content:flex-start; padding:16px;"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#dc2626;"><circle cx="12" cy="12" r="9"/><line x1="5.5" y1="5.5" x2="18.5" y2="18.5"/></svg> <span style="margin-left:12px; font-size:1rem;">Báo cáo nhanh — biển thường gặp</span></button>
   </div>
 </div>
 
-<div class="report-modal" id="signPickerModal" style="z-index: 2650;">
-  <div class="report-header" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
-    <h2>Chọn biển báo</h2><button class="report-close" onclick="closeSignPicker()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+<div class="report-modal dk-quick-sheet" id="signPickerModal" style="z-index: 2650;">
+  <div class="dk-quick-handle"></div>
+  <div class="report-header dk-quick-head">
+    <h2>Báo cáo nhanh</h2><button class="report-close dk-quick-close" onclick="closeSignPicker()" aria-label="Đóng"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
   </div>
-  <div style="padding:12px 16px 4px;">
-    <input id="signPickerSearch" type="text" placeholder="Tìm biển: tốc độ 40, cấm rẽ trái..." oninput="renderSignPicker()" style="width:100%;padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:10px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:14px;box-sizing:border-box;">
-    <div id="signPickerTabs" style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+  <div class="dk-quick-scroll">
+    <div class="dk-quick-note"><span class="dk-clock-badge">◷</span> Biển có dấu đồng hồ sẽ hỏi thêm khung giờ áp dụng. Biển còn lại chạm là gửi kèm vị trí GPS.</div>
+    <h3 class="dk-quick-title">Biển thường gặp</h3>
+    <div id="dkQuickSignGrid"></div>
+    <div id="dkSignTimePanel" class="dk-time-panel" hidden>
+      <div class="dk-time-head"><img id="dkTimeSignImg" alt=""><div><b id="dkTimeSignName"></b><small>Biển này áp dụng khung giờ nào?</small></div></div>
+      <div class="dk-time-row">
+        <label>Từ <input type="time" id="dkTimeFrom" value="06:00"></label>
+        <label>Đến <input type="time" id="dkTimeTo" value="09:00"></label>
+      </div>
+      <div class="dk-time-actions">
+        <button class="dk-time-allday" onclick="dkSubmitSignTime(true)">Cả ngày</button>
+        <button class="dk-time-send" onclick="dkSubmitSignTime(false)">Gửi kèm khung giờ</button>
+        <button class="dk-time-cancel" onclick="dkCancelSignTime()">Huỷ</button>
+      </div>
+    </div>
+    <h3 class="dk-quick-title">Tất cả biển báo</h3>
+    <input id="signPickerSearch" type="text" placeholder="Tìm biển: tốc độ 40, cấm rẽ trái..." oninput="renderSignPicker()" class="dk-quick-search">
+    <div id="signPickerTabs">
       <button class="active" onclick="dkSignGroupTab('all', this)">Tất cả</button>
       <button onclick="dkSignGroupTab('Biển cấm', this)">Biển cấm</button>
       <button onclick="dkSignGroupTab('Cảnh báo', this)">Cảnh báo</button>
@@ -264,16 +281,45 @@
       <button onclick="dkSignGroupTab('Biển phụ', this)">Biển phụ</button>
       <button onclick="dkSignGroupTab('Cao tốc', this)">Cao tốc</button>
     </div>
+    <div id="signPickerGrid"></div>
   </div>
-  <div id="signPickerGrid" style="overflow-y:auto;padding:12px 16px 20px;"></div>
 </div>
 <style>
+.dk-quick-sheet{inset:auto 0 0 0!important;height:min(84dvh,760px);border-radius:20px 20px 0 0;background:var(--bg,#fff);color:var(--text,#0f172a);box-shadow:0 -8px 32px rgba(15,23,42,.35);}
+.dk-quick-handle{width:44px;height:4px;border-radius:999px;background:var(--border,#cbd5e1);margin:8px auto 2px;flex:none;}
+.dk-quick-head{background:var(--bg,#fff)!important;color:var(--text,#0f172a)!important;padding:8px 16px 4px!important;}
+.dk-quick-head h2{font-size:20px;margin:0;}
+.dk-quick-close{background:var(--bg-2,#f1f5f9)!important;color:var(--text,#0f172a)!important;}
+.dk-quick-scroll{overflow-y:auto;padding:4px 14px calc(18px + var(--safe-bottom,0px));}
+.dk-quick-note{font-size:13px;color:var(--text-muted,#64748b);margin:4px 0 10px;line-height:1.4;}
+.dk-clock-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#2563eb;color:#fff;font-size:12px;font-weight:800;vertical-align:-3px;}
+.dk-quick-title{font-size:16px;margin:12px 0 8px;color:var(--text,#0f172a);}
+#dkQuickSignGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.dk-quick-sign{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 4px;border:1px solid var(--border,#e2e8f0);border-radius:14px;background:var(--card,#fff);color:var(--text,#0f172a);cursor:pointer;font-size:11px;line-height:1.25;text-align:center;min-height:86px;}
+.dk-quick-sign:active{transform:scale(.97);}
+.dk-quick-sign img{width:42px;height:42px;object-fit:contain;}
+.dk-quick-sign .dk-clock-badge{position:absolute;top:5px;right:5px;}
+.dk-quick-sign small{color:var(--text-muted,#64748b);font-size:10px;font-weight:700;}
+.dk-time-panel{margin-top:12px;padding:14px;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--card,#fff);color:var(--text,#0f172a);}
+.dk-time-head{display:flex;gap:10px;align-items:center;margin-bottom:12px;}
+.dk-time-head img{width:44px;height:44px;object-fit:contain;}
+.dk-time-head b{display:block;font-size:15px;}
+.dk-time-head small{color:var(--text-muted,#64748b);}
+.dk-time-row{display:flex;gap:10px;}
+.dk-time-row label{flex:1;font-size:13px;font-weight:700;color:var(--text,#0f172a);}
+.dk-time-row input{width:100%;margin-top:5px;padding:10px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:16px;box-sizing:border-box;}
+.dk-time-actions{display:flex;gap:8px;margin-top:12px;}
+.dk-time-actions button{flex:1;padding:11px 6px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-weight:700;font-size:13px;cursor:pointer;}
+.dk-time-actions .dk-time-send{background:#2563eb;border-color:#2563eb;color:#fff;flex:1.4;}
+.dk-quick-search{width:100%;padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:10px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:14px;box-sizing:border-box;}
+#signPickerTabs{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
 #signPickerTabs button{padding:6px 12px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);font-size:13px;cursor:pointer;}
-#signPickerTabs button.active{background:#f59e0b;color:#fff;border-color:#f59e0b;font-weight:700;}
-#signPickerGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-.dk-sign-pick{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--bg-2,#f8fafc);color:var(--text,#0f172a);cursor:pointer;font-size:12px;line-height:1.25;text-align:center;}
-.dk-sign-pick img{width:44px;height:44px;}
-.dk-sign-pick-note{grid-column:1/-1;text-align:center;font-size:12px;color:#64748b;padding:6px;}
+#signPickerTabs button.active{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700;}
+#signPickerGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 0 4px;}
+.dk-sign-pick{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--card,#fff);color:var(--text,#0f172a);cursor:pointer;font-size:12px;line-height:1.25;text-align:center;}
+.dk-sign-pick img{width:44px;height:44px;object-fit:contain;}
+.dk-sign-pick .dk-clock-badge{position:absolute;top:5px;right:5px;}
+.dk-sign-pick-note{grid-column:1/-1;text-align:center;font-size:12px;color:var(--text-muted,#64748b);padding:6px;}
 #dkNavSignChip{display:flex;align-items:center;gap:10px;margin:6px 10px 0;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.95);color:#0f172a;box-shadow:0 4px 14px rgba(15,23,42,.25);cursor:pointer;}
 #dkNavSignChip.hidden{display:none;}
 #dkNavSignChip .dk-sign-icons{display:flex;align-items:center;gap:2px;flex:none;}
@@ -1008,7 +1054,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026122806"></script>
+<script type="module" src="app.js?v=2026122910"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026122907"></script>

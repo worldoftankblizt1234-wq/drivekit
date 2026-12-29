@@ -730,9 +730,102 @@ window.dkNavSignChipTap = function(){
 };
 /* ===== Chon bien bao de bao cao (kho Mapillary, ten tieng Viet cu the) ===== */
 var _dkSignGroup = 'all';
+/* Bao cao nhanh bien thuong gap: cham la gui kem GPS; bien hay co khung gio
+   (dau dong ho) hoi khung gio truoc, chon Ca ngay thi gui ngay. */
+var DK_TIMED_SIGN_VN = ['P.102','P.103a','P.104','P.106a','P.107b','P.123a','P.123b','P.124a','P.124c','P.130','P.131a','P.131b','P.131c','P.136','P.137','P.138'];
+function dkSignVnOf(code){
+  try{
+    var c = String(code || '');
+    var sp = c.match(/maximum-speed-limit-(\d+)/);
+    if (sp) return 'P.127-' + sp[1];
+    if (typeof DK_SIGN_CATALOG !== 'undefined'){
+      for (var i = 0; i < DK_SIGN_CATALOG.length; i++) if (DK_SIGN_CATALOG[i].code === c) return DK_SIGN_CATALOG[i].vn || '';
+    }
+    var nm = signViName(c);
+    return nm.ma || '';
+  }catch(e){ return ''; }
+}
+function dkSignTimed(code){
+  var vn = dkSignVnOf(code);
+  return /^P\.127-\d+$/.test(vn) || DK_TIMED_SIGN_VN.indexOf(vn) >= 0;
+}
+function dkSignName(code){
+  try{
+    var c = String(code || '');
+    if (typeof DK_SIGN_CATALOG !== 'undefined'){
+      for (var i = 0; i < DK_SIGN_CATALOG.length; i++) if (DK_SIGN_CATALOG[i].code === c) return DK_SIGN_CATALOG[i].name;
+    }
+    var nm = signViName(c);
+    return (nm.ma ? nm.ma + ' ' : '') + nm.ten;
+  }catch(e){ return String(code || 'Biển báo'); }
+}
+var DK_QUICK_SIGNS = [
+  ['vn--r420'],['vn--r421'],['vn--p130'],['vn--p131a'],
+  ['vn--p125'],['regulatory--end-of-no-overtaking'],
+  ['regulatory--maximum-speed-limit-40'],['regulatory--maximum-speed-limit-50'],
+  ['regulatory--maximum-speed-limit-60'],['regulatory--maximum-speed-limit-70'],
+  ['regulatory--maximum-speed-limit-80'],['regulatory--maximum-speed-limit-90'],
+  ['regulatory--maximum-speed-limit-100'],['regulatory--maximum-speed-limit-120'],
+  ['regulatory--end-of-maximum-speed-limit-50','DP.127 Hết hạn chế tốc độ 50 km/h'],
+  ['regulatory--end-of-maximum-speed-limit-60','DP.127 Hết hạn chế tốc độ 60 km/h'],
+  ['regulatory--end-of-maximum-speed-limit-70','DP.127 Hết hạn chế tốc độ 70 km/h'],
+  ['regulatory--end-of-maximum-speed-limit-80','DP.127 Hết hạn chế tốc độ 80 km/h'],
+  ['vn--p102'],['vn--p103a'],['vn--p104'],['vn--p106a'],
+  ['vn--p123a'],['vn--p123b'],['regulatory--no-u-turn'],['vn--p124c'],
+  ['vn--p136'],['vn--p137'],['vn--p107b'],['vn--p112'],
+  ['vn--p128'],['vn--w207a'],['vn--i423a'],['vn--i408']
+];
+var _dkPendingSign = null;
+function dkQuickSignName(item){ return item[1] || dkSignName(item[0]); }
+window.renderQuickSigns = function(){
+  var grid = document.getElementById('dkQuickSignGrid');
+  if (!grid) return;
+  grid.innerHTML = DK_QUICK_SIGNS.map(function(item, i){
+    var code = item[0], name = dkQuickSignName(item);
+    var vn = dkSignVnOf(code) || name.split(' ')[0];
+    var short = name.replace(/^\S+\s+/, '');
+    return '<button class="dk-quick-sign" onclick="dkTapQuickSign(' + i + ')">'
+      + (dkSignTimed(code) ? '<span class="dk-clock-badge">◷</span>' : '')
+      + '<img src="' + signIconUrl(code) + '" loading="lazy" onerror="dkSignImgErr(this)" alt="">'
+      + '<span>' + short + '</span><small>' + vn + '</small></button>';
+  }).join('');
+};
+window.dkTapQuickSign = function(i){
+  var item = DK_QUICK_SIGNS[i];
+  if (!item) return;
+  dkTapSign(item[0], dkQuickSignName(item));
+};
+window.dkTapSign = function(code, name){
+  if (!lastUserPos) return alert('Chưa lấy được vị trí GPS!');
+  if (dkSignTimed(code)){
+    _dkPendingSign = { code: code, name: name || dkSignName(code) };
+    var panel = document.getElementById('dkSignTimePanel');
+    document.getElementById('dkTimeSignName').textContent = _dkPendingSign.name;
+    var img = document.getElementById('dkTimeSignImg');
+    img.dataset.g = 1; img.style.display = ''; img.src = signIconUrl(code); img.onerror = function(){ dkSignImgErr(img); };
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  submitTrafficSign(code, { name: name });
+};
+window.dkCancelSignTime = function(){
+  _dkPendingSign = null;
+  document.getElementById('dkSignTimePanel').hidden = true;
+};
+window.dkSubmitSignTime = function(allDay){
+  if (!_dkPendingSign) return;
+  var from = document.getElementById('dkTimeFrom').value;
+  var to = document.getElementById('dkTimeTo').value;
+  if (!allDay && (!from || !to)) return alert('Chọn giờ bắt đầu và giờ kết thúc, hoặc bấm Cả ngày.');
+  var pending = _dkPendingSign;
+  dkCancelSignTime();
+  submitTrafficSign(pending.code, { name: pending.name, timeFrom: allDay ? null : from, timeTo: allDay ? null : to, allDay: !!allDay });
+};
 window.openSignPicker = function(){
   document.getElementById('signsMenuModal').classList.remove('open');
   document.getElementById('signPickerModal').classList.add('open');
+  renderQuickSigns();
   renderSignPicker();
 };
 window.closeSignPicker = function(){
@@ -756,16 +849,23 @@ window.renderSignPicker = function(){
   });
   var shown = list.slice(0, 300);
   grid.innerHTML = shown.map(function(s){
-    return '<button class="dk-sign-pick" onclick="submitTrafficSign(\'' + s.code + '\')"><img src="' + signIconUrl(s.code) + '" loading="lazy" onerror="dkSignImgErr(this)"><span>' + s.name + '</span></button>';
+    return '<button class="dk-sign-pick" onclick="dkTapSign(\'' + s.code + '\')">'
+      + (dkSignTimed(s.code) ? '<span class="dk-clock-badge">◷</span>' : '')
+      + '<img src="' + signIconUrl(s.code) + '" loading="lazy" onerror="dkSignImgErr(this)"><span>' + s.name + '</span></button>';
   }).join('') + (list.length > shown.length ? '<div class="dk-sign-pick-note">Còn ' + (list.length - shown.length) + ' biển — gõ tên để tìm nhanh hơn</div>' : '');
 };
-window.submitTrafficSign = async function(code){
+window.submitTrafficSign = async function(code, opts){
   if (!lastUserPos) return alert('Chưa lấy được vị trí GPS!');
+  opts = opts || {};
   document.getElementById('signPickerModal').classList.remove('open');
   var now = Date.now();
+  var name = opts.name || dkSignName(code);
+  var data = { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'traffic_sign', sign_code: code, sign_vn: dkSignVnOf(code), sign_name: name, timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid };
+  if (opts.timeFrom && opts.timeTo){ data.time_from = opts.timeFrom; data.time_to = opts.timeTo; data.time_window = opts.timeFrom + '-' + opts.timeTo; }
+  else if (opts.allDay){ data.time_window = 'all_day'; }
   try{
-    await dkPoiWrite('create_report', { data: { lat: lastUserPos.lat, lng: lastUserPos.lng, type: 'traffic_sign', sign_code: code, sign_name: dkSignName(code), timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid } });
-    showCustomToast('Đã báo cáo biển: ' + dkSignName(code), 'success');
+    await dkPoiWrite('create_report', { data: data });
+    showCustomToast('Đã báo cáo biển: ' + name + (data.time_window && data.time_window !== 'all_day' ? ' (' + data.time_window + ')' : ''), 'success');
     try{ renderReportsOnMap(); }catch(e){}
   }catch(e){ alert('Lỗi: ' + e.message); }
 };
