@@ -98,7 +98,16 @@
       '#dkFmBar{display:none;align-items:center;gap:12px;margin:10px 16px 0;padding:12px 14px;border-radius:16px;background:#111827;color:#fff}' +
       'body:not(.light-mode) #dkFmBar{background:#fff;color:#111827}' +
       '#dkFmBar .dk-fm-now{flex:1;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '#dkFmToggle{width:46px;height:46px;border-radius:50%;border:0;background:#2563eb;color:#fff;font-size:18px;cursor:pointer;flex:none}';
+      '#dkFmToggle{width:46px;height:46px;border-radius:50%;border:0;background:#2563eb;color:#fff;font-size:17px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}' +
+      '#dkMiniTv{position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;width:min(46vw,224px);aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden;box-shadow:0 10px 32px rgba(0,0,0,.45);z-index:11400;display:none;touch-action:none;cursor:pointer}' +
+      '#dkMiniTv video{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}' +
+      '#dkMiniTv .dk-mini-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}' +
+      '#dkMiniTv .dk-mini-name{position:absolute;left:8px;bottom:6px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:.72rem;font-weight:800;pointer-events:none}' +
+      '#dkMiniFm{position:fixed;left:12px;right:12px;bottom:calc(118px + env(safe-area-inset-bottom));z-index:11400;display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:999px;background:#111827;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.4)}' +
+      '#dkMiniFm .dk-mini-fm-name{flex:1;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}' +
+      '#dkMiniFm button{width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px}' +
+      '#dkMiniFmToggle{background:#2563eb;color:#fff}' +
+      '#dkMiniFmX{background:rgba(255,255,255,.16);color:#fff}';
     document.head.appendChild(st);
     sheet = document.createElement('div');
     sheet.id = 'dkTvSheet';
@@ -106,14 +115,27 @@
       '<div class="dk-tv-head"><button class="dk-tv-x" id="dkTvClose" aria-label="Đóng">✕</button><h2>Giải trí</h2></div>' +
       '<div class="dk-gt-tabs"><button class="dk-gt-tab" id="dkGtTabFm"><i class="fas fa-radio" aria-hidden="true"></i> FM</button><button class="dk-gt-tab" id="dkGtTabTv"><i class="fas fa-tv" aria-hidden="true"></i> TV</button></div>' +
       '<div class="dk-tv-warn" id="dkGtWarn">⚠️ Không xem truyền hình khi đang lái xe. Chỉ xem khi đã đỗ xe an toàn hoặc để hành khách xem. Nghe FM thì cứ nghe thoải mái.</div>' +
-      '<div id="dkFmBar"><button id="dkFmToggle" aria-label="Phát hoặc dừng FM">⏸</button><div class="dk-fm-now" id="dkFmNow"></div></div>' +
+      '<div id="dkFmBar"><button id="dkFmToggle" aria-label="Phát hoặc dừng FM"><i class="fas fa-pause" aria-hidden="true"></i></button><div class="dk-fm-now" id="dkFmNow"></div></div>' +
       '<div id="dkTvWrap"><video id="dkTvVideo" controls playsinline></video><div id="dkTvOverlay"><div id="dkTvOverlayMsg"></div><button id="dkTvOverlayBtn"></button></div></div>' +
       '<div class="dk-tv-now" id="dkTvNow"></div>' +
       '<input class="dk-tv-search" id="dkTvSearch" type="search" placeholder="Tìm kênh">' +
       '<div class="dk-tv-chips" id="dkTvChips"></div>' +
       '<div class="dk-tv-list" id="dkTvList"></div>';
     document.body.appendChild(sheet);
-    document.getElementById('dkTvClose').onclick = close;
+    var miniTv = document.createElement('div');
+    miniTv.id = 'dkMiniTv';
+    miniTv.innerHTML = '<span class="dk-mini-name" id="dkMiniTvName"></span><button class="dk-mini-x" id="dkMiniTvX" aria-label="Tắt TV"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    document.body.appendChild(miniTv);
+    var miniFm = document.createElement('div');
+    miniFm.id = 'dkMiniFm';
+    miniFm.innerHTML = '<i class="fas fa-radio" aria-hidden="true"></i><div class="dk-mini-fm-name" id="dkMiniFmName"></div><button id="dkMiniFmToggle" aria-label="Phát hoặc dừng FM"><i class="fas fa-pause" aria-hidden="true"></i></button><button id="dkMiniFmX" aria-label="Tắt FM"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    document.body.appendChild(miniFm);
+    document.getElementById('dkMiniTvX').onclick = function (e) { e.stopPropagation(); stopAll(); };
+    document.getElementById('dkMiniFmX').onclick = function () { stopAll(); };
+    document.getElementById('dkMiniFmToggle').onclick = fmToggle;
+    document.getElementById('dkMiniFmName').onclick = function () { window.dkOpenGiaiTri('fm'); };
+    makeDraggable(miniTv);
+    document.getElementById('dkTvClose').onclick = function () { close(true); };
     document.getElementById('dkGtTabFm').onclick = function () { setTab('fm'); };
     document.getElementById('dkGtTabTv').onclick = function () { setTab('tv'); };
     document.getElementById('dkFmToggle').onclick = fmToggle;
@@ -158,7 +180,10 @@
     if (!bar) return;
     bar.style.display = show ? 'flex' : 'none';
     if (msg) document.getElementById('dkFmNow').textContent = msg;
-    document.getElementById('dkFmToggle').textContent = (fmAudio && !fmAudio.paused) ? '⏸' : '▶';
+    var ic = (fmAudio && !fmAudio.paused) ? '<i class="fas fa-pause" aria-hidden="true"></i>' : '<i class="fas fa-play" aria-hidden="true"></i>';
+    document.getElementById('dkFmToggle').innerHTML = ic;
+    var mt = document.getElementById('dkMiniFmToggle'); if (mt) mt.innerHTML = ic;
+    var mn = document.getElementById('dkMiniFmName'); if (mn && msg) mn.textContent = msg;
   }
   function fmToggle() {
     if (!fmAudio || fmCur < 0) return;
@@ -167,6 +192,7 @@
     setTimeout(function () { fmBar(null, true); }, 300);
   }
   function fmPlay(i) {
+    hideMinis(); restoreVideo();
     var st = FM[i];
     fmCur = i; render();
     stop(); cur = -1;
@@ -180,7 +206,7 @@
     fmTimer = setTimeout(function () { if (fmCur === i && fmAudio.paused) fmBar('Đài ' + st.name + ' chưa phát được, kiểm tra mạng rồi bấm lại', true); }, 20000);
     function go() {
       if (fmCur !== i) return;
-      fmAudio.play().catch(function () { fmBar(st.name + ' đã sẵn sàng, bấm ▶ để nghe', true); });
+      fmAudio.play().catch(function () { fmBar(st.name + ' đã sẵn sàng, bấm nút phát để nghe', true); });
     }
     if (/\.m3u8(\?|$)/.test(st.url)) {
       loadHls(function () {
@@ -265,11 +291,12 @@
     var pr = v.play();
     if (pr && pr.catch) pr.catch(function (e) {
       if (e && e.name === 'NotAllowedError') {
-        overlay(ch.name + ' đã sẵn sàng', '▶ Bấm để phát', function () { overlay(null); v.play().catch(function () {}); });
+        overlay(ch.name + ' đã sẵn sàng', 'Bấm để phát', function () { overlay(null); v.play().catch(function () {}); });
       }
     });
   }
   function play(i) {
+    hideMinis(); restoreVideo();
     fmStop(); fmCur = -1; fmBar(null, false);
     var ch = CHANNELS[i];
     cur = i; recoveries = 0; render();
@@ -326,26 +353,88 @@
     document.head.appendChild(s);
   }
 
-  function close() { stop(); fmStop(); fmCur = -1; fmBar(null, false); cur = -1; overlay(null); document.getElementById('dkTvWrap').style.display = 'none'; document.getElementById('dkTvNow').style.display = 'none'; sheet.classList.remove('open'); render(); }
+  function hideMinis() {
+    var a = document.getElementById('dkMiniTv'); if (a) a.style.display = 'none';
+    var b = document.getElementById('dkMiniFm'); if (b) b.style.display = 'none';
+  }
+  function restoreVideo() {
+    var v = document.getElementById('dkTvVideo'), wrap = document.getElementById('dkTvWrap');
+    if (v && wrap && v.parentNode !== wrap) { wrap.insertBefore(v, wrap.firstChild); v.controls = true; }
+  }
+  function makeDraggable(el) {
+    var sx, sy, ox, oy, moved;
+    el.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button')) return;
+      var r = el.getBoundingClientRect();
+      sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; moved = false;
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (sx === undefined) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      var w = el.offsetWidth, h = el.offsetHeight;
+      el.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, ox + dx)) + 'px';
+      el.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, oy + dy)) + 'px';
+      el.style.right = 'auto';
+    });
+    el.addEventListener('pointerup', function () {
+      var wasMoved = moved; sx = undefined;
+      if (!wasMoved) window.dkOpenGiaiTri('tv');
+    });
+  }
+  function minimize() {
+    sheet.classList.remove('open');
+    var v = document.getElementById('dkTvVideo');
+    if (cur >= 0 && (hls || (v && v.src))) {
+      var mini = document.getElementById('dkMiniTv');
+      document.getElementById('dkMiniTvName').textContent = CHANNELS[cur].name;
+      v.controls = false;
+      mini.insertBefore(v, mini.firstChild);
+      mini.style.display = 'block';
+      if (v.paused) v.play().catch(function () {});
+      return true;
+    }
+    if (fmCur >= 0 && fmAudio && (fmHls || fmAudio.src)) {
+      document.getElementById('dkMiniFmName').textContent = 'Đang nghe: ' + FM[fmCur].name;
+      document.getElementById('dkMiniFm').style.display = 'flex';
+      fmBar(null, true);
+      return true;
+    }
+    return false;
+  }
+  function stopAll() {
+    hideMinis(); restoreVideo();
+    stop(); fmStop(); fmCur = -1; fmBar(null, false); cur = -1; overlay(null);
+    var w = document.getElementById('dkTvWrap'); if (w) w.style.display = 'none';
+    var n = document.getElementById('dkTvNow'); if (n) n.style.display = 'none';
+    if (sheet) sheet.classList.remove('open');
+    render();
+  }
+  function close(min) {
+    if (min && minimize()) { render(); return; }
+    stopAll();
+  }
 
   window.dkOpenGiaiTri = function (t) {
-    build(); sheet.classList.add('open'); loadHls(function () {});
+    build(); hideMinis(); restoreVideo(); sheet.classList.add('open'); loadHls(function () {});
     setTab(t === 'tv' ? 'tv' : 'fm');
   };
   window.dkOpenTv = function (query) {
-    build(); sheet.classList.add('open'); loadHls(function () {});
+    build(); hideMinis(); restoreVideo(); sheet.classList.add('open'); loadHls(function () {});
     setTab('tv');
     if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; filter = 'Tất cả'; renderChips(); render(); } }
   };
   window.dkOpenFm = function (query) {
-    build(); sheet.classList.add('open'); loadHls(function () {});
+    build(); hideMinis(); restoreVideo(); sheet.classList.add('open'); loadHls(function () {});
     setTab('fm');
     if (query) { var inp = document.getElementById('dkTvSearch'); if (inp) { inp.value = query; fmFilter = 'Tất cả'; renderChips(); render(); } }
   };
   window.dkCloseTv = function () { if (sheet) close(); };
   window.dkCloseGiaiTri = window.dkCloseTv;
   window.dkFmPlayByName = function (query) {
-    build(); sheet.classList.add('open'); loadHls(function () {});
+    build(); hideMinis(); restoreVideo(); sheet.classList.add('open'); loadHls(function () {});
     setTab('fm');
     var q = norm(query).replace(/\b(dai|fm|radio|phat thanh)\b/g, ' ').replace(/\s+/g, ' ').trim();
     var best = -1, bestScore = 0;
@@ -364,7 +453,7 @@
     return FM[best].name;
   };
   window.dkTvPlayByName = function (query) {
-    build(); sheet.classList.add('open'); loadHls(function () {});
+    build(); hideMinis(); restoreVideo(); sheet.classList.add('open'); loadHls(function () {});
     setTab('tv');
     var q = norm(query).replace(/\b(kenh|dai|truyen hinh|tv)\b/g, ' ').replace(/\s+/g, ' ').trim();
     var best = -1, bestScore = 0;
