@@ -308,24 +308,76 @@ const SIGN_CAT_PREFIX = { cam: 'regulatory--', canh_bao: 'warning--', hieu_lenh:
    sign_id (thuoc tinh id cua tile) + uid nguoi bao, trung uid chi tinh 1. */
 var _dkHiddenSignIds = new Set();
 var _dkSignGoneById = {};
+/* Camera co san tren ban do (camera toc do + CCTV Mapillary) cung co che:
+   2 nguoi khac nhau bao 'camera khong ton tai' thi an camera do. Khoa theo
+   nguon + id camera (speed:<id> / cctv:<id>), thieu id thi theo toa do. */
+var _dkHiddenCameraKeys = new Set();
+var _dkCameraGoneByKey = {};
+function dkCameraKey(source, id, lat, lon){
+  var sid = (id !== undefined && id !== null && id !== '') ? String(id) : (Number(lat).toFixed(5) + ',' + Number(lon).toFixed(5));
+  return String(source || 'cam') + ':' + sid;
+}
+function dkRefreshCameraSources(){
+  try{ if (map && map.getSource(CAMERA_SRC_ID)) map.getSource(CAMERA_SRC_ID).setData(camerasGeoJSON()); }catch(e){}
+  try{ if (map && map.getSource(CCTV_SRC_ID)) map.getSource(CCTV_SRC_ID).setData(dkCctvGeoJSON()); }catch(e){}
+}
+window.dkReportCameraGone = async function(camKey, lat, lng, btn){
+  try{
+    camKey = String(camKey || '');
+    if (!camKey) return;
+    if (!currentUser || !currentUser.uid){ alert('Bạn cần đăng nhập để báo camera không tồn tại.'); return; }
+    var mine = _dkCameraGoneByKey[camKey] && _dkCameraGoneByKey[camKey][String(currentUser.uid)];
+    if (mine){ showCustomToast('Bạn đã báo camera này rồi. Cần thêm một người khác báo nữa thì camera mới bị ẩn.', 'info'); return; }
+    if (!confirm('Báo camera tại đây không còn tồn tại ngoài đường?\nĐủ 2 người khác nhau báo thì camera sẽ bị ẩn khỏi bản đồ.')) return;
+    if (btn){ btn.disabled = true; btn.textContent = 'Đang gửi...'; }
+    var now = Date.now();
+    await dkPoiWrite('create_report', { data: { lat: lat, lng: lng, type: 'camera_not_exist', camera_id: camKey, timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid } });
+    if (!_dkCameraGoneByKey[camKey]) _dkCameraGoneByKey[camKey] = {};
+    _dkCameraGoneByKey[camKey][String(currentUser.uid)] = 1;
+    var count = Object.keys(_dkCameraGoneByKey[camKey]).length;
+    if (count >= 2){
+      _dkHiddenCameraKeys.add(camKey);
+      dkRefreshCameraSources();
+      showCustomToast('Đã đủ 2 người báo, camera đã bị ẩn khỏi bản đồ.', 'success');
+    } else {
+      showCustomToast('Đã ghi nhận. Cần thêm 1 người nữa báo camera không tồn tại thì camera sẽ bị ẩn.', 'success');
+    }
+    if (btn){ btn.textContent = 'Đã báo camera không tồn tại'; }
+  }catch(e){
+    if (btn){ btn.disabled = false; btn.textContent = 'Camera không tồn tại'; }
+    alert('Lỗi: ' + e.message);
+  }
+};
 function dkSignIdOfProps(props){ try{ return (props && props.id !== undefined && props.id !== null && props.id !== '') ? String(props.id) : ''; }catch(e){ return ''; } }
 function dkRecomputeHiddenSigns(){
   try{
-    var byId = {};
+    var byId = {}, byCam = {};
     var reps = (typeof allReports !== 'undefined' && allReports) || {};
     for (var k in reps){
       var r = reps[k];
-      if (!r || r.type !== 'sign_not_exist' || !r.sign_id || !r.uid) continue;
-      var id = String(r.sign_id);
-      if (!byId[id]) byId[id] = {};
-      byId[id][String(r.uid)] = 1;
+      if (!r || !r.uid) continue;
+      if (r.type === 'sign_not_exist' && r.sign_id){
+        var id = String(r.sign_id);
+        if (!byId[id]) byId[id] = {};
+        byId[id][String(r.uid)] = 1;
+      } else if (r.type === 'camera_not_exist' && r.camera_id){
+        var ck = String(r.camera_id);
+        if (!byCam[ck]) byCam[ck] = {};
+        byCam[ck][String(r.uid)] = 1;
+      }
     }
     _dkSignGoneById = byId;
+    _dkCameraGoneByKey = byCam;
     var hidden = new Set();
     Object.keys(byId).forEach(function(id){ if (Object.keys(byId[id]).length >= 2) hidden.add(id); });
     var changed = hidden.size !== _dkHiddenSignIds.size || Array.from(hidden).some(function(id){ return !_dkHiddenSignIds.has(id); });
     _dkHiddenSignIds = hidden;
     if (changed){ try{ applySignLayerFilter(); }catch(e){} try{ refreshSignFramesSoon(60); }catch(e){} }
+    var hiddenCam = new Set();
+    Object.keys(byCam).forEach(function(ck){ if (Object.keys(byCam[ck]).length >= 2) hiddenCam.add(ck); });
+    var camChanged = hiddenCam.size !== _dkHiddenCameraKeys.size || Array.from(hiddenCam).some(function(ck){ return !_dkHiddenCameraKeys.has(ck); });
+    _dkHiddenCameraKeys = hiddenCam;
+    if (camChanged) dkRefreshCameraSources();
     return hidden;
   }catch(e){ return _dkHiddenSignIds; }
 }
@@ -5174,7 +5226,7 @@ async function loadCameras() {
   addCamerasLayer();
 }
 function camerasGeoJSON() {
-  return { type: 'FeatureCollection', features: allCameras.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', name: p.name || '', note: p.note || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
+  return { type: 'FeatureCollection', features: allCameras.filter(p => !_dkHiddenCameraKeys.has(dkCameraKey('speed', p.id, p.lat, p.lon))).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', type: 'speed_camera', icon: CAMERA_ICON_NAMES[CAMERA_TYPE_ICON.speed_camera], maxspeed: (typeof p.maxspeed === 'number' ? p.maxspeed : null), ref: p.ref || '', name: p.name || '', note: p.note || '', direction: (typeof p.direction === 'number' ? p.direction : null), lat: p.lat, lon: p.lon } })) };
 }
 function loadCameraIcons() {
   // [v228d] Nap icon PNG (base64 trong camera-icons.js) KHONG qua map.loadImage
@@ -5238,9 +5290,10 @@ function addCamerasLayer() {
         const limit = (p.maxspeed !== null && p.maxspeed !== undefined && p.maxspeed !== '') ? ('Giới hạn: ' + Number(p.maxspeed) + ' km/h') : 'Giới hạn: không rõ';
         const refLine = p.ref ? `<div style="font-size:0.75rem;color:#666">Mã: ${escapeHtml(String(p.ref))}</div>` : '';
         const noteLine = p.note ? `<div style="font-size:0.75rem;color:#666">${escapeHtml(String(p.note))}</div>` : '';
-        new maplibregl.Popup({ offset: 18 })
+        const camKey = dkCameraKey('speed', p.id, p.lat, p.lon);
+        new maplibregl.Popup({ offset: 18, className: 'dk-sign-popup' })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">${escapeHtml(String(p.name || 'Camera tốc độ'))}</div><div style="font-size:0.75rem;color:#666">${limit}</div>${noteLine}${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .setHTML(`<div style="font-weight:700">${escapeHtml(String(p.name || 'Camera tốc độ'))}</div><div style="font-size:0.75rem;color:#666">${limit}</div>${noteLine}${refLine}<div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div><button type="button" class="dk-sign-gone-btn" onclick="dkReportCameraGone('${camKey.replace(/'/g, '')}',${Number(p.lat)},${Number(p.lon)},this)">Camera không tồn tại</button>`)
           .addTo(map);
       });
     }
@@ -5333,7 +5386,7 @@ function dkCctvRouteDist(lat, lng, route, fromIdx) {
   } catch (e) { return null; }
 }
 function dkCctvGeoJSON() {
-  return { type: 'FeatureCollection', features: allCctv.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', icon: CCTV_ICON_NAME, lat: p.lat, lon: p.lon } })) };
+  return { type: 'FeatureCollection', features: allCctv.filter(p => !_dkHiddenCameraKeys.has(dkCameraKey('cctv', p.id, p.lat, p.lon))).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', icon: CCTV_ICON_NAME, lat: p.lat, lon: p.lon } })) };
 }
 function dkInitCctvLayer() {
   try {
@@ -5354,9 +5407,10 @@ function dkInitCctvLayer() {
         const p = f.properties || {};
         const coords = f.geometry && f.geometry.coordinates;
         if (!coords) return;
-        new maplibregl.Popup({ offset: 18 })
+        const camKey2 = dkCameraKey('cctv', p.id, p.lat, p.lon);
+        new maplibregl.Popup({ offset: 18, className: 'dk-sign-popup' })
           .setLngLat(coords)
-          .setHTML(`<div style="font-weight:700">Camera</div><div style="font-size:0.75rem;color:#666">Camera — AI nhận diện từ ảnh Mapillary, mọi loại CCTV, không riêng camera phạt nguội</div><div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div>`)
+          .setHTML(`<div style="font-weight:700">Camera</div><div style="font-size:0.75rem;color:#666">Camera — AI nhận diện từ ảnh Mapillary, mọi loại CCTV, không riêng camera phạt nguội</div><div style="font-size:0.75rem;color:#666">${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}</div><button type="button" class="dk-sign-gone-btn" onclick="dkReportCameraGone('${camKey2.replace(/'/g, '')}',${Number(p.lat)},${Number(p.lon)},this)">Camera không tồn tại</button>`)
           .addTo(map);
       });
     }
@@ -5406,6 +5460,7 @@ function dkCheckCctvProximity(lat, lng) {
     if (typeof voiceSettings !== 'undefined' && voiceSettings.warning === 'never') return;
     const fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
     for (const p of allCctv) {
+      if (_dkHiddenCameraKeys.has(dkCameraKey('cctv', p.id, p.lat, p.lon))) continue;
       if (warnedCctv.has(p.id)) continue;
       if (calcDist(lat, lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
       const rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
@@ -5429,6 +5484,7 @@ function dkCheckCctvProximity(lat, lng) {
       }
     }
     for (const p of allCameras) {
+      if (_dkHiddenCameraKeys.has(dkCameraKey('speed', p.id, p.lat, p.lon))) continue;
       if (!p.warn || warnedSpeedCameras.has(p.id)) continue;
       if (calcDist(lat, lng, p.lat, p.lon) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
       const rd = dkCctvRouteDist(p.lat, p.lon, currentRouteCoords, fromIdx);
@@ -6822,7 +6878,7 @@ function renderReportsOnMap() {
       bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-road-circle-xmark" style="font-size:1.1rem;"></i></div>',
       road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
-    if (rep.type === 'traffic_sign' || rep.type === 'sign_not_exist') continue; // bien dong gop / bao bien khong ton tai: khong ve marker
+    if (rep.type === 'traffic_sign' || rep.type === 'sign_not_exist' || rep.type === 'camera_not_exist') continue; // bien dong gop / bao bien khong ton tai: khong ve marker
     const el = document.createElement('div');
     el.innerHTML = icons[rep.type] || icons.pothole;
     let title = rep.type === 'traffic_sign' ? (rep.sign_name || dkSignName(rep.sign_code)) : rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
@@ -20196,6 +20252,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var best = null;
       for (var i = 0; i < allCameras.length; i++) {
         var c = allCameras[i];
+        if (typeof _dkHiddenCameraKeys !== 'undefined' && _dkHiddenCameraKeys.has(dkCameraKey('speed', c.id, c.lat, c.lon))) continue;
         var d = calcDist(lastUserPos.lat, lastUserPos.lng, c.lat, c.lon);
         if (d > 3000) continue;
         if (heading !== null && d > 80) {
