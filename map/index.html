@@ -1467,11 +1467,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   if(document.getElementById('dkCamSignBtn')) return;
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
-  var SIGN_CLASSES=['B.8a','Camera','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408'];
+  var SIGN_CLASSES=['B.8a','CCTV','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408','CCTV_gantry'];
   /* Ten bien tieng Viet cho moi lop mo hinh: lay tu danh muc san co
      (dictionary-signs.js) + bang bo sung cho lop gop/lop dac biet.
      Hien "ma - ten", giong doc chi doc ten. */
-  var DK_SIGN_NAME_EXTRA={'B.8a':'Cấm xe sơ-mi rơ-moóc','Camera':'Camera giao thông','DenDo':'Đèn đỏ','DenXanh':'Đèn xanh','HF10-chuong-ngai-vat':'Chướng ngại vật','HF31-cam-xe-may-re':'Cấm xe máy rẽ','HF44-cam-xe-buyt':'Cấm xe buýt','HF71-cam-oto-quay-dau-re-trai':'Cấm ô tô quay đầu và rẽ trái','I.420':'Bắt đầu khu đông dân cư','I.421':'Hết khu đông dân cư','P.111':'Cấm xe gắn máy, xe ba bánh','P.122':'Dừng lại','P.124b1':'Cấm ô tô quay đầu','P.133':'Hết cấm vượt','P.134':'Hết hạn chế tốc độ tối đa','P.135':'Hết tất cả các lệnh cấm','W.201':'Chỗ ngoặt nguy hiểm','W.202':'Nhiều chỗ ngoặt nguy hiểm liên tiếp','W.203':'Đường bị hẹp','W.205':'Nơi giao nhau của đường đồng cấp'};
+  var DK_SIGN_NAME_EXTRA={'B.8a':'Cấm xe sơ-mi rơ-moóc','Camera':'Camera giao thông','CCTV':'Có camera phía trước','CCTV_gantry':'Camera trên cần/long môn','DenDo':'Đèn đỏ','DenXanh':'Đèn xanh','HF10-chuong-ngai-vat':'Chướng ngại vật','HF31-cam-xe-may-re':'Cấm xe máy rẽ','HF44-cam-xe-buyt':'Cấm xe buýt','HF71-cam-oto-quay-dau-re-trai':'Cấm ô tô quay đầu và rẽ trái','I.420':'Bắt đầu khu đông dân cư','I.421':'Hết khu đông dân cư','P.111':'Cấm xe gắn máy, xe ba bánh','P.122':'Dừng lại','P.124b1':'Cấm ô tô quay đầu','P.133':'Hết cấm vượt','P.134':'Hết hạn chế tốc độ tối đa','P.135':'Hết tất cả các lệnh cấm','W.201':'Chỗ ngoặt nguy hiểm','W.202':'Nhiều chỗ ngoặt nguy hiểm liên tiếp','W.203':'Đường bị hẹp','W.205':'Nơi giao nhau của đường đồng cấp'};
   var dkSignCatByVn=null;
   function dkSignNameOf(code){
     var c=String(code||'');
@@ -1523,6 +1523,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkCamSpeakOn(){ return dkCamSetting('dk_cam_speak_on',true); }
   function dkCamTilesOn(){ return dkCamSetting('dk_cam_tiles_on',true); }
   function dkCamEngine(){ try{ var v=localStorage.getItem('dk_cam_engine'); return (v==='cloud'||v==='auto')?v:'device'; }catch(e){ return 'device'; } }
+  /* CCTV108 (2026-12-30, Minh chot dua vao): lop CCTV chung cho moi
+     camera (canh bao nhe 'co camera phia truoc'), CCTV_gantry cho
+     camera tren can/long mon (canh bao manh). Khong bat buoc hop ky
+     thuat. Lop Camera cu tu tang du phong v4/v5cam chuan hoa ve CCTV. */
+  function dkIsCam(sign){ return sign==='CCTV'||sign==='CCTV_gantry'||sign==='Camera'; }
+  function dkNormCam(sign){ return sign==='Camera'?'CCTV':sign; }
   function dkCamVehSens(){ try{ var n=parseInt(localStorage.getItem('dk_cam_veh_sens')||'3',10); return isFinite(n)?Math.max(1,Math.min(5,n)):3; }catch(e){ return 3; } }
   function dkCamFrontCm(){ try{ var n=parseInt(localStorage.getItem('dk_cam_front_cm')||'80',10); return isFinite(n)?Math.max(0,Math.min(400,n)):80; }catch(e){ return 80; } }
   function dkSpeedKmh(){
@@ -2197,18 +2203,27 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     return session;
   }
   var DK_MODEL_V4_ROLLBACK={cache:'dk-sign-model-v5',file:'sign107-camera-merged-v4-fp16.onnx',url:'https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v4-fp16.onnx',bytes:19224539};
-  var DK_MODEL_ACTIVE={cache:'dk-sign-model-v6-v5cam',file:'sign107-camera-merged-v5cam.onnx',url:'https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v5cam.onnx',bytes:19166301};
+  var DK_MODEL_V5CAM_ROLLBACK={cache:'dk-sign-model-v6-v5cam',file:'sign107-camera-merged-v5cam.onnx',url:'https://birthday-maps.worldoftankblizt1234.workers.dev/api/graph/sign107-camera-merged-v5cam.onnx',bytes:19166301};
+  var DK_MODEL_ACTIVE={cache:'dk-sign-model-v7-cctv108',file:'sign108-cctv-trial-2-fp16.onnx',url:'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',bytes:19167093};
+  var dkActiveClasses=SIGN_CLASSES;
   function loadMergedModel(){
     if(ortSession) return Promise.resolve(ortSession);
     if(ortLoading) return ortLoading;
-    /* Mot mo hinh gop bien 107 lop + camera (lop Camera o vi tri 1).
-       Ban thu v5cam (2026-12-29): cache rieng dk-sign-model-v6-v5cam
-       de khong dung nham file v4 da cache tren may nguoi dung.
-       Quay lai v4: doi DK_MODEL_ACTIVE thanh DK_MODEL_V4_ROLLBACK
-       (file v4 tren may chu giu nguyen, khong xoa). */
+    /* Mo hinh gop 108 lop: bien + CCTV (vi tri 1) + CCTV_gantry (cuoi).
+       Cache rieng dk-sign-model-v7-cctv108. Loi tai thi roi ve v5cam
+       (107 lop, lop Camera cu) roi v4; dkActiveClasses doi theo file
+       that su nap duoc de giai ma dung so lop. Rollback: doi
+       DK_MODEL_ACTIVE thanh DK_MODEL_V5CAM_ROLLBACK. */
     ortLoading=loadOneModel(DK_MODEL_ACTIVE.cache,DK_MODEL_ACTIVE.file,DK_MODEL_ACTIVE.url,DK_MODEL_ACTIVE.bytes,'mô hình gộp biển báo và camera')
-      .catch(function(e){ /* v5cam chua len hosting (404) thi dung v4, khong de mat du phong */
-        return loadOneModel(DK_MODEL_V4_ROLLBACK.cache,DK_MODEL_V4_ROLLBACK.file,DK_MODEL_V4_ROLLBACK.url,DK_MODEL_V4_ROLLBACK.bytes,'mô hình dự phòng'); })
+      .then(function(s){ dkActiveClasses=SIGN_CLASSES; return s; })
+      .catch(function(e){
+        return loadOneModel(DK_MODEL_V5CAM_ROLLBACK.cache,DK_MODEL_V5CAM_ROLLBACK.file,DK_MODEL_V5CAM_ROLLBACK.url,DK_MODEL_V5CAM_ROLLBACK.bytes,'mô hình dự phòng')
+          .then(function(s){ dkActiveClasses=SIGN_CLASSES.slice(0,107).map(function(c){ return c==='CCTV'?'Camera':c; }); return s; })
+          .catch(function(e2){
+            return loadOneModel(DK_MODEL_V4_ROLLBACK.cache,DK_MODEL_V4_ROLLBACK.file,DK_MODEL_V4_ROLLBACK.url,DK_MODEL_V4_ROLLBACK.bytes,'mô hình dự phòng')
+              .then(function(s){ dkActiveClasses=SIGN_CLASSES.slice(0,107).map(function(c){ return c==='CCTV'?'Camera':c; }); return s; });
+          });
+      })
       .then(function(s){ ortSession=s; return s; })
       .catch(function(e){ ortLoading=null; throw e; });
     return ortLoading;
@@ -2386,10 +2401,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var box=document.getElementById('dkCamDualResults'); if(!box) return;
     box.style.display='flex';
     var s=signDets.length?(dkSignLabel(signDets[0].sign)+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+dkSignLabel(weakSign.sign)+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
-    var c=camDets.length?(Math.round(camDets[0].conf*100)+'%'):(weakCam?('yếu '+Math.round(weakCam.conf*100)+'%'):'chưa thấy');
+    var c=camDets.length?((camDets[0].sign==='CCTV_gantry'?'trên cần/long môn ':'')+Math.round(camDets[0].conf*100)+'%'):(weakCam?('yếu '+Math.round(weakCam.conf*100)+'%'):'chưa thấy');
     var chip='flex:1;min-width:0;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:7px 9px;font-size:.78rem;font-weight:800;white-space:normal;overflow-wrap:anywhere';
     if(signDets.length) dkCamLastSignText=dkSignLabel(signDets[0].sign)+' '+Math.round(signDets[0].conf*100)+'%';
-    else if(camDets.length) dkCamLastSignText='Camera giao thông '+Math.round(camDets[0].conf*100)+'%';
+    else if(camDets.length) dkCamLastSignText=(camDets[0].sign==='CCTV_gantry'?'Camera trên cần/long môn ':'Có camera phía trước ')+Math.round(camDets[0].conf*100)+'%';
     dkCamMiniRender();
     var html='<span style="'+chip+'"><span style="color:#22c55e">●</span> Biển: '+s+'</span><span style="'+chip+'"><span style="color:#f59e0b">●</span> Camera: '+c+'</span>'; if(html!==dkLastDual){ dkLastDual=html; box.innerHTML=html; }
   }
@@ -2454,8 +2469,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       }
       window.__dkCloudWarm=true;
       return (j.detections||[]).map(function(d){
-        return dkMapDet({sign:d.sign,conf:d.conf,x:d.x*size,y:d.y*size,w:d.w*size,h:d.h*size},v,region,geom);
-      }).filter(function(d){ return SIGN_CLASSES.indexOf(d.sign)>=0&&d.conf>=0.10&&(region.kind==='full'||d.sign==='Camera'); });
+        return dkMapDet({sign:dkNormCam(d.sign),conf:d.conf,x:d.x*size,y:d.y*size,w:d.w*size,h:d.h*size},v,region,geom);
+      }).filter(function(d){ return SIGN_CLASSES.indexOf(d.sign)>=0&&d.conf>=0.10&&(region.kind==='full'||dkIsCam(d.sign)); });
     }finally{ if(timer) clearTimeout(timer); }
   }
   async function cloudDetect(v){
@@ -2527,7 +2542,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           for(var ri=0;ri<regions.length;ri++){
             var region=regions[ri];
             if(region.kind==='tile'){
-              if(merged.some(function(d){ return d.sign==='Camera'&&d.conf>=0.45; })) break;
+              if(merged.some(function(d){ return dkIsCam(d.sign)&&d.conf>=0.45; })) break;
               if(Date.now()-tile0>2600){ dkTilesSkipped=true; break; }
             }
             var geom=frameInput(v,region);
@@ -2535,10 +2550,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
                Cho may chu/mang cham va tai mo hinh lan dau khong phai
                thieu RAM; truoc day tinh chung lam camera nghi vinh vien. */
             var _dkOn0=Date.now();
-            var regionDets=await detectWith(ortSession,SIGN_CLASSES,0.10,dkInput);
+            var regionDets=await detectWith(ortSession,dkActiveClasses,0.10,dkInput);
             inferMs+=Date.now()-_dkOn0;
             regionDets.forEach(function(d){
-              if(region.kind==='full'||d.sign==='Camera') merged.push(dkMapDet(d,v,region,geom));
+              if(region.kind==='full'||dkIsCam(d.sign)) merged.push(dkMapDet({sign:dkNormCam(d.sign),conf:d.conf,x:d.x,y:d.y,w:d.w,h:d.h},v,region,geom));
             });
             /* Tile giua quet dau tien sau khung day du: camera phia
                truoc thuong o giua khung. Thu tu regions la
@@ -2548,11 +2563,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           if(window.dkPerfNoteInference) window.dkPerfNoteInference(inferMs);
           allDets=dkMergeDets(merged);
         }
-        var dets=dkCamSignOn()?allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf>=0.6; }):[];
-        var camDets=allDets.filter(function(d){ return d.sign==='Camera'&&d.conf>=0.45; });
-        var weakSign=allDets.filter(function(d){ return d.sign!=='Camera'&&d.conf<0.6; })[0]||null;
-        var weakCam=allDets.filter(function(d){ return d.sign==='Camera'&&d.conf<0.45; })[0]||null;
-        var bestCam=allDets.filter(function(d){ return d.sign==='Camera'; })[0]||null;
+        var dets=dkCamSignOn()?allDets.filter(function(d){ return !dkIsCam(d.sign)&&d.conf>=0.6; }):[];
+        var camDets=allDets.filter(function(d){ return dkIsCam(d.sign)&&d.conf>=0.45; });
+        var weakSign=allDets.filter(function(d){ return !dkIsCam(d.sign)&&d.conf<0.6; })[0]||null;
+        var weakCam=allDets.filter(function(d){ return dkIsCam(d.sign)&&d.conf<0.45; })[0]||null;
+        var bestCam=allDets.filter(function(d){ return dkIsCam(d.sign); })[0]||null;
         if(bestCam&&bestCam.conf>=0.20&&window.dkWeakCamFrame) window.dkWeakCamFrame(bestCam,(dkScanSource||'')+'/'+(bestCam.src||'full'));
         if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen();
         if(window.DKResource) window.DKResource.trackSign(dets);
@@ -2561,7 +2576,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         if(dets.length&&window.dkSignPhotoFrame) window.dkSignPhotoFrame(dets[0].sign,dets[0].conf,dets[0].x/dkModelSize);
         if(camDets.length&&Date.now()-lastCamWarnAt>30000){
           lastCamWarnAt=Date.now();
-          try{ if(typeof showCustomToast==='function') showCustomToast('Phía trước có camera giao thông'+(dkEstDistanceM(camDets[0])?' cách khoảng '+dkEstDistanceM(camDets[0])+'m':''), 'warning'); }catch(e){}
+          try{ if(typeof showCustomToast==='function') showCustomToast((camDets[0].sign==='CCTV_gantry'?'Phía trước có camera trên cần/long môn':'Có camera phía trước')+(dkEstDistanceM(camDets[0])?' cách khoảng '+dkEstDistanceM(camDets[0])+'m':''), camDets[0].sign==='CCTV_gantry'?'warning':'success'); }catch(e){}
         }
         var now=Date.now();
         var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
