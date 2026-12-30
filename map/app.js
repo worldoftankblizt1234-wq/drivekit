@@ -25176,8 +25176,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (!btn || !small) return;
     btn.disabled = false;
     if (dkPushIsNative()) {
-      btn.disabled = true;
-      small.textContent = 'Bản app Android nhận cuộc gọi bằng thông báo riêng của app, không cần bật ở đây.';
+      small.textContent = 'Bật để máy báo khi có cuộc gọi đến, kể cả khi đóng app.';
     } else if (!dkPushSupported()) {
       btn.disabled = true;
       small.textContent = 'Trình duyệt này chưa hỗ trợ thông báo đẩy. Trên iPhone/iPad: hãy cài Đường Việt lên Màn hình chính rồi mở từ biểu tượng đó để bật.';
@@ -25200,8 +25199,49 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       dkPushRenderState(sub && Notification.permission === 'granted' ? 'subscribed' : 'default');
     } catch(e){ dkPushRenderState('default'); }
   }
+
+  /* [FCM Android 2026-12-31] App native: xin quyen, dang ky FCM, luu token
+     vao RTDB fcm_tokens/<uid> de Worker /push-call danh thuc khi app dong.
+     Chi chay khi co plugin PushNotifications (ban APK moi); web bo qua. */
+  function dkFcmPlugin(){
+    try { return (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications) || null; }
+    catch(e){ return null; }
+  }
+  var dkFcmWired = false;
+  async function dkFcmRegister(){
+    var PN = dkFcmPlugin();
+    if (!PN || !dkPushIsNative()) return false;
+    try {
+      if (!dkFcmWired) {
+        dkFcmWired = true;
+        PN.addListener('registration', async function(t){
+          try {
+            if (currentUser && t && t.value) {
+              await set(ref(db, 'fcm_tokens/' + currentUser.uid), {
+                token: t.value, platform: 'android', updatedAt: Date.now()
+              });
+            }
+          } catch(e){ console.warn('[dkFcm] save token fail:', e); }
+        });
+        PN.addListener('registrationError', function(e){ console.warn('[dkFcm] registration error:', e); });
+        PN.addListener('pushNotificationActionPerformed', function(){
+          dkPushToast('Cuộc gọi đến', 'info');
+        });
+      }
+      var perm = await PN.checkPermissions();
+      if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PN.requestPermissions();
+      if (perm.receive !== 'granted') return false;
+      await PN.register();
+      return true;
+    } catch(e){ console.warn('[dkFcm] register fail:', e); return false; }
+  }
+  window.dkFcmRegister = dkFcmRegister;
   window.dkPushEnable = async function(){
-    if (dkPushIsNative()) { dkPushRenderState(); return false; }
+    if (dkPushIsNative()) {
+      var okFcm = await dkFcmRegister();
+      dkPushToast(okFcm ? 'Đã bật thông báo cuộc gọi.' : 'Chưa cấp quyền thông báo. Hãy cho phép trong Cài đặt máy.', okFcm ? 'success' : 'warning');
+      return okFcm;
+    }
     if (!dkPushSupported()) { dkPushRenderState(); dkPushToast('Trình duyệt này chưa hỗ trợ thông báo đẩy.', 'warning'); return false; }
     if (!currentUser) { dkPushToast('Vui lòng đăng nhập trước khi bật thông báo cuộc gọi.', 'warning'); return false; }
     dkPushRenderState('busy');
@@ -25293,7 +25333,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     clearInterval(dkPushSyncInt);
     dkPushRefreshState();
     try {
-      if (dkPushSupported() && !dkPushIsNative() && Notification.permission === 'granted') {
+      if (dkPushIsNative()) { dkFcmRegister(); }
+      else if (dkPushSupported() && Notification.permission === 'granted') {
         var sub = await dkPushCurrentSub();
         if (sub) await dkPushSaveSub(sub);
       }

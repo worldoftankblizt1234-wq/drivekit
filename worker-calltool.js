@@ -3,7 +3,9 @@
 // Secrets (Worker secret_text, never in code):
 //   AGORA_APP_ID, AGORA_CERTIFICATE,
 //   LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_URL,
-//   EXPRESSTURN_USERNAME, EXPRESSTURN_PASSWORD, TURNIX_TOKEN
+//   EXPRESSTURN_USERNAME, EXPRESSTURN_PASSWORD, TURNIX_TOKEN,
+//   FIREBASE_SERVICE_ACCOUNT_JSON (FCM /push-call; JSON key of a
+//   drivekit-c88ef service account, set as Worker secret only)
 // One account per provider; fallback is cross-provider
 // (Agora -> LiveKit, ExpressTURN -> Turnix).
 // Auth: Firebase ID token (project drivekit-c88ef) required on all
@@ -308,6 +310,69 @@ async function iceServers(env, req) {
   return servers;
 }
 
+
+/* ---------- FCM push for incoming calls (/push-call) ----------
+   Caller (authenticated) asks Worker to wake callee device.
+   Callee FCM token lives in RTDB fcm_tokens/<uid> (written by app
+   after PushNotifications registration). Sending needs a Firebase
+   service account: env.FIREBASE_SERVICE_ACCOUNT_JSON (Worker secret).
+   Without it endpoint answers 503 fcm_not_configured, never fakes ok. */
+let fcmTokenCache = { token: null, exp: 0 };
+async function fcmAccessToken(env) {
+  if (fcmTokenCache.token && Date.now() < fcmTokenCache.exp) return fcmTokenCache.token;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  const now = Math.floor(Date.now() / 1000);
+  const enc = new TextEncoder();
+  const unsigned = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))) + '.' +
+    b64url(enc.encode(JSON.stringify({
+      iss: sa.client_email, sub: sa.client_email,
+      aud: 'https://oauth2.googleapis.com/token',
+      scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+      iat: now, exp: now + 3600,
+    })));
+  const pem = String(sa.private_key || '').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', b64urlToBytes(pem.replace(/\+/g, '-').replace(/\//g, '_')),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(unsigned));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=' + unsigned + '.' + b64url(new Uint8Array(sig)),
+  });
+  if (!res.ok) throw new Error('fcm_oauth_failed');
+  const data = await res.json();
+  fcmTokenCache = { token: data.access_token, exp: Date.now() + (data.expires_in - 60) * 1000 };
+  return fcmTokenCache.token;
+}
+async function pushCall(env, caller, body) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    const e = new Error('fcm_not_configured'); e.status = 503; throw e;
+  }
+  const calleeUid = String(body.calleeUid || body.toUid || '');
+  if (!NAME_RE.test(calleeUid) || calleeUid === caller.sub) {
+    const e = new Error('invalid callee'); e.status = 400; throw e;
+  }
+  const callerName = String(caller.name || body.callerName || body.fromName || 'Tài xế').slice(0, 64);
+  const access = await fcmAccessToken(env);
+  const rtdb = 'https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const tokRes = await fetch(rtdb + '/fcm_tokens/' + encodeURIComponent(calleeUid) + '.json',
+    { headers: { Authorization: 'Bearer ' + access } });
+  const tokNode = tokRes.ok ? await tokRes.json() : null;
+  const deviceToken = tokNode && (tokNode.token || tokNode);
+  if (!deviceToken || typeof deviceToken !== 'string') return { ok: false, sent: 0, reason: 'no_fcm_token' };
+  const res = await fetch('https://fcm.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/messages:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: {
+      token: deviceToken,
+      notification: { title: 'Cuộc gọi đến', body: callerName + ' đang gọi cho bạn' },
+      data: { type: 'dk-call', callerUid: caller.sub, callerName: callerName },
+      android: { priority: 'high', ttl: '45s', notification: { channel_id: 'dk_calls', sound: 'default', visibility: 'public' } },
+    } }),
+  });
+  if (!res.ok) return { ok: false, sent: 0, reason: 'fcm_send_failed', status: res.status };
+  return { ok: true, sent: 1 };
+}
+
 /* ---------- Router ---------- */
 const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const CALL_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
@@ -363,6 +428,10 @@ export default {
         const callId = String(body.call_id || '');
         if (!CALL_ID_RE.test(callId)) return json(req, { error: 'invalid call_id' }, 400);
         return json(req, await touchCallSession(env, user.sub, callId, path === '/call-end'));
+      }
+      if (path === '/push-call' && req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        return json(req, await pushCall(env, user, body));
       }
       if (path === '/ice' && req.method === 'GET') {
         const callId = String(url.searchParams.get('call_id') || '');
