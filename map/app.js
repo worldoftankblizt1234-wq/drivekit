@@ -3959,7 +3959,7 @@ function initDataSubscriptions() {
     const data = snap.val() || {};
     _rtdbReports = {};
     Object.entries(data).forEach(([k, v]) => {
-      if (v.type === 'speed_limit' || v.type === 'speed_camera' || v.type === 'penalty_camera') return;
+      if (v.type === 'speed_limit' || v.type === 'camera' || v.type === 'speed_camera' || v.type === 'penalty_camera') return;
       _rtdbReports[k] = { id: k, _id: k, source: 'rtdb', ...v };
     });
     recomputeReports();
@@ -4793,19 +4793,18 @@ async function loadStaticWarnings() {
   renderStaticWarningsOnMap(warnings);
 }
 function renderStaticWarningsOnMap(warnings) {
+  window._dkStaticWarnings = warnings || [];
   staticWarningMarkers.forEach(m => m.remove());
   staticWarningMarkers = [];
   if (!warnings || warnings.length === 0 || !map || map.getZoom() < 13) return;
   warnings.forEach(w => {
     const el = document.createElement('div');
     if (w.type === 'speed_limit') { el.className = 'speed-limit-marker'; el.textContent = w.speed || '?'; }
-    else if (w.type === 'speed_camera') { el.innerHTML = `<div style="background:#e11d48;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-camera" style="font-size:1.1rem;"></i></div>`; }
-    else if (w.type === 'penalty_camera') { el.innerHTML = `<div style="background:#8b5cf6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-video" style="font-size:1.1rem;"></i></div>`; }
+    else if (w.type === 'camera' || w.type === 'speed_camera' || w.type === 'penalty_camera') { el.innerHTML = `<div style="background:#8b5cf6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-video" style="font-size:1.1rem;"></i></div>`; }
     else return;
     let title = 'Cảnh báo';
     if (w.type === 'speed_limit') title = `Tốc độ: ${w.speed} km/h`;
-    if (w.type === 'speed_camera') title = 'Camera tốc độ';
-    if (w.type === 'penalty_camera') title = 'Camera phạt nguội';
+    if (w.type === 'camera' || w.type === 'speed_camera' || w.type === 'penalty_camera') title = 'Camera';
     const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`<b>${title}</b><br><small>Cảnh báo cộng đồng (D1)</small>`);
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([w.lng, w.lat]).setPopup(popup).addTo(map);
     staticWarningMarkers.push(marker);
@@ -5200,6 +5199,7 @@ let cctvLayerClickBound = false;
 let cctvMoveendBound = false;
 let allCctv = [];
 let warnedCctv = new Set();
+let warnedReportedCameras = new Set();
 let _dkCctvFetchTimer = null;
 let _dkCctvFetching = false;
 let _dkCctvLastKey = '';
@@ -5326,7 +5326,8 @@ function dkCheckCctvProximity(lat, lng) {
   try {
     const _isNav = (typeof isNavigating !== 'undefined' && isNavigating) || (document.body && (document.body.classList.contains('google-nav') || document.body.classList.contains('navigating')));
     if (!_isNav) return;
-    if ((!allCctv.length && !allCameras.length) || !currentRouteCoords || currentRouteCoords.length < 2) return;
+    const _repCams = (window._dkStaticWarnings || []).filter(w => w && (w.type === 'camera' || w.type === 'speed_camera' || w.type === 'penalty_camera'));
+    if ((!allCctv.length && !allCameras.length && !_repCams.length) || !currentRouteCoords || currentRouteCoords.length < 2) return;
     if (typeof voiceSettings !== 'undefined' && voiceSettings.warning === 'never') return;
     const fromIdx = (typeof lastSnapIndex === 'number' && isFinite(lastSnapIndex)) ? lastSnapIndex : 0;
     for (const p of allCctv) {
@@ -5336,6 +5337,18 @@ function dkCheckCctvProximity(lat, lng) {
       if (!rd) continue;
       if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
         warnedCctv.add(p.id);
+        speak('Chú ý, phía trước có camera', 'warning');
+        return;
+      }
+    }
+    for (const w of _repCams) {
+      const wid = 'rep-' + (w.id != null ? w.id : (w.lat + ',' + w.lng));
+      if (warnedReportedCameras.has(wid)) continue;
+      if (calcDist(lat, lng, w.lat, w.lng) > CCTV_WARN_DIST_M + CCTV_ROUTE_SNAP_M) continue;
+      const rd = dkCctvRouteDist(w.lat, w.lng, currentRouteCoords, fromIdx);
+      if (!rd) continue;
+      if (rd.perpM <= CCTV_ROUTE_SNAP_M && rd.alongM >= -15 && rd.alongM <= CCTV_WARN_DIST_M) {
+        warnedReportedCameras.add(wid);
         speak('Chú ý, phía trước có camera', 'warning');
         return;
       }
@@ -6723,7 +6736,7 @@ function renderReportsOnMap() {
     const rep = allReports[key];
     if (now > rep.expiresAt) continue;
     if (!isInViewport(rep.lat, rep.lng)) continue;
-    if (rep.type === 'speed_limit' || rep.type === 'speed_camera' || rep.type === 'penalty_camera') continue;
+    if (rep.type === 'speed_limit' || rep.type === 'camera' || rep.type === 'speed_camera' || rep.type === 'penalty_camera') continue;
     const icons = {
       police: '<div style="background:#3b82f6;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-shield-alt" style="font-size:1.1rem;"></i></div>',
       toll: '<div style="background:#f59e0b;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-money-bill" style="font-size:1.1rem;"></i></div>',
@@ -6779,8 +6792,8 @@ async function submitSignReport(type) {
   closeSignsMenu();
   const now = Date.now();
   try {
-    if (type === 'speed_camera' || type === 'penalty_camera') {
-      await saveStaticWarning(type, lastUserPos.lat, lastUserPos.lng, null, currentUser?.uid);
+    if (type === 'camera' || type === 'speed_camera' || type === 'penalty_camera') {
+      await saveStaticWarning('camera', lastUserPos.lat, lastUserPos.lng, null, currentUser?.uid);
       showCustomToast('Đã gửi cảnh báo Camera!', 'success');
       loadStaticWarnings();
     } else if (type === 'toll') {
@@ -21339,7 +21352,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const reps = Object.values((typeof allReports !== 'undefined' && allReports) || {})
           .filter(r => r && r.lat && (!r.expiresAt || r.expiresAt > now));
         const nearReps = near(reps, 100, 30);
-        if (nearReps.length) lines.push('- Báo cáo giao thông quanh bạn (≤100 km, gần nhất trước): ' + nearReps.map(x => (x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
+        if (nearReps.length) lines.push('- Báo cáo giao thông quanh bạn (≤100 km, gần nhất trước): ' + nearReps.map(x => (({ police: 'CSGT', accident: 'tai nạn', traffic: 'kẹt xe', pothole: 'ổ gà', flood: 'ngập nước', toll: 'trạm thu phí', camera: 'camera', speed_camera: 'camera', penalty_camera: 'camera', traffic_sign: 'biển báo' })[x.p.type] || x.p.type || 'báo cáo') + ' (' + (x.d / 1000).toFixed(1) + ' km)').join('; '));
         else lines.push('- Báo cáo giao thông quanh bạn (≤100 km): không có báo cáo nào. Trả lời đúng như vậy, không suy đoán nguyên nhân tốc độ hay tình trạng đường.');
       }catch(e){}
       if (action !== 'route' && action !== 'advanced'){
