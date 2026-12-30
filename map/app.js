@@ -313,6 +313,61 @@ var _dkSignGoneById = {};
    nguon + id camera (speed:<id> / cctv:<id>), thieu id thi theo toa do. */
 var _dkHiddenCameraKeys = new Set();
 var _dkCameraGoneByKey = {};
+/* Dia diem co san tren ban do cung co che: 2 nguoi khac nhau bao
+   'dia diem khong ton tai' thi an dia diem khoi ban do + tim kiem cho
+   moi nguoi (an mem, du lieu goc khong doi). Khoa theo ten chuan hoa
+   (bo dau, thuong) + toa do lam tron 4 so thap phan (~11m) de cung mot
+   dia diem tu nhieu nguon (ban do / tim kiem / cong dong) khop nhau. */
+var _dkHiddenPlaceKeys = new Set();
+var _dkPlaceGoneByKey = {};
+function dkPlaceKey(name, lat, lng){
+  var nn = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  return nn + '@' + Number(lat).toFixed(4) + ',' + Number(lng).toFixed(4);
+}
+function dkPlaceHidden(name, lat, lng){
+  try{ return _dkHiddenPlaceKeys.size > 0 && _dkHiddenPlaceKeys.has(dkPlaceKey(name, lat, lng)); }catch(e){ return false; }
+}
+function dkRefreshPlaceSources(){
+  try{ if (typeof addMandatoryPlacesLayer === 'function') addMandatoryPlacesLayer(); }catch(e){}
+  try{ if (typeof addPharmaciesLayer === 'function') addPharmaciesLayer(); }catch(e){}
+  try{ if (typeof addMarketsLayer === 'function') addMarketsLayer(); }catch(e){}
+  try{ if (typeof addVaccinesLayer === 'function') addVaccinesLayer(); }catch(e){}
+  try{ if (typeof addDriverServicesLayer === 'function') addDriverServicesLayer(); }catch(e){}
+  try{ if (typeof dkPlacesRefreshIcons === 'function') dkPlacesRefreshIcons(); }catch(e){}
+  try{ if (typeof renderCommunityPoisOnMap === 'function') renderCommunityPoisOnMap(); }catch(e){}
+}
+function dkPlaceGoneBtnHtml(){
+  return '<button type="button" class="dk-sign-gone-btn" onclick="dkReportPlaceGone(this)">Địa điểm không tồn tại</button>';
+}
+window.dkReportPlaceGone = async function(btn){
+  try{
+    var poi = (typeof currentDetailPoi !== 'undefined') ? currentDetailPoi : null;
+    if (!poi || !poi.name || typeof poi.lat !== 'number' || typeof poi.lng !== 'number') return;
+    if (!currentUser || !currentUser.uid){ alert('Bạn cần đăng nhập để báo địa điểm không tồn tại.'); return; }
+    var key = dkPlaceKey(poi.name, poi.lat, poi.lng);
+    var mine = _dkPlaceGoneByKey[key] && _dkPlaceGoneByKey[key][String(currentUser.uid)];
+    if (mine){ showCustomToast('Bạn đã báo địa điểm này rồi. Cần thêm một người khác báo nữa thì địa điểm mới bị ẩn.', 'info'); return; }
+    if (!confirm('Báo địa điểm "' + poi.name + '" tại đây không còn tồn tại ngoài đường?\nĐủ 2 người khác nhau báo thì địa điểm sẽ bị ẩn khỏi bản đồ và tìm kiếm.')) return;
+    if (btn){ btn.disabled = true; btn.textContent = 'Đang gửi...'; }
+    var now = Date.now();
+    await dkPoiWrite('create_report', { data: { lat: poi.lat, lng: poi.lng, type: 'place_not_exist', place_key: key, place_name: poi.name, timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid } });
+    if (!_dkPlaceGoneByKey[key]) _dkPlaceGoneByKey[key] = {};
+    _dkPlaceGoneByKey[key][String(currentUser.uid)] = 1;
+    var count = Object.keys(_dkPlaceGoneByKey[key]).length;
+    if (count >= 2){
+      _dkHiddenPlaceKeys.add(key);
+      dkRefreshPlaceSources();
+      showCustomToast('Đã đủ 2 người báo, địa điểm đã bị ẩn khỏi bản đồ và tìm kiếm.', 'success');
+      try{ if (typeof closePoiDetail === 'function') closePoiDetail(); }catch(e){}
+    } else {
+      showCustomToast('Đã ghi nhận. Cần thêm 1 người nữa báo địa điểm không tồn tại thì địa điểm sẽ bị ẩn.', 'success');
+      if (btn){ btn.textContent = 'Đã báo địa điểm không tồn tại'; }
+    }
+  }catch(e){
+    if (btn){ btn.disabled = false; btn.textContent = 'Địa điểm không tồn tại'; }
+    alert('Lỗi: ' + e.message);
+  }
+};
 function dkCameraKey(source, id, lat, lon){
   var sid = (id !== undefined && id !== null && id !== '') ? String(id) : (Number(lat).toFixed(5) + ',' + Number(lon).toFixed(5));
   return String(source || 'cam') + ':' + sid;
@@ -351,7 +406,7 @@ window.dkReportCameraGone = async function(camKey, lat, lng, btn){
 function dkSignIdOfProps(props){ try{ return (props && props.id !== undefined && props.id !== null && props.id !== '') ? String(props.id) : ''; }catch(e){ return ''; } }
 function dkRecomputeHiddenSigns(){
   try{
-    var byId = {}, byCam = {};
+    var byId = {}, byCam = {}, byPlace = {};
     var reps = (typeof allReports !== 'undefined' && allReports) || {};
     for (var k in reps){
       var r = reps[k];
@@ -364,6 +419,10 @@ function dkRecomputeHiddenSigns(){
         var ck = String(r.camera_id);
         if (!byCam[ck]) byCam[ck] = {};
         byCam[ck][String(r.uid)] = 1;
+      } else if (r.type === 'place_not_exist' && r.place_key){
+        var pk = String(r.place_key);
+        if (!byPlace[pk]) byPlace[pk] = {};
+        byPlace[pk][String(r.uid)] = 1;
       }
     }
     _dkSignGoneById = byId;
@@ -378,6 +437,12 @@ function dkRecomputeHiddenSigns(){
     var camChanged = hiddenCam.size !== _dkHiddenCameraKeys.size || Array.from(hiddenCam).some(function(ck){ return !_dkHiddenCameraKeys.has(ck); });
     _dkHiddenCameraKeys = hiddenCam;
     if (camChanged) dkRefreshCameraSources();
+    _dkPlaceGoneByKey = byPlace;
+    var hiddenPlace = new Set();
+    Object.keys(byPlace).forEach(function(pk){ if (Object.keys(byPlace[pk]).length >= 2) hiddenPlace.add(pk); });
+    var placeChanged = hiddenPlace.size !== _dkHiddenPlaceKeys.size || Array.from(hiddenPlace).some(function(pk){ return !_dkHiddenPlaceKeys.has(pk); });
+    _dkHiddenPlaceKeys = hiddenPlace;
+    if (placeChanged) dkRefreshPlaceSources();
     return hidden;
   }catch(e){ return _dkHiddenSignIds; }
 }
@@ -2795,6 +2860,7 @@ function nearbyCommunityPois(lat, lon, radiusKm, category){
   const out = [];
   for(const p of allCommunityPois){
     if(!p || !tags.includes(p.tag)) continue;
+    if(dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.name) continue;
     const d = liveHaversine(lat, lon, p.lat, p.lng);
     if(!(d <= radiusKm)) continue;
@@ -5520,7 +5586,7 @@ async function loadMandatoryPlaces() {
   } catch (e) { console.warn('Mandatory places:', e); }
 }
 function mandatoryPlacesGeoJSON() {
-  return { type: 'FeatureCollection', features: allMandatoryPlaces.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
+  return { type: 'FeatureCollection', features: allMandatoryPlaces.filter(p => !dkPlaceHidden(p.name, p.lat, p.lon)).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { id: p.id || '', name: p.name, address: p.address || '', desc: p.desc || '', province: p.province || '', region: p.region || '' } })) };
 }
 function makeMandatoryPlaceIcon() {
   const size = 64;
@@ -5684,7 +5750,7 @@ async function loadPharmacies() {
   if (allPharmacies.length) addPharmaciesLayer();
 }
 function pharmaciesGeoJSON() {
-  return { type: 'FeatureCollection', features: allPharmacies.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, icon: 'pharmacy-icon' } })) };
+  return { type: 'FeatureCollection', features: allPharmacies.filter(p => !dkPlaceHidden(p.name, p.lat, p.lng)).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, icon: 'pharmacy-icon' } })) };
 }
 function pharmacySvgDataUri() {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="' + PHARMACY_CONF.color + '" stroke="#ffffff" stroke-width="4"/><path d="M27 18 h10 v9 h9 v10 h-9 v9 h-10 v-9 h-9 v-10 h9 z" fill="#fff"/></svg>';
@@ -5769,13 +5835,14 @@ window.openPharmacyDetail = function(props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
 function marketsGeoJSON() {
-  return { type: 'FeatureCollection', features: allMarkets.map(p => {
+  return { type: 'FeatureCollection', features: allMarkets.filter(p => !dkPlaceHidden(p.name, p.lat, p.lng)).map(p => {
     const kind = MARKET_KIND_CONFIG[p.kind] ? p.kind : 'supermarket';
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind, icon: 'market-icon-' + kind } };
   }) };
@@ -5860,7 +5927,8 @@ window.openMarketDetail = function(props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -5891,7 +5959,7 @@ async function loadVaccines() {
   if (allVaccines.length) addVaccinesLayer();
 }
 function vaccinesGeoJSON() {
-  return { type: 'FeatureCollection', features: allVaccines.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind: 'vaccine', chain: p.chain, address: p.address || '', province: p.province || '', icon: 'vaccine-icon' } })) };
+  return { type: 'FeatureCollection', features: allVaccines.filter(p => !dkPlaceHidden(p.name, p.lat, p.lng)).map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { id: p.id || '', name: p.name, kind: 'vaccine', chain: p.chain, address: p.address || '', province: p.province || '', icon: 'vaccine-icon' } })) };
 }
 // [v236] Icon SVG: dau chu thap y te trang tren nen tron xanh la — giong cach
 // ve icon cho/sieu thi (SVG data URI qua map.loadImage), net tren moi mat hinh.
@@ -5958,7 +6026,8 @@ window.openVaccineDetail = function(props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
@@ -5967,6 +6036,7 @@ function mandatoryPlacesNear(lat, lon, maxKm, maxN){
   if (!allMandatoryPlaces.length || lat == null || lon == null) return [];
   const out = [];
   for (const p of allMandatoryPlaces){
+    if (dkPlaceHidden(p.name, p.lat, p.lon)) continue;
     const d = (typeof calcDist === 'function') ? calcDist(lat, lon, p.lat, p.lon) : 999999;
     if (d <= maxKm * 1000) out.push({ p, d });
   }
@@ -6121,7 +6191,7 @@ function loadDriverServices() {
   if (allDriverServices.length) addDriverServicesLayer();
 }
 function driverServicesGeoJSON() {
-  return { type: 'FeatureCollection', features: allDriverServices.map(p => {
+  return { type: 'FeatureCollection', features: allDriverServices.filter(p => !dkPlaceHidden(p.name, p.lat, p.lng)).map(p => {
     const kind = DRIVER_KIND_CONFIG[p.kind] ? p.kind : 'gas';
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { name: p.name, kind, icon: 'driver-icon-' + kind } };
   }) };
@@ -6240,7 +6310,8 @@ window.openDriverDetail = function(props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -6339,7 +6410,7 @@ async function dkPlacesRefreshIcons() {
   const rows = await window.dkPlacesTilesForBounds(
     { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
     Object.keys(DK_PLACES_KIND_CONFIG).concat(driverKinds), 500, map.getZoom());
-  const features = rows.map(r => ({
+  const features = rows.filter(r => !dkPlaceHidden(r.name, r.lat, r.lon)).map(r => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
     properties: { name: r.name, kind: r.kind, icon: DK_PLACES_KIND_CONFIG[r.kind] ? ('dk-place-icon-' + r.kind) : ('driver-icon-' + r.kind) }
@@ -6401,7 +6472,8 @@ window.openDkPlaceDetail = function(props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   dkFillPlaceDetailExtra(props.name || '', lat, lng);
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
@@ -6818,6 +6890,7 @@ function dkRenderCommunityLayer() {
     if (showCommunity) {
       (allCommunityPois || []).forEach(poi => {
         if (typeof poi.lat !== 'number' || typeof poi.lng !== 'number') return;
+        if (dkPlaceHidden(poi.name, poi.lat, poi.lng)) return;
         const kind = DK_TAG_TO_KIND[poi.tag] || 'other';
         feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [poi.lng, poi.lat] }, properties: { name: poi.name || '', kind, icon: dkCommunityIconName(kind) } });
       });
@@ -6825,6 +6898,7 @@ function dkRenderCommunityLayer() {
     if (showRest) {
       (allRestStops || []).forEach(poi => {
         if (typeof poi.lat !== 'number' || typeof poi.lng !== 'number') return;
+        if (dkPlaceHidden(poi.name, poi.lat, poi.lng)) return;
         if (restStopFilterActive && poi.tag !== 'rest_stop' && poi.tag !== 'gas_station') return;
         const kind = DK_TAG_TO_KIND[poi.tag] || 'rest_stop';
         feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [poi.lng, poi.lat] }, properties: { name: poi.name || '', kind, icon: dkCommunityIconName(kind) } });
@@ -6878,7 +6952,7 @@ function renderReportsOnMap() {
       bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-road-circle-xmark" style="font-size:1.1rem;"></i></div>',
       road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
-    if (rep.type === 'traffic_sign' || rep.type === 'sign_not_exist' || rep.type === 'camera_not_exist') continue; // bien dong gop / bao bien khong ton tai: khong ve marker
+    if (rep.type === 'traffic_sign' || rep.type === 'sign_not_exist' || rep.type === 'camera_not_exist' || rep.type === 'place_not_exist') continue; // bien dong gop / bao bien khong ton tai: khong ve marker
     const el = document.createElement('div');
     el.innerHTML = icons[rep.type] || icons.pothole;
     let title = rep.type === 'traffic_sign' ? (rep.sign_name || dkSignName(rep.sign_code)) : rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
@@ -7330,6 +7404,7 @@ async function doSearch(query) {
   const qNoSpace = qNorm.replace(/\s+/g, '');
   const mandatoryMatches = allMandatoryPlaces.filter(p => {
     if (!p.name) return false;
+    if (dkPlaceHidden(p.name, p.lat, p.lon)) return false;
     const fields = [p.name, p.province || '', p.address || '', p.desc || '', ...((p.aliases || []))];
     return fields.some(f => {
       const fn = normalizeVi(f);
@@ -7373,6 +7448,7 @@ async function doSearch(query) {
   const marketKindHits = [];
   for (const p of allMarkets) {
     if (!p.name) continue;
+    if (dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     const nn = normalizeVi(p.name);
     if (nn.includes(qNorm) || nn.replace(/\s+/g, '').includes(qNoSpace)) { marketNameHits.push(p); continue; }
     const conf = MARKET_KIND_CONFIG[p.kind] || MARKET_KIND_CONFIG.supermarket;
@@ -7401,6 +7477,7 @@ async function doSearch(query) {
   const driverKindHits = [];
   for (const p of allDriverServices) {
     if (!p.name) continue;
+    if (dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     const nn = p._nn || normalizeVi(p.name);
     const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
     // Khop khong-khoang-trang chi khi query >= 4 ky tu: query ngan (vd 'atm')
@@ -7435,6 +7512,7 @@ async function doSearch(query) {
   const _hospPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
   for (const p of allHospitals) {
     if (!p.name) continue;
+    if (dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     const nn = p._nn || normalizeVi(p.name);
     const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
     if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { hospNameHits.push(p); continue; }
@@ -7462,6 +7540,7 @@ async function doSearch(query) {
   const _pharmPos = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat && typeof calcDist === 'function') ? lastUserPos : null;
   for (const p of allPharmacies) {
     if (!p.name) continue;
+    if (dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     const nn = p._nn || normalizeVi(p.name);
     const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
     if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { pharmNameHits.push(p); continue; }
@@ -7486,6 +7565,7 @@ async function doSearch(query) {
   const VAX_KEY_CHAIN = { vnvc: 'vnvc', 'long chau': 'longchau', longchau: 'longchau', dnvc: 'dnvc', safpo: 'safpo', potec: 'potec' };
   for (const p of allVaccines) {
     if (!p.name) continue;
+    if (dkPlaceHidden(p.name, p.lat, p.lng)) continue;
     const nn = p._nn || normalizeVi(p.name);
     const nnNoSpace = p._nnNoSpace || nn.replace(/\s+/g, '');
     if (nn.includes(qNorm) || (qNoSpace.length >= 4 && nnNoSpace.includes(qNoSpace))) { vaxNameHits.push(p); continue; }
@@ -7508,7 +7588,7 @@ async function doSearch(query) {
     div.onclick = () => selectLocation(place.lat, place.lng, place.name);
     return div;
   }}));
-  const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q));
+  const restStopMatches = allRestStops.filter(p => p.name && p.name.toLowerCase().includes(q) && !dkPlaceHidden(p.name, p.lat, p.lng));
   restStopMatches.forEach(poi => mergedItems.push({ render: () => {
     const div = document.createElement('div');
     div.className = 'sug-item';
@@ -7524,7 +7604,7 @@ async function doSearch(query) {
     div.onclick = () => selectLocation(st.lat, st.lng, st.name);
     return div;
   }}));
-  const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q));
+  const poiMatches = allCommunityPois.filter(p => p.name && p.name.toLowerCase().includes(q) && !dkPlaceHidden(p.name, p.lat, p.lng));
   poiMatches.forEach(poi => mergedItems.push({ render: () => {
     const conf = POI_TAG_CONFIG[poi.tag] || POI_TAG_CONFIG.supermarket;
     const div = document.createElement('div');
@@ -7543,7 +7623,7 @@ async function doSearch(query) {
       if (_pkPos) {
         const PACK_CONF = { bank:['Ngân hàng','#0ea5e9','fa-building-columns'], atm:['ATM','#0284c7','fa-money-bill'], coffee:['Cà phê','#b45309','fa-mug-hot'], gas:['Cây xăn','#f97316','fa-gas-pump'], pharmacy:['Nhà thuốc','#16a34a','fa-prescription-bottle-medical'], hospital:['Bệnh viện','#dc2626','fa-hospital'], repair:['Sửa xe','#64748b','fa-screwdriver-wrench'], carwash:['Rửa xe','#06b6d4','fa-car'], parking:['Bãi đỗ xe','#3b82f6','fa-square-parking'], convenience:['Cửa hàng tiện lợi','#7c3aed','fa-store'], police:['Công an','#1d4ed8','fa-shield-halved'], rental:['Thuê xe','#db2777','fa-key'], fire:['Cứu hỏa','#ea580c','fa-fire-extinguisher'], restroom:['Nhà vệ sinh','#0891b2','fa-restroom'], restaurant:['Quán ăn','#e11d48','fa-utensils'], supermarket:['Siêu thị','#059669','fa-cart-shopping'], hotel:['Khách sạn','#9333ea','fa-bed'], ev:['Sạc xe điện','#16a34a','fa-charging-station'], ev_bike:['Trạm sạc xe máy','#65a30d','fa-charging-station'], battery_swap:['Tủ đổi pin','#ca8a04','fa-battery-full'], school:['Trường học','#7c3aed','fa-school'], post:['Bưu điện','#b45309','fa-envelope'], bus_station:['Bến xe','#0369a1','fa-bus'], train_station:['Ga tàu','#334155','fa-train'], worship:['Chùa / Nhà thờ','#a16207','fa-place-of-worship'], shopping:['Mua sắm','#db2777','fa-bag-shopping'], beauty:['Làm đẹp','#e11d48','fa-scissors'], wellness:['Spa / Massage','#9333ea','fa-spa'], entertainment:['Giải trí','#7c2d12','fa-ticket'], sport:['Thể thao','#15803d','fa-dumbbell'], clinic:['Phòng khám','#0d9488','fa-stethoscope'], government:['Cơ quan nhà nước','#475569','fa-landmark'], car_dealer:['Showroom xe','#0369a1','fa-car'], travel:['Du lịch','#0284c7','fa-plane'], realestate:['Bất động sản','#b45309','fa-house'], services:['Dịch vụ','#64748b','fa-briefcase'], pet:['Thú cưng','#a16207','fa-paw'], farm:['Nông trại','#65a30d','fa-tractor'], airport:['Sân bay','#1e40af','fa-plane-departure'], other:['Địa điểm','#78716c','fa-location-dot'] };
         const packHits = await window.dkPlacesSearch(query, _pkPos.lat, _pkPos.lng);
-        (packHits || []).forEach(place => mergedItems.push({ render: () => {
+        (packHits || []).filter(place => !dkPlaceHidden(place.name, place.lat, place.lon)).forEach(place => mergedItems.push({ render: () => {
           const conf = PACK_CONF[place.kind] || ['Địa điểm', '#64748b', 'fa-map-marker-alt'];
           const div = document.createElement('div');
           div.className = 'sug-item';
@@ -7583,7 +7663,7 @@ async function doSearch(query) {
       div.onclick = () => selectLocation(r.lat, r.lng, r.name);
       return div;
     };
-    const extItems = results.map(r => ({ render: () => renderExtItem(r) }));
+    const extItems = results.filter(r => !dkPlaceHidden(r.name, r.lat, r.lng)).map(r => ({ render: () => renderExtItem(r) }));
     // Lap day 20 ket qua hien thi truoc (neu dia diem noi bo < 20).
     const spaceLeft = FIRST_N - renderedCount;
     if (spaceLeft > 0) {
@@ -7593,7 +7673,7 @@ async function doSearch(query) {
     }
     const allRemaining = localRemaining.concat(extItems);
     if (allRemaining.length > 0) appendShowMoreBtn(box, allRemaining, (it) => it.render());
-    renderSearchResultMarkers(results.slice(0, 20), query);
+    renderSearchResultMarkers(results.filter(r => !dkPlaceHidden(r.name, r.lat, r.lng)).slice(0, 20), query);
     if (mergedItems.length === 0 && results.length === 0) {
       box.innerHTML = '<div class="sug-item">Không tìm thấy kết quả</div>';
     }
@@ -9916,7 +9996,8 @@ window.openMandatoryPlaceDetail = function(id, props, coords) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (typeof touchMarker !== 'undefined' && touchMarker) touchMarker.remove();
 };
@@ -9953,7 +10034,8 @@ window.openPoiDetail = function(source, id) {
       <button class="poi-detail-btn share" onclick="sharePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ</button>
       <button class="poi-detail-btn call" onclick="dkCallPoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 -2.5 1.5 a12 12 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2 Z"/></svg> Gọi</button>
       <button class="poi-detail-btn save" onclick="dkSavePoiFromDetail()"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 -6 4 Z"/></svg> Lưu</button>
-    </div>`;
+    </div>
+    ${dkPlaceGoneBtnHtml()}`;
   document.getElementById('poiDetailSheet').classList.add('open');
   if (touchMarker) touchMarker.remove();
 };
