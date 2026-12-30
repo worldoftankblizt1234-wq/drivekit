@@ -25231,6 +25231,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var perm = await PN.checkPermissions();
       if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PN.requestPermissions();
       if (perm.receive !== 'granted') return false;
+      try { if (PN.createChannel) await PN.createChannel({ id: 'dk_calls', name: 'Cuộc gọi đến', importance: 5, visibility: 1, vibration: true }); } catch(e){}
       await PN.register();
       return true;
     } catch(e){ console.warn('[dkFcm] register fail:', e); return false; }
