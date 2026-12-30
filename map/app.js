@@ -302,6 +302,62 @@ let _signSourcedataHandler = null;
 
 
 const SIGN_CAT_PREFIX = { cam: 'regulatory--', canh_bao: 'warning--', hieu_lenh: 'mandatory--', chi_dan: 'information--' };
+/* Bien Mapillary bi bao khong ton tai: du 2 nguoi khac nhau bao thi an bien
+   khoi hien thi cho moi nguoi (xoa mem, du lieu goc Mapillary khong doi).
+   Bao cao luu server qua create_report type 'sign_not_exist', khoa theo
+   sign_id (thuoc tinh id cua tile) + uid nguoi bao, trung uid chi tinh 1. */
+var _dkHiddenSignIds = new Set();
+var _dkSignGoneById = {};
+function dkSignIdOfProps(props){ try{ return (props && props.id !== undefined && props.id !== null && props.id !== '') ? String(props.id) : ''; }catch(e){ return ''; } }
+function dkRecomputeHiddenSigns(){
+  try{
+    var byId = {};
+    var reps = (typeof allReports !== 'undefined' && allReports) || {};
+    for (var k in reps){
+      var r = reps[k];
+      if (!r || r.type !== 'sign_not_exist' || !r.sign_id || !r.uid) continue;
+      var id = String(r.sign_id);
+      if (!byId[id]) byId[id] = {};
+      byId[id][String(r.uid)] = 1;
+    }
+    _dkSignGoneById = byId;
+    var hidden = new Set();
+    Object.keys(byId).forEach(function(id){ if (Object.keys(byId[id]).length >= 2) hidden.add(id); });
+    var changed = hidden.size !== _dkHiddenSignIds.size || Array.from(hidden).some(function(id){ return !_dkHiddenSignIds.has(id); });
+    _dkHiddenSignIds = hidden;
+    if (changed){ try{ applySignLayerFilter(); }catch(e){} try{ refreshSignFramesSoon(60); }catch(e){} }
+    return hidden;
+  }catch(e){ return _dkHiddenSignIds; }
+}
+window.dkReportSignGone = async function(signId, code, lat, lng, btn){
+  try{
+    signId = String(signId || '');
+    if (!signId) return;
+    if (!currentUser || !currentUser.uid){ alert('Bạn cần đăng nhập để báo biển không tồn tại.'); return; }
+    var mine = _dkSignGoneById[signId] && _dkSignGoneById[signId][String(currentUser.uid)];
+    if (mine){ showCustomToast('Bạn đã báo biển này rồi. Cần thêm một người khác báo nữa thì biển mới bị ẩn.', 'info'); return; }
+    var nm = signViName(code);
+    if (!confirm('Báo biển "' + nm.ten + '" tại đây không còn tồn tại ngoài đường?\nĐủ 2 người khác nhau báo thì biển sẽ bị ẩn khỏi bản đồ.')) return;
+    if (btn){ btn.disabled = true; btn.textContent = 'Đang gửi...'; }
+    var now = Date.now();
+    await dkPoiWrite('create_report', { data: { lat: lat, lng: lng, type: 'sign_not_exist', sign_id: signId, sign_code: code, sign_name: nm.ten, timestamp: now, expiresAt: 4102444800000, uid: currentUser.uid } });
+    if (!_dkSignGoneById[signId]) _dkSignGoneById[signId] = {};
+    _dkSignGoneById[signId][String(currentUser.uid)] = 1;
+    var count = Object.keys(_dkSignGoneById[signId]).length;
+    if (count >= 2){
+      _dkHiddenSignIds.add(signId);
+      try{ applySignLayerFilter(); }catch(e){}
+      try{ refreshSignFramesSoon(60); }catch(e){}
+      showCustomToast('Đã đủ 2 người báo, biển đã bị ẩn khỏi bản đồ.', 'success');
+    } else {
+      showCustomToast('Đã ghi nhận. Cần thêm 1 người nữa báo biển không tồn tại thì biển sẽ bị ẩn.', 'success');
+    }
+    if (btn){ btn.textContent = 'Đã báo biển không tồn tại'; }
+  }catch(e){
+    if (btn){ btn.disabled = false; btn.textContent = 'Biển không tồn tại'; }
+    alert('Lỗi: ' + e.message);
+  }
+};
 function getSignLayerFilter() {
   try {
     const cats = (signDisplaySettings && signDisplaySettings.cats) || {};
@@ -312,7 +368,11 @@ function getSignLayerFilter() {
     Object.keys(SIGN_CAT_PREFIX).forEach(function(k){ if (cats[k]) clauses.push(['>=', ['index-of', SIGN_CAT_PREFIX[k], codeExpr], 0]); });
     if (cats.other) clauses.push(['all', ['<', ['index-of', 'regulatory--', codeExpr], 0], ['<', ['index-of', 'warning--', codeExpr], 0], ['<', ['index-of', 'mandatory--', codeExpr], 0], ['<', ['index-of', 'information--', codeExpr], 0]]);
     if (!clauses.length) return ['==', codeExpr, '§no-sign§'];
-    return clauses.length === 1 ? clauses[0] : ['any'].concat(clauses);
+    var base = clauses.length === 1 ? clauses[0] : ['any'].concat(clauses);
+    if (_dkHiddenSignIds && _dkHiddenSignIds.size){
+      return ['all', base, ['!', ['in', ['to-string', ['coalesce', ['get', 'id'], '']], ['literal', Array.from(_dkHiddenSignIds)]]]];
+    }
+    return base;
   } catch (e) { return null; }
 }
 function applySignLayerFilter() {
@@ -470,10 +530,12 @@ function collectSignFrameGroups() {
       if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
       const code = signFrameCodeOfProps(f.properties);
       if (!code || !signFramePassesFilter(code)) continue;
+      const sid = dkSignIdOfProps(f.properties);
+      if (sid && _dkHiddenSignIds.has(sid)) continue;
       let pt;
       try { pt = map.project([c[0], c[1]]); } catch (e) { continue; }
       if (!pt || pt.x < -margin || pt.x > w + margin || pt.y < -margin || pt.y > h + margin) continue;
-      items.push({ code: code, lng: c[0], lat: c[1], x: pt.x, y: pt.y });
+      items.push({ code: code, id: sid, lng: c[0], lat: c[1], x: pt.x, y: pt.y });
     }
     if (items.length === 0) {
       try {
@@ -485,10 +547,12 @@ function collectSignFrameGroups() {
           if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
           const code = signFrameCodeOfProps(f.properties);
           if (!code || !signFramePassesFilter(code)) continue;
+          const sid2 = dkSignIdOfProps(f.properties);
+          if (sid2 && _dkHiddenSignIds.has(sid2)) continue;
           let pt;
           try { pt = map.project([c[0], c[1]]); } catch (e) { continue; }
           if (!pt || pt.x < -margin || pt.x > w + margin || pt.y < -margin || pt.y > h + margin) continue;
-          items.push({ code: code, lng: c[0], lat: c[1], x: pt.x, y: pt.y });
+          items.push({ code: code, id: sid2, lng: c[0], lat: c[1], x: pt.x, y: pt.y });
         }
       } catch (e) {}
     }
@@ -515,7 +579,7 @@ function collectSignFrameGroups() {
       const codes = groups[g].members.map(function(m) { return m.code; });
       let lngLat;
       try { lngLat = map.unproject([groups[g].x, groups[g].y]); } catch (e) { continue; }
-      out.push({ key: signFrameKey(codes, sizeMul), codes: codes, lng: lngLat.lng, lat: lngLat.lat, sizeMul: sizeMul });
+      out.push({ key: signFrameKey(codes, sizeMul), codes: codes, members: groups[g].members, lng: lngLat.lng, lat: lngLat.lat, sizeMul: sizeMul });
     }
   } catch (e) {}
   return out;
@@ -544,7 +608,7 @@ function refreshSignFrames() {
       const rec = _signFrameImgCache.get(g.key);
       const frameId = rec ? rec.id : SIGN_FRAME_PLACEHOLDER_ID;
       if (!rec) signFrameGenerate(g.key, g.codes, g.sizeMul);
-      features.push({ type: 'Feature', properties: { frameId: frameId, codes: g.codes.join(','), count: g.codes.length }, geometry: { type: 'Point', coordinates: [g.lng, g.lat] } });
+      features.push({ type: 'Feature', properties: { frameId: frameId, codes: g.codes.join(','), count: g.codes.length, signIds: (g.members || []).map(function(m){ return m.id || ''; }).join(','), signCoords: (g.members || []).map(function(m){ return m.lng + ',' + m.lat; }).join(';') }, geometry: { type: 'Point', coordinates: [g.lng, g.lat] } });
     }
     src.setData({ type: 'FeatureCollection', features: features });
     syncFrameLayerVisibility();
@@ -627,16 +691,21 @@ function signViName(code){
     return { ma: '', ten: 'Biển báo' };
   }catch(e){ return { ma: '', ten: 'Biển báo' }; }
 }
-try{ if(!document.getElementById('dkSignPopupCss')){ var _dkCss=document.createElement('style'); _dkCss.id='dkSignPopupCss'; _dkCss.textContent='.dk-sign-popup .maplibregl-popup-content{background:#ffffff !important;color:#0f172a !important;border-radius:14px !important;padding:12px 14px !important;box-shadow:0 12px 32px rgba(15,23,42,.28) !important}.dk-sign-popup .maplibregl-popup-tip{border-top-color:#ffffff !important;border-bottom-color:#ffffff !important}.dk-sign-popup .maplibregl-popup-close-button{color:#64748b !important}.dk-sign-title{font-weight:800;color:#0f172a;margin-bottom:6px}.dk-sign-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #e2e8f0}.dk-sign-row:first-of-type{border-top:0}.dk-sign-row img{width:36px;height:36px;flex:none}.dk-sign-row b{color:#0f172a;font-size:14px}.dk-sign-row small{color:#64748b;font-size:12px}.dk-sign-single{text-align:center}.dk-sign-single b{display:block;color:#0f172a;font-size:15px;margin-bottom:6px}.dk-sign-single img{width:56px;height:56px}.dk-sign-single small{color:#64748b}'; document.head.appendChild(_dkCss); } }catch(e){}
+try{ if(!document.getElementById('dkSignPopupCss')){ var _dkCss=document.createElement('style'); _dkCss.id='dkSignPopupCss'; _dkCss.textContent='.dk-sign-popup .maplibregl-popup-content{background:#ffffff !important;color:#0f172a !important;border-radius:14px !important;padding:12px 14px !important;box-shadow:0 12px 32px rgba(15,23,42,.28) !important}.dk-sign-popup .maplibregl-popup-tip{border-top-color:#ffffff !important;border-bottom-color:#ffffff !important}.dk-sign-popup .maplibregl-popup-close-button{color:#64748b !important}.dk-sign-title{font-weight:800;color:#0f172a;margin-bottom:6px}.dk-sign-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #e2e8f0}.dk-sign-row:first-of-type{border-top:0}.dk-sign-row img{width:36px;height:36px;flex:none}.dk-sign-row b{color:#0f172a;font-size:14px}.dk-sign-row small{color:#64748b;font-size:12px}.dk-sign-single{text-align:center}.dk-sign-single b{display:block;color:#0f172a;font-size:15px;margin-bottom:6px}.dk-sign-single img{width:56px;height:56px}.dk-sign-single small{color:#64748b}.dk-sign-gone-btn{display:block;width:100%;margin-top:10px;padding:9px 10px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:13px;cursor:pointer}.dk-sign-gone-btn:disabled{opacity:.6;cursor:default}.dk-sign-row .dk-sign-gone-btn{width:auto;margin-top:4px;padding:5px 8px;font-size:12px}'; document.head.appendChild(_dkCss); } }catch(e){}
 function showSignFramePopup(f, lngLat) {
   try {
     if (!f || !f.properties) return;
     const codes = String(f.properties.codes || '').split(',').filter(Boolean);
     if (!codes.length) return;
+    const ids = String(f.properties.signIds || '').split(',');
+    const coords = String(f.properties.signCoords || '').split(';');
     let items = '';
-    codes.forEach(function(code) {
+    codes.forEach(function(code, i) {
       const nm = signViName(code);
-      items += '<div class="dk-sign-row"><img src="' + signIconUrl(code) + '" onerror="dkSignImgErr(this)"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + '</span></div>';
+      const sid = ids[i] || '';
+      const ll = String(coords[i] || '').split(',');
+      const btn = sid ? '<button type="button" class="dk-sign-gone-btn" onclick="dkReportSignGone(\'' + sid + '\',\'' + code.replace(/'/g, '') + '\',' + (parseFloat(ll[1]) || 0) + ',' + (parseFloat(ll[0]) || 0) + ',this)">Biển không tồn tại</button>' : '';
+      items += '<div class="dk-sign-row"><img src="' + signIconUrl(code) + '" onerror="dkSignImgErr(this)"><span><b>' + nm.ten + '</b>' + (nm.ma ? '<br><small>' + nm.ma + '</small>' : '') + btn + '</span></div>';
     });
     new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(lngLat)
       .setHTML('<div class="dk-sign-title">' + codes.length + ' biển báo tại đây</div>' + items)
@@ -666,6 +735,8 @@ function dkSignClusterAhead(){
       if (!f || !f.geometry || f.geometry.type !== 'Point') continue;
       var code = signFrameCodeOfProps(f.properties);
       if (!code) continue;
+      var sid3 = dkSignIdOfProps(f.properties);
+      if (sid3 && _dkHiddenSignIds.has(sid3)) continue;
       cands.push({ code: String(code).replace(/--g\d+$/, ''), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] });
     }
     try{
@@ -949,11 +1020,14 @@ function initSignFrames() {
 
 // Bien bao do nguoi dung dong gop: hien thi y het bien du lieu (cung icon,
 // cung popup ten bien), khong phan biet nguon.
-function dkShowSignPopup(lngLat, code) {
+function dkShowSignPopup(lngLat, code, signId) {
   const nm = signViName(code);
   const imgUrl = signIconUrl(code);
+  const lat = (lngLat && typeof lngLat.lat === 'number') ? lngLat.lat : (Array.isArray(lngLat) ? lngLat[1] : 0);
+  const lng = (lngLat && typeof lngLat.lng === 'number') ? lngLat.lng : (Array.isArray(lngLat) ? lngLat[0] : 0);
+  const btn = signId ? `<button type="button" class="dk-sign-gone-btn" onclick="dkReportSignGone('${String(signId).replace(/'/g, '')}','${String(code).replace(/'/g, '')}',${lat},${lng},this)">Biển không tồn tại</button>` : '';
   new maplibregl.Popup({ offset: 12, className: 'dk-sign-popup' }).setLngLat(lngLat)
-    .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="dkSignImgErr(this)">${nm.ma ? `<small>${nm.ma}</small>` : ''}</div>`)
+    .setHTML(`<div class="dk-sign-single"><b>${nm.ten}</b><img src="${imgUrl}" onerror="dkSignImgErr(this)">${nm.ma ? `<small>${nm.ma}</small>` : ''}${btn}</div>`)
     .addTo(map);
 }
 const DK_USER_SIGN_SRC = 'dk-user-signs';
@@ -1056,7 +1130,8 @@ function addMapillarySignsLayer() {
     try{ if (touchMarker && touchMarker.getPopup && touchMarker.getPopup() && touchMarker.getPopup().isOpen() && typeof closePopupSmoothly === 'function') closePopupSmoothly(touchMarker); }catch(e){}
     const f = ev.features[0];
     const code = (f.properties && (f.properties.object_value || f.properties.value)) || 'Không rõ';
-    dkShowSignPopup(ev.lngLat, code);
+    const fc = (f.geometry && f.geometry.coordinates) || null;
+    dkShowSignPopup(fc ? { lng: fc[0], lat: fc[1] } : ev.lngLat, code, dkSignIdOfProps(f.properties));
   });
   map.on('mouseenter', TRAFFIC_SIGN_LAYER_ID, () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', TRAFFIC_SIGN_LAYER_ID, () => { map.getCanvas().style.cursor = ''; });
@@ -3988,7 +4063,7 @@ function initDataSubscriptions() {
 }
 function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); }
 function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
-function recomputeReports() { allReports = { ..._rtdbReports }; renderReportsOnMap(); }
+function recomputeReports() { allReports = { ..._rtdbReports }; try { dkRecomputeHiddenSigns(); } catch (e) {} renderReportsOnMap(); }
 function recomputeSavedPlaces() { allSavedPlaces = { ..._fsSavedPlaces }; renderSavedPlacesOnMap(); }
 function recomputeHistory() {
   allHistory = [..._fsHistory].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -6747,7 +6822,7 @@ function renderReportsOnMap() {
       bridge_collapse: '<div style="background:#dc2626;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-road-circle-xmark" style="font-size:1.1rem;"></i></div>',
       road_collapse: '<div style="background:#b91c1c;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 4px 8px rgba(0,0,0,0.3);"><i class="fas fa-exclamation-triangle" style="font-size:1.1rem;"></i></div>'
     };
-    if (rep.type === 'traffic_sign') continue; // bien dong gop: ve bang layer bien nhu bien du lieu (dkRenderUserSigns)
+    if (rep.type === 'traffic_sign' || rep.type === 'sign_not_exist') continue; // bien dong gop / bao bien khong ton tai: khong ve marker
     const el = document.createElement('div');
     el.innerHTML = icons[rep.type] || icons.pothole;
     let title = rep.type === 'traffic_sign' ? (rep.sign_name || dkSignName(rep.sign_code)) : rep.type === 'police' ? 'CSGT' : rep.type === 'toll' ? 'Trạm thu phí' : rep.type === 'accident' ? 'Tai nạn' : rep.type === 'traffic' ? 'Kẹt xe' : rep.type === 'flood' ? 'Ngập nước' : rep.type === 'bridge_collapse' ? 'Sập cầu' : rep.type === 'road_collapse' ? 'Sập đường' : 'Ổ gà';
