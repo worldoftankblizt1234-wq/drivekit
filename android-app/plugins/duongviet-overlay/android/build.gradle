@@ -38,6 +38,14 @@ android {
     aaptOptions {
         noCompress 'onnx'
     }
+    // Bo thu vien x86/x86_64 cua ONNX Runtime: dien thoai Android la ARM,
+    // giu ca hai kien truc x86 lam APK phinh them ~42MB vo ich.
+    packagingOptions {
+        exclude 'lib/x86/libonnxruntime.so'
+        exclude 'lib/x86/libonnxruntime4j_jni.so'
+        exclude 'lib/x86_64/libonnxruntime.so'
+        exclude 'lib/x86_64/libonnxruntime4j_jni.so'
+    }
 }
 
 repositories {
