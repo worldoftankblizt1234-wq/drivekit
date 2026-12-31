@@ -24751,6 +24751,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var css = document.createElement('style');
     css.textContent = [
       '#dkStopsRow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}',
+      '#dkDirStops{margin:2px 0 8px}',
+      '#dkDirStopsRow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}',
+      '#dkDirStopsRow:empty{margin:0}',
+      '.dk-add-stop-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;background:var(--card,#fff);color:var(--text,#0f172a);border:1.5px dashed var(--border,#cbd5e1);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}',
+      '.dk-add-stop-btn:active{transform:scale(.98)}',
+      '#dkDirStops .dk-stop-chip{background:var(--bg-2,#f1f5f9);color:var(--text,#0f172a);border-color:var(--border,#cbd5e1)}',
       '.dk-stop-chip{display:inline-flex;align-items:center;gap:6px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600}',
       '.dk-stop-chip button{border:0;background:transparent;color:#b91c1c;font-weight:800;cursor:pointer;padding:0 2px}',
       '#dkStopPicker{position:fixed;inset:0;z-index:12100;background:rgba(2,6,23,.55);display:none;align-items:flex-end;justify-content:center}',
@@ -24793,27 +24799,56 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
     return merged;
   };
+  function dkStopsChipsHtml(){
+    var stops = window._dkStops || [];
+    return stops.map(function(s, i){
+      return '<span class="dk-stop-chip">' + String(s.name || 'Điểm dừng').slice(0, 28) + '<button type="button" data-dk-stop-del="' + i + '" title="Xóa điểm dừng">✕</button></span>';
+    }).join('');
+  }
+  function dkBindStopDel(row){
+    row.querySelectorAll('[data-dk-stop-del]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        window._dkStops.splice(parseInt(btn.getAttribute('data-dk-stop-del'), 10), 1);
+        renderStopsRow();
+        var sheet = document.getElementById('routePreviewSheet');
+        if (sheet && sheet.classList.contains('rp-open') && typeof window.showRoutePreview === 'function') window.showRoutePreview();
+      });
+    });
+  }
   function renderStopsRow(){
     try{
-      var sheet = document.getElementById('routePreviewSheet'); if (!sheet) return;
-      var row = sheet.querySelector('#dkStopsRow');
-      if (!row){
-        row = document.createElement('div'); row.id = 'dkStopsRow';
-        var chips = sheet.querySelector('#rpChips');
-        if (chips && chips.parentNode) chips.parentNode.insertBefore(row, chips.nextSibling); else sheet.appendChild(row);
+      var sheet = document.getElementById('routePreviewSheet');
+      if (sheet){
+        var row = sheet.querySelector('#dkStopsRow');
+        if (!row){
+          row = document.createElement('div'); row.id = 'dkStopsRow';
+          var chips = sheet.querySelector('#rpChips');
+          if (chips && chips.parentNode) chips.parentNode.insertBefore(row, chips.nextSibling); else sheet.appendChild(row);
+        }
+        row.innerHTML = dkStopsChipsHtml();
+        dkBindStopDel(row);
       }
-      var stops = window._dkStops || [];
-      row.innerHTML = stops.map(function(s, i){
-        return '<span class="dk-stop-chip">📍 ' + String(s.name || 'Điểm dừng').slice(0, 28) + '<button type="button" data-dk-stop-del="' + i + '" title="Xóa điểm dừng">✕</button></span>';
-      }).join('');
-      row.querySelectorAll('[data-dk-stop-del]').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          window._dkStops.splice(parseInt(btn.getAttribute('data-dk-stop-del'), 10), 1);
-          renderStopsRow();
-          if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
-        });
-      });
+      var dirRow = document.getElementById('dkDirStopsRow');
+      if (dirRow){
+        dirRow.innerHTML = dkStopsChipsHtml();
+        dkBindStopDel(dirRow);
+      }
     }catch(e){}
+  }
+  /* Nut Them diem dung ngay trong dirSheet (cho nhap diem di/diem den),
+     thay vi chi nam trong bang xem tuyen sau khi da co tuyen A-B. */
+  function ensureDirStops(){
+    try{
+      var ds = document.getElementById('dirSheet');
+      if (!ds || document.getElementById('dkDirStops')) return !!ds;
+      var box = document.createElement('div'); box.id = 'dkDirStops';
+      box.innerHTML = '<button type="button" class="dk-add-stop-btn" id="dkDirAddStopBtn">+ Thêm điểm dừng</button><div id="dkDirStopsRow"></div>';
+      var anchor = ds.querySelector('.vehicle-selector');
+      if (anchor && anchor.parentNode === ds) ds.insertBefore(box, anchor); else ds.appendChild(box);
+      box.querySelector('#dkDirAddStopBtn').addEventListener('click', openStopPicker);
+      renderStopsRow();
+      return true;
+    }catch(e){ return false; }
   }
   function openStopPicker(){
     try{
@@ -24850,7 +24885,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                   window._dkStops.push({ lat: r.lat, lng: (r.lng || r.lon), name: r.name || 'Điểm dừng' });
                   pk.style.display = 'none';
                   renderStopsRow();
-                  if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
+                  var sheet2 = document.getElementById('routePreviewSheet');
+                  if (sheet2 && sheet2.classList.contains('rp-open') && typeof window.showRoutePreview === 'function') window.showRoutePreview();
                 });
               });
             }catch(e){ res.innerHTML = '<div class="dk-sp-item">Lỗi tìm kiếm, thử lại sau.</div>'; }
@@ -24872,13 +24908,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         // Danh dau tren ca clone va ngat observer sau khi gan xong.
         var clone = btn.cloneNode(true);
         clone._dkStopBound = true;
+        clone.textContent = '+ Thêm điểm dừng';
         btn.parentNode.replaceChild(clone, btn);
+        var startBtn = document.getElementById('rpStartBtn');
+        if (startBtn && startBtn.parentNode === clone.parentNode) clone.parentNode.insertBefore(clone, startBtn.nextSibling);
         clone.addEventListener('click', openStopPicker);
+        ensureDirStops();
         renderStopsRow();
         try{ sheetObs.disconnect(); }catch(e){}
       }
     });
     sheetObs.observe(document.body, { childList: true, subtree: true });
+    if (!ensureDirStops()){
+      var dirObs = new MutationObserver(function(){ if (ensureDirStops()){ try{ dirObs.disconnect(); }catch(e){} } });
+      dirObs.observe(document.body, { childList: true, subtree: true });
+    }
   }catch(e){}
 
   /* ---------- Loi tim tuyen: goi y xu ly ---------- */
