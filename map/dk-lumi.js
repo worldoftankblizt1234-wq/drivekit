@@ -1412,7 +1412,7 @@
   }
 
   /* Thong bao canh bao xac minh Google Calendar + khuyen khich Lich Duong Viet. */
-  var GCAL_NOTICE_TEXT = 'Google có thể hiện cảnh báo ứng dụng chưa được xác minh khi kết nối. Lịch vẫn hoạt động bình thường, chúng tôi đang tiến hành xác minh với Google để khắc phục cảnh báo này.';
+  var GCAL_NOTICE_TEXT = 'Google có thể hiện cảnh báo ứng dụng chưa được xác minh khi kết nối. Lịch vẫn hoạt động bình thường, tôi đang tiến hành xác minh với Google để khắc phục cảnh báo này.';
   var GCAL_NOTICE_LICH = 'Bạn cũng có thể dùng Lịch Đường Việt ngay trong app, không cần kết nối, vẫn nhắc hẹn được cả khi đóng tab hoặc đóng app.';
   function gcalDoConnect(btn) {
     var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
