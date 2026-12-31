@@ -264,7 +264,7 @@
   }
   function voiceIdleMs() { return budget().cpu.voiceIdleMs; }
 
-  function visionPeriodMs(baseMs) {
+  function visionPeriodMs(baseMs, opts) {
     var base = baseMs > 0 ? baseMs : 1200;
     try { if (document.hidden) return 5000; } catch (e) {}
     var period = base * budget().cpu.visionFactor;
@@ -276,8 +276,11 @@
     }
     if (lowBattery()) period *= 1.8;
     var p = pressure();
-    if (p === 1) period *= 1.45;
-    else if (p >= 2) period *= 2.1;
+    /* Cang RAM ma may chu quet thay (ramOffload): khong giam nhip quet. */
+    if (!(opts && opts.ramOffload)) {
+      if (p === 1) period *= 1.45;
+      else if (p >= 2) period *= 2.1;
+    }
     /* Dang tong hop giong: may yeu nhuong CPU cho tieng khong ngat,
        tru khi dang dan duong nhanh thi camera van la uu tien an toan. */
     if (state.ttsBusy > 0 && !(isNavigating() && v !== null && v >= 30)) {
