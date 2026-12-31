@@ -984,6 +984,82 @@ async function lichSyncReminders(env, uid, list) {
   }
   return keep.length;
 }
+/* [2026-12-31] Nhac lich cho WEB qua Web Push chuan (VAPID rieng cua lich,
+   khong dung chung khoa cuoc goi de khong pha subscription cuoc goi).
+   Khoa cong khai o day + frontend dk-lich.js; khoa rieng chi o secret
+   LICH_VAPID_PRIVATE_KEY cua Worker ai. Subscription web luu RTDB
+   push_subs_lich/<uid> (rieng khoi fcm_tokens vi app native ghi de ca nut
+   fcm_tokens moi lan dang ky, de chung se xoa mat subscription web). */
+const LICH_VAPID_PUBLIC_KEY = 'BEzGLVf3R2KFRuRk18deZCkJtZdn933-ZBrT9O_2ZZs6TqM7p5_1fEKhwo8Fyzctx7REoX7UCIw7lY-Zrh8Cr5Q';
+const LICH_VAPID_SUBJECT = 'mailto:adofminh123@gmail.com';
+function b64urlDecode(s) {
+  const b64 = String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (String(s).length % 4)) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function concatBytes(parts) {
+  let len = 0; parts.forEach(p => len += p.length);
+  const out = new Uint8Array(len); let off = 0;
+  parts.forEach(p => { out.set(p, off); off += p.length; });
+  return out;
+}
+async function hkdfBytes(ikm, salt, info, length) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8);
+  return new Uint8Array(bits);
+}
+async function lichVapidJwt(endpoint, env) {
+  const pub = b64urlDecode(LICH_VAPID_PUBLIC_KEY);
+  const jwk = {
+    kty: 'EC', crv: 'P-256',
+    x: b64url(pub.slice(1, 33)), y: b64url(pub.slice(33, 65)),
+    d: env.LICH_VAPID_PRIVATE_KEY,
+  };
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const header = b64url(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const claim = b64url(JSON.stringify({
+    aud: new URL(endpoint).origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: LICH_VAPID_SUBJECT,
+  }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(header + '.' + claim));
+  return header + '.' + claim + '.' + b64url(sig);
+}
+/* Gui 1 thong bao Web Push (ma hoa aes128gcm RFC 8291). Tra ve HTTP status. */
+async function lichWebPushSend(env, sub, payloadObj) {
+  if (!env.LICH_VAPID_PRIVATE_KEY || !sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return 0;
+  const uaPublic = b64urlDecode(sub.keys.p256dh);
+  const authSecret = b64urlDecode(sub.keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const enc = new TextEncoder();
+  const ikm = await hkdfBytes(shared, authSecret, concatBytes([enc.encode('WebPush: info\0'), uaPublic, asPublic]), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdfBytes(ikm, salt, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdfBytes(ikm, salt, enc.encode('Content-Encoding: nonce\0'), 12);
+  const plaintext = concatBytes([enc.encode(JSON.stringify(payloadObj)), new Uint8Array([2])]);
+  const aesKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aesKey, plaintext));
+  const rs = new Uint8Array(4); new DataView(rs.buffer).setUint32(0, 4096);
+  const body = concatBytes([salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher]);
+  const jwt = await lichVapidJwt(sub.endpoint, env);
+  const res = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: 'vapid t=' + jwt + ', k=' + LICH_VAPID_PUBLIC_KEY,
+      'Content-Encoding': 'aes128gcm',
+      'Content-Type': 'application/octet-stream',
+      TTL: '3600',
+      Urgency: 'high',
+    },
+    body,
+  });
+  return res.status;
+}
 async function lichSendDue(env) {
   await lichEnsureTable(env);
   const now = Date.now();
@@ -997,13 +1073,14 @@ async function lichSendDue(env) {
   for (const row of rows) {
     let ok = false;
     try {
+      const d = new Date(row.start_ts + 7 * 3600000);
+      const hh = String(d.getUTCHours()).padStart(2, '0'), mm = String(d.getUTCMinutes()).padStart(2, '0');
+      const body = row.title + ' lúc ' + hh + ':' + mm + (row.place ? ' tại ' + row.place : '');
       const tokRes = await fetch(FB_RTDB + '/fcm_tokens/' + encodeURIComponent(row.uid) + '.json', { headers: { Authorization: 'Bearer ' + token } });
       const tokNode = tokRes.ok ? await tokRes.json() : null;
       const deviceToken = tokNode && (tokNode.token || tokNode);
+      let fcmOk = false;
       if (deviceToken && typeof deviceToken === 'string') {
-        const d = new Date(row.start_ts + 7 * 3600000);
-        const hh = String(d.getUTCHours()).padStart(2, '0'), mm = String(d.getUTCMinutes()).padStart(2, '0');
-        const body = row.title + ' lúc ' + hh + ':' + mm + (row.place ? ' tại ' + row.place : '');
         const res = await fetch('https://fcm.googleapis.com/v1/projects/' + FB_PROJECT + '/messages:send', {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -1014,8 +1091,28 @@ async function lichSendDue(env) {
             android: { priority: 'high', ttl: '3600s', notification: { channel_id: 'dk_lich', sound: 'default', visibility: 'public' } },
           } }),
         });
-        ok = res.ok;
+        fcmOk = res.ok;
       }
+      /* Web Push cho ban web (dong tab van nhac). Chong trung cung mot may:
+         web tren dien thoai + APK da nhan FCM thi bo qua web; web may tinh
+         van nhan song song voi APK. */
+      let webOk = false;
+      try {
+        const subRes = await fetch(FB_RTDB + '/push_subs_lich/' + encodeURIComponent(row.uid) + '.json', { headers: { Authorization: 'Bearer ' + token } });
+        const sub = subRes.ok ? await subRes.json() : null;
+        const mobileWeb = sub && /Android|iPhone|iPad/i.test(String(sub.ua || ''));
+        if (sub && sub.endpoint && !(fcmOk && mobileWeb)) {
+          const status = await lichWebPushSend(env, sub, {
+            type: 'dk-lich', title: 'Lịch Đường Việt', body,
+            eventId: String(row.event_id), url: './?lich=1',
+          });
+          webOk = status >= 200 && status < 300;
+          if (status === 404 || status === 410) {
+            await fetch(FB_RTDB + '/push_subs_lich/' + encodeURIComponent(row.uid) + '.json', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+          }
+        }
+      } catch (e) { webOk = false; }
+      ok = fcmOk || webOk;
     } catch (e) { ok = false; }
     await env.CHAT_D1.prepare('UPDATE lich_reminders SET sent_at = ? WHERE uid = ? AND event_id = ?').bind(now, row.uid, row.event_id).run();
     if (ok) sent++;
@@ -1037,6 +1134,34 @@ export default {
       if (!_lauth || !_lauth.uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
       const _ln = await lichSyncReminders(env, _lauth.uid, _lb.events);
       return new Response(JSON.stringify({ ok: true, reminders: _ln }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
+    if (_path === '/lich-push-sub' && request.method === 'POST') {
+      const _pb = await request.json().catch(() => ({}));
+      const _pauth = _pb.idToken ? await tcVerifyFirebaseToken(_pb.idToken) : null;
+      if (!_pauth || !_pauth.uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const _sub = _pb.subscription;
+      const _tok = await saAccessToken(env);
+      if (!_tok) return new Response(JSON.stringify({ error: 'sa_not_configured' }), { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const _url = FB_RTDB + '/push_subs_lich/' + encodeURIComponent(_pauth.uid) + '.json';
+      if (!_sub) {
+        await fetch(_url, { method: 'DELETE', headers: { Authorization: 'Bearer ' + _tok } }).catch(() => {});
+        return new Response(JSON.stringify({ ok: true, removed: true }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
+      if (!/^https:\/\//.test(String(_sub.endpoint || '')) || !_sub.keys || !_sub.keys.p256dh || !_sub.keys.auth) {
+        return new Response(JSON.stringify({ error: 'bad_subscription' }), { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      }
+      const _save = await fetch(_url, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + _tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpoint: String(_sub.endpoint).slice(0, 1000),
+          expirationTime: _sub.expirationTime == null ? null : _sub.expirationTime,
+          keys: { p256dh: String(_sub.keys.p256dh).slice(0, 200), auth: String(_sub.keys.auth).slice(0, 100) },
+          ua: String(_pb.ua || '').slice(0, 200),
+          updatedAt: Date.now(),
+        }),
+      });
+      return new Response(JSON.stringify({ ok: _save.ok }), { status: _save.ok ? 200 : 502, headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     const _dk = await dkSignPointsRoute(request, new URL(request.url), env);
     if (_dk.handled) return _dk.response;

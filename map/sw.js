@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v92';
+const SHELL_CACHE = 'drivekit-shell-v93';
 const FIREBASE_CACHE = 'dk-firebase-v1';
 const TILE_CACHE_MAX = 1500;
 const MAP_HOSTS = [
@@ -17,6 +17,7 @@ const SHELL_FILES = [
   './dk-finance-export-ref.js',
   './dk-connections.js',
   './dk-lumi.js',
+  './dk-lich.js',
   './styles.css',
   './prompt.js',
   './tutorial.js',

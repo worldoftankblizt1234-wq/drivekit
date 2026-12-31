@@ -132,6 +132,96 @@
   }
   setInterval(checkReminders, 30000);
 
+
+  /* ---------- thong bao day nhac lich tren web ---------- */
+  var LICH_VAPID_PUBLIC_KEY = 'BEzGLVf3R2KFRuRk18deZCkJtZdn933-ZBrT9O_2ZZs6TqM7p5_1fEKhwo8Fyzctx7REoX7UCIw7lY-Zrh8Cr5Q';
+  function isNativeApp() {
+    try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+    catch (e) { return false; }
+  }
+  function webPushSupported() {
+    return !isNativeApp() && ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+  }
+  function vapidKeyBytes(b64url) {
+    var pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+    var raw = atob((b64url + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function lichSwReg() {
+    return navigator.serviceWorker.register('dk-lich-sw.js', { scope: 'lich-push/', updateViaCache: 'none' });
+  }
+  function savePushSub(sub) {
+    if (!window.dkUid || !window.dkIdToken) return Promise.reject(new Error('chua dang nhap'));
+    return window.dkIdToken().then(function (t) {
+      if (!t) throw new Error('chua dang nhap');
+      return fetch('https://ai.adofminh123.workers.dev/lich-push-sub', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: t, subscription: sub ? sub.toJSON() : null, ua: navigator.userAgent || '' })
+      });
+    }).then(function (r) { if (!r.ok) throw new Error('luu subscription that bai'); });
+  }
+  var pushState = 'unknown'; // unknown | on | off | denied | unsupported | native
+  function paintPushNote() {
+    if (!root) return;
+    var el = root.querySelector('[data-el="pushnote"]');
+    if (!el) return;
+    if (pushState === 'native') { el.style.display = 'none'; return; }
+    el.style.display = '';
+    var btn = el.querySelector('[data-act="push"]');
+    var txt = el.querySelector('[data-el="pushtext"]');
+    if (pushState === 'on') {
+      txt.textContent = 'Đã bật thông báo nhắc lịch: đóng tab web vẫn được nhắc.';
+      btn.textContent = 'Tắt thông báo';
+    } else if (pushState === 'denied') {
+      txt.textContent = 'Thông báo đang bị chặn. Hãy cho phép trong cài đặt trình duyệt rồi quay lại bật.';
+      btn.textContent = 'Bật thông báo nhắc lịch';
+    } else if (pushState === 'unsupported') {
+      txt.textContent = 'Trình duyệt này chưa hỗ trợ thông báo đẩy. Trên iPhone/iPad: thêm Đường Việt vào Màn hình chính rồi mở từ biểu tượng đó.';
+      btn.style.display = 'none';
+    } else {
+      txt.textContent = 'Bật thông báo để đóng tab web vẫn được nhắc lịch hẹn.';
+      btn.textContent = 'Bật thông báo nhắc lịch';
+    }
+  }
+  function refreshPushState() {
+    if (isNativeApp()) { pushState = 'native'; paintPushNote(); return; }
+    if (!webPushSupported()) { pushState = 'unsupported'; paintPushNote(); return; }
+    if (Notification.permission === 'denied') { pushState = 'denied'; paintPushNote(); return; }
+    lichSwReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      pushState = (sub && Notification.permission === 'granted') ? 'on' : 'off';
+      paintPushNote();
+      // Da bat tu truoc: lam moi ban ghi tren may chu (endpoint co the doi).
+      if (pushState === 'on' && window.dkUid) savePushSub(sub).catch(function () {});
+    }).catch(function () { pushState = 'off'; paintPushNote(); });
+  }
+  function togglePush() {
+    if (!webPushSupported()) { refreshPushState(); return; }
+    if (!window.dkUid) { alert('Bạn đăng nhập trước đã nhé, lịch đồng bộ theo tài khoản mới nhắc được khi đóng tab.'); return; }
+    if (pushState === 'on') {
+      lichSwReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return savePushSub(null); });
+      }).then(function () { pushState = 'off'; paintPushNote(); }).catch(function () {});
+      return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { pushState = perm === 'denied' ? 'denied' : 'off'; paintPushNote(); return null; }
+      return lichSwReg().then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (sub) return sub;
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes(LICH_VAPID_PUBLIC_KEY) });
+        });
+      }).then(function (sub) { return savePushSub(sub); }).then(function () {
+        pushState = 'on'; paintPushNote(); syncReminders();
+        if (typeof window.dkToast === 'function') window.dkToast('Đã bật thông báo nhắc lịch. Đóng tab web vẫn được nhắc.');
+      });
+    }).catch(function () {
+      alert('Chưa bật được thông báo nhắc lịch, bạn thử lại sau nhé.');
+      refreshPushState();
+    });
+  }
+
   /* ---------- giao dien ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -201,7 +291,12 @@
     + 'body.light-mode .dklich-save{background:#1a73e8;color:#fff}'
     + '.dklich-del{padding:14px 18px;border:1px solid #d93025;border-radius:999px;background:transparent;color:#f28b82;font-size:15px;font-weight:600;cursor:pointer}'
     + 'body.light-mode .dklich-del{color:#d93025}'
-    + '.dklich-note{font-size:12.5px;color:#9aa0a6;padding:0 16px 8px}';
+    + '.dklich-note{font-size:12.5px;color:#9aa0a6;padding:0 16px 8px}'
+    + '.dklich-push{display:flex;align-items:center;gap:10px;padding:2px 16px 10px}'
+    + '.dklich-push span{flex:1;font-size:12.5px;color:#9aa0a6}'
+    + '.dklich-push button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid #444746;background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}'
+    + 'body.light-mode .dklich-push button{border-color:#dadce0}'
+    + '.dklich-push button svg{width:16px;height:16px}';
   function icon(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
   }
@@ -223,6 +318,8 @@
       + '<div class="dklich-wd">' + WD.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>'
       + '<div class="dklich-grid" data-el="grid"></div>'
       + '<div class="dklich-note" data-el="syncnote"></div>'
+      + '<div class="dklich-push" data-el="pushnote"><span data-el="pushtext">Bật thông báo để đóng tab web vẫn được nhắc lịch hẹn.</span>'
+      + '<button type="button" data-act="push">' + icon('<path d="M18 8 a6 6 0 1 0 -12 0 c0 7 -3 8 -3 8 h18 s-3 -1 -3 -8"/><path d="M10.3 21 a2 2 0 0 0 3.4 0"/>') + 'Bật thông báo nhắc lịch</button></div>'
       + '<div class="dklich-list" data-el="list"></div>'
       + '<button type="button" class="dklich-fab" data-act="add" aria-label="Tạo sự kiện">' + icon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>') + '</button>';
     document.body.appendChild(root);
@@ -234,6 +331,7 @@
         else if (act === 'today') { var n = new Date(); viewY = n.getFullYear(); viewM = n.getMonth(); selKey = keyOf(n); render(); }
         else if (act === 'prev' || act === 'next') { var r = addMonths(viewY, viewM, act === 'prev' ? -1 : 1); viewY = r.y; viewM = r.m; render(); }
         else if (act === 'add') openForm(null);
+        else if (act === 'push') togglePush();
         return;
       }
       var cell = ev.target.closest('[data-day]');
@@ -383,6 +481,7 @@
     if (viewY == null) { viewY = n.getFullYear(); viewM = n.getMonth(); selKey = keyOf(n); }
     root.classList.add('open');
     render();
+    refreshPushState();
     syncFromCloud();
   }
   function close() { if (root) root.classList.remove('open'); }
@@ -411,6 +510,14 @@
     } catch (err) { return null; }
   };
 
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        if (ev && ev.data && ev.data.type === 'dk-lich-push-click') open();
+      });
+    }
+    if (/[?&]lich=1(&|$)/.test(location.search)) setTimeout(open, 600);
+  } catch (e) {}
   loadLocal();
   checkReminders();
   syncReminders();
