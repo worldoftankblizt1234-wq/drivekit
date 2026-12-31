@@ -1790,6 +1790,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var ortSession=null, ortLoading=null, signBusy=false, framePending=false, lastSignSent={}, lastGeminiAt=0, lastCamWarnAt=0, dkModelSize=640, dkSlowStreak=0, dkFastStreak=0;
   var SIGN_ROUTER='https://sign-router.minhadof1.workers.dev/predict', dkCloudDownUntil=0, dkCloudCapacityMsg='', dkCloudErr='', dkGeminiErr='', dkScanSource='';
   var dkCanvas=null, dkInput=null, dkReadingGen=0, dkCloudCanvas=null, dkGeminiCanvas=null, dkCropCanvas=null, dkScanPending=false, dkLastScanMs=0, dkWarmAt=0, dkLastStatus='', dkLastDual='';
+  var dkGridCanvas=null, dkGridCvCanvas=null, dkGridBufs=null;
   var dkCvTracker=null, dkCvTimer=null, dkCvCanvas=null, dkCvLastScanAt=0, dkCvErrors=0, dkCvOffUntil=0;
 
   /* === Cang RAM -> may chu quet thay (Minh chot 2026-12-31) ===
@@ -1919,6 +1920,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{ if(window.dkSignPhotoFlushGroups) window.dkSignPhotoFlushGroups(); }catch(e){}
     [dkGeminiCanvas,dkCropCanvas,dkCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } });
     dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null;
+    try{ dkGridRelease(); }catch(e){}
   }
   function dkOffloadEnter(gen){
     if(dkOffload.active) return true;
@@ -2640,6 +2642,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       w:(d.w/geom.scale)/v.videoWidth*size,
       h:(d.h/geom.scale)/region.roiH*size};
   }
+  /* Khu trung chat hon tu khi co luoi 9 o (2026-12-31): cung bien
+     ma IoU>0,30 hoac khung nho nam trong khung lon >0,6 dien tich
+     khung nho thi la mot vat (ban do ghi NMS 0,45 de lot khung
+     trung lech vi tri, gop mot phan bao nham). Hai bien cung loai
+     that dung canh nhau chi cham/giao nhe thi khong cham hai
+     nguong nay nen van giu ca hai. */
   function dkMergeDets(all){
     all.sort(function(a,b){ return b.conf-a.conf; });
     var kept=[];
@@ -2649,12 +2657,398 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var x1=Math.max(k.x-k.w/2,d.x-d.w/2), y1=Math.max(k.y-k.h/2,d.y-d.h/2);
         var x2=Math.min(k.x+k.w/2,d.x+d.w/2), y2=Math.min(k.y+k.h/2,d.y+d.h/2);
         var inter=Math.max(0,x2-x1)*Math.max(0,y2-y1);
-        return inter/(k.w*k.h+d.w*d.h-inter+1e-9)>0.45;
+        if(!inter) return false;
+        var areaK=k.w*k.h, areaD=d.w*d.h;
+        return inter/(areaK+areaD-inter+1e-9)>0.30||inter/Math.min(areaK,areaD)>0.6;
       });
       if(!dup) kept.push(d);
     });
     return kept;
   }
+  /* Luoi gop 9 o nguong chat (2026-12-31, Minh chot dua vao web;
+     do o grid-test-2026-12-31: giu full + 3 tile, them 1 luot model
+     soi luoi 3x3 gop khung yeu duoi nguong + khung CV re mau/canh
+     vung tren, nguong luoi chat hon bien 0,75 / CCTV 0,55; A 18->22,
+     camera B 14->15, am sach giu 11, them dung 1 luot model, khong
+     them nghi lam giam nhip quet). Chi chay trong may va chi khi
+     cong tac tile zoom dang bat (dkCamTilesOn la cong tac zoom);
+     tile dung som khi da thay CCTV hay bo tile vi qua 2,6s thi luoi
+     van chay voi phan phat hien da co. DenDo/DenXanh khong vao ho
+     khung luoi va ket qua luoi cung bo den: den chi doc khung day du.
+     Tile van chi bao CCTV; bien yeu cua tile chi giu noi bo lam
+     ung vien cat khung cho luoi. */
+  function dkGridRelease(){
+    [dkGridCanvas,dkGridCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } });
+    dkGridCanvas=dkGridCvCanvas=null; dkGridBufs=null;
+  }
+  function dkGridIoU(a,b){
+    var iw=Math.min(a[2],b[2])-Math.max(a[0],b[0]), ih=Math.min(a[3],b[3])-Math.max(a[1],b[1]);
+    if(iw<=0||ih<=0) return 0;
+    var inter=iw*ih;
+    return inter/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-inter+1e-9);
+  }
+  /* Khung yeu: phat hien duoi nguong bao cua full + tile (ke ca bien
+     yeu cua tile), khu trung cheo lop IoU>0,35 nhu ban do, sap xep
+     conf giam dan, cat vuong canh max(max(w,h)*3, 20% be rong khung)
+     theo pixel goc. Phat hien manh van tham gia khu trung de khung
+     yeu trung vat da bao khong chiem o luoi. */
+  function dkGridWeakBoxes(poolAll,v,roiH){
+    var W=v.videoWidth,H=v.videoHeight,size=dkModelSize;
+    var boxes=(poolAll||[]).map(function(d){
+      var cx=d.x/size*W, cy=d.y/size*roiH, bw=d.w/size*W, bh=d.h/size*roiH;
+      return {sign:d.sign,conf:d.conf,box:[cx-bw/2,cy-bh/2,cx+bw/2,cy+bh/2]};
+    });
+    boxes.sort(function(a,b){ return b.conf-a.conf; });
+    var kept=[];
+    boxes.forEach(function(d){
+      if(!kept.some(function(k){ return dkGridIoU(k.box,d.box)>0.35; })) kept.push(d);
+    });
+    return kept.filter(function(d){ return d.conf<(dkIsCam(d.sign)?0.45:0.60); }).slice(0,9).map(function(d){
+      var b=d.box, cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
+      var side=Math.min(Math.max(Math.max(b[2]-b[0],b[3]-b[1])*3,W*0.20),W);
+      var x1=Math.min(Math.max(cx-side/2,0),W-side), y1=Math.min(Math.max(cy-side/2,0),Math.max(H-side,0));
+      return [x1,y1,x1+side,y1+side];
+    });
+  }
+  /* Bo dem CV dung lai giua cac luot quet, chi cap lai khi kich thuoc
+     phan tich doi. Phan tich o be rong ~480px (ban do 960px tren may
+     tinh); moi nguong do dai cua ban do nhan k=beRongPhanTich/960. */
+  function dkGridBufsFor(w,upper){
+    var b=dkGridBufs;
+    if(b&&b.w===w&&b.upper===upper) return b;
+    var n=w*upper;
+    b=dkGridBufs={w:w,upper:upper,
+      gray:new Uint8Array(n),blur:new Uint8Array(n),tmp:new Uint8Array(n),
+      sat:new Uint8Array(n),
+      mask:new Uint8Array(n),mask2:new Uint8Array(n),mask3:new Uint8Array(n),
+      edge:new Uint8Array(n),dir:new Uint8Array(n),
+      mag:new Int32Array(n),labels:new Int32Array(n),stack:new Int32Array(n),
+      fillSeen:new Uint8Array(n),
+      satInt:new Int32Array((w+1)*(upper+1)),edgeInt:new Int32Array((w+1)*(upper+1))};
+    return b;
+  }
+  function dkGridMorphH(src,dst,w,h,dilate){
+    for(var y=0;y<h;y++){ var row=y*w, i;
+      if(dilate){
+        dst[row]=src[row]>src[row+1]?src[row]:src[row+1];
+        for(i=row+1;i<row+w-1;i++){ var m=src[i]; if(src[i-1]>m)m=src[i-1]; if(src[i+1]>m)m=src[i+1]; dst[i]=m; }
+        dst[row+w-1]=src[row+w-1]>src[row+w-2]?src[row+w-1]:src[row+w-2];
+      }else{
+        dst[row]=src[row]<src[row+1]?src[row]:src[row+1];
+        for(i=row+1;i<row+w-1;i++){ var m2=src[i]; if(src[i-1]<m2)m2=src[i-1]; if(src[i+1]<m2)m2=src[i+1]; dst[i]=m2; }
+        dst[row+w-1]=src[row+w-1]<src[row+w-2]?src[row+w-1]:src[row+w-2];
+      }
+    }
+  }
+  function dkGridMorphV(src,dst,w,h,dilate){
+    var i, n=w*h;
+    if(dilate){
+      for(i=0;i<w;i++) dst[i]=src[i]>src[i+w]?src[i]:src[i+w];
+      for(i=w;i<n-w;i++){ var m=src[i]; if(src[i-w]>m)m=src[i-w]; if(src[i+w]>m)m=src[i+w]; dst[i]=m; }
+      for(i=n-w;i<n;i++) dst[i]=src[i]>src[i-w]?src[i]:src[i-w];
+    }else{
+      for(i=0;i<w;i++) dst[i]=src[i]<src[i+w]?src[i]:src[i+w];
+      for(i=w;i<n-w;i++){ var m2=src[i]; if(src[i-w]<m2)m2=src[i-w]; if(src[i+w]<m2)m2=src[i+w]; dst[i]=m2; }
+      for(i=n-w;i<n;i++) dst[i]=src[i]<src[i-w]?src[i]:src[i-w];
+    }
+  }
+  /* Dong 3x3 (tuong duong close 5x5 o thang 960) ngay tren mask. */
+  function dkGridClose(mask,tmp,w,h){
+    dkGridMorphH(mask,tmp,w,h,true); dkGridMorphV(tmp,mask,w,h,true);
+    dkGridMorphH(mask,tmp,w,h,false); dkGridMorphV(tmp,mask,w,h,false);
+  }
+  function dkGridDilate(mask,tmp,w,h){
+    dkGridMorphH(mask,tmp,w,h,true); dkGridMorphV(tmp,mask,w,h,true);
+  }
+  function dkGridIntegral(src,w,h,out){
+    var ow=w+1;
+    for(var x=0;x<=w;x++) out[x]=0;
+    for(var y=0;y<h;y++){ var rowSum=0, row=y*w, orow=(y+1)*ow, prow=y*ow;
+      out[orow]=0;
+      for(var x2=0;x2<w;x2++){ rowSum+=src[row+x2]; out[orow+x2+1]=out[prow+x2+1]+rowSum; }
+    }
+  }
+  function dkGridRectSum(integ,w,x0,y0,x1,y1){
+    var ow=w+1;
+    return integ[y1*ow+x1]-integ[y0*ow+x1]-integ[y1*ow+x0]+integ[y0*ow+x0];
+  }
+  /* Thanh phan lien thong 8 huong (tuong duong findContours ngoai).
+     Bo som khung nho hon 3px de khong sinh hang tram ung vien rac. */
+  function dkGridComponents(mask,b,w,h){
+    var labels=b.labels, stack=b.stack, comps=[], id=0;
+    labels.fill(0);
+    for(var i=0;i<w*h;i++){
+      if(!mask[i]||labels[i]) continue;
+      id++;
+      var sp=0, x0=w, y0=h, x1=-1, y1=-1, count=0;
+      stack[sp++]=i; labels[i]=id;
+      while(sp>0){
+        var p=stack[--sp], px=p%w, py=(p/w)|0;
+        count++;
+        if(px<x0)x0=px; if(px>x1)x1=px; if(py<y0)y0=py; if(py>y1)y1=py;
+        for(var dy=-1;dy<=1;dy++){ var ny=py+dy; if(ny<0||ny>=h) continue;
+          for(var dx=-1;dx<=1;dx++){ var nx=px+dx; if(nx<0||nx>=w) continue;
+            var q=ny*w+nx;
+            if(mask[q]&&!labels[q]){ labels[q]=id; stack[sp++]=q; }
+          }
+        }
+      }
+      if(x1+1-x0>=3&&y1+1-y0>=3) comps.push({id:id,x0:x0,y0:y0,x1:x1+1,y1:y1+1,count:count});
+    }
+    return comps;
+  }
+  /* Dien tich dac trong khung bao (gom ca lo trong, nhu contourArea
+     cua duong bao ngoai): loang nen tu bien khung bao, phan con lai
+     la dien tich dac. */
+  function dkGridFilledArea(b,comp){
+    var w=b.w, bw=comp.x1-comp.x0, bh=comp.y1-comp.y0;
+    var seen=b.fillSeen, labels=b.labels, stack=b.stack, sp=0, ext=0, x, y;
+    seen.fill(0,0,bw*bh);
+    function push(lx,ly){
+      var li=ly*bw+lx;
+      if(seen[li]||labels[(comp.y0+ly)*w+(comp.x0+lx)]===comp.id) return;
+      seen[li]=1; stack[sp++]=li;
+    }
+    for(x=0;x<bw;x++){ push(x,0); push(x,bh-1); }
+    for(y=0;y<bh;y++){ push(0,y); push(bw-1,y); }
+    while(sp>0){
+      var li2=stack[--sp], lx2=li2%bw, ly2=(li2/bw)|0;
+      ext++;
+      if(lx2>0) push(lx2-1,ly2);
+      if(lx2<bw-1) push(lx2+1,ly2);
+      if(ly2>0) push(lx2,ly2-1);
+      if(ly2<bh-1) push(lx2,ly2+1);
+    }
+    return bw*bh-ext;
+  }
+  /* Ung vien CV re (port proposals() cua ban do): mau bien do/xanh
+     duong/vang + hinh chu nhat canh (hop camera, bien trang/xam),
+     chi vung tren 68% khung. Tra toi da 16 khung cat vuong theo
+     pixel goc, da khu trung chua nhau >0,55 va sap xep diem giam. */
+  function dkGridCvBoxes(v){
+    var W=v.videoWidth, H=v.videoHeight;
+    var aw=Math.min(480,W), ah=Math.max(1,Math.round(H*aw/W)), upper=Math.max(1,Math.round(ah*0.68));
+    if(aw<8||upper<8) return [];
+    var k=aw/960, s=aw/W;
+    if(!dkGridCvCanvas) dkGridCvCanvas=document.createElement('canvas');
+    var c=dkGridCvCanvas;
+    if(c.width!==aw||c.height!==upper){ c.width=aw; c.height=upper; }
+    var ctx=c.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(v,0,0,W,H*0.68,0,0,aw,upper);
+    var data=ctx.getImageData(0,0,aw,upper).data;
+    var b=dkGridBufsFor(aw,upper), n=aw*upper, i;
+    var satA=b.sat, grayA=b.gray, maskR=b.mask, maskB=b.mask2, maskY=b.mask3, edgeA=b.edge, magA=b.mag, dirA=b.dir, blurA=b.blur, tmpA=b.tmp;
+    for(i=0;i<n;i++){
+      var j=i*4, r=data[j], g=data[j+1], bl=data[j+2];
+      var mx=r>g?(r>bl?r:bl):(g>bl?g:bl), mn=r<g?(r<bl?r:bl):(g<bl?g:bl), d=mx-mn;
+      var sat=mx?Math.round(d*255/mx):0;
+      satA[i]=sat;
+      grayA[i]=(r*299+g*587+bl*114)/1000;
+      maskR[i]=maskB[i]=maskY[i]=0;
+      /* Chi pixel du bao hoa/sang moi co the vao mask mau nao do
+         (do S>=80 V>=50, xanh duong S>=85 V>=40, vang S>=90 V>=70)
+         nen bo qua tinh hue cho phan con lai. Hue thang OpenCV 0..179. */
+      if(sat>=80&&mx>=40&&d>0){
+        var hue;
+        if(mx===r) hue=60*(((g-bl)/d)%6);
+        else if(mx===g) hue=60*((bl-r)/d+2);
+        else hue=60*((r-g)/d+4);
+        if(hue<0) hue+=360;
+        hue=Math.round(hue/2);
+        if(sat>=80&&mx>=50&&(hue<=10||hue>=170)) maskR[i]=1;
+        else if(sat>=85&&mx>=40&&hue>=95&&hue<=130) maskB[i]=1;
+        else if(sat>=90&&mx>=70&&hue>=16&&hue<=38) maskY[i]=1;
+      }
+    }
+    dkGridIntegral(b.sat,aw,upper,b.satInt);
+    var cands=[];
+    function addColorCands(maskBuf,base){
+      dkGridClose(maskBuf,b.tmp,aw,upper);
+      dkGridComponents(maskBuf,b,aw,upper).forEach(function(comp){
+        var bw=comp.x1-comp.x0, bh=comp.y1-comp.y0;
+        if(bw<Math.max(3,7*k)||bh<Math.max(3,7*k)||bw>0.30*aw||bh>0.38*upper) return;
+        var aspect=bw/Math.max(bh,1);
+        if(aspect<0.45||aspect>2.2) return;
+        var extent=dkGridFilledArea(b,comp)/Math.max(bw*bh,1);
+        if(extent<0.28) return;
+        var sizeScore=1.2-Math.min(Math.abs(Math.log(Math.max(bw,bh)/(34*k))),2.4)/2;
+        var aspectScore=1.0-Math.min(Math.abs(Math.log(aspect)),1.2);
+        var satMean=dkGridRectSum(b.satInt,aw,comp.x0,comp.y0,comp.x1,comp.y1)/Math.max(bw*bh,1)/255;
+        var heightScore=0.5*(1-(comp.y0+bh/2)/Math.max(upper,1));
+        cands.push({box:[comp.x0,comp.y0,comp.x1,comp.y1],
+          score:base+extent*0.7+sizeScore+aspectScore+satMean+heightScore});
+      });
+    }
+    addColorCands(maskR,2.0);  /* do */
+    addColorCands(maskB,2.0);  /* xanh duong */
+    addColorCands(maskY,1.8);  /* vang */
+    /* Canh: lam mo nhe, Sobel, cuc dai theo huong gradient, nguong
+       yeu/manh 60/160 + noi canh manh (xap xi Canny cua ban do),
+       roi gian 3x3 nhu ban do truoc khi lay thanh phan. */
+    (function(){
+      var x,y,row;
+      for(y=0;y<upper;y++){ row=y*aw;
+        for(x=0;x<aw;x++){
+          var xm=x>0?x-1:x, xp=x<aw-1?x+1:x;
+          tmpA[row+x]=(grayA[row+xm]+2*grayA[row+x]+grayA[row+xp])>>2;
+        }
+      }
+      for(y=0;y<upper;y++){ row=y*aw;
+        var ym=y>0?y-1:y, yp=y<upper-1?y+1:y;
+        for(x=0;x<aw;x++) blurA[row+x]=(tmpA[ym*aw+x]+2*tmpA[row+x]+tmpA[yp*aw+x])>>2;
+      }
+    })();
+    b.mag.fill(0); b.edge.fill(0);
+    var x,y;
+    for(y=1;y<upper-1;y++){
+      var row=y*aw;
+      for(x=1;x<aw-1;x++){
+        var i2=row+x;
+        var gx=(blurA[i2-aw+1]+2*blurA[i2+1]+blurA[i2+aw+1])-(blurA[i2-aw-1]+2*blurA[i2-1]+blurA[i2+aw-1]);
+        var gy=(blurA[i2+aw-1]+2*blurA[i2+aw]+blurA[i2+aw+1])-(blurA[i2-aw-1]+2*blurA[i2-aw]+blurA[i2-aw+1]);
+        var agx=Math.abs(gx), agy=Math.abs(gy);
+        magA[i2]=agx+agy;
+        dirA[i2]=agy<=agx*0.4142?0:(agx<=agy*0.4142?1:((gx>0)===(gy>0)?2:3));
+      }
+    }
+    for(y=1;y<upper-1;y++){
+      var row2=y*aw;
+      for(x=1;x<aw-1;x++){
+        var i3=row2+x, m=magA[i3];
+        if(m<60) continue;
+        var n1,n2,dir=dirA[i3];
+        if(dir===0){ n1=magA[i3-1]; n2=magA[i3+1]; }
+        else if(dir===1){ n1=magA[i3-aw]; n2=magA[i3+aw]; }
+        else if(dir===2){ n1=magA[i3-aw-1]; n2=magA[i3+aw+1]; }
+        else { n1=magA[i3-aw+1]; n2=magA[i3+aw-1]; }
+        if(m>=n1&&m>=n2) edgeA[i3]=m>=160?2:1;
+      }
+    }
+    var stack=b.stack, sp=0;
+    for(i=0;i<n;i++) if(edgeA[i]===2){ edgeA[i]=3; stack[sp++]=i; }
+    while(sp>0){
+      var p2=stack[--sp], px=p2%aw, py=(p2/aw)|0;
+      for(var dy=-1;dy<=1;dy++){ var ny=py+dy; if(ny<0||ny>=upper) continue;
+        for(var dx=-1;dx<=1;dx++){ var nx=px+dx; if(nx<0||nx>=aw) continue;
+          var q=ny*aw+nx;
+          if(edgeA[q]===1){ edgeA[q]=3; stack[sp++]=q; }
+        }
+      }
+    }
+    for(i=0;i<n;i++) edgeA[i]=edgeA[i]===3?1:0;
+    dkGridDilate(b.edge,b.tmp,aw,upper);
+    dkGridIntegral(b.edge,aw,upper,b.edgeInt);
+    dkGridComponents(b.edge,b,aw,upper).forEach(function(comp){
+      var bw=comp.x1-comp.x0, bh=comp.y1-comp.y0;
+      if(bw<Math.max(4,14*k)||bh<Math.max(4,12*k)||bw>0.40*aw||bh>0.50*upper) return;
+      var aspect=bw/Math.max(bh,1);
+      if(aspect<0.35||aspect>3.2) return;
+      /* Chu vi xap xi + do phu 4 canh khung bao thay approxPolyDP:
+         hinh chu nhat canh phu deu 4 canh, vet canh lech thi khong. */
+      var boundary=0, top=0, bot=0, left=0, right=0;
+      for(var yy=comp.y0;yy<comp.y1;yy++){
+        for(var xx=comp.x0;xx<comp.x1;xx++){
+          if(b.labels[yy*aw+xx]!==comp.id) continue;
+          if(xx===comp.x0||b.labels[yy*aw+xx-1]!==comp.id||xx===comp.x1-1||b.labels[yy*aw+xx+1]!==comp.id||
+             yy===comp.y0||b.labels[(yy-1)*aw+xx]!==comp.id||yy===comp.y1-1||b.labels[(yy+1)*aw+xx]!==comp.id) boundary++;
+          if(yy<comp.y0+2) top++;
+          if(yy>=comp.y1-2) bot++;
+          if(xx<comp.x0+2) left++;
+          if(xx>=comp.x1-2) right++;
+        }
+      }
+      if(boundary/2<60*k) return;
+      var cover=(Math.min(top/(2*bw),1)+Math.min(bot/(2*bw),1)+Math.min(left/(2*bh),1)+Math.min(right/(2*bh),1))/4;
+      var rect=cover>0.4?1.0:0.3;
+      /* Mat do canh gian 3x3 o thang phan tich nho gap doi thang 960
+         (cung do day tuyet doi tren khung nho hon), nen quy ve thang
+         960 bang nhan k truoc khi so nguong 0,03..0,45 cua ban do. */
+      var density=dkGridRectSum(b.edgeInt,aw,comp.x0,comp.y0,comp.x1,comp.y1)/Math.max(bw*bh,1)*k;
+      if(density<0.03||density>0.45) return;
+      var sizeScore=1.2-Math.min(Math.abs(Math.log(Math.max(bw,bh)/(44*k))),2.4)/2
+        +(1.0-Math.min(Math.abs(Math.log(aspect)),1.2))
+        +0.5*(1-(comp.y0+bh/2)/Math.max(upper,1));
+      cands.push({box:[comp.x0,comp.y0,comp.x1,comp.y1],
+        score:0.6+rect+sizeScore+Math.min(density*4,0.8)});
+    });
+    cands.sort(function(a,b2){ return b2.score-a.score; });
+    var kept=[];
+    cands.forEach(function(cand){
+      if(kept.length>=16) return;
+      var dup=kept.some(function(kd){
+        var iw=Math.min(cand.box[2],kd.box[2])-Math.max(cand.box[0],kd.box[0]);
+        var ih=Math.min(cand.box[3],kd.box[3])-Math.max(cand.box[1],kd.box[1]);
+        if(iw<=0||ih<=0) return false;
+        var smaller=Math.min((cand.box[2]-cand.box[0])*(cand.box[3]-cand.box[1]),
+                             (kd.box[2]-kd.box[0])*(kd.box[3]-kd.box[1]));
+        return iw*ih/Math.max(smaller,1)>0.55;
+      });
+      if(!dup) kept.push(cand);
+    });
+    return kept.map(function(cand){
+      var bw=cand.box[2]-cand.box[0], bh=cand.box[3]-cand.box[1];
+      var cx=(cand.box[0]+cand.box[2])/2, cy=(cand.box[1]+cand.box[3])/2;
+      var side=Math.min(Math.max(Math.max(bw,bh)*2.1,170*k),aw);
+      var x1=Math.min(Math.max(cx-side/2,0),aw-side), y1=Math.min(Math.max(cy-side/2,0),Math.max(ah-side,0));
+      return [x1/s,y1/s,(x1+side)/s,(y1+side)/s];
+    });
+  }
+  /* Gop ho khung (yeu truoc, CV sau, khu trung IoU>0,3, toi da 9 o),
+     ve len canvas 640 luoi 3x3 (o 213, trong 209, vien xam 114),
+     chay cung mo hinh dung 1 luot, anh xa tam khung ve o chua no
+     roi ve thang 640 cua khung day du. Nguong chat: bien >=0,75,
+     CCTV/CCTV_gantry >=0,55; den bo han. Loi CV chi lam mat phan
+     ung vien CV, luot quet chinh van chay. */
+  async function dkGridScan(v,poolAll,roiH){
+    var W=v.videoWidth, H=v.videoHeight, size=dkModelSize;
+    var weakBoxes=[], cvBoxes=[];
+    try{ weakBoxes=dkGridWeakBoxes(poolAll,v,roiH); }catch(e){}
+    try{ cvBoxes=dkGridCvBoxes(v); }catch(e){ cvBoxes=[]; }
+    var boxes=[];
+    weakBoxes.concat(cvBoxes).forEach(function(bx){
+      if(boxes.length>=9) return;
+      if(boxes.some(function(p){ return dkGridIoU(bx,p)>0.3; })) return;
+      boxes.push(bx);
+    });
+    if(!boxes.length) return {dets:[],inferMs:0};
+    if(!dkGridCanvas) dkGridCanvas=document.createElement('canvas');
+    var c=dkGridCanvas;
+    if(c.width!==size||c.height!==size){ c.width=size; c.height=size; }
+    var ctx=c.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='rgb(114,114,114)'; ctx.fillRect(0,0,size,size);
+    var cell=213, inner=209;
+    boxes.forEach(function(bx,i){
+      ctx.drawImage(v,bx[0],bx[1],bx[2]-bx[0],bx[3]-bx[1],(i%3)*cell+2,((i/3)|0)*cell+2,inner,inner);
+    });
+    if(!dkInput) dkInput=new Float32Array(3*size*size);
+    var img=ctx.getImageData(0,0,size,size).data;
+    for(var p=0;p<size*size;p++){
+      var j=p*4;
+      dkInput[p]=img[j]*0.0039215686;
+      dkInput[size*size+p]=img[j+1]*0.0039215686;
+      dkInput[2*size*size+p]=img[j+2]*0.0039215686;
+    }
+    var t0=Date.now();
+    var raw=await detectWith(ortSession,dkActiveClasses,0.10,dkInput);
+    var inferMs=Date.now()-t0, out=[];
+    raw.forEach(function(d){
+      if(d.sign==='DenDo'||d.sign==='DenXanh') return;
+      if(d.conf<(dkIsCam(d.sign)?0.55:0.75)) return;
+      for(var i=0;i<boxes.length;i++){
+        var gx=(i%3)*cell+2, gy=((i/3)|0)*cell+2;
+        if(d.x<gx||d.x>=gx+inner||d.y<gy||d.y>=gy+inner) continue;
+        var bx=boxes[i], sx=(bx[2]-bx[0])/inner, sy=(bx[3]-bx[1])/inner;
+        var ox1=bx[0]+(Math.max(d.x-d.w/2,gx)-gx)*sx, ox2=bx[0]+(Math.min(d.x+d.w/2,gx+inner)-gx)*sx;
+        var oy1=bx[1]+(Math.max(d.y-d.h/2,gy)-gy)*sy, oy2=bx[1]+(Math.min(d.y+d.h/2,gy+inner)-gy)*sy;
+        out.push({sign:dkNormCam(d.sign),conf:d.conf,src:'grid',
+          x:(ox1+ox2)/2/W*size, y:(oy1+oy2)/2/roiH*size,
+          w:Math.max(1,(ox2-ox1)/W*size), h:Math.max(1,(oy2-oy1)/roiH*size)});
+        break;
+      }
+    });
+    return {dets:out,inferMs:inferMs};
+  }
+
   function frameInput(v,region){
     var size=dkModelSize;
     if(!dkCanvas){ dkCanvas=document.createElement('canvas'); }
@@ -2781,7 +3175,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     }finally{ if(timer) clearTimeout(timer); }
   }
   async function cloudDetect(v){
-    /* Khung day du + 3 tile gui SONG SONG mot vong de giu chu ky
+    /* Luoi gop 9 o KHONG ap dung duong may chu: ho khung yeu chi co
+       sau khi full + tile tra ve, muon soi luoi phai gui them mot
+       vong may chu nua (them do tre + luot quet may chu), chua do.
+       Duong may chu giu nguyen full + 3 tile nhu cu; luoi chi chay
+       trong may o reportFrame.
+       Khung day du + 3 tile gui SONG SONG mot vong de giu chu ky
        ~1,5s (gui tuan tu 4 vong la 5-6s, qua bien moi bao). Blob
        chup tuan tu tren cung mot canvas roi moi gui song song.
        Khung day du loi thi nem loi chi tiet de roi ve trong may
@@ -2873,7 +3272,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
              giu nhip quet va nhuong ban do. */
           dkScanSource='trong máy';
           await loadModelReady();
-          var regions=dkScanRegions(v), merged=[], inferMs=0, tile0=Date.now();
+          var regions=dkScanRegions(v), merged=[], poolAll=[], inferMs=0, tile0=Date.now();
           for(var ri=0;ri<regions.length;ri++){
             var region=regions[ri];
             if(region.kind==='tile'){
@@ -2888,12 +3287,27 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
             var regionDets=await detectWith(ortSession,dkActiveClasses,0.10,dkInput);
             inferMs+=Date.now()-_dkOn0;
             regionDets.forEach(function(d){
-              if(region.kind==='full'||dkIsCam(d.sign)) merged.push(dkMapDet({sign:dkNormCam(d.sign),conf:d.conf,x:d.x,y:d.y,w:d.w,h:d.h},v,region,geom));
+              var md=dkMapDet({sign:dkNormCam(d.sign),conf:d.conf,x:d.x,y:d.y,w:d.w,h:d.h},v,region,geom);
+              /* Tile chi bao CCTV nhu cu; bien cua tile chi giu noi
+                 bo trong poolAll lam ung vien khung yeu cho luoi. */
+              if(region.kind==='full'||dkIsCam(md.sign)) merged.push(md);
+              if(md.sign!=='DenDo'&&md.sign!=='DenXanh') poolAll.push(md);
             });
             /* Tile giua quet dau tien sau khung day du: camera phia
                truoc thuong o giua khung. Thu tu regions la
                full, trai, giua, phai nen doi cho 1 lan sau full. */
-            if(ri===0){ var tmp=regions[1]; regions[1]=regions[2]; regions[2]=tmp; }
+            if(ri===0&&regions.length>2){ var tmp=regions[1]; regions[1]=regions[2]; regions[2]=tmp; }
+          }
+          /* Luoi 9 o: them dung 1 luot model, khong them nghi.
+             Chi khi tile zoom dang bat; tile dung som/bo tile thi
+             luoi van chay voi phan da quet. Loi luoi khong duoc lam
+             mat ket qua full + tile cua luot nay. */
+          if(dkCamTilesOn()){
+            try{
+              var gridRes=await dkGridScan(v,poolAll,regions[0].roiH);
+              inferMs+=gridRes.inferMs;
+              merged=merged.concat(gridRes.dets);
+            }catch(eGrid){}
           }
           if(window.dkPerfNoteInference) window.dkPerfNoteInference(inferMs);
           allDets=dkMergeDets(merged);
@@ -3029,7 +3443,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
     if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};
     dkVehRelease(); dkGreenReset();
-    [dkCloudCanvas,dkGeminiCanvas,dkCropCanvas,dkCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } }); dkCloudCanvas=dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null; dkScanPending=false;
+    [dkCloudCanvas,dkGeminiCanvas,dkCropCanvas,dkCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } }); dkCloudCanvas=dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null; dkScanPending=false; dkGridRelease();
     extSet('off');
     dkCamSetRunningUI(false); status('Đã tắt camera.'); if(window.dkPerfCameraActive) window.dkPerfCameraActive(false);
   };

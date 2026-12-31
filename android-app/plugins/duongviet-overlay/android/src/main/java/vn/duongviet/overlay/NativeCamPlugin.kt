@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.util.Log
 import android.util.Size
 import android.view.View
@@ -37,6 +38,8 @@ import java.net.URL
 import java.nio.FloatBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -56,6 +59,12 @@ import kotlin.math.roundToInt
  *  - Model bien/camera 108 lop, input 640: khung day du (bien + den
  *    giao thong) roi 3 tile phong to vung tren (chi lay CCTV/CCTV_gantry),
  *    dung thu tu va nguong nhu ban web (bien 0.60 o web, camera 0.45).
+ *  - Them 1 luot luoi gop 3x3 (Minh chot 2026-12-31, do tren may tinh:
+ *    hien tai + luoi chat A 18->22/24, camera B 14->15/17): khung yeu
+ *    duoi nguong cua full+tile gop voi khung CV re (mau/canh, vung tren
+ *    68%) khu trung top 9, ghep 1 anh 640 roi soi 1 luot, nguong chat
+ *    bien 0.75 / CCTV 0.55, den giao thong khong vao luoi (chi full).
+ *    Luoi chi chay khi tile bat; loi CV/luoi thi bo qua, giu ket qua cu.
  *  - Model xe COCO 416: chi khung day du (cat vung tren se mat xe truoc
  *    mat va sai khoang cach), chay xen ke khi cong tac xe gan bat.
  * Ket qua gui ve web qua su kien "detections"; web hien chip/doc giong/
@@ -95,6 +104,12 @@ class NativeCamPlugin : Plugin() {
         val sign: String, val conf: Float,
         val x: Float, val y: Float, val w: Float, val h: Float, val src: String
     )
+
+    /** Khung cat vuong theo pixel goc cua khung hinh. */
+    private data class CropBox(val x1: Float, val y1: Float, val x2: Float, val y2: Float)
+
+    /** Ung vien CV theo toa do anh phan tich thu nho. */
+    private data class CvCand(val x: Int, val y: Int, val w: Int, val h: Int, val score: Float)
 
     private val analysisExecutor = Executors.newSingleThreadExecutor()
     private val busy = AtomicBoolean(false)
@@ -434,12 +449,18 @@ class NativeCamPlugin : Plugin() {
         val canvas = Canvas(canvasBmp)
         canvas.drawColor(Color.rgb(114, 114, 114))
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        val src = android.graphics.Rect(rx, ry, rx + rw, ry + rh)
-        val dst = android.graphics.Rect(ox, oy, ox + nw, oy + nh)
+        val src = Rect(rx, ry, rx + rw, ry + rh)
+        val dst = Rect(ox, oy, ox + nw, oy + nh)
         canvas.drawBitmap(bmp, src, dst, paint)
-        val pixels = IntArray(size * size)
-        canvasBmp.getPixels(pixels, 0, size, 0, 0, size, size)
+        val input = bitmapToInput(canvasBmp, size)
         canvasBmp.recycle()
+        return Triple(input, scale, Pair(ox, oy))
+    }
+
+    /** Bitmap vuong size x size -> tensor NCHW chuan hoa 0..1. */
+    private fun bitmapToInput(bmp: Bitmap, size: Int): FloatBuffer {
+        val pixels = IntArray(size * size)
+        bmp.getPixels(pixels, 0, size, 0, 0, size, size)
         val input = FloatBuffer.allocate(3 * size * size)
         val plane = size * size
         for (i in pixels.indices) {
@@ -449,7 +470,7 @@ class NativeCamPlugin : Plugin() {
             input.put(2 * plane + i, (p and 0xFF) / 255f)
         }
         input.rewind()
-        return Triple(input, scale, Pair(ox, oy))
+        return input
     }
 
     private fun runModel(
@@ -484,6 +505,9 @@ class NativeCamPlugin : Plugin() {
             regions.add(Region("tile", w - tw, 0, tw, th))
         }
         val merged = mutableListOf<Det>()
+        // Moi det full+tile (ke ca bien o tile) giu noi bo cho pool khung
+        // yeu cua luoi; canh bao tile van chi CCTV nhu cu.
+        val poolAll = mutableListOf<Det>()
         val t0 = System.currentTimeMillis()
         for (region in regions) {
             if (region.kind == "tile") {
@@ -500,7 +524,7 @@ class NativeCamPlugin : Plugin() {
                     val sc = out[4 + k][a]
                     if (sc > best) { best = sc; bestCls = k }
                 }
-                if (best >= 0.10f && bestCls >= 0) {
+                if (best >= 0.08f && bestCls >= 0) {
                     raw.add(
                         Det(
                             SIGN_CLASSES[bestCls], best,
@@ -510,20 +534,456 @@ class NativeCamPlugin : Plugin() {
                 }
             }
             for (d in nms(raw)) {
-                if (region.kind != "full" && d.sign != "CCTV" && d.sign != "CCTV_gantry") continue
-                merged.add(
-                    Det(
-                        d.sign, d.conf,
-                        (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
-                        (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
-                        (d.w / scale) / w * SIGN_SIZE,
-                        (d.h / scale) / roiH * SIGN_SIZE,
-                        region.kind
-                    )
+                val mapped = Det(
+                    d.sign, d.conf,
+                    (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
+                    (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
+                    (d.w / scale) / w * SIGN_SIZE,
+                    (d.h / scale) / roiH * SIGN_SIZE,
+                    region.kind
                 )
+                poolAll.add(mapped)
+                if (region.kind == "full" || d.sign == "CCTV" || d.sign == "CCTV_gantry") {
+                    merged.add(mapped)
+                }
+            }
+        }
+        if (tilesOn) {
+            try {
+                merged.addAll(gridScan(session, bmp, w, h, roiH, poolAll))
+            } catch (e: Exception) {
+                // Luoi loi thi bo qua, ket qua full+tile van tra ve nhu cu.
+                Log.w(TAG, "Luoi 9 o loi, bo qua: ${e.message}")
             }
         }
         return nms(merged)
+    }
+
+    private fun isCam(sign: String): Boolean = sign == "CCTV" || sign == "CCTV_gantry"
+
+    /** Nguong canh bao web: bien 0.60, camera 0.45. */
+    private fun alertThr(sign: String): Float = if (isCam(sign)) 0.45f else 0.60f
+
+    private fun interArea(a: Det, b: Det): Float {
+        val x1 = max(a.x - a.w / 2, b.x - b.w / 2)
+        val y1 = max(a.y - a.h / 2, b.y - b.h / 2)
+        val x2 = min(a.x + a.w / 2, b.x + b.w / 2)
+        val y2 = min(a.y + a.h / 2, b.y + b.h / 2)
+        return max(0f, x2 - x1) * max(0f, y2 - y1)
+    }
+
+    private fun iou(a: Det, b: Det): Float {
+        val inter = interArea(a, b)
+        return inter / (a.w * a.h + b.w * b.h - inter + 1e-9f)
+    }
+
+    private fun cropIou(a: CropBox, b: CropBox): Float {
+        val iw = max(0f, min(a.x2, b.x2) - max(a.x1, b.x1))
+        val ih = max(0f, min(a.y2, b.y2) - max(a.y1, b.y1))
+        val inter = iw * ih
+        val aa = (a.x2 - a.x1) * (a.y2 - a.y1)
+        val bb = (b.x2 - b.x1) * (b.y2 - b.y1)
+        return inter / (aa + bb - inter + 1e-9f)
+    }
+
+    /**
+     * Luoi gop 3x3 mot luot model: khung yeu duoi nguong (full+tile, tru
+     * den giao thong) truoc, khung CV re sau, khu trung IoU > 0.3, top 9.
+     * Moi khung cat vuong ghep vao o 213px (trong 209px, vien xam) cua
+     * anh 640; ket qua anh xa nguoc theo o chua tam, nguong chat bien
+     * 0.75 / CCTV 0.55, src "grid". Loi CV thi chi dung khung yeu.
+     */
+    private fun gridScan(
+        session: OrtSession, bmp: Bitmap, w: Int, h: Int, roiH: Int, poolAll: List<Det>
+    ): List<Det> {
+        // Pool yeu: khu trung cheo lop IoU > 0.35 nhu ban do, xep conf giam.
+        val weakSorted = poolAll
+            .filter { it.sign != "DenDo" && it.sign != "DenXanh" && it.conf < alertThr(it.sign) }
+            .sortedByDescending { it.conf }
+        val weakKept = mutableListOf<Det>()
+        for (d in weakSorted) {
+            if (weakKept.none { iou(it, d) > 0.35f }) weakKept.add(d)
+        }
+        val crops = mutableListOf<CropBox>()
+        fun addCrop(c: CropBox) {
+            if (crops.size < 9 && crops.none { cropIou(it, c) > 0.3f }) crops.add(c)
+        }
+        for (d in weakKept) {
+            if (crops.size >= 9) break
+            // Toa do 640 -> pixel goc (x theo w, y theo roiH nhu scanSigns).
+            val cx = d.x / SIGN_SIZE * w
+            val cy = d.y / SIGN_SIZE * roiH
+            val dw = d.w / SIGN_SIZE * w
+            val dh = d.h / SIGN_SIZE * roiH
+            val side = min(max(max(dw, dh) * 3f, w * 0.20f), w.toFloat())
+            val x1 = min(max(cx - side / 2, 0f), w - side)
+            val y1 = min(max(cy - side / 2, 0f), max(h - side, 0f))
+            addCrop(CropBox(x1, y1, x1 + side, y1 + side))
+        }
+        if (crops.size < 9) {
+            val cvBoxes = try {
+                cvProposals(bmp)
+            } catch (e: Exception) {
+                Log.w(TAG, "CV proposal loi, chi dung khung yeu: ${e.message}")
+                emptyList()
+            }
+            for (c in cvBoxes) {
+                if (crops.size >= 9) break
+                addCrop(c)
+            }
+        }
+        if (crops.isEmpty()) return emptyList()
+
+        val cell = 213
+        val inner = 209
+        val gridBmp = Bitmap.createBitmap(SIGN_SIZE, SIGN_SIZE, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(gridBmp)
+            canvas.drawColor(Color.rgb(114, 114, 114))
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            // Khung cat da kep trong anh, dung de anh xa nguoc; null = o trong.
+            val cells = mutableListOf<CropBox?>()
+            for ((i, c) in crops.withIndex()) {
+                val sx1 = max(c.x1, 0f); val sy1 = max(c.y1, 0f)
+                val sx2 = min(c.x2, w.toFloat()); val sy2 = min(c.y2, h.toFloat())
+                if (sx2 - sx1 < 10f || sy2 - sy1 < 10f) {
+                    cells.add(null)
+                    continue
+                }
+                val gx = (i % 3) * cell + 2
+                val gy = (i / 3) * cell + 2
+                canvas.drawBitmap(
+                    bmp,
+                    Rect(sx1.roundToInt(), sy1.roundToInt(), sx2.roundToInt(), sy2.roundToInt()),
+                    Rect(gx, gy, gx + inner, gy + inner),
+                    paint
+                )
+                cells.add(CropBox(sx1, sy1, sx2, sy2))
+            }
+            val out = runModel(session, bitmapToInput(gridBmp, SIGN_SIZE), SIGN_SIZE)
+                ?: return emptyList()
+            val anchors = out[0].size
+            val raw = mutableListOf<Det>()
+            for (a in 0 until anchors) {
+                var best = 0f; var bestCls = -1
+                for (k in SIGN_CLASSES.indices) {
+                    val sc = out[4 + k][a]
+                    if (sc > best) { best = sc; bestCls = k }
+                }
+                if (best >= 0.55f && bestCls >= 0) {
+                    val sign = SIGN_CLASSES[bestCls]
+                    if (sign == "DenDo" || sign == "DenXanh") continue
+                    raw.add(Det(sign, best, out[0][a], out[1][a], out[2][a], out[3][a], "grid"))
+                }
+            }
+            val result = mutableListOf<Det>()
+            for (d in nms(raw)) {
+                if (d.conf < (if (isCam(d.sign)) 0.55f else 0.75f)) continue
+                val col = (d.x / cell).toInt()
+                val row = (d.y / cell).toInt()
+                if (col !in 0..2 || row !in 0..2) continue
+                val gx = col * cell + 2
+                val gy = row * cell + 2
+                // Tam phai nam trong o; khung kep theo vien o nhu ban do.
+                if (d.x < gx || d.x >= gx + inner || d.y < gy || d.y >= gy + inner) continue
+                val crop = cells[row * 3 + col] ?: continue
+                val bx1 = crop.x1 + (max(d.x - d.w / 2, gx.toFloat()) - gx) *
+                    (crop.x2 - crop.x1) / inner
+                val bx2 = crop.x1 + (min(d.x + d.w / 2, (gx + inner).toFloat()) - gx) *
+                    (crop.x2 - crop.x1) / inner
+                val by1 = crop.y1 + (max(d.y - d.h / 2, gy.toFloat()) - gy) *
+                    (crop.y2 - crop.y1) / inner
+                val by2 = crop.y1 + (min(d.y + d.h / 2, (gy + inner).toFloat()) - gy) *
+                    (crop.y2 - crop.y1) / inner
+                result.add(
+                    Det(
+                        d.sign, d.conf,
+                        (bx1 + bx2) / 2 / w * SIGN_SIZE,
+                        (by1 + by2) / 2 / roiH * SIGN_SIZE,
+                        (bx2 - bx1) / w * SIGN_SIZE,
+                        (by2 - by1) / roiH * SIGN_SIZE,
+                        "grid"
+                    )
+                )
+            }
+            return result
+        } finally {
+            if (!gridBmp.isRecycled) gridBmp.recycle()
+        }
+    }
+
+    /**
+     * Khung CV re (port proposals() ban do Python, khong OpenCV): phan
+     * tich anh thu ~480px ngang, vung tren 68%. Mat na mau do/xanh
+     * duong/vang (HSV) + hinh chu nhat canh (Sobel), connected
+     * components, loc/cham diem tuong tu ban do (hang so kich thuoc nhan
+     * ti le r so voi anh phan tich 960px cua ban do). Tra top 16 khung
+     * cat vuong theo pixel goc, diem giam dan.
+     */
+    private fun cvProposals(bmp: Bitmap): List<CropBox> {
+        val w = bmp.width; val h = bmp.height
+        val aw = min(480, w)
+        val scaleA = aw.toFloat() / w
+        val ah = max(1, (h * scaleA).roundToInt())
+        val upper = max(1, (ah * 0.68f).toInt())
+        // Ti le kich thuoc so voi anh phan tich cua ban do (rong toi 960).
+        val r = aw.toFloat() / min(w, 960)
+        val scaled = if (aw == w && ah == h) bmp
+            else Bitmap.createScaledBitmap(bmp, aw, ah, true)
+        try {
+            val n = aw * upper
+            val pixels = IntArray(n)
+            scaled.getPixels(pixels, 0, aw, 0, 0, aw, upper)
+            val hue = ShortArray(n) // 0..180 nhu OpenCV
+            val sat = ByteArray(n)
+            val value = ByteArray(n)
+            val gray = ByteArray(n)
+            for (i in 0 until n) {
+                val p = pixels[i]
+                val rr = (p shr 16) and 0xFF
+                val gg = (p shr 8) and 0xFF
+                val bb = p and 0xFF
+                val mx = max(rr, max(gg, bb))
+                val mn = min(rr, min(gg, bb))
+                val diff = mx - mn
+                value[i] = mx.toByte()
+                sat[i] = (if (mx == 0) 0 else diff * 255 / mx).toByte()
+                var hueDeg = 0f
+                if (diff > 0) {
+                    hueDeg = when (mx) {
+                        rr -> 60f * (((gg - bb).toFloat() / diff) % 6f)
+                        gg -> 60f * ((bb - rr).toFloat() / diff + 2f)
+                        else -> 60f * ((rr - gg).toFloat() / diff + 4f)
+                    }
+                    if (hueDeg < 0f) hueDeg += 360f
+                }
+                hue[i] = (hueDeg / 2f).roundToInt().toShort()
+                gray[i] = (0.299f * rr + 0.587f * gg + 0.114f * bb).roundToInt().toByte()
+            }
+            // Anh tich phan sat de lay trung binh trong khung O(1).
+            val satInt = IntArray((aw + 1) * (upper + 1))
+            for (y in 0 until upper) {
+                var rowSum = 0
+                for (x in 0 until aw) {
+                    rowSum += sat[y * aw + x].toInt() and 0xFF
+                    satInt[(y + 1) * (aw + 1) + x + 1] = satInt[y * (aw + 1) + x + 1] + rowSum
+                }
+            }
+            fun satMean(x: Int, y: Int, bw: Int, bh: Int): Float {
+                val x2 = x + bw; val y2 = y + bh
+                val sum = satInt[y2 * (aw + 1) + x2] - satInt[y * (aw + 1) + x2] -
+                    satInt[y2 * (aw + 1) + x] + satInt[y * (aw + 1) + x]
+                return sum.toFloat() / (bw * bh) / 255f
+            }
+
+            val mask = BooleanArray(n)
+            val tmpA = BooleanArray(n)
+            val tmpB = BooleanArray(n)
+            val visited = BooleanArray(n)
+            val stack = IntArray(n)
+            val cands = mutableListOf<CvCand>()
+
+            // Mat na mau bien: do, xanh duong, vang (nguong HSV ban do).
+            for (kind in 0..2) {
+                for (i in 0 until n) {
+                    val hu = hue[i].toInt()
+                    val sa = sat[i].toInt() and 0xFF
+                    val va = value[i].toInt() and 0xFF
+                    mask[i] = when (kind) {
+                        0 -> (hu <= 10 || hu >= 170) && sa >= 80 && va >= 50
+                        1 -> hu in 95..130 && sa >= 85 && va >= 40
+                        else -> hu in 16..38 && sa >= 90 && va >= 70
+                    }
+                }
+                morphClose(mask, tmpA, tmpB, aw, upper)
+                val base = if (kind == 2) 1.8f else 2.0f
+                components(mask, aw, upper, visited, stack) { x, y, bw, bh, area ->
+                    if (bw >= 7f * r && bh >= 7f * r && bw <= 0.30f * aw && bh <= 0.38f * upper) {
+                        val aspect = bw.toFloat() / bh
+                        if (aspect in 0.45f..2.2f) {
+                            val extent = area.toFloat() / (bw * bh)
+                            if (extent >= 0.28f) {
+                                val sizeScore = 1.2f -
+                                    min(abs(ln(max(bw, bh) / (34f * r))), 2.4f) / 2f
+                                val aspectScore = 1.0f - min(abs(ln(aspect)), 1.2f)
+                                val heightScore = 0.5f * (1f - (y + bh / 2f) / upper)
+                                val score = base + extent * 0.7f + sizeScore + aspectScore +
+                                    satMean(x, y, bw, bh) + heightScore
+                                cands.add(CvCand(x, y, bw, bh, score))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Canh: mo 3x3 roi Sobel (thay Canny 60/160 bang nguong giua),
+            // gian 3x3 de noi canh, lay khung chu nhat (camera, bien trang).
+            val blurred = ByteArray(n)
+            for (y in 0 until upper) {
+                for (x in 0 until aw) {
+                    var sum = 0; var cnt = 0
+                    for (dy in -1..1) {
+                        val yy = y + dy
+                        if (yy !in 0 until upper) continue
+                        for (dx in -1..1) {
+                            val xx = x + dx
+                            if (xx !in 0 until aw) continue
+                            sum += gray[yy * aw + xx].toInt() and 0xFF
+                            cnt++
+                        }
+                    }
+                    blurred[y * aw + x] = (sum / cnt).toByte()
+                }
+            }
+            mask.fill(false)
+            fun gv(x: Int, y: Int): Int = blurred[y * aw + x].toInt() and 0xFF
+            for (y in 1 until upper - 1) {
+                for (x in 1 until aw - 1) {
+                    val gx = -gv(x - 1, y - 1) - 2 * gv(x - 1, y) - gv(x - 1, y + 1) +
+                        gv(x + 1, y - 1) + 2 * gv(x + 1, y) + gv(x + 1, y + 1)
+                    val gy = -gv(x - 1, y - 1) - 2 * gv(x, y - 1) - gv(x + 1, y - 1) +
+                        gv(x - 1, y + 1) + 2 * gv(x, y + 1) + gv(x + 1, y + 1)
+                    if (abs(gx) + abs(gy) >= 110) mask[y * aw + x] = true
+                }
+            }
+            morph(mask, tmpB, tmpA, aw, upper, dilate = true)
+            components(tmpB, aw, upper, visited, stack) { x, y, bw, bh, area ->
+                if (bw >= 14f * r && bh >= 12f * r && bw <= 0.40f * aw &&
+                    bh <= 0.50f * upper && 2 * (bw + bh) >= 60f * r
+                ) {
+                    val aspect = bw.toFloat() / bh
+                    if (aspect in 0.35f..3.2f) {
+                        val density = area.toFloat() / (bw * bh)
+                        if (density in 0.03f..0.45f) {
+                            // Do phu canh tren bien khung ~ do chu nhat.
+                            var borderEdge = 0; var borderTotal = 0
+                            for (xx in x until x + bw) {
+                                borderTotal += 2
+                                if (tmpB[y * aw + xx]) borderEdge++
+                                if (tmpB[(y + bh - 1) * aw + xx]) borderEdge++
+                            }
+                            for (yy in y + 1 until y + bh - 1) {
+                                borderTotal += 2
+                                if (tmpB[yy * aw + x]) borderEdge++
+                                if (tmpB[yy * aw + x + bw - 1]) borderEdge++
+                            }
+                            val rect = if (borderTotal > 0 &&
+                                borderEdge.toFloat() / borderTotal >= 0.25f
+                            ) 1.0f else 0.3f
+                            val sizeScore = 1.2f -
+                                min(abs(ln(max(bw, bh) / (44f * r))), 2.4f) / 2f +
+                                (1.0f - min(abs(ln(aspect)), 1.2f)) +
+                                0.5f * (1f - (y + bh / 2f) / upper)
+                            val score = 0.6f + rect + sizeScore + min(density * 4f, 0.8f)
+                            cands.add(CvCand(x, y, bw, bh, score))
+                        }
+                    }
+                }
+            }
+
+            // Khu trung chong lap/phu khung nho > 0.55 nhu ban do, top 16.
+            cands.sortByDescending { it.score }
+            val kept = mutableListOf<CvCand>()
+            for (c in cands) {
+                val dup = kept.any { k ->
+                    val iw = max(0, min(c.x + c.w, k.x + k.w) - max(c.x, k.x))
+                    val ih = max(0, min(c.y + c.h, k.y + k.h) - max(c.y, k.y))
+                    iw.toFloat() * ih / min(c.w * c.h, k.w * k.h) > 0.55f
+                }
+                if (!dup) kept.add(c)
+                if (kept.size >= 16) break
+            }
+            // Khung cat vuong quanh ung vien, doi ve pixel goc.
+            return kept.map { c ->
+                val cx = c.x + c.w / 2f
+                val cy = c.y + c.h / 2f
+                val side = min(max(max(c.w, c.h) * 2.1f, 170f * r), aw.toFloat())
+                val x1 = min(max(cx - side / 2, 0f), aw - side)
+                val y1 = min(max(cy - side / 2, 0f), max(ah - side, 0f))
+                CropBox(x1 / scaleA, y1 / scaleA, (x1 + side) / scaleA, (y1 + side) / scaleA)
+            }
+        } finally {
+            if (scaled !== bmp && !scaled.isRecycled) scaled.recycle()
+        }
+    }
+
+    /** Connected components 8 huong; goi onComp(x, y, w, h, dienTich). */
+    private fun components(
+        mask: BooleanArray, aw: Int, upper: Int,
+        visited: BooleanArray, stack: IntArray,
+        onComp: (Int, Int, Int, Int, Int) -> Unit
+    ) {
+        visited.fill(false)
+        for (start in mask.indices) {
+            if (!mask[start] || visited[start]) continue
+            var sp = 0
+            stack[sp++] = start
+            visited[start] = true
+            var minX = start % aw; var maxX = minX
+            var minY = start / aw; var maxY = minY
+            var area = 0
+            while (sp > 0) {
+                val cur = stack[--sp]
+                area++
+                val cx = cur % aw; val cy = cur / aw
+                if (cx < minX) minX = cx
+                if (cx > maxX) maxX = cx
+                if (cy < minY) minY = cy
+                if (cy > maxY) maxY = cy
+                for (dy in -1..1) {
+                    val ny = cy + dy
+                    if (ny !in 0 until upper) continue
+                    for (dx in -1..1) {
+                        if (dx == 0 && dy == 0) continue
+                        val nx = cx + dx
+                        if (nx !in 0 until aw) continue
+                        val ni = ny * aw + nx
+                        if (mask[ni] && !visited[ni]) {
+                            visited[ni] = true
+                            stack[sp++] = ni
+                        }
+                    }
+                }
+            }
+            onComp(minX, minY, maxX - minX + 1, maxY - minY + 1, area)
+        }
+    }
+
+    /** Gian/co 3x3 tach truc (ngang roi doc): src -> dst qua tmp. */
+    private fun morph(
+        src: BooleanArray, dst: BooleanArray, tmp: BooleanArray,
+        aw: Int, upper: Int, dilate: Boolean
+    ) {
+        for (y in 0 until upper) {
+            val row = y * aw
+            for (x in 0 until aw) {
+                val i = row + x
+                tmp[i] = if (dilate) {
+                    src[i] || (x > 0 && src[i - 1]) || (x < aw - 1 && src[i + 1])
+                } else {
+                    src[i] && (x == 0 || src[i - 1]) && (x == aw - 1 || src[i + 1])
+                }
+            }
+        }
+        for (y in 0 until upper) {
+            val row = y * aw
+            for (x in 0 until aw) {
+                val i = row + x
+                dst[i] = if (dilate) {
+                    tmp[i] || (y > 0 && tmp[i - aw]) || (y < upper - 1 && tmp[i + aw])
+                } else {
+                    tmp[i] && (y == 0 || tmp[i - aw]) && (y == upper - 1 || tmp[i + aw])
+                }
+            }
+        }
+    }
+
+    /** Dong (close) 3x3 tai cho tren mask: gian roi co. */
+    private fun morphClose(
+        mask: BooleanArray, tmpA: BooleanArray, tmpB: BooleanArray, aw: Int, upper: Int
+    ) {
+        morph(mask, tmpB, tmpA, aw, upper, dilate = true)
+        morph(tmpB, mask, tmpA, aw, upper, dilate = false)
     }
 
     private fun scanVehicle(bmp: Bitmap): JSObject? {
@@ -561,18 +1021,20 @@ class NativeCamPlugin : Plugin() {
         return data
     }
 
+    /**
+     * Khu trung cung bien chat hon ban cu (IoU 0.45 de lot khung trung
+     * lech vi tri giua cac nguon/o luoi): IoU > 0.30 hoac khung nho bi
+     * phu > 0.6 (containment) thi bo khung conf thap hon.
+     */
     private fun nms(dets: List<Det>): List<Det> {
         val sorted = dets.sortedByDescending { it.conf }
         val kept = mutableListOf<Det>()
         for (d in sorted) {
             val dup = kept.any { k ->
                 if (k.sign != d.sign) false else {
-                    val x1 = max(k.x - k.w / 2, d.x - d.w / 2)
-                    val y1 = max(k.y - k.h / 2, d.y - d.h / 2)
-                    val x2 = min(k.x + k.w / 2, d.x + d.w / 2)
-                    val y2 = min(k.y + k.h / 2, d.y + d.h / 2)
-                    val inter = max(0f, x2 - x1) * max(0f, y2 - y1)
-                    inter / (k.w * k.h + d.w * d.h - inter + 1e-9f) > 0.45f
+                    val inter = interArea(k, d)
+                    inter / (k.w * k.h + d.w * d.h - inter + 1e-9f) > 0.30f ||
+                        inter / (min(k.w * k.h, d.w * d.h) + 1e-9f) > 0.6f
                 }
             }
             if (!dup) kept.add(d)
