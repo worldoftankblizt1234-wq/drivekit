@@ -358,7 +358,11 @@ async function handleNearbyMe(p, env){
    Han muc: FREE 300, PLUS 500, PREMIUM 1500, CONNECT 1300; goi AI +2000.
    [v278] Uu tien xu ly theo goi: CONNECT hang 1, PREMIUM hang 2, PLUS/FREE thuong.
    Bonus nap PAYG: CONNECT +5 TC, PREMIUM +2 TC cho moi moc du 2500 TC nap vao.
-   Token tinh = (prompt - system prompt) + completion; khong co usage thi uoc tinh ky tu/3.
+   Token tinh = (prompt - system prompt co dinh) + completion; khong co usage thi uoc tinh ky tu/3.
+   [2026-12-31] Du lieu kem theo (tra cuu/tin tuc/dia diem/tuyen duong/thoi tiet)
+   nam trong system message nhung la token dau vao that, phai tinh du; chi loai
+   tru phan system prompt co dinh cua app (tran TC_BASE_SYSTEM_CHARS ky tu dau).
+   Cong them 25% thue tren so TC tru cuoi cung (chot cua Minh 2026-12-31).
    TC_ENFORCE=false: ghi nhan + bao so du, chua chan khi het (bat khi mo ban). */
 const TC_ENFORCE = true; /* [v362] Chan server khi het TC de quota khong bi vuot; lenh local khong qua day, loi provider khong tru. */
 /* [v272 Phan quyen] Admin: TC vo han, khong tru, khong chan. User thuong moi ap dung TC. */
@@ -378,6 +382,13 @@ function paygBonusFor(plan, tcAmount) {
 }
 const TC_AI_PLAN_BONUS = 2000;
 const TC_PERIOD_MS = 30 * 24 * 3600 * 1000;
+/* [2026-12-31] Thue 25% cong tren so TC tru cuoi cung. */
+const TC_TAX_RATE = 0.25;
+/* [2026-12-31] Tran ky tu system prompt CO DINH cua app (AI_SYSTEM_PROMPT trong
+   map/app.js ~4,4k ky tu). Chi phan nay duoc loai tru khi dem token; moi du
+   lieu kem theo nam sau no trong system message (tra cuu/tin tuc/dia diem/
+   tuyen duong/thoi tiet/lich su) deu la token dau vao va tinh du. */
+const TC_BASE_SYSTEM_CHARS = 4500;
 function tcCostFromTokens(t) {
   // [v267] Token lam tron len moc 50. Goc: 300 token = 1 TC, moi +50 token +0,5 TC.
   // Tru them theo tang: >1000 moi 500 doi ra +0,5; >1950 moi 100 doi ra +0,5; >5000 moi 500 doi ra +0,5.
@@ -386,6 +397,8 @@ function tcCostFromTokens(t) {
   if (t > 1000) tc += 0.5 * Math.ceil((t - 1000) / 500);
   if (t > 1950) tc += 0.5 * Math.ceil((t - 1950) / 100);
   if (t > 5000) tc += 0.5 * Math.ceil((t - 5000) / 500);
+  // [2026-12-31] Cong 25% thue, lam tron 0,5 TC nhu muc hien thi/so du hien tai.
+  tc = tc * (1 + TC_TAX_RATE);
   return Math.max(1, Math.round(tc * 2) / 2);
 }
 function tcTokensFor(messages, reply, usage) {
@@ -394,11 +407,15 @@ function tcTokensFor(messages, reply, usage) {
     const c = String((m && m.content) || '').length;
     if (m && m.role === 'system') sysChars += c; else otherChars += c;
   }
+  // Chi loai tru system prompt co dinh; phan du lieu kem theo trong system
+  // message van tinh vao token dau vao.
+  const sysBaseChars = Math.min(sysChars, TC_BASE_SYSTEM_CHARS);
+  const sysDataChars = Math.max(0, sysChars - TC_BASE_SYSTEM_CHARS);
   if (usage && (usage.prompt > 0 || usage.completion > 0)) {
-    const promptPart = Math.max(0, usage.prompt - Math.ceil(sysChars / 3));
+    const promptPart = Math.max(0, usage.prompt - Math.ceil(sysBaseChars / 3));
     return promptPart + usage.completion;
   }
-  return Math.ceil((otherChars + String(reply || '').length) / 3);
+  return Math.ceil((otherChars + sysDataChars + String(reply || '').length) / 3);
 }
 let tcTableReady = false;
 async function tcEnsureTable(env) {
