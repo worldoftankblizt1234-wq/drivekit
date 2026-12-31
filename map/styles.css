@@ -2190,8 +2190,10 @@ html body #nearbyResultsHead{border-bottom:0!important;background:#18181b!import
 #dkSosSheet>div{margin-bottom:8px !important}
 #dkSosComingList{max-height:148px;overflow-y:auto;scrollbar-width:none}
 
-/* [v291] Sheet trang xep tren thanh den, khong de len nhau */
-html body:not(.navigating):not(.google-nav) div#homeBottomSheet{bottom:calc(14px + var(--safe-bottom, 0px)) !important;left:8px !important;right:8px !important;border-radius:24px !important;padding-bottom:calc(92px + var(--safe-bottom, 0px)) !important}
+/* [v291] Sheet trang xep tren thanh den, khong de len nhau. Padding duoi 72px-safe:
+   noi dung sheet nam tren thanh dieu huong ~12px, khong de khoang den trong o nac peek
+   (92px cu de ho ~32px sau khi thanh duoi gon lai). */
+html body:not(.navigating):not(.google-nav) div#homeBottomSheet{bottom:calc(14px + var(--safe-bottom, 0px)) !important;left:8px !important;right:8px !important;border-radius:24px !important;padding-bottom:calc(72px - var(--safe-bottom, 0px)) !important}
 html body div#dkBottomNav{left:16px !important;right:16px !important;bottom:calc(22px + var(--safe-bottom, 0px)) !important}
 html body div#nearbyResultsSheet,html body div#dkProfileSheet{bottom:calc(98px + var(--safe-bottom, 0px)) !important}
 html body div#homeBottomSheet .hb-icon{width:36px !important;height:36px !important;border-radius:11px !important}
@@ -2853,8 +2855,9 @@ html body div#homeBottomSheet .hb-icon{
 html body div#homeBottomSheet .hb-icon svg,
 html body div#homeBottomSheet .hb-icon i{ width:20px !important; height:20px !important; font-size:20px !important; }
 html body div#homeBottomSheet .hb-label{
-  max-width:100% !important; overflow:hidden !important; text-overflow:ellipsis !important;
-  white-space:nowrap !important; font-size:10px !important;
+  max-width:100% !important; overflow:visible !important; text-overflow:clip !important;
+  white-space:normal !important; overflow-wrap:normal !important; text-align:center !important;
+  line-height:1.15 !important; min-height:2.3em !important; font-size:10px !important;
 }
 
 /* Bottom nav 7 muc: cot deu, khong chong chu tren dien thoai hep */

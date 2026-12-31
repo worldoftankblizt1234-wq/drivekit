@@ -17762,7 +17762,7 @@ try{
       'html body #homeBottomSheet .hb-label{ overflow:hidden !important; transition:opacity .18s ease .12s, visibility 0s linear .12s, max-height .25s ease !important; }\n' +
       'html body #homeBottomSheet .hb-icon{ transition:width .3s ease, height .3s ease, border-radius .3s ease !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-head{ max-height:0 !important; opacity:0 !important; padding-top:0 !important; padding-bottom:0 !important; }\n' +
-      'html body #homeBottomSheet.hb-state-peek .hb-label{ opacity:0 !important; max-height:0 !important; overflow:hidden !important; visibility:hidden !important; transition:opacity .12s ease, visibility 0s, max-height .25s ease !important; }\n' +
+      'html body #homeBottomSheet.hb-state-peek .hb-label{ opacity:0 !important; max-height:0 !important; min-height:0 !important; overflow:hidden !important; visibility:hidden !important; transition:opacity .12s ease, visibility 0s, max-height .25s ease !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-grid{ gap:2px !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-action{ padding:2px 1px !important; gap:0 !important; }\n' +
       'html body #homeBottomSheet.hb-state-peek .hb-icon{ width:44px !important; height:44px !important; border-radius:15px !important; }\n' +
@@ -17778,11 +17778,11 @@ try{
       '  -webkit-overflow-scrolling:touch !important; transition:max-height .3s ease, opacity .25s ease, visibility 0s !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-more-group{ margin-bottom:10px !important; }\n' +
-      'html body #homeBottomSheet .hb-more-title{ font-size:11px !important; font-weight:800 !important; letter-spacing:.4px !important; text-transform:uppercase !important; color:#64748b !important; margin:0 4px 6px !important; }\n' +
+      'html body #homeBottomSheet .hb-more-title{ font-size:11px !important; font-weight:800 !important; letter-spacing:.4px !important; text-transform:uppercase !important; color:inherit !important; opacity:.62 !important; margin:0 4px 6px !important; }\n' +
       'html body #homeBottomSheet .hb-more-row{\n' +
       '  display:flex !important; align-items:center !important; gap:10px !important; width:100% !important;\n' +
       '  min-height:44px !important; padding:8px 10px !important; border-radius:12px !important;\n' +
-      '  background:transparent !important; border:none !important; color:#111827 !important;\n' +
+      '  background:transparent !important; border:none !important; color:inherit !important;\n' +
       '  font-size:13.5px !important; font-weight:600 !important; text-align:left !important; cursor:pointer !important;\n' +
       '}\n' +
       'html body #homeBottomSheet .hb-more-row:active{ background:var(--bg-2) !important; }\n' +
