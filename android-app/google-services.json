@@ -1,0 +1,69 @@
+{
+  "project_info": {
+    "project_number": "1073887619343",
+    "firebase_url": "https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "drivekit-c88ef",
+    "storage_bucket": "drivekit-c88ef.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1073887619343:android:123a678cd131e9e571f67a",
+        "android_client_info": {
+          "package_name": "VN.duongviet.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1073887619343-q98rnu6neqefgl08tdt44lfqhj45n6vn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxXuyeizjxyhdG4Q8A4_xmG5XOE1-Ebws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1073887619343-q98rnu6neqefgl08tdt44lfqhj45n6vn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1073887619343:android:b87ec63fc75a432f71f67a",
+        "android_client_info": {
+          "package_name": "vn.duongviet.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1073887619343-q98rnu6neqefgl08tdt44lfqhj45n6vn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxXuyeizjxyhdG4Q8A4_xmG5XOE1-Ebws"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1073887619343-q98rnu6neqefgl08tdt44lfqhj45n6vn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
