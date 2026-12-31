@@ -80,11 +80,28 @@
       events.forEach(function (e) {
         if (!(e.id in remoteIds) || (e.updatedAt || 0) > remoteIds[e.id]) c.upsert(e).catch(function () {});
       });
+      syncReminders();
     }).catch(function () {});
+  }
+  /* Dong bo gio nhac len may chu de nhac ca khi dong app (FCM). */
+  var remindSyncTimer = null;
+  function syncReminders() {
+    if (!window.dkUid || !window.dkIdToken) return;
+    clearTimeout(remindSyncTimer);
+    remindSyncTimer = setTimeout(function () {
+      window.dkIdToken().then(function (t) {
+        if (!t) return;
+        return fetch('https://ai.adofminh123.workers.dev/lich-reminders', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: t, events: events })
+        });
+      }).catch(function () {});
+    }, 800);
   }
   function persist(e) {
     saveLocal();
     var c = cloud(); if (c) c.upsert(e).catch(function () {});
+    syncReminders();
   }
   function upsertEvent(e) {
     e.updatedAt = Date.now();
@@ -396,4 +413,11 @@
 
   loadLocal();
   checkReminders();
+  syncReminders();
+  var remindBootTries = 0;
+  var remindBoot = setInterval(function () {
+    remindBootTries++;
+    if (window.dkUid) { clearInterval(remindBoot); syncFromCloud(); }
+    else if (remindBootTries > 40) clearInterval(remindBoot);
+  }, 3000);
 })();

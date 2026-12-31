@@ -736,7 +736,7 @@ async function saAccessToken(env) {
   if (!sa.client_email || !sa.private_key) return null;
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claim = b64url(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const claim = b64url(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/userinfo.email', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
   const key = await crypto.subtle.importKey('pkcs8', pemToArrayBuffer(sa.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(header + '.' + claim));
   const jwt = header + '.' + claim + '.' + b64url(sig);
@@ -945,12 +945,99 @@ async function dkSignPointsRoute(request, url, env) {
   }
   return { handled: false };
 }
+/* ================= [2026-12-31] Nhac Lich Duong Viet qua FCM =================
+   App dong bo gio nhac len day (POST /lich-reminders, xac thuc Firebase);
+   cron moi phut quet viec den gio, doc fcm_tokens/<uid> o RTDB va gui
+   thong bao day FCM kenh dk_lich, app dong van nhan. Dung chung khoa
+   service account FIREBASE_SA_JSON san co cua Worker nay. */
+async function lichEnsureTable(env) {
+  await env.CHAT_D1.prepare('CREATE TABLE IF NOT EXISTS lich_reminders (uid TEXT, event_id TEXT, title TEXT, place TEXT, start_ts INTEGER, remind_at INTEGER, sent_at INTEGER, PRIMARY KEY(uid, event_id))').run();
+}
+async function lichSyncReminders(env, uid, list) {
+  await lichEnsureTable(env);
+  const now = Date.now();
+  const keep = [];
+  for (const e of (Array.isArray(list) ? list.slice(0, 200) : [])) {
+    if (!e || e.deleted || !e.id) continue;
+    const start = new Date(e.start).getTime();
+    const remind = parseInt(e.remind, 10) || 0;
+    if (!isFinite(start) || start < now - 3600000) continue;
+    keep.push({
+      id: String(e.id).slice(0, 80),
+      title: String(e.title || 'Sự kiện').slice(0, 120),
+      place: String(e.place || '').slice(0, 160),
+      start, remindAt: start - remind * 60000,
+    });
+  }
+  const keepIds = new Set(keep.map(k => k.id));
+  const existing = await env.CHAT_D1.prepare('SELECT event_id, remind_at, sent_at FROM lich_reminders WHERE uid = ?').bind(uid).all();
+  for (const row of (existing.results || [])) {
+    if (!keepIds.has(row.event_id)) {
+      await env.CHAT_D1.prepare('DELETE FROM lich_reminders WHERE uid = ? AND event_id = ?').bind(uid, row.event_id).run();
+    }
+  }
+  for (const k of keep) {
+    const old = (existing.results || []).find(r => r.event_id === k.id);
+    const sentAt = (old && old.sent_at && old.remind_at === k.remindAt) ? old.sent_at : null;
+    await env.CHAT_D1.prepare('INSERT OR REPLACE INTO lich_reminders (uid, event_id, title, place, start_ts, remind_at, sent_at) VALUES (?,?,?,?,?,?,?)')
+      .bind(uid, k.id, k.title, k.place, k.start, k.remindAt, sentAt).run();
+  }
+  return keep.length;
+}
+async function lichSendDue(env) {
+  await lichEnsureTable(env);
+  const now = Date.now();
+  const due = await env.CHAT_D1.prepare('SELECT uid, event_id, title, place, start_ts FROM lich_reminders WHERE sent_at IS NULL AND remind_at <= ? AND start_ts >= ? ORDER BY remind_at LIMIT 50')
+    .bind(now, now - 3600000).all();
+  const rows = due.results || [];
+  if (!rows.length) return { due: 0, sent: 0 };
+  const token = await saAccessToken(env);
+  if (!token) return { due: rows.length, sent: 0, error: 'sa_not_configured' };
+  let sent = 0;
+  for (const row of rows) {
+    let ok = false;
+    try {
+      const tokRes = await fetch(FB_RTDB + '/fcm_tokens/' + encodeURIComponent(row.uid) + '.json', { headers: { Authorization: 'Bearer ' + token } });
+      const tokNode = tokRes.ok ? await tokRes.json() : null;
+      const deviceToken = tokNode && (tokNode.token || tokNode);
+      if (deviceToken && typeof deviceToken === 'string') {
+        const d = new Date(row.start_ts + 7 * 3600000);
+        const hh = String(d.getUTCHours()).padStart(2, '0'), mm = String(d.getUTCMinutes()).padStart(2, '0');
+        const body = row.title + ' lúc ' + hh + ':' + mm + (row.place ? ' tại ' + row.place : '');
+        const res = await fetch('https://fcm.googleapis.com/v1/projects/' + FB_PROJECT + '/messages:send', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: {
+            token: deviceToken,
+            notification: { title: 'Lịch Đường Việt', body },
+            data: { type: 'dk-lich', eventId: String(row.event_id) },
+            android: { priority: 'high', ttl: '3600s', notification: { channel_id: 'dk_lich', sound: 'default', visibility: 'public' } },
+          } }),
+        });
+        ok = res.ok;
+      }
+    } catch (e) { ok = false; }
+    await env.CHAT_D1.prepare('UPDATE lich_reminders SET sent_at = ? WHERE uid = ? AND event_id = ?').bind(now, row.uid, row.event_id).run();
+    if (ok) sent++;
+  }
+  return { due: rows.length, sent };
+}
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(lichSendDue(env).catch(() => {}));
+  },
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }
     const _path = new URL(request.url).pathname.replace(/\/{2,}/g, '/');
+    if (_path === '/lich-reminders' && request.method === 'POST') {
+      const _lb = await request.json().catch(() => ({}));
+      const _lauth = _lb.idToken ? await tcVerifyFirebaseToken(_lb.idToken) : null;
+      if (!_lauth || !_lauth.uid) return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { ...CORS, 'Content-Type': 'application/json' } });
+      const _ln = await lichSyncReminders(env, _lauth.uid, _lb.events);
+      return new Response(JSON.stringify({ ok: true, reminders: _ln }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
+    }
     const _dk = await dkSignPointsRoute(request, new URL(request.url), env);
     if (_dk.handled) return _dk.response;
     // sign-reports: POST/GET /api/sign-reports
