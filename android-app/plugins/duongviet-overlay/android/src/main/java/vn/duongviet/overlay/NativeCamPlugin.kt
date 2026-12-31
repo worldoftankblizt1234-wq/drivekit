@@ -391,6 +391,10 @@ class NativeCamPlugin : Plugin() {
             }
             val data = JSObject()
             data.put("dets", arr)
+            // Kich thuoc khung da xoay de web anh xa khung bao dung
+            // preview FILL_CENTER (object-fit:cover).
+            data.put("frameW", bmp.width)
+            data.put("frameH", bmp.height)
             if (veh != null) data.put("veh", veh)
             data.put("inferMs", (System.currentTimeMillis() - t0).toInt())
             notifyListeners("detections", data)

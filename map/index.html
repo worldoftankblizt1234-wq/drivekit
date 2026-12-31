@@ -1475,12 +1475,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      qua gui ve day hien chip/doc giong/bao cao nhu cu. Khong co plugin
      (ban web) hoac native loi thi dung camera web nhu cu. Nhip quet
      native giu nhanh, khung thua bo thang, khong giam nhip. */
-  var dkNativeOn=false, dkNativeBound=false;
+  var dkNativeOn=false, dkNativeBound=false, dkNativeFrameW=0, dkNativeFrameH=0;
   function dkNativePlugin(){
     try{ return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeCam)||null; }catch(e){ return null; }
   }
   function dkNativeHandle(data){
     if(!dkNativeOn||!data) return;
+    if(data.frameW&&data.frameH){ dkNativeFrameW=data.frameW; dkNativeFrameH=data.frameH; }
     var allDets=(data.dets||[]).map(function(d){ return {sign:dkNormCam(d.sign),conf:d.conf,x:d.x,y:d.y,w:d.w,h:d.h,src:d.src||'full'}; });
     dkScanSource='trong máy';
     var dets=dkCamSignOn()?allDets.filter(function(d){ return !dkIsCam(d.sign)&&d.conf>=0.6; }):[];
@@ -1538,9 +1539,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     await plug.start({tiles:dkCamTilesOn(),veh:dkVehOn(),signFile:m.file||'',signUrl:m.url||'',signBytes:m.bytes||0});
     dkNativeOn=true;
     var v=document.getElementById('dkCamSignVideo'); if(v) v.style.opacity='0';
+    document.body.classList.add('dkNativeCamOn');
+    var pn=document.getElementById('dkCamSignPanel'); if(pn) pn.classList.add('dkNativeTransparent');
     return true;
   }
   function dkNativeStop(){
+    dkCamBoxesClear();
+    document.body.classList.remove('dkNativeCamOn');
+    var pn0=document.getElementById('dkCamSignPanel'); if(pn0) pn0.classList.remove('dkNativeTransparent');
     if(!dkNativeOn) return;
     dkNativeOn=false;
     var plug=dkNativePlugin();
@@ -2034,8 +2040,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      API key / Du lieu / Thoat^ (Thoat thu nho chip quet ngam, ^ mo nut
      Tat tat han). */
   var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;inset:0;z-index:2700;overflow:hidden;box-sizing:border-box;background:#000;color:#fff;font-weight:700;font-family:system-ui,sans-serif">'
-    +'<style id="dkCamBeauty">\n#dkCamSignPanel{font-family:\'Be Vietnam Pro\',system-ui,sans-serif!important;letter-spacing:-.01em}\n#dkCamSignPanel button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .15s ease,opacity .15s ease}\n#dkCamSignPanel button:active{transform:scale(.96)}\n#dkCamBottomSheet{left:10px!important;right:10px!important;bottom:calc(10px + var(--safe-bottom,0px))!important;border-radius:24px!important;background:rgba(13,18,28,.68)!important;backdrop-filter:blur(20px) saturate(1.4)!important;-webkit-backdrop-filter:blur(20px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 18px 44px rgba(0,0,0,.45)!important;padding:10px!important}\n#dkCamBottomSheet>div:last-child{gap:6px!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn,#dkCamExitCaret{height:52px!important;border-radius:16px!important;font-size:12.5px!important;font-weight:800!important;white-space:nowrap!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:4px 2px!important}\n#dkCamBottomSheet [data-dkcamtab] i{font-size:16px;line-height:1}\n#dkCamBottomSheet [data-dkcamtab]{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.10)!important;color:rgba(255,255,255,.88)!important}\n#dkCamBottomSheet [data-dkcamtab].dkCamTabOn{background:#fff!important;color:#0f172a!important;border-color:#fff!important}\n#dkCamSignStart{background:#22c55e!important;color:#052e16!important;flex-direction:row!important;font-size:13px!important;gap:7px!important;box-shadow:0 8px 20px rgba(34,197,94,.35)}\n#dkCamSignStart::before{content:\'\';width:8px;height:8px;border-radius:50%;background:#052e16;flex:0 0 8px}\n#dkCamSignStart:disabled{opacity:1!important;background:rgba(34,197,94,.22)!important;color:#4ade80!important;box-shadow:none}\n#dkCamSignStart:disabled::before{background:#4ade80;animation:dkCamPulse 1.4s ease-in-out infinite}\n@keyframes dkCamPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.72)}}\n#dkCamExitBtn{border-radius:16px 0 0 16px!important;background:#dc2626!important;font-size:13px!important;flex-direction:row!important}\n#dkCamExitCaret{border-radius:0 16px 16px 0!important;background:#b91c1c!important;border-left:1px solid rgba(255,255,255,.28)!important;width:28px!important;font-size:11px!important}\n#dkCamSignStop{border-radius:999px!important;padding:12px 26px!important;white-space:nowrap!important;background:#991b1b!important;box-shadow:0 14px 32px rgba(0,0,0,.5)!important;font-size:13.5px!important}\n#dkCamTabSettings,#dkCamTabApi,#dkCamTabData{padding:2px 4px 10px!important;scrollbar-width:none}\n#dkCamTabSettings::-webkit-scrollbar,#dkCamTabApi::-webkit-scrollbar,#dkCamTabData::-webkit-scrollbar{display:none}\n#dkCamTabSettings label,#dkCamTabSettings>div{padding:11px 2px!important;font-size:.88rem!important;font-weight:600!important;border-bottom:1px solid rgba(255,255,255,.09)!important}\n#dkCamSignPanel input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px!important;height:27px!important;flex:0 0 46px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .18s ease;margin:0}\n#dkCamSignPanel input[type=checkbox]::after{content:\'\';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:left .18s ease}\n#dkCamSignPanel input[type=checkbox]:checked{background:#22c55e}\n#dkCamSignPanel input[type=checkbox]:checked::after{left:22px}\n#dkCamSignPanel input[type=range]{accent-color:#22c55e;height:27px}\n#dkCamSignPanel input[type=number],#dkCamSignPanel select,#dkCamSignPanel input[type=password],#dkCamSignPanel input[inputmode=url]{border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.09)!important;padding:8px 10px!important;text-align:center}\n#dkCamSignPanel select{text-align:left}\n#dkCamApiStatus{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 14px!important;font-weight:600!important}\n#dkCamTabData button,#dkCamTabApi button{border-radius:999px!important;padding:10px 14px!important}\n#dkCamPointsStatus{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}\n#dkCamSignStatus{display:inline-block;background:rgba(10,15,25,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:7px 12px;margin-top:7px!important;font-size:.76rem!important;line-height:1.35;max-width:calc(100vw - 52px)}\n#dkCamConsentPopup>div{border-radius:28px 28px 0 0!important;background:#101826!important;padding:14px 22px calc(22px + var(--safe-bottom,0px))!important;box-shadow:0 -18px 50px rgba(0,0,0,.5)}\n#dkCamConsentYes{border-radius:999px!important;padding:15px!important;font-size:15px!important;box-shadow:0 10px 24px rgba(34,197,94,.32)}\n#dkCamConsentNo{border-radius:999px!important;border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.85)!important}\n</style>'
+    +'<style id="dkCamBeauty">\n#dkCamSignPanel{font-family:\'Be Vietnam Pro\',system-ui,sans-serif!important;letter-spacing:-.01em}\n#dkCamSignPanel button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .15s ease,opacity .15s ease}\n#dkCamSignPanel button:active{transform:scale(.96)}\n#dkCamBottomSheet{left:10px!important;right:10px!important;bottom:calc(10px + var(--safe-bottom,0px))!important;border-radius:24px!important;background:rgba(13,18,28,.68)!important;backdrop-filter:blur(20px) saturate(1.4)!important;-webkit-backdrop-filter:blur(20px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 18px 44px rgba(0,0,0,.45)!important;padding:10px!important}\n#dkCamBottomSheet>div:last-child{gap:6px!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn,#dkCamExitCaret{height:52px!important;border-radius:16px!important;font-size:12.5px!important;font-weight:800!important;white-space:nowrap!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:4px 2px!important}\n#dkCamBottomSheet [data-dkcamtab] i{font-size:16px;line-height:1}\n#dkCamBottomSheet [data-dkcamtab]{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.10)!important;color:rgba(255,255,255,.88)!important}\n#dkCamBottomSheet [data-dkcamtab].dkCamTabOn{background:#fff!important;color:#0f172a!important;border-color:#fff!important}\n#dkCamSignStart{background:#22c55e!important;color:#052e16!important;flex-direction:row!important;font-size:13px!important;gap:7px!important;box-shadow:0 8px 20px rgba(34,197,94,.35)}\n#dkCamSignStart::before{content:\'\';width:8px;height:8px;border-radius:50%;background:#052e16;flex:0 0 8px}\n#dkCamSignStart:disabled{opacity:1!important;background:rgba(34,197,94,.22)!important;color:#4ade80!important;box-shadow:none}\n#dkCamSignStart:disabled::before{background:#4ade80;animation:dkCamPulse 1.4s ease-in-out infinite}\n@keyframes dkCamPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.72)}}\n#dkCamExitBtn{border-radius:16px 0 0 16px!important;background:#dc2626!important;font-size:13px!important;flex-direction:row!important}\n#dkCamExitCaret{border-radius:0 16px 16px 0!important;background:#b91c1c!important;border-left:1px solid rgba(255,255,255,.28)!important;width:28px!important;font-size:11px!important}\n#dkCamSignStop{border-radius:999px!important;padding:12px 26px!important;white-space:nowrap!important;background:#991b1b!important;box-shadow:0 14px 32px rgba(0,0,0,.5)!important;font-size:13.5px!important}\n#dkCamTabSettings,#dkCamTabApi,#dkCamTabData{padding:2px 4px 10px!important;scrollbar-width:none}\n#dkCamTabSettings::-webkit-scrollbar,#dkCamTabApi::-webkit-scrollbar,#dkCamTabData::-webkit-scrollbar{display:none}\n#dkCamTabSettings label,#dkCamTabSettings>div{padding:11px 2px!important;font-size:.88rem!important;font-weight:600!important;border-bottom:1px solid rgba(255,255,255,.09)!important}\n#dkCamSignPanel input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px!important;height:27px!important;flex:0 0 46px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .18s ease;margin:0}\n#dkCamSignPanel input[type=checkbox]::after{content:\'\';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:left .18s ease}\n#dkCamSignPanel input[type=checkbox]:checked{background:#22c55e}\n#dkCamSignPanel input[type=checkbox]:checked::after{left:22px}\n#dkCamSignPanel input[type=range]{accent-color:#22c55e;height:27px}\n#dkCamSignPanel input[type=number],#dkCamSignPanel select,#dkCamSignPanel input[type=password],#dkCamSignPanel input[inputmode=url]{border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.09)!important;padding:8px 10px!important;text-align:center}\n#dkCamSignPanel select{text-align:left}\n#dkCamApiStatus{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 14px!important;font-weight:600!important}\n#dkCamTabData button,#dkCamTabApi button{border-radius:999px!important;padding:10px 14px!important}\n#dkCamPointsStatus{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}\n#dkCamSignStatus{display:inline-block;background:rgba(10,15,25,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:7px 12px;margin-top:7px!important;font-size:.76rem!important;line-height:1.35;max-width:calc(100vw - 52px)}\n#dkCamConsentPopup>div{border-radius:28px 28px 0 0!important;background:#101826!important;padding:14px 22px calc(22px + var(--safe-bottom,0px))!important;box-shadow:0 -18px 50px rgba(0,0,0,.5)}\n#dkCamConsentYes{border-radius:999px!important;padding:15px!important;font-size:15px!important;box-shadow:0 10px 24px rgba(34,197,94,.32)}\n#dkCamConsentNo{border-radius:999px!important;border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.85)!important}\nbody.dkNativeCamOn{background:transparent!important}\nbody.dkNativeCamOn>*:not(#dkCamSignPanel):not(#dkCamMiniChip):not(#dkCamConsentPopup){visibility:hidden!important}\n#dkCamSignPanel.dkNativeTransparent{background:transparent!important}\n.dkCamBox{position:absolute;border:2.5px solid #22c55e;border-radius:6px;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25)}\n.dkCamBoxLabel{position:absolute;left:-2.5px;bottom:calc(100% + 2.5px);max-width:72vw;padding:2px 7px;border-radius:6px 6px 6px 0;background:#22c55e;color:#052e16;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.45)}\n.dkCamBoxLabel.dkCamBoxBelow{bottom:auto;top:calc(100% + 2.5px);border-radius:0 6px 6px 6px}\n</style>'
     +'<video id="dkCamSignVideo" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000"></video>'
+    +'<div id="dkCamBoxes" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1"></div>'
     +'<div style="position:absolute;top:0;left:0;right:0;padding:calc(10px + var(--safe-top,0px)) 14px 22px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none"><div style="display:flex;align-items:center;gap:9px"><span style="width:34px;height:34px;border-radius:12px;background:rgba(10,15,25,.55);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff"><i class="fa-solid fa-video"></i></span><span style="font-size:1.08rem;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.7)">Camera</span></div>'
     +'<div id="dkCamSignStatus" style="font-size:.78rem;font-weight:700;margin-top:2px;text-shadow:0 1px 6px rgba(0,0,0,.8)">Chưa bật camera.</div>'
     +'<div id="dkCamDualResults" style="display:none;gap:8px;margin-top:7px"></div></div>'
@@ -2117,13 +2124,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   function dkCamMinimize(){
     if(typeof dkCamRunning==='undefined'||!dkCamRunning){ panel.style.display='none'; return; }
-    dkCamMini=true; panel.style.display='none';
+    dkCamMini=true; panel.style.display='none'; dkCamBoxesClear();
+    document.body.classList.remove('dkNativeCamOn');
     if(dkNativeOn){ var np=dkNativePlugin(); if(np){ try{ np.setPreviewVisible({visible:false}); }catch(e){} } }
     dkCamVideoToChip(); dkCamMiniRender(); miniChip.style.display='flex';
   }
   function dkCamExpand(){
     dkCamMini=false; miniChip.style.display='none';
-    if(dkNativeOn){ var np2=dkNativePlugin(); if(np2){ try{ np2.setPreviewVisible({visible:true}); }catch(e){} } }
+    if(dkNativeOn){ document.body.classList.add('dkNativeCamOn'); var np2=dkNativePlugin(); if(np2){ try{ np2.setPreviewVisible({visible:true}); }catch(e){} } }
     dkCamVideoToPanel(); panel.style.display='block';
   }
   function dkCamMiniHide(){
@@ -2266,6 +2274,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     else b.style.display='none';
   }
   function stopActiveSource(){
+    dkCamBoxesClear();
     dkNativeStop();
     dkOffloadResetSession();
     dkReadingGen++;
@@ -3098,7 +3107,66 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     });
     return kept;
   }
+
+  /* Khung + nhan tren preview (2026-12-31, Minh chot nguoi dung thay
+     khung dong quanh bien/camera kem ma + ten + %): moi phat hien qua
+     nguong bao (bien >=60%, CCTV >=45%) tu full frame, tile zoom va
+     luoi 9 o deu ve khung. Toa do det thang 640: x,w theo be rong
+     khung, y,h theo vung quet 78% tren, quy ve phan khung hinh roi
+     anh xa theo object-fit:cover cua preview (web video / camera goc
+     FILL_CENTER) de khung nam dung vat. Chi vien + nhan nho, khong
+     phu mau che hinh. Tat camera/thu nho thi xoa khung. */
+  var dkBoxesAt=0, dkBoxesHtml='';
+  function dkCamBoxesClear(){
+    dkBoxesAt=0; dkBoxesHtml='';
+    var e=document.getElementById('dkCamBoxes'); if(e) e.innerHTML='';
+  }
+  function dkBoxLabel(d){
+    var pct=Math.round(d.conf*100)+'%';
+    if(d.sign==='CCTV') return 'CCTV — Camera giao thông '+pct;
+    if(d.sign==='CCTV_gantry') return 'CCTV_gantry — Camera trên cần/long môn '+pct;
+    return dkSignLabel(d.sign)+' '+pct;
+  }
+  function dkBoxColor(d){
+    if(d.sign==='CCTV_gantry'||d.sign==='DenDo') return '#ef4444';
+    if(d.sign==='CCTV') return '#f59e0b';
+    return '#22c55e';
+  }
+  function dkCamBoxesDraw(signDets,camDets){
+    var wrap=document.getElementById('dkCamBoxes'); if(!wrap) return;
+    var dets=(signDets||[]).concat(camDets||[])
+      .filter(function(d){ return d&&isFinite(d.x)&&isFinite(d.y)&&d.w>0&&d.h>0; })
+      .sort(function(a,b){ return b.conf-a.conf; }).slice(0,12);
+    if(!dets.length){
+      /* Giu khung cu toi da 1,5s cho khoi nhap nhay giua cac luot quet. */
+      if(Date.now()-dkBoxesAt>1500) dkCamBoxesClear();
+      return;
+    }
+    var W=wrap.clientWidth||window.innerWidth, H=wrap.clientHeight||window.innerHeight;
+    var fw=0, fh=0;
+    if(dkNativeOn&&dkNativeFrameW&&dkNativeFrameH){ fw=dkNativeFrameW; fh=dkNativeFrameH; }
+    else { var v=document.getElementById('dkCamSignVideo'); if(v&&v.videoWidth){ fw=v.videoWidth; fh=v.videoHeight; } }
+    if(!fw||!fh){ fw=W; fh=H; }
+    var scale=Math.max(W/fw,H/fh), dispW=fw*scale, dispH=fh*scale;
+    var offX=(W-dispW)/2, offY=(H-dispH)/2, size=dkModelSize||640;
+    var html=dets.map(function(d){
+      var left=offX+((d.x-d.w/2)/size)*dispW;
+      var top=offY+(((d.y-d.h/2)/size)*0.78)*dispH;
+      var bw=Math.max(14,(d.w/size)*dispW);
+      var bh=Math.max(14,((d.h/size)*0.78)*dispH);
+      left=Math.max(0,Math.min(W-14,left)); top=Math.max(0,Math.min(H-14,top));
+      bw=Math.min(bw,W-left); bh=Math.min(bh,H-top);
+      var col=dkBoxColor(d);
+      var below=top<30?' dkCamBoxBelow':'';
+      var labLeft=left>W*0.62?'left:auto;right:-2.5px;':'';
+      return '<div class="dkCamBox" style="left:'+left.toFixed(1)+'px;top:'+top.toFixed(1)+'px;width:'+bw.toFixed(1)+'px;height:'+bh.toFixed(1)+'px;border-color:'+col+'">'
+        +'<span class="dkCamBoxLabel'+below+'" style="background:'+col+';'+labLeft+'">'+dkBoxLabel(d).replace(/</g,'&lt;')+'</span></div>';
+    }).join('');
+    dkBoxesAt=Date.now();
+    if(html!==dkBoxesHtml){ dkBoxesHtml=html; wrap.innerHTML=html; }
+  }
   function showDual(signDets,camDets,weakSign,weakCam){
+    try{ dkCamBoxesDraw(signDets,camDets); }catch(e){}
     var box=document.getElementById('dkCamDualResults'); if(!box) return;
     box.style.display='flex';
     var s=signDets.length?(dkSignLabel(signDets[0].sign)+' '+Math.round(signDets[0].conf*100)+'%'):(weakSign?('yếu '+dkSignLabel(weakSign.sign)+' '+Math.round(weakSign.conf*100)+'%'):'chưa thấy');
@@ -3433,6 +3501,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   };
   extReconnectShow();
   document.getElementById('dkCamSignStop').onclick=function(){
+    dkCamBoxesClear();
     dkNativeStop();
     dkOffloadResetSession();
     dkReadingGen++;
