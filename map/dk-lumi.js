@@ -479,12 +479,10 @@
       /* [v376] Giu su kien cho kem moc thoi gian de cap quyen xong tao dung viec, qua han thi bo. */
       try { localStorage.setItem('dk_gcal_pending_create', JSON.stringify(Object.assign({ savedAt: Date.now() }, data.args))); } catch (e) {}
       if (!window.dkConnectGoogleCalendar) { replySpeak('Chưa mở được trang kết nối Google Calendar. Bạn vào My AI, mục Kết nối rồi bấm kết nối nhé.'); return; }
-      replySpeak('Tôi mở Google để xin quyền Calendar. Cấp quyền xong, lịch "' + data.args.summary + '" sẽ được tạo ngay.');
-      setTimeout(function () {
-        if (window.dkConnectGoogleCalendar() === false) {
-          try { localStorage.removeItem('dk_gcal_pending_create'); } catch (e) {}
-        }
-      }, 1400);
+      replySpeak('Tôi hiện thông báo trước khi mở Google để xin quyền Calendar. Bạn bấm Kết nối trong thông báo, cấp quyền xong, lịch "' + data.args.summary + '" sẽ được tạo ngay.');
+      showGcalNoticePopup({ onLater: function () {
+        try { localStorage.removeItem('dk_gcal_pending_create'); } catch (e) {}
+      } });
     } else if (kind === 'mcp_calendar_create') {
       /* [v376] Kiem tra lai trang thai that ngay truoc khi tao; token chet giua chung thi quay ve panel ket noi. */
       var askReconnect = function () {
@@ -1416,17 +1414,6 @@
   /* Thong bao canh bao xac minh Google Calendar + khuyen khich Lich Duong Viet. */
   var GCAL_NOTICE_TEXT = 'Google có thể hiện cảnh báo ứng dụng chưa được xác minh khi kết nối. Lịch vẫn hoạt động bình thường, chúng tôi đang tiến hành xác minh với Google để khắc phục cảnh báo này.';
   var GCAL_NOTICE_LICH = 'Bạn cũng có thể dùng Lịch Đường Việt ngay trong app, không cần kết nối, vẫn nhắc hẹn được cả khi đóng tab hoặc đóng app.';
-  function gcalNoticeHtml(connected) {
-    return '<div class="dk-gcal-notice" role="note">'
-      + '<span class="dk-gcal-notice-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg></span>'
-      + '<div class="dk-gcal-notice-main"><p>' + GCAL_NOTICE_TEXT + '</p><p>' + GCAL_NOTICE_LICH + '</p>'
-      + '<div class="dk-gcal-notice-btns">'
-      + '<button type="button" class="dk-gcal-notice-lich" data-gcal-notice="lich">Mở Lịch Đường Việt</button>'
-      + (connected
-          ? '<button type="button" class="dk-gcal-notice-connect" disabled>Đã kết nối</button>'
-          : '<button type="button" class="dk-gcal-notice-connect" data-gcal-notice="connect">Kết nối</button>')
-      + '</div></div></div>';
-  }
   function gcalDoConnect(btn) {
     var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
     var go = function () {
@@ -1443,27 +1430,30 @@
     }
     go();
   }
-  function showGcalNoticeSheet() {
-    var old = document.getElementById('dkGcalNoticeSheet');
+  function showGcalNoticePopup(opts) {
+    var old = document.getElementById('dkGcalNoticePopup');
     if (old) old.remove();
     var wrap = document.createElement('div');
-    wrap.id = 'dkGcalNoticeSheet';
-    wrap.className = 'dk-gcal-sheet-wrap';
-    wrap.innerHTML = '<div class="dk-gcal-sheet" role="dialog" aria-modal="true" aria-label="Kết nối Google Calendar">'
-      + '<div class="dk-gcal-sheet-handle"></div>'
+    wrap.id = 'dkGcalNoticePopup';
+    wrap.className = 'dk-gcal-popup-wrap';
+    wrap.innerHTML = '<div class="dk-gcal-popup" role="dialog" aria-modal="true" aria-label="Kết nối Google Calendar">'
+      + '<button type="button" class="dk-gcal-popup-x" data-gcal-popup="later" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+      + '<span class="dk-gcal-popup-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg></span>'
       + '<b>Kết nối Google Calendar</b>'
       + '<p>' + GCAL_NOTICE_TEXT + '</p><p>' + GCAL_NOTICE_LICH + '</p>'
-      + '<button type="button" class="dk-gcal-sheet-connect" data-gcal-sheet="connect">Kết nối Google Calendar</button>'
-      + '<button type="button" class="dk-gcal-sheet-lich" data-gcal-sheet="lich">Mở Lịch Đường Việt</button>'
-      + '<button type="button" class="dk-gcal-sheet-later" data-gcal-sheet="later">Để sau</button>'
+      + '<button type="button" class="dk-gcal-popup-connect" data-gcal-popup="connect">Kết nối</button>'
+      + '<button type="button" class="dk-gcal-popup-lich" data-gcal-popup="lich">Mở Lịch Đường Việt</button>'
+      + '<button type="button" class="dk-gcal-popup-later" data-gcal-popup="later">Để sau</button>'
       + '</div>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', function (e) {
-      var act = e.target && e.target.getAttribute && e.target.getAttribute('data-gcal-sheet');
+      var t = e.target && e.target.closest ? e.target.closest('[data-gcal-popup]') : null;
+      var act = t ? t.getAttribute('data-gcal-popup') : null;
       if (!act && e.target !== wrap) return;
       wrap.remove();
       if (act === 'connect') gcalDoConnect(null);
-      if (act === 'lich' && window.dkOpenLichDuongViet) window.dkOpenLichDuongViet();
+      else if (act === 'lich') { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); }
+      else if (opts && opts.onLater) opts.onLater();
     });
   }
   function paintMcpStatus() {
@@ -1485,22 +1475,13 @@
           + '<span class="dk-connect-main"><b>' + item.label + '</b></span>'
           + '<button type="button" class="dk-connect-action' + (st.on ? ' dk-connect-danger' : '') + '" data-connect-action="' + item.id + '"'
           + (st.busy ? ' disabled aria-busy="true"' : '') + '>' + st.label + '</button>'
-          + sub + '</div>'
-          + (item.id === 'calendar' ? gcalNoticeHtml(st.on) : '');
+          + sub + '</div>';
       }).join('');
       return '<div class="dk-connect-section"><h4>' + group.title + '</h4><div class="dk-connect-card">' + rows + '</div></div>';
     }).join('');
     box.innerHTML = html;
     box.querySelectorAll('[data-connect-action]').forEach(function (btn) {
       btn.onclick = function (e) { e.stopPropagation(); mcpConnectAction(btn.getAttribute('data-connect-action'), btn); };
-    });
-    box.querySelectorAll('[data-gcal-notice]').forEach(function (btn) {
-      btn.onclick = function (e) {
-        e.stopPropagation();
-        var act = btn.getAttribute('data-gcal-notice');
-        if (act === 'lich') { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); return; }
-        if (act === 'connect') gcalDoConnect(btn);
-      };
     });
     box.querySelectorAll('[data-connect-sub]').forEach(function (btn) {
       btn.onclick = function (e) {
@@ -1547,7 +1528,7 @@
         });
         return;
       }
-      showGcalNoticeSheet();
+      showGcalNoticePopup();
       return;
     }
     if (id === 'drive' || id === 'notion' || id === 'dropbox') {

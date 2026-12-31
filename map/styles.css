@@ -2878,30 +2878,23 @@ html body nav#dkBottomNav #dkBnavSos > span:first-child{
   width:30px !important; height:30px !important; font-size:10px !important; flex:none !important;
 }
 
-/* Bang thong bao xac minh Google Calendar trong Ket noi + sheet truoc khi sang Google. */
-.dk-gcal-notice{display:flex;gap:10px;margin:2px 0 14px;padding:12px 14px;border-radius:16px;background:rgba(51,80,126,.28);border:1px solid rgba(125,165,220,.35);color:var(--text)}
-body.light-mode .dk-gcal-notice{background:#eef4fd;border-color:#c9dcf6;color:#0f172a}
-.dk-gcal-notice-ic{flex:none;width:22px;height:22px;color:#9db9dd;margin-top:1px}
-body.light-mode .dk-gcal-notice-ic{color:#33507e}
-.dk-gcal-notice-ic svg{width:22px;height:22px;display:block}
-.dk-gcal-notice-main{min-width:0}
-.dk-gcal-notice-main p{margin:0;font-size:.86rem;line-height:1.5;color:var(--text)}
-.dk-gcal-notice-main p + p{margin-top:6px;color:var(--text-muted)}
-body.light-mode .dk-gcal-notice-main p{color:#0f172a}
-body.light-mode .dk-gcal-notice-main p + p{color:#475569}
-.dk-gcal-notice-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.dk-gcal-notice-lich,.dk-gcal-notice-connect{padding:9px 14px;border-radius:999px;font-size:.88rem;font-weight:700;cursor:pointer}
-.dk-gcal-notice-lich{border:1px solid rgba(125,165,220,.55);background:transparent;color:#cfe0f5}
-body.light-mode .dk-gcal-notice-lich{border-color:#9db9dd;color:#1d4e89}
-.dk-gcal-notice-connect{border:0;background:#33507e;color:#fff}
-.dk-gcal-notice-connect:disabled{opacity:.55;cursor:default}
-.dk-gcal-sheet-wrap{position:fixed;inset:0;z-index:2900;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
-.dk-gcal-sheet{width:100%;box-sizing:border-box;background:var(--card);color:var(--text);border-radius:22px 22px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35)}
-.dk-gcal-sheet-handle{width:44px;height:4px;border-radius:999px;background:var(--border);margin:2px auto 14px}
-.dk-gcal-sheet b{display:block;font-size:1.08rem;margin-bottom:8px;color:var(--text)}
-.dk-gcal-sheet p{margin:0;font-size:.92rem;line-height:1.55;color:var(--text)}
-.dk-gcal-sheet p + p{margin-top:6px;color:var(--text-muted)}
-.dk-gcal-sheet-connect,.dk-gcal-sheet-lich,.dk-gcal-sheet-later{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:13px;border-radius:14px;font-size:.96rem;font-weight:700;cursor:pointer}
-.dk-gcal-sheet-connect{border:0;background:#33507e;color:#fff}
-.dk-gcal-sheet-lich{border:1px solid var(--border);background:transparent;color:var(--text)}
-.dk-gcal-sheet-later{border:0;background:transparent;color:var(--text-muted);font-weight:600}
+/* Popup thong bao xac minh Google Calendar, hien khi bam Ket noi. */
+.dk-gcal-popup-wrap{position:fixed;inset:0;z-index:2900;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.dk-gcal-popup{position:relative;width:100%;max-width:360px;box-sizing:border-box;background:#17181a;color:#f5f5f5;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:22px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.5);text-align:center}
+body.light-mode .dk-gcal-popup{background:#fff;color:#0f172a;border-color:#e2e8f0}
+.dk-gcal-popup-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:999px;background:transparent;color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+body.light-mode .dk-gcal-popup-x{color:#475569}
+.dk-gcal-popup-x svg{width:18px;height:18px;display:block}
+.dk-gcal-popup-ic{display:inline-flex;width:46px;height:46px;border-radius:999px;background:rgba(51,80,126,.4);color:#9db9dd;align-items:center;justify-content:center;margin-bottom:12px}
+body.light-mode .dk-gcal-popup-ic{background:#eef4fd;color:#33507e}
+.dk-gcal-popup-ic svg{width:26px;height:26px;display:block}
+.dk-gcal-popup b{display:block;font-size:1.08rem;margin-bottom:8px}
+.dk-gcal-popup p{margin:0;font-size:.92rem;line-height:1.55;text-align:left}
+.dk-gcal-popup p + p{margin-top:8px;color:#b6bec9}
+body.light-mode .dk-gcal-popup p + p{color:#475569}
+.dk-gcal-popup-connect,.dk-gcal-popup-lich,.dk-gcal-popup-later{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:13px;border-radius:14px;font-size:.96rem;font-weight:700;cursor:pointer}
+.dk-gcal-popup-connect{border:0;background:#33507e;color:#fff}
+.dk-gcal-popup-lich{border:1px solid rgba(125,165,220,.55);background:transparent;color:#cfe0f5}
+body.light-mode .dk-gcal-popup-lich{border-color:#9db9dd;color:#1d4e89}
+.dk-gcal-popup-later{border:0;background:transparent;color:#b6bec9;font-weight:600;margin-top:4px}
+body.light-mode .dk-gcal-popup-later{color:#64748b}
