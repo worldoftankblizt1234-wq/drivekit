@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v93';
+const SHELL_CACHE = 'drivekit-shell-v94';
 const FIREBASE_CACHE = 'dk-firebase-v1';
 const TILE_CACHE_MAX = 1500;
 const MAP_HOSTS = [
@@ -26,6 +26,7 @@ const SHELL_FILES = [
   './dk-cv-trigger.js',
   './tv.js',
   './poi-categories.js',
+  './places-pack.js',
   './noidung.html',
   './pricing-buy.html',
   './version.json',
@@ -99,7 +100,7 @@ self.addEventListener('activate', (event) => {
       // Mô hình biển báo sống qua cập nhật vỏ; bản cũ chỉ bị xoá trong
       // trang sau khi bản mới nhất tải/nạp thành công, không xoá ở đây
       // kẻo mất cả bản mới nhất đang dùng.
-      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== FIREBASE_CACHE && k !== 'dk-data-v2' && !k.startsWith('dk-sign-model-') && k !== 'dk-veh-model-v1' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== TILE_CACHE && k !== SHELL_CACHE && k !== FIREBASE_CACHE && k !== 'dk-data-v2' && k !== 'dk-places-v1' && !k.startsWith('dk-sign-model-') && k !== 'dk-veh-model-v1' && k !== 'drivekit-graph-v1' && k !== 'dk-voice-v1').map((k) => caches.delete(k)))
     ).then(() => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       return clients.claim();

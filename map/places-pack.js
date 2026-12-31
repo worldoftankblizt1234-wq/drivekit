@@ -7,6 +7,118 @@
   var bandLoading = new Map();
   var manPromise = null;
   var man2Promise = null;
+
+  /* Dem trong may nguoi dung (Cache Storage): F5/mo lai khong goi Supabase
+     lay muc luc nua. Muc luc dung ngay ban da luu, chi kiem tra ban moi
+     toi da 24 gio mot lan o nen; mat mang/kiem tra loi thi dung tiep ban
+     luu. Chi tiet dia chi + ghim duong lui dem theo khu, gioi han so khu,
+     khu cu nhat bi xoa khi vuot. Muc luc doi ban thi xoa dem chi tiet/ghim
+     de khong hien dia chi cu. */
+  var PLACES_CACHE = 'dk-places-v1';
+  var MAN_TTL = 24 * 60 * 60 * 1000;
+  var DETAIL_MAX = 60;
+  var TILE_MAX = 60;
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function placesCache() {
+    if (typeof caches === 'undefined') return Promise.resolve(null);
+    return caches.open(PLACES_CACHE).catch(function () { return null; });
+  }
+  function fingerprint(text) {
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+    return text.length + ':' + h.toString(36);
+  }
+  async function pruneCache(cache, prefix, max) {
+    try {
+      var keys = await cache.keys();
+      var mine = keys.filter(function (r) {
+        return prefix === 'places-detail/'
+          ? r.url.indexOf('places-detail/') !== -1
+          : (r.url.slice(-3) === '.gz' && r.url.indexOf('places-detail/') === -1);
+      });
+      for (var i = 0; i < mine.length - max; i++) await cache.delete(mine[i]);
+    } catch (e) {}
+  }
+  async function clearDataEntries(cache) {
+    try {
+      var keys = await cache.keys();
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].url.indexOf('manifest.json') === -1) await cache.delete(keys[i]);
+      }
+    } catch (e) {}
+    tileMem.clear();
+    if (typeof detailMem !== 'undefined') detailMem.clear();
+  }
+  // Tra Response tu dem (dong thoi dua khu vua dung xuong cuoi de xoa cu nhat dung nghia).
+  async function cacheHit(cache, url) {
+    if (!cache) return null;
+    try {
+      var hit = await cache.match(url);
+      if (!hit) return null;
+      var keep = hit.clone();
+      cache.delete(url).then(function () { return cache.put(url, keep); }).catch(function () {});
+      return hit;
+    } catch (e) { return null; }
+  }
+  async function fetchAndStore(cache, url) {
+    var res = await fetch(url);
+    if (!res.ok) return null;
+    if (cache) { try { await cache.put(url, res.clone()); } catch (e) {} }
+    return res;
+  }
+  /* Muc luc: co ban luu thi tra ngay; qua 24 gio moi kiem tra ban moi o nen
+     (khong chan tim kiem/ghim), ban moi khac ban cu thi thay ban luu va
+     xoa dem chi tiet/ghim. Chua co ban luu thi tai thang nhu truoc. */
+  async function loadManifestCached(url, lsKey) {
+    var cache = await placesCache();
+    var hit = cache ? await cache.match(url).catch(function () { return null; }) : null;
+    if (hit) {
+      try {
+        var text = await hit.clone().text();
+        var man = JSON.parse(text);
+        if (man && man.tiles) {
+          var checkedAt = +(lsGet(lsKey) || 0);
+          if (Date.now() - checkedAt >= MAN_TTL) {
+            lsSet(lsKey, String(Date.now()));
+            fetch(url).then(async function (res) {
+              if (!res.ok) return;
+              var freshText = await res.clone().text();
+              var fresh = JSON.parse(freshText);
+              if (!fresh || !fresh.tiles) return;
+              if (fingerprint(freshText) !== fingerprint(text)) {
+                if (cache) { await cache.put(url, res.clone()).catch(function () {}); await clearDataEntries(cache); }
+                if (url === BASE + 'manifest.json') window.DK_PLACES_MANIFEST = fresh;
+              }
+            }).catch(function () {});
+          }
+          return man;
+        }
+      } catch (e) {}
+    }
+    // Chua co ban luu: neu vua kiem tra gan day ma khong co muc luc
+    // (tang phu chua tai len) thi khong goi lai trong 24 gio.
+    var lastTry = +(lsGet(lsKey) || 0);
+    if (lastTry && Date.now() - lastTry < MAN_TTL && lsGet(lsKey + ':none')) return null;
+    try {
+      var res2 = await fetchAndStore(cache, url);
+      lsSet(lsKey, String(Date.now()));
+      if (!res2) { lsSet(lsKey + ':none', '1'); return null; }
+      lsSet(lsKey + ':none', '');
+      var man2 = await res2.json();
+      return (man2 && man2.tiles) ? man2 : null;
+    } catch (e) { return null; }
+  }
+  /* File du lieu theo khu (chi tiet/ghim duong lui): dem truoc, chua co
+     moi tai va luu; mat mang ma da co dem thi van dung duoc. */
+  async function loadDataCached(url, prefix, max) {
+    var cache = await placesCache();
+    var hit = await cacheHit(cache, url);
+    if (hit) return hit;
+    var res = await fetchAndStore(cache, url);
+    if (res && cache) pruneCache(cache, prefix, max);
+    return res;
+  }
   // Tang phu chi hien khi phong to tu muc nay: pin loi hien tu zoom 14,
   // nhan ten hien tu zoom 15, tang phu thap hon nen de zoom 16 cho do roi.
   var SECONDARY_MIN_ZOOM = 16;
@@ -14,7 +126,7 @@
   async function getManifest() {
     if (window.DK_PLACES_MANIFEST && window.DK_PLACES_MANIFEST.tiles) return window.DK_PLACES_MANIFEST;
     if (!manPromise) {
-      manPromise = fetch(BASE + 'manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      manPromise = loadManifestCached(BASE + 'manifest.json', 'dkPlacesManAt').then(function (m) {
         if (m && m.tiles) window.DK_PLACES_MANIFEST = m;
         return m;
       }).catch(function () { return null; });
@@ -26,9 +138,7 @@
   // Chua tai len thi tra null va app chay nhu cu chi voi tang loi.
   async function getSecondaryManifest() {
     if (!man2Promise) {
-      man2Promise = fetch(BASE + 'secondary/manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
-        return (m && m.tiles) ? m : null;
-      }).catch(function () { return null; });
+      man2Promise = loadManifestCached(BASE + 'secondary/manifest.json', 'dkPlacesMan2At').catch(function () { return null; });
     }
     return man2Promise;
   }
@@ -81,10 +191,10 @@
           return gunzipToRows(bytes.buffer);
         }
       }
-      // Duong lui: tai goi tu may chu.
+      // Duong lui: dem trong may truoc, chua co moi tai tu may chu.
       try {
-        var res = await fetch(BASE + (prefix || '') + key + '.gz');
-        if (!res.ok) return [];
+        var res = await loadDataCached(BASE + (prefix || '') + key + '.gz', '.gz', TILE_MAX);
+        if (!res) return [];
         return gunzipToRows(await res.arrayBuffer());
       } catch (e) { return []; }
     })().catch(function () { return []; });
@@ -315,8 +425,9 @@
     if (detailMem.has(key)) return detailMem.get(key);
     var p = (async function () {
       try {
-        var res = await fetch(BASE + 'places-detail/' + key + '.gz');
-        if (!res.ok || typeof DecompressionStream === 'undefined') return [];
+        if (typeof DecompressionStream === 'undefined') return [];
+        var res = await loadDataCached(BASE + 'places-detail/' + key + '.gz', 'places-detail/', DETAIL_MAX);
+        if (!res) return [];
         var text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
         var rows = [];
         var lines = text.split('\n');
