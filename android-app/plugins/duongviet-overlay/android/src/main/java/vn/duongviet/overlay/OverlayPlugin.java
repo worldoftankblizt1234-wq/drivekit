@@ -16,6 +16,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.FirebaseOptions;
 
 /**
  * Plugin bong bong noi Duong Viet.
@@ -40,6 +42,23 @@ public class OverlayPlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        // Khoi tao Firebase cho FCM (workflow build khong copy google-services.json
+        // vao android/app nen tu khoi tao bang thong tin project drivekit-c88ef)
+        try {
+            if (FirebaseApp.getApps(getContext()).isEmpty()) {
+                FirebaseOptions options = new FirebaseOptions.Builder()
+                    .setApiKey("AIzaSyBxXuyeizjxyhdG4Q8A4_xmG5XOE1-Ebws")
+                    .setApplicationId("1:1073887619343:android:b87ec63fc75a432f71f67a")
+                    .setProjectId("drivekit-c88ef")
+                    .setGcmSenderId("1073887619343")
+                    .setDatabaseUrl("https://drivekit-c88ef-default-rtdb.asia-southeast1.firebasedatabase.app")
+                    .setStorageBucket("drivekit-c88ef.firebasestorage.app")
+                    .build();
+                FirebaseApp.initializeApp(getContext(), options);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("DuongViet", "Firebase init failed", e);
+        }
     }
 
     @PluginMethod
