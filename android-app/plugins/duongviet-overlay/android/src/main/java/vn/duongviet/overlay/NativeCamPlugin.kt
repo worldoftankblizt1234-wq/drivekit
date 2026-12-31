@@ -128,6 +128,7 @@ class NativeCamPlugin : Plugin() {
     @Volatile private var signModelUrl = "https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx"
     @Volatile private var signModelBytes = 19167093L
     @Volatile private var modelError: String? = null
+    @Volatile private var lastScanDetail: String = ""
 
     @PluginMethod
     fun start(call: PluginCall) {
@@ -183,10 +184,11 @@ class NativeCamPlugin : Plugin() {
             val env = OrtEnvironment.getEnvironment()
             ortEnv = env
             val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(3)
+                setIntraOpNumThreads(2)
                 setInterOpNumThreads(1)
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                try { addNnapi() } catch (e: Exception) { Log.w(TAG, "NNAPI khong dung duoc: ${e.message}") }
+                // Khong dung NNAPI: tren may yeu no chia model thanh nhieu
+                // manh roi lui CPU, cham hon chay thang CPU song song.
             }
             val signFile = ensureModel(signModelFile, signModelUrl, signModelBytes, "mô hình biển/camera")
             signSession = env.createSession(signFile.readBytes(), opts)
@@ -317,6 +319,19 @@ class NativeCamPlugin : Plugin() {
             previewView!!.visibility = View.VISIBLE
             if (savedWebViewBg == null) savedWebViewBg = Color.TRANSPARENT
             webView.setBackgroundColor(Color.TRANSPARENT)
+            // Nen cua so/decor/parent trong suot: preview nam sau WebView,
+            // lop nao con dac la preview den du quet van chay (REDMI 31/12).
+            try {
+                act.window.setBackgroundDrawableResource(android.R.color.transparent)
+                act.window.decorView.setBackgroundColor(Color.TRANSPARENT)
+                (act.window.decorView as? ViewGroup)?.let { decor ->
+                    for (i in 0 until decor.childCount) {
+                        decor.getChildAt(i).setBackgroundColor(Color.TRANSPARENT)
+                    }
+                }
+                parent?.setBackgroundColor(Color.TRANSPARENT)
+                (parent?.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
+            } catch (e: Exception) { }
 
             val future = ProcessCameraProvider.getInstance(act)
             future.addListener({
@@ -397,6 +412,7 @@ class NativeCamPlugin : Plugin() {
             data.put("frameH", bmp.height)
             if (veh != null) data.put("veh", veh)
             data.put("inferMs", (System.currentTimeMillis() - t0).toInt())
+            data.put("scanDetail", lastScanDetail)
             notifyListeners("detections", data)
             if (!bmp.isRecycled) bmp.recycle()
         } catch (e: Exception) {
@@ -508,58 +524,71 @@ class NativeCamPlugin : Plugin() {
             regions.add(Region("tile", 0, 0, tw, th))
             regions.add(Region("tile", w - tw, 0, tw, th))
         }
-        val merged = mutableListOf<Det>()
+        val merged = java.util.Collections.synchronizedList(mutableListOf<Det>())
         // Moi det full+tile (ke ca bien o tile) giu noi bo cho pool khung
         // yeu cua luoi; canh bao tile van chi CCTV nhu cu.
-        val poolAll = mutableListOf<Det>()
+        val poolAll = java.util.Collections.synchronizedList(mutableListOf<Det>())
         val t0 = System.currentTimeMillis()
-        for (region in regions) {
-            if (region.kind == "tile") {
-                if (merged.any { (it.sign == "CCTV" || it.sign == "CCTV_gantry") && it.conf >= 0.45f }) break
-                if (System.currentTimeMillis() - t0 > 2600) break
-            }
-            val (input, scale, origin) = letterbox(bmp, region.x, region.y, region.rw, region.rh, SIGN_SIZE)
-            val out = runModel(session, input, SIGN_SIZE) ?: continue
-            val anchors = out[0].size
-            val raw = mutableListOf<Det>()
-            for (a in 0 until anchors) {
-                var best = 0f; var bestCls = -1
-                for (k in SIGN_CLASSES.indices) {
-                    val sc = out[4 + k][a]
-                    if (sc > best) { best = sc; bestCls = k }
-                }
-                if (best >= 0.08f && bestCls >= 0) {
-                    raw.add(
-                        Det(
-                            SIGN_CLASSES[bestCls], best,
-                            out[0][a], out[1][a], out[2][a], out[3][a], region.kind
+        // Chay song song cac vung: noi tiep 5 luot model tren REDMI la
+        // 5,6 giay/luot (anh 31/12), song song rut xuong gan 1-2 luot.
+        val regionPool = Executors.newFixedThreadPool(regions.size)
+        try {
+            val futures = regions.map { region ->
+                regionPool.submit<Unit> {
+                    val (input, scale, origin) = letterbox(bmp, region.x, region.y, region.rw, region.rh, SIGN_SIZE)
+                    val out = runModel(session, input, SIGN_SIZE) ?: return@submit
+                    val anchors = out[0].size
+                    val raw = mutableListOf<Det>()
+                    for (a in 0 until anchors) {
+                        var best = 0f; var bestCls = -1
+                        for (k in SIGN_CLASSES.indices) {
+                            val sc = out[4 + k][a]
+                            if (sc > best) { best = sc; bestCls = k }
+                        }
+                        if (best >= 0.08f && bestCls >= 0) {
+                            raw.add(
+                                Det(
+                                    SIGN_CLASSES[bestCls], best,
+                                    out[0][a], out[1][a], out[2][a], out[3][a], region.kind
+                                )
+                            )
+                        }
+                    }
+                    for (d in nms(raw)) {
+                        val mapped = Det(
+                            d.sign, d.conf,
+                            (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
+                            (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
+                            (d.w / scale) / w * SIGN_SIZE,
+                            (d.h / scale) / roiH * SIGN_SIZE,
+                            region.kind
                         )
-                    )
+                        poolAll.add(mapped)
+                        if (region.kind == "full" || d.sign == "CCTV" || d.sign == "CCTV_gantry") {
+                            merged.add(mapped)
+                        }
+                    }
                 }
             }
-            for (d in nms(raw)) {
-                val mapped = Det(
-                    d.sign, d.conf,
-                    (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
-                    (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
-                    (d.w / scale) / w * SIGN_SIZE,
-                    (d.h / scale) / roiH * SIGN_SIZE,
-                    region.kind
-                )
-                poolAll.add(mapped)
-                if (region.kind == "full" || d.sign == "CCTV" || d.sign == "CCTV_gantry") {
-                    merged.add(mapped)
-                }
-            }
+            futures.forEach { try { it.get() } catch (e: Exception) { Log.w(TAG, "Vung quet loi: ${e.message}") } }
+        } finally {
+            regionPool.shutdown()
         }
-        if (tilesOn) {
+        val regionsMs = System.currentTimeMillis() - t0
+        var gridMs = 0L
+        // May da cham o full+tile thi bo luoi luot nay, tra ket qua ngay
+        // thay vi cong them hon 1 giay nua.
+        if (tilesOn && regionsMs < 3500) {
+            val g0 = System.currentTimeMillis()
             try {
                 merged.addAll(gridScan(session, bmp, w, h, roiH, poolAll))
             } catch (e: Exception) {
                 // Luoi loi thi bo qua, ket qua full+tile van tra ve nhu cu.
                 Log.w(TAG, "Luoi 9 o loi, bo qua: ${e.message}")
             }
+            gridMs = System.currentTimeMillis() - g0
         }
+        lastScanDetail = "vùng " + regionsMs + "ms, lưới " + gridMs + "ms"
         return nms(merged)
     }
 
@@ -726,7 +755,7 @@ class NativeCamPlugin : Plugin() {
      */
     private fun cvProposals(bmp: Bitmap): List<CropBox> {
         val w = bmp.width; val h = bmp.height
-        val aw = min(480, w)
+        val aw = min(360, w)
         val scaleA = aw.toFloat() / w
         val ah = max(1, (h * scaleA).roundToInt())
         val upper = max(1, (ah * 0.68f).toInt())
