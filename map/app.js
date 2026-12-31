@@ -20307,7 +20307,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
                   if(t){ full += t; opts.onToken(full); } }catch(e){}
               }
             }
-            if (full) return { reply: full, provider: 'gemini-stream' };
+            if (full){ try{ aiTcLoadBalance(); setTimeout(aiTcLoadBalance, 1500); }catch(e){} return { reply: full, provider: 'gemini-stream' }; }
           }
         }catch(e){ if (e && e.message === 'TC_INSUFFICIENT') throw e; }
       }
@@ -20320,6 +20320,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const j = await r.json().catch(() => null);
       if (r.status === 402 && j && j.error === 'tc_insufficient'){ const err = new Error('TC_INSUFFICIENT'); err.tc = j.tc || null; throw err; }
       if (!r.ok || !j || !j.reply) throw new Error('WORKER_ERROR');
+      try{ if (!opts.internal && j.tc){ window._dkTcInfo = j.tc; if (j.tc.unlimited){ const c = document.getElementById('aiTcChip'); if (c) c.textContent = ' · TC: ∞ Admin'; } else if (typeof j.tc.monthly_left === 'number') aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0)); } else if (!opts.internal){ aiTcLoadBalance(); setTimeout(aiTcLoadBalance, 1500); } }catch(e){}
       return j;
     }catch(e){
       if (e && e.message === 'TC_INSUFFICIENT') throw e;
@@ -20958,6 +20959,44 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
      marker <!--SAVE_TRIP--> — AI tu hieu lich trinh da day du nen them
      marker, app boc marker ra roi hien nut. Bam nut thi goi aiSaveTrip()
      (luu bai ke hoach moi nhat + thong tin chuyen di). */
+  /* [Lich Duong Viet] Bam nut duoi lich trinh: tao lich nhac that tung moc gio. */
+  function aiSavePlanToLichDV(btn){
+    try{
+      const planText = (aiLastPlanText || '').trim();
+      if (!planText){ showCustomToast('Chưa có lịch trình để lưu.', 'error'); return; }
+      if (!window.dkLichAddFromAi){ showCustomToast('Lịch Đường Việt chưa sẵn sàng, thử lại sau vài giây.', 'error'); return; }
+      let base = null;
+      try{ const v = aiTripFormSave() || {}; if (v.checkin) base = new Date(v.checkin + 'T00:00:00'); }catch(e){}
+      if (!base || isNaN(base)){
+        const dm = planText.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (dm) base = new Date(+dm[3], +dm[2] - 1, +dm[1]);
+      }
+      if (!base || isNaN(base)){ base = new Date(); base.setDate(base.getDate() + 1); }
+      const pad = (x) => String(x).padStart(2, '0');
+      const dayStr = base.getFullYear() + '-' + pad(base.getMonth() + 1) + '-' + pad(base.getDate());
+      const entries = [];
+      planText.split('\n').forEach(line => {
+        const m = line.trim().match(/^[-\u2022*]?\s*(\d{1,2}):(\d{2})\s*[-\u2013]\s*(.+)$/);
+        if (m && +m[1] < 24) entries.push({ h: +m[1], mi: +m[2], title: m[3].trim().slice(0, 110) });
+      });
+      let made = 0;
+      if (entries.length){
+        entries.slice(0, 20).forEach((en, i) => {
+          const start = dayStr + 'T' + pad(en.h) + ':' + pad(en.mi);
+          const next = entries[i + 1];
+          const end = next ? dayStr + 'T' + pad(next.h) + ':' + pad(next.mi) : null;
+          if (window.dkLichAddFromAi({ title: en.title, start, end, place: '', note: 'Từ lịch trình Trợ lý AI', remind: 30 })) made++;
+        });
+      } else {
+        const city = (() => { try{ return (aiTripFormSave() || {}).city || ''; }catch(e){ return ''; } })();
+        if (window.dkLichAddFromAi({ title: 'Lịch trình' + (city ? ' đi ' + city : ''), start: dayStr + 'T05:00', end: dayStr + 'T06:00', place: city, note: planText.slice(0, 480), remind: 30 })) made = 1;
+      }
+      if (made){
+        showCustomToast('Đã lưu ' + made + ' mốc vào Lịch Đường Việt, sẽ nhắc trước 30 phút.', 'success');
+        if (btn){ btn.textContent = '✓ Đã lưu vào Lịch Đường Việt (' + made + ' mốc) — bấm để mở lịch'; btn.onclick = () => { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); }; }
+      } else showCustomToast('Lưu vào Lịch Đường Việt không được, thử lại nhé.', 'error');
+    }catch(e){ try{ showCustomToast('Lưu vào Lịch Đường Việt không được, thử lại nhé.', 'error'); }catch(_){} }
+  }
   function aiShowSaveTripButton(msgDiv){
     try{
       const list = aiEl('aiChatList');
@@ -20965,9 +21004,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const wrap = document.createElement('div');
       wrap.className = 'ai-save-trip-wrap';
       wrap.style.cssText = 'margin:6px 0 10px 0; display:flex; flex-direction:column; gap:8px;';
-      wrap.innerHTML = '<button type="button" data-act="save" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>'
+      wrap.innerHTML = '<button type="button" data-act="lichdv" style="width:100%;padding:14px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;cursor:pointer">📅 Lưu vào Lịch Đường Việt</button>'
+        + '<button type="button" data-act="save" style="width:100%;padding:12px;border:none;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">💾 Lưu lịch trình</button>'
         + '<button type="button" data-act="gcal" style="width:100%;padding:12px;border:none;border-radius:12px;background:#0d9488;color:#fff;font-size:15px;font-weight:800;cursor:pointer">📅 Lưu lên Google Calendar</button>'
         + '<button type="button" data-act="ics" style="width:100%;padding:12px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-size:15px;font-weight:800;cursor:pointer">⬇️ Tải file lịch (.ics)</button>';
+      const btnLich = wrap.querySelector('[data-act="lichdv"]');
+      if (btnLich) btnLich.addEventListener('click', () => { try{ aiSavePlanToLichDV(btnLich); }catch(e){} });
       const btnSave = wrap.querySelector('[data-act="save"]');
       const btnGcal = wrap.querySelector('[data-act="gcal"]');
       const btnIcs = wrap.querySelector('[data-act="ics"]');
@@ -22237,20 +22279,21 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiHistory.push({ role: 'assistant', content: replyText });
       try{ aiLogChat('assistant', replyText, res.provider || ''); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
-      if (hasPlan){
+      const planLike = !hasPlan && ((replyText.match(/(^|\n)\s*[-\u2022*]?\s*\d{1,2}:\d{2}\s*[-\u2013]/g) || []).length >= 3);
+      if (hasPlan || planLike){
         try{ aiLastPlanText = replyText; }catch(e){}
         try{ aiShowSaveTripButton(aiMsgDiv); }catch(e){}
         // [v135] Tu mo popup noidung khi AI vua lap xong lich trinh (user
         // muon bai ke hoach tu hien len noidung.html).
         try{
-          const tripNow = aiBuildTripFromForm();
+          const tripNow = hasPlan ? aiBuildTripFromForm() : null;
           if (tripNow) openNoidungPopup(tripNow);
         }catch(e){}
         // [v135] Tu day len Google Calendar neu user noi kieu dat lich.
         // Chi day khi co lich trinh day du + co diem den; khong co thi
         // thoi, chi hien bai ke hoach nhu thuong. Khong hoi xac nhan
         // truoc — cau noi dat lich cua user chinh la xac nhan.
-        if (hasAutoCal){
+        if (hasPlan && hasAutoCal){
           try{
             const tripNow = aiBuildTripFromForm();
             if (tripNow && tripNow.city) gcalSaveTrip(tripNow, { auto: true });
