@@ -3,6 +3,9 @@
 
     <!-- Bong bong noi tren app khac -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Camera goc Kotlin nhan dien bien/camera/xe tren may -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Dich vu nen giu GPS + bong bong khi app o nen -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />

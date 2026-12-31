@@ -1467,6 +1467,81 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   if(document.getElementById('dkCamSignBtn')) return;
   var API='https://ai.adofminh123.workers.dev/api/sign-reports';
   var stream=null, timer=null;
+  /* Camera goc Kotlin trong APK (2026-12-31, Minh chot lam cho muot):
+     co plugin NativeCam thi camera + model chay native tren may, ket
+     qua gui ve day hien chip/doc giong/bao cao nhu cu. Khong co plugin
+     (ban web) hoac native loi thi dung camera web nhu cu. Nhip quet
+     native giu nhanh, khung thua bo thang, khong giam nhip. */
+  var dkNativeOn=false, dkNativeBound=false;
+  function dkNativePlugin(){
+    try{ return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeCam)||null; }catch(e){ return null; }
+  }
+  function dkNativeHandle(data){
+    if(!dkNativeOn||!data) return;
+    var allDets=(data.dets||[]).map(function(d){ return {sign:dkNormCam(d.sign),conf:d.conf,x:d.x,y:d.y,w:d.w,h:d.h,src:d.src||'full'}; });
+    dkScanSource='trong máy';
+    var dets=dkCamSignOn()?allDets.filter(function(d){ return !dkIsCam(d.sign)&&d.conf>=0.6; }):[];
+    var camDets=allDets.filter(function(d){ return dkIsCam(d.sign)&&d.conf>=0.45; });
+    var weakSign=allDets.filter(function(d){ return !dkIsCam(d.sign)&&d.conf<0.6; })[0]||null;
+    var weakCam=allDets.filter(function(d){ return dkIsCam(d.sign)&&d.conf<0.45; })[0]||null;
+    if(camDets.length&&window.DKResource) window.DKResource.noteCameraSeen();
+    if(window.DKResource) window.DKResource.trackSign(dets);
+    showDual(dets,camDets,weakSign,weakCam);
+    dkGreenCheck(allDets);
+    if(camDets.length&&Date.now()-lastCamWarnAt>30000){
+      lastCamWarnAt=Date.now();
+      try{ if(typeof showCustomToast==='function') showCustomToast(camDets[0].sign==='CCTV_gantry'?'Phía trước có camera trên cần/long môn':'Có camera phía trước',camDets[0].sign==='CCTV_gantry'?'warning':'success'); }catch(e){}
+    }
+    var now=Date.now();
+    var fresh=dets.filter(function(d){ return !lastSignSent[d.sign]||now-lastSignSent[d.sign]>60000; });
+    if(fresh.length){
+      fresh.forEach(function(d){ lastSignSent[d.sign]=now; });
+      if(!(fresh[0].sign==='DenXanh'&&dkGreenOn())) dkSpeakSignName(fresh[0].sign);
+      postSign({sign:fresh[0].sign,image:''},function(j){
+        status(j&&j.ok?('Máy đọc biển '+dkSignLabel(fresh[0].sign)+' ('+Math.round(fresh[0].conf*100)+'%). Biển xác nhận gần đây: '+(j.confirmed||0)):'Máy đọc biển '+dkSignLabel(fresh[0].sign)+', máy chủ chưa nhận báo cáo.');
+      });
+    }else{
+      status('Đang quét (camera gốc, '+(data.inferMs||0)+'ms).');
+    }
+    if(data.veh) dkNativeVehHandle(data.veh.near||null);
+  }
+  function dkNativeVehHandle(near){
+    if(!dkVehOn()) return;
+    if(!near){ dkVehStreak=0; dkVehChip('chưa thấy xe cùng làn'); return; }
+    var dm=dkVehDistanceM(near.cls,near.wf,dkCamHeightCm());
+    if(dm===null){ dkVehChip('chưa thấy xe cùng làn'); return; }
+    var distM=Math.max(1,dm-dkCamFrontCm()/100);
+    var sp=dkSpeedKmh(), thr=dkVehThresholdM(sp);
+    dkVehChip(DK_VEH_CLASSES[near.cls].name+' ~'+Math.round(distM)+'m'+(distM<thr?' — gần quá':''));
+    if(sp!==null&&sp>=10&&distM<thr){
+      dkVehStreak++;
+      var now=Date.now();
+      var closing=dkVehLastWarnDist!==null&&distM<dkVehLastWarnDist*0.7;
+      if(dkVehStreak>=2&&(now-dkVehLastWarnAt>=8000||(closing&&now-dkVehLastWarnAt>=3000))){
+        dkVehLastWarnAt=now; dkVehLastWarnDist=distM;
+        try{ if(typeof window.dkSpeakWarning==='function') window.dkSpeakWarning('Xe trước gần quá'); }catch(e){}
+        try{ if(typeof showCustomToast==='function') showCustomToast('Xe trước gần quá, cách khoảng '+Math.round(distM)+'m','warning'); }catch(e){}
+      }
+    }else dkVehStreak=0;
+  }
+  async function dkNativeStart(){
+    var plug=dkNativePlugin(); if(!plug) return false;
+    if(!dkNativeBound){
+      dkNativeBound=true;
+      try{ plug.addListener('detections',dkNativeHandle); }catch(e){}
+    }
+    await plug.start({tiles:dkCamTilesOn(),veh:dkVehOn()});
+    dkNativeOn=true;
+    var v=document.getElementById('dkCamSignVideo'); if(v) v.style.opacity='0';
+    return true;
+  }
+  function dkNativeStop(){
+    if(!dkNativeOn) return;
+    dkNativeOn=false;
+    var plug=dkNativePlugin();
+    if(plug){ try{ plug.stop(); }catch(e){} }
+    var v=document.getElementById('dkCamSignVideo'); if(v) v.style.opacity='';
+  }
   var SIGN_CLASSES=['B.8a','CCTV','DenDo','DenXanh','HF10-chuong-ngai-vat','HF31-cam-xe-may-re','HF44-cam-xe-buyt','HF71-cam-oto-quay-dau-re-trai','I.407a','I.409','I.420','I.421','I.423a','I.434a','I.437','I.438','I.442','I.443','P.102','P.103a','P.103b','P.103c','P.104','P.106a','P.107','P.111','P.117','P.122','P.123a','P.123b','P.124a','P.124b','P.124b1','P.124c','P.124d','P.125','P.127*10','P.127*100','P.127*110','P.127*120','P.127*20','P.127*30','P.127*40','P.127*50','P.127*60','P.127*70','P.127*80','P.127*90','P.128','P.129','P.130','P.131a','P.131b','P.131c','P.133','P.134','P.134*50','P.135','P.136','P.137','P.139','R.301a','R.301b','R.301c','R.301d','R.301e','R.302a','R.303','R.306*60','R.415a','S.505a*Xe máy','S.505a*Xe tải','S.505a*Xe tải và công','W.201','W.201a','W.201b','W.202','W.202b','W.203','W.203a','W.203b','W.203c','W.205','W.205a','W.205b','W.205c','W.207','W.208','W.209','W.210','W.212','W.220','W.221a','W.221b','W.222a','W.224','W.225','W.227','W.228a','W.233','W.235','W.239b','W.244','W.245a','W.246a','W.246c','I.408','CCTV_gantry'];
   /* Ten bien tieng Viet cho moi lop mo hinh: lay tu danh muc san co
      (dictionary-signs.js) + bang bo sung cho lop gop/lop dac biet.
@@ -1662,7 +1737,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   function dkVehStart(gen){
     dkVehStop();
-    if(!dkVehOn()) return;
+    if(dkNativeOn||!dkVehOn()) return;
     (function tick(){
       if(gen!==dkReadingGen||!dkVehOn()) return;
       var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
@@ -2036,10 +2111,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkCamMinimize(){
     if(typeof dkCamRunning==='undefined'||!dkCamRunning){ panel.style.display='none'; return; }
     dkCamMini=true; panel.style.display='none';
+    if(dkNativeOn){ var np=dkNativePlugin(); if(np){ try{ np.setPreviewVisible({visible:false}); }catch(e){} } }
     dkCamVideoToChip(); dkCamMiniRender(); miniChip.style.display='flex';
   }
   function dkCamExpand(){
     dkCamMini=false; miniChip.style.display='none';
+    if(dkNativeOn){ var np2=dkNativePlugin(); if(np2){ try{ np2.setPreviewVisible({visible:true}); }catch(e){} } }
     dkCamVideoToPanel(); panel.style.display='block';
   }
   function dkCamMiniHide(){
@@ -2182,6 +2259,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     else b.style.display='none';
   }
   function stopActiveSource(){
+    dkNativeStop();
     dkOffloadResetSession();
     dkReadingGen++;
     dkCvStop(); dkVehStop(); dkGreenReset();
@@ -2213,6 +2291,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(timer) clearTimeout(timer);
     (function loop(){
       if(gen!==dkReadingGen) return;
+      if(dkNativeOn){ timer=setTimeout(loop,1000); return; }
       dkSyncCombinedLoad();
       /* Cang RAM khong nghi quet, khong giam nhip: chuyen may chu quet
          thay, mo hinh giu resident, thu ngam de quay ve khi het cang. */
@@ -2282,7 +2361,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     function bindTick(id,key,def,after){ var t=document.getElementById(id); if(!t) return; t.checked=dkCamSetting(key,def); t.onchange=function(){ try{ localStorage.setItem(key,t.checked?'1':'0'); }catch(e){} if(after) after(t.checked); }; }
     bindTick('dkCamSignTick','dk_cam_sign_on',true);
     bindTick('dkCamSpeakTick','dk_cam_speak_on',true);
-    bindTick('dkCamTilesTick','dk_cam_tiles_on',true);
+    bindTick('dkCamTilesTick','dk_cam_tiles_on',true,function(on){ if(dkNativeOn){ var np3=dkNativePlugin(); if(np3){ try{ np3.setOptions({tiles:on}); }catch(e){} } } });
     var sens=document.getElementById('dkCamVehSens');
     if(sens){ sens.value=dkCamVehSens(); sens.oninput=function(){ try{ localStorage.setItem('dk_cam_veh_sens',String(sens.value)); }catch(e){} }; }
     var front=document.getElementById('dkCamFrontCm');
@@ -2293,7 +2372,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       vh.onchange=function(){
         try{ localStorage.setItem('dk_cam_veh_on',vh.checked?'1':'0'); }catch(e){}
         if(box) box.style.display=vh.checked?'block':'none';
-        if(vh.checked){ dkVehChip('đang tải mô hình nhận xe lần đầu (10,6MB)…'); dkVehStart(dkReadingGen); }
+        if(dkNativeOn){ var np4=dkNativePlugin(); if(np4){ try{ np4.setOptions({veh:vh.checked}); }catch(e){} } if(vh.checked) dkVehChip('đang quét xe bằng camera gốc…'); }
+        else if(vh.checked){ dkVehChip('đang tải mô hình nhận xe lần đầu (10,6MB)…'); dkVehStart(dkReadingGen); }
         else { dkVehStop(); dkVehRelease(); }
       }; }
   })();
@@ -2862,6 +2942,19 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.getElementById('dkCamSignStart').onclick=async function(){
     try{
       stopActiveSource(); extSet('off');
+      if(dkNativePlugin()&&dkCamEngine()==='device'){
+        try{
+          if(await dkNativeStart()){
+            status('Đang quét (camera gốc).'); dkCamSetRunningUI(true);
+            if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
+            startReading();
+            return;
+          }
+        }catch(eNat){
+          dkNativeOn=false;
+          status('Camera gốc lỗi ('+String(eNat&&eNat.message||eNat)+'), chuyển sang camera web.');
+        }
+      }
       stream=await dkCamApplyTele(await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints()));
       document.getElementById('dkCamSignVideo').srcObject=stream;
       status('Đang quét.'); dkCamSetRunningUI(true); if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
@@ -2921,6 +3014,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   };
   extReconnectShow();
   document.getElementById('dkCamSignStop').onclick=function(){
+    dkNativeStop();
     dkOffloadResetSession();
     dkReadingGen++;
     dkCvStop(); dkVehStop();
