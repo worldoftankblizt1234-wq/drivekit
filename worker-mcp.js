@@ -510,7 +510,32 @@ function mcpDistanceKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lng2 - lng1) * r / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
-function mcpMetroPlan(args, query) {
+const MCP_METRO_FARE_POLICY = {
+  base: { effective_from: '2025-01-21', source: 'Quyết định 5327/QĐ-UBND', checked_at: '2026-12-31' },
+  freeDay: { date: '2027-01-01', source: 'Thông báo HURC1 tối 29/12/2026, báo chí dẫn lại', checked_at: '2026-12-31' },
+  support: { effective_from: '2027-01-01', source: 'Nghị quyết 141/2026/NQ-HĐND ngày 09/12/2026; toàn văn qua cơ sở dữ liệu pháp luật và họp báo 24/12/2026', checked_at: '2026-12-31' }
+};
+/* [v404] Khoa ngay Asia/Saigon de overlay mien ve khong lech theo UTC cua Worker. */
+function mcpMetroDateKey(nowMs) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Saigon', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(nowMs));
+  const pick = type => (parts.find(p => p.type === type) || {}).value || '';
+  return pick('year') + '-' + pick('month') + '-' + pick('day');
+}
+function mcpMetroPolicy(nowMs) {
+  const dateKey = mcpMetroDateKey(Number.isFinite(nowMs) ? nowMs : Date.now());
+  const freeToday = dateKey === MCP_METRO_FARE_POLICY.freeDay.date;
+  const supportActive = dateKey >= MCP_METRO_FARE_POLICY.support.effective_from;
+  const freeDetail = freeToday ? 'HÔM NAY 1/1/2027 miễn 100% vé Metro số 1 nếu quét thẻ căn cước/CCCD gắn chip, lấy vé giấy QR miễn phí tại kiosk hoặc tạo QR miễn phí trên HCMC Metro HURC (QR APEC 2027), Công dân số TP.HCM, VNeID; mua vé thường vẫn bị trừ tiền và không hoàn. Tàu chạy 0h30–2h và 5h–23h.' : '';
+  const supportDetail = supportActive ? 'Từ 1/1/2027 hỗ trợ 100% giá vé buýt/đường sắt đô thị cho người có công, người khuyết tật, người cao tuổi, trẻ em dưới 6 tuổi, người thuộc hộ nghèo theo chuẩn TP.HCM, học sinh phổ thông, học viên giáo dục thường xuyên và học sinh trung học nghề tại TP.HCM; sinh viên và người lao động thuộc khu vực quy định được hỗ trợ 50% vé tháng. Cách chứng minh theo hướng dẫn tại ga/app nơi bán; DriveKit không tự xác nhận đủ điều kiện.' : '';
+  const detailNote = [freeDetail, supportDetail].filter(Boolean).join(' ');
+  const spokenNote = freeToday
+    ? 'Hôm nay 1/1/2027 Metro số 1 miễn vé nếu quét CCCD gắn chip, vé giấy QR miễn phí tại kiosk hoặc QR miễn phí trên HURC, Công dân số, VNeID. Mua vé thường vẫn bị trừ và không hoàn.'
+    : supportActive
+      ? 'Từ 1/1/2027 học sinh phổ thông tại TP.HCM và các nhóm quy định được hỗ trợ 100% vé; sinh viên, người lao động thuộc khu vực quy định giảm 50% vé tháng. Chứng minh theo ga/app.'
+      : '';
+  return { dateKey, freeToday, supportActive, detailNote, spokenNote };
+}
+function mcpMetroPlan(args, query, nowMs) {
   const queryStations = [];
   const queryNorm = ' ' + mcpNorm(query) + ' ';
   for (const station of MCP_METRO_STATIONS) {
@@ -526,30 +551,48 @@ function mcpMetroPlan(args, query) {
     nearest = MCP_METRO_STATIONS.map(s => ({ s, d: mcpDistanceKm(Number(args.lat), Number(args.lng), s[2], s[3]) })).sort((a, b) => a.d - b.d)[0];
   }
   const start = from || (nearest ? nearest.s : null);
+  const policy = mcpMetroPolicy(nowMs);
+  const detailWithPolicy = base => policy.detailNote ? policy.detailNote + ' Giá gốc: ' + base + '.' : base;
   const items = [];
   let spoken = '';
   if (start && to && start[0] !== to[0]) {
     const km = Math.abs(to[1] - start[1]);
     const cash = mcpMetroFare(km);
-    items.push({ id: 'metro-route', title: start[0] + ' → ' + to[0], detail: 'Khoảng ' + km.toFixed(1) + ' km · vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + 'đ không tiền mặt, ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt', lat: start[2], lng: start[3], actionLabel: 'Dẫn đường tới ga' });
-    spoken = 'Đi Metro từ ' + start[0] + ' đến ' + to[0] + ' khoảng ' + km.toFixed(1) + ' km. Vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. Giá cuối theo cổng soát vé. Bạn muốn chuyển sang app mua vé không?';
+    const baseDetail = 'khoảng ' + km.toFixed(1) + ' km · vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + 'đ không tiền mặt, ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt';
+    items.push({ id: 'metro-route', title: start[0] + ' → ' + to[0], detail: detailWithPolicy(baseDetail), lat: start[2], lng: start[3], actionLabel: 'Dẫn đường tới ga' });
+    spoken = policy.freeToday
+      ? policy.spokenNote + ' Chặng ' + start[0] + ' đến ' + to[0] + ' giá gốc ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. Bạn muốn mở app lấy QR miễn phí không?'
+      : policy.supportActive
+        ? 'Đi Metro ' + start[0] + ' đến ' + to[0] + ': vé dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. ' + policy.spokenNote + ' Bạn muốn chuyển sang app mua vé không?'
+        : 'Đi Metro từ ' + start[0] + ' đến ' + to[0] + ' khoảng ' + km.toFixed(1) + ' km. Vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. Giá cuối theo cổng soát vé. Bạn muốn chuyển sang app mua vé không?';
   } else if (nearest) {
-    items.push({ id: 'metro-nearest', title: 'Ga gần nhất: ' + nearest.s[0], detail: 'Cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay · vé lượt 6.000–19.000đ không tiền mặt', lat: nearest.s[2], lng: nearest.s[3], actionLabel: 'Dẫn đường tới ga' });
-    spoken = 'Ga Metro gần nhất là ' + nearest.s[0] + ', cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay. Bạn muốn chuyển sang app mua vé, hay dẫn đường tới ga?';
+    const baseDetail = 'cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay · vé lượt 6.000–19.000đ không tiền mặt';
+    items.push({ id: 'metro-nearest', title: 'Ga gần nhất: ' + nearest.s[0], detail: detailWithPolicy(baseDetail), lat: nearest.s[2], lng: nearest.s[3], actionLabel: 'Dẫn đường tới ga' });
+    spoken = policy.spokenNote
+      ? policy.spokenNote + ' Ga gần nhất là ' + nearest.s[0] + ', cách khoảng ' + nearest.d.toFixed(1) + ' km. Bạn muốn mở app, hay dẫn đường tới ga?'
+      : 'Ga Metro gần nhất là ' + nearest.s[0] + ', cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay. Bạn muốn chuyển sang app mua vé, hay dẫn đường tới ga?';
   } else {
-    items.push({ id: 'metro-line', title: 'Metro số 1 Bến Thành – Suối Tiên', detail: '14 ga · vé lượt 6.000–19.000đ không tiền mặt, 7.000–20.000đ tiền mặt · vé ngày 40.000đ', lat: 10.7706, lng: 106.6983, actionLabel: 'Dẫn đường tới Bến Thành' });
-    spoken = 'Metro số 1 có 14 ga từ Bến Thành đến Bến xe Suối Tiên. Vé lượt không tiền mặt từ 6.000 đến 19.000 đồng tùy chặng. Bạn muốn chuyển sang app mua vé không?';
+    const baseDetail = '14 ga · vé lượt 6.000–19.000đ không tiền mặt, 7.000–20.000đ tiền mặt · vé ngày 40.000đ';
+    items.push({ id: 'metro-line', title: 'Metro số 1 Bến Thành – Suối Tiên', detail: detailWithPolicy(baseDetail), lat: 10.7706, lng: 106.6983, actionLabel: 'Dẫn đường tới Bến Thành' });
+    spoken = policy.freeToday
+      ? policy.spokenNote + ' Tuyến có 14 ga Bến Thành đến Bến xe Suối Tiên; giá gốc 6.000–19.000 đồng không tiền mặt. Bạn muốn mở app lấy QR miễn phí không?'
+      : policy.supportActive
+        ? 'Metro số 1 có 14 ga Bến Thành đến Bến xe Suối Tiên. Vé gốc 6.000–19.000 đồng không tiền mặt. ' + policy.spokenNote + ' Bạn muốn chuyển sang app mua vé không?'
+        : 'Metro số 1 có 14 ga từ Bến Thành đến Bến xe Suối Tiên. Vé lượt không tiền mặt từ 6.000 đến 19.000 đồng tùy chặng. Bạn muốn chuyển sang app mua vé không?';
   }
   const play = id => 'https://play.google.com/store/apps/details?id=' + id;
   const intent = id => 'intent://#Intent;package=' + id + ';S.browser_fallback_url=' + encodeURIComponent(play(id)) + ';end';
   return mcpItemsResult('metro.plan', 'drivekit-metro', items, spoken, {
+    farePolicy: MCP_METRO_FARE_POLICY,
     actions: [
-      { id: 'hurc', label: 'Mở HCMC Metro HURC', url: intent('com.fts.metro'), fallbackUrl: play('com.fts.metro') },
-      { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid'), hint: 'Vào Dịch vụ giao thông → Metro.' },
+      { id: 'hurc', label: 'Mở HCMC Metro HURC', url: intent('com.fts.metro'), fallbackUrl: play('com.fts.metro'), hint: policy.freeToday ? 'Chọn QR APEC 2027 để lấy QR miễn phí hôm nay.' : '' },
+      { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid'), hint: policy.freeToday ? 'Vào Giao thông vận tải → Metro để tạo QR miễn phí hôm nay.' : 'Vào Dịch vụ giao thông → Metro.' },
       { id: 'momo', label: 'Mở MoMo', url: intent('com.mservice.momotransfer'), fallbackUrl: play('com.mservice.momotransfer') },
       { id: 'station', label: 'Mua tại ga', lat: items[0].lat, lng: items[0].lng }
     ],
-    askOpen: 'Bạn có muốn chuyển sang app mua vé Metro không? DriveKit chưa bán QR vé trong app.'
+    askOpen: policy.freeToday
+      ? 'Bạn có muốn mở app để lấy QR miễn phí Metro hôm nay không? DriveKit chưa bán QR vé trong app.'
+      : 'Bạn có muốn chuyển sang app mua vé Metro không? DriveKit chưa bán QR vé trong app.'
   });
 }
 async function mcpMapFetch(path, params) {
@@ -1148,7 +1191,7 @@ async function mcpStatus(env, row, admin, usage) {
       { id: 'calendar', label: 'Google Calendar', state: 'oauth', note: 'Đọc lịch cần kết nối Google Calendar; FREE chỉ đọc, gói trả phí tạo/xóa được.' },
       { id: 'flights', label: 'Vé máy bay', state: 'ready', note: 'Kiwi tìm vé và trả link đặt; thanh toán ở nơi bán.' },
       { id: 'hotels', label: 'Khách sạn', state: 'ready', note: 'trivago so giá VND và trả link nơi bán.' },
-      { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: 'Tính ga và giá vé dự kiến rồi hỏi chuyển app mua vé.' }
+      { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: mcpMetroPolicy().freeToday ? 'Hôm nay 1/1/2027 miễn vé Metro số 1 khi quét CCCD/QR miễn phí; mua thường vẫn bị trừ, không hoàn.' : mcpMetroPolicy().supportActive ? 'Tính ga/giá dự kiến; từ 1/1/2027 học sinh phổ thông TP.HCM và nhóm quy định hỗ trợ 100% vé.' : 'Tính ga và giá vé dự kiến rồi hỏi chuyển app mua vé.' }
     ],
     tools: MCP_TOOLS
   };
