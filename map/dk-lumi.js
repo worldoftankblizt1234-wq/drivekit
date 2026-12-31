@@ -1378,6 +1378,7 @@
       { id: 'search', label: 'Search', bg: '#e0e7ff', fg: '#4f46e5', icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>' }
     ] },
     { title: 'Năng suất', items: [
+      { id: 'lichduongviet', label: 'Lịch Đường Việt', bg: '#e8f0fe', fg: '#1a73e8', icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
       { id: 'calendar', label: 'Google Calendar', bg: '#ffffff', fg: '#2563eb', icon: '' },
       { id: 'drive', label: 'Google Drive', bg: '#ffffff', fg: '#a16207', icon: '<path d="M8.5 4h7L21 14l-3 6H6l-3-6L8.5 4Z"/><path d="M3 14h18M8.5 4 12 14l3.5-10M12 14l-3 6"/>' },
       { id: 'notion', label: 'Notion', bg: '#ffffff', fg: '#000000', icon: '<path d="M6 3h9l4 4v14H6Z"/><path d="M15 3v4h4M9.5 17V8l6 9V8"/>' },
@@ -1395,6 +1396,7 @@
     return null;
   }
   function mcpConnectState(item) {
+    if (item.id === 'lichduongviet') return { on:false, label:'Mở lịch' };
     if (item.id === 'calendar') {
       var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
       if (cal === 'connected') return { on:true, label:'Hủy kết nối' };
@@ -1443,6 +1445,7 @@
         var id = btn.getAttribute('data-connect-sub');
         if (!window.dkConn) return;
         if (id === 'drive') window.dkConn.openDrivePage();
+        if (id === 'lichduongviet') { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); return; }
         if (id === 'contacts') window.dkConn.openContactsPage();
         if (id === 'dropbox') window.dkConn.openDropboxPage();
       };
@@ -1450,6 +1453,7 @@
     box.querySelectorAll('[data-connect-row]').forEach(function (row) {
       row.onclick = function () {
         var id = row.getAttribute('data-connect-row');
+        if (id === 'lichduongviet') { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); return; }
         if (!window.dkConn) return;
         if (id === 'contacts') window.dkConn.openContactsPage();
         if (id === 'drive' && mcpConnectState({ id:'drive' }).on) window.dkConn.openDrivePage();
@@ -1467,6 +1471,10 @@
     run();
   }
   function mcpConnectAction(id, btn) {
+    if (id === 'lichduongviet') {
+      if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet();
+      return;
+    }
     if (id === 'calendar') {
       var cal = window.dkCalendarState ? window.dkCalendarState() : 'unknown';
       if (cal === 'connected') {

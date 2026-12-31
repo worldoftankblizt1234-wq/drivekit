@@ -4179,6 +4179,21 @@ function initDataSubscriptions() {
     recomputeSavedTrips();
   }, err => console.warn('FS savedTrips:', err));
 }
+/* [Lich Duong Viet] Cau noi cho map/dk-lich.js: su kien lich ca nhan luu
+   Firestore users/{uid}/lichDuongViet (cung mau savedTrips/savedPlaces).
+   Chua dang nhap thi dk-lich chi luu tren may. */
+window.dkLichCloud = {
+  load: async function () {
+    if (!currentUser || !fsdb) return [];
+    const snap = await getDocs(collection(fsdb, `users/${currentUser.uid}/lichDuongViet`));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  upsert: async function (e) {
+    if (!currentUser || !fsdb || !e || !e.id) return;
+    const { id, ...data } = e;
+    await setDoc(doc(fsdb, `users/${currentUser.uid}/lichDuongViet`, id), data, { merge: true });
+  }
+};
 function recomputeRestStops() { allRestStops = [..._fsRestStops]; renderCommunityPoisOnMap(); }
 function recomputeCommunityPois() { allCommunityPois = [..._fsCommunityPois]; renderCommunityPoisOnMap(); }
 function recomputeReports() { allReports = { ..._rtdbReports }; try { dkRecomputeHiddenSigns(); } catch (e) {} renderReportsOnMap(); }
@@ -19761,6 +19776,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Khi bạn đưa ra một lịch trình chuyến đi hoàn chỉnh (có điểm đến, ngày đi/về, lịch trình từng ngày và chi phí ước tính), hãy kết thúc câu trả lời bằng <!--SAVE_TRIP--> trên một dòng riêng, không giải thích gì về dòng này. Chỉ thêm dòng này khi bài trả lời là một lịch trình hoàn chỉnh; không thêm cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi chỉ gợi ý địa điểm.\n'
     + 'Trước khi lập lịch trình chuyến đi, hãy hỏi người dùng: "Bạn cần tôi lập thêm thời gian không hay bạn tự căn thời gian?" — nếu họ chọn tự căn thời gian thì không cần ghi giờ cho các hoạt động; nếu họ chọn để AI lập thời gian thì hãy ghi giờ cụ thể cho từng hoạt động trong ngày (ví dụ 8h00 xuất phát, 11h30 ăn trưa, 14h00 nhận phòng), mỗi ngày trong lịch trình đều phải có giờ, không để ngày nào chỉ liệt kê hoạt động mà không có giờ.\n'
     + 'Khi người dùng nhờ đặt lịch / lên lịch cho chuyến đi (ví dụ "đặt cho tôi lịch đi chơi này", "đặt lịch đi Đà Lạt", "đặt lịch đi Phan Thiết"), ngoài <!--SAVE_TRIP--> hãy thêm <!--AUTO_CALENDAR--> trên một dòng riêng ở cuối câu trả lời, không giải thích gì về dòng này. Chỉ thêm khi người dùng thực sự muốn đặt lịch cho chuyến đi và bài trả lời là một lịch trình hoàn chỉnh; không thêm cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi chỉ gợi ý địa điểm.\n'
+    + 'Khi người dùng nhờ đặt lịch hẹn, nhắc việc hoặc lưu một sự kiện thường ngày (ví dụ "mai 8 giờ nhắc tôi đi họp", "đặt lịch hẹn chiều nay 3 giờ khám xe", "lưu lịch thứ bảy 9 giờ bảo dưỡng xe") và đã rõ ngày + giờ, hãy xác nhận ngắn gọn đã lưu vào Lịch Đường Việt rồi kết thúc câu trả lời bằng một dòng riêng dạng <!--LICH_DV:{"title":"Đi họp","start":"2026-12-31T08:00","end":"2026-12-31T09:00","place":"","note":"","remind":30}--> với ngày giờ thật theo giờ Việt Nam (start/end dạng YYYY-MM-DDTHH:mm, end mặc định sau start 1 giờ nếu người dùng không nói, remind là số phút nhắc trước, mặc định 30). Không giải thích gì về dòng này. Nếu thiếu ngày hoặc thiếu giờ thì hỏi lại đúng phần còn thiếu và KHÔNG thêm dòng đó. Đây là lịch hẹn thường ngày, khác lịch trình chuyến đi: không dùng dòng này cho kế hoạch du lịch, và không dùng <!--SAVE_TRIP--> cho lịch hẹn.\n'
     + 'Vị trí GPS hiện tại của người dùng sẽ được gửi kèm trong mỗi câu hỏi (nếu có GPS) — dùng nó để gợi ý địa điểm gần và tính tuyến đường. Nếu không thấy vị trí kèm theo, nghĩa là chưa lấy được GPS, hãy nói rõ chứ đừng đoán vị trí.\n'
     + 'Bạn còn được cung cấp dữ liệu của ứng dụng (địa điểm đã lưu, địa điểm cộng đồng gần đây, trạm dừng nghỉ, báo cáo giao thông gần đây, vùng tránh, lịch sử chuyến đi, tuyến đường hiện tại) và thời tiết hiện tại ở vị trí user và điểm đến (nếu có) — dùng chúng để trả lời, và nói rõ khi dữ liệu không có. Khi lập kế hoạch thì nhắc user về mưa/nắng theo thời tiết đó. Không gửi kèm email hay ID tài khoản của người dùng.\n'
     + 'Bạn KHÔNG đặt chỗ hay gọi xe — chỉ tư vấn và chỉ đường. Khi người dùng hỏi về đi du lịch hoặc đặt khách sạn, ứng dụng sẽ hiện nút “Chọn khách sạn” sau câu trả lời của bạn — bạn chỉ cần tư vấn kế hoạch và hỏi ngày đi, số đêm, số người nếu thiếu; đừng tự bịa giá khách sạn vì giá thật nằm trong trang chọn khách sạn. Khi người dùng đã chọn khách sạn, hãy viết tên khách sạn trong dấu `...` ở một dòng riêng để hiện khung copy, và nhắc họ tự tìm tên đó trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác — DriveKit không phải dịch vụ đặt phòng nên không đặt hộ và không đưa link đặt phòng. Nếu sau đó người dùng hỏi cách đặt phòng hay đặt ở đâu, cũng trả lời như vậy: đưa tên khách sạn để họ copy và nhắc họ tự tìm trên Traveloka, Agoda hoặc các ứng dụng đặt phòng khác.\n'
@@ -22061,6 +22077,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + 'TC của người dùng hiện còn ' + left + ' TC (hạn mức theo chu kỳ 30 ngày, mỗi câu hỏi AI trừ TC theo độ dài trả lời). Nếu người dùng hỏi về TC, tài nguyên trò chuyện hoặc hạn mức, trả lời đúng số TC này và tuyệt đối không nói là không giới hạn số câu hỏi.';
       }
     }catch(e){}
+    try{
+      const nowVn = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+      const pad2 = (x) => String(x).padStart(2, '0');
+      const nowLine = 'Ngày giờ hiện tại ở Việt Nam: ' + nowVn.getFullYear() + '-' + pad2(nowVn.getMonth() + 1) + '-' + pad2(nowVn.getDate()) + ' ' + pad2(nowVn.getHours()) + ':' + pad2(nowVn.getMinutes()) + '. Dùng mốc này để tính "hôm nay", "mai", "chiều nay", "thứ bảy này" khi đặt lịch hẹn.';
+      systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + nowLine;
+    }catch(e){}
     const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
     const messages = [{ role: 'system', content: system }].concat(aiHistory);
     aiBusy = true;
@@ -22109,6 +22131,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       let hasAutoCal = /<!--\s*AUTO_CALENDAR\s*-->/.test(replyText);
       if (hasPlan) replyText = replyText.replace(/<!--\s*SAVE_TRIP\s*-->/g, '').trim();
       if (hasAutoCal) replyText = replyText.replace(/<!--\s*AUTO_CALENDAR\s*-->/g, '').trim();
+      // [Lich Duong Viet] <!--LICH_DV:{...}--> — AI dat lich hen thuong ngay,
+      // app boc marker va tao su kien vao Lich Duong Viet (khong dung Google
+      // Calendar). Marker hong/thieu gio thi bo qua, khong tao lich sai.
+      let lichDvEvent = null;
+      try{
+        const lm = replyText.match(/<!--\s*LICH_DV:(\{[\s\S]*?\})\s*-->/);
+        if (lm){
+          replyText = replyText.replace(lm[0], '').trim();
+          const obj = JSON.parse(lm[1]);
+          if (window.dkLichAddFromAi) lichDvEvent = window.dkLichAddFromAi(obj);
+        }
+      }catch(e){}
       // [v261] Goi y tiep theo dang nut bam: AI ket thuc bang <!--SUGGEST:a|b|c-->
       let aiSuggests = [];
       try{
@@ -22146,6 +22180,16 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
             row.appendChild(b);
           });
           aiMsgDiv.appendChild(row);
+        }
+      }catch(e){}
+      try{
+        if (lichDvEvent && aiMsgDiv){
+          const lb = document.createElement('button');
+          lb.type = 'button';
+          lb.textContent = 'Mở Lịch Đường Việt';
+          lb.style.cssText = 'display:block;margin-top:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;';
+          lb.onclick = () => { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); };
+          aiMsgDiv.appendChild(lb);
         }
       }catch(e){}
       aiMaybeSpeakReply(replyText);
