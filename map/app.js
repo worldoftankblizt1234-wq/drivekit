@@ -9316,20 +9316,24 @@ function dkInterpClampV(v, vmax){ return v > vmax ? vmax : (v < -vmax ? -vmax : 
 function dkInterpStepCore(st, o){
   var out = { lat: st.lat, lng: st.lng, heading: st.heading, segIdx: st.segIdx,
     vArc: st.vArc || 0, vE: st.vE || 0, vN: st.vN || 0, settled: false };
-  var dt = Math.min(Math.max(o.dtMs || 0, 0), 100) / 1000;
+  var dt = Math.min(Math.max(o.dtMs || 0, 0), 250) / 1000; // [GPS-MUOT] khung hinh rot (may yeu) van tinh dung thoi gian that, khong tut hau roi duoi theo
   if(dt <= 0) return out;
   if(o.gapMs > 5500){ out.vArc = 0; out.vE = 0; out.vN = 0; out.settled = true; return out; }
   var sp = (typeof o.speed === 'number' && isFinite(o.speed)) ? Math.max(0, o.speed) : 0;
   var age = Math.max(0, (o.gapMs || 0) / 1000);
   var spEff = age > 2.5 ? 0 : sp;
   var ahead = (spEff >= 0.8) ? spEff * Math.min(age, 1.0) : 0;
-  var tau = spEff >= 8 ? 0.28 : (spEff >= 5 ? 0.35 : 0.6);
+  var tau = spEff >= 8 ? 0.35 : (spEff >= 5 ? 0.4 : (spEff >= 2 ? 0.5 : 0.8)); // [GPS-MUOT]
   function vmaxFor(err){
-    if(spEff < 0.8) return 3.5;
-    return Math.max(spEff * 1.8 + 2, Math.min(Math.abs(err) / 2.5, spEff * 2.5 + 5));
+    if(spEff < 0.8) return 1.6; // [GPS-MUOT]
+    // [GPS-MUOT] Tran van toc sat toc do that: tran cu cho mui ten vot 2.5x toc do
+    // moi fix roi ham lai - do la nhay coc. Lech rat xa (>30m) moi cho duoi nhanh.
+    var base = spEff * 1.5 + 3;
+    if(Math.abs(err) > 30) base = Math.max(base, Math.min(Math.abs(err) / 3, 25));
+    return base;
   }
   function approach(v, vDes, dtSec){
-    var acc = (Math.abs(vDes) < Math.abs(v) ? 10 + spEff * 2 : 5 + spEff * 1.5);
+    var acc = (Math.abs(vDes) < Math.abs(v) ? 4 + spEff : 3 + spEff * 0.8); // [GPS-MUOT] gia toc vua: tang toc dan, khong giat
     var dv = vDes - v, lim = acc * dtSec;
     return v + dkInterpClampV(dv, lim);
   }
@@ -9342,7 +9346,7 @@ function dkInterpStepCore(st, o){
     if(age > 1.6 && err < 0) vDes = 0; // [GPS-SMOOTH] fix qua han: dung lai, khong lui ve fix cu
     var v = approach(out.vArc, vDes, dt);
     var sNew = sDisp + v * dt;
-    if(Math.abs(err) < 0.35 && Math.abs(v) < 0.2){ sNew = sTgt + ahead; v = 0; out.settled = spEff < 0.5; }
+    if(spEff < 0.5 && Math.abs(err) < 0.35 && Math.abs(v) < 0.2){ sNew = sTgt + ahead; v = 0; out.settled = true; } // [GPS-MUOT] chi snap khi dung yen; dang di snap theo muc tieu dong lam van toc ve 0 roi surge
     var pt = dkInterpPointAtArc(o.cum, o.coords, sNew);
     var moved = dkInterpDistM(st.lat, st.lng, pt.lat, pt.lng);
     out.lat = pt.lat; out.lng = pt.lng; out.segIdx = pt.segIdx; out.vArc = v;
@@ -9367,7 +9371,7 @@ function dkInterpStepCore(st, o){
   if(age > 1.6 && (out.vE * errE + out.vN * errN) < 0){ vDesE = 0; vDesN = 0; } // [GPS-SMOOTH] fix qua han: ham dung, khong quay lui
   var vE = approach(out.vE, vDesE, dt), vN = approach(out.vN, vDesN, dt);
   var nLat = st.lat + (vN * dt) / ky, nLng = st.lng + (vE * dt) / kx;
-  if(errD < 0.35 && Math.hypot(vE, vN) < 0.2){ nLat = tLat2; nLng = tLng2; vE = 0; vN = 0; out.settled = spEff < 0.5; }
+  if(spEff < 0.5 && errD < 0.35 && Math.hypot(vE, vN) < 0.2){ nLat = tLat2; nLng = tLng2; vE = 0; vN = 0; out.settled = true; } // [GPS-MUOT]
   var moved2 = dkInterpDistM(st.lat, st.lng, nLat, nLng);
   out.lat = nLat; out.lng = nLng; out.vE = vE; out.vN = vN; out.vArc = 0;
   if(moved2 > 0.05 && Math.hypot(vE, vN) > 0.2) out.heading = dkInterpEaseAngle(st.heading, dkInterpBearing(st.lat, st.lng, nLat, nLng), 240 * dt);
@@ -9377,11 +9381,11 @@ function dkInterpStepCore(st, o){
 // [v229-CORE-END]
 
 // --- Lop noi DOM (chay trong app) ---
-let _dkIpState = null, _dkIpTarget = null, _dkIpRaf = 0, _dkIpLastFrame = 0, _dkIpLastSnapMs = 0, _dkIpLastCircleMs = 0, _dkIpRouteRef = null, _dkIpCum = null, _dkIpFrameNo = 0;
+let _dkIpState = null, _dkIpTarget = null, _dkIpSpeedSm = null, _dkIpRaf = 0, _dkIpLastFrame = 0, _dkIpLastSnapMs = 0, _dkIpLastCircleMs = 0, _dkIpRouteRef = null, _dkIpCum = null, _dkIpFrameNo = 0;
 function dkInterpReset(){
   try{ dkRouteMatchReset(); }catch(e){} // [v338]
   try{ if(_dkIpRaf) cancelAnimationFrame(_dkIpRaf); }catch(e){}
-  _dkIpRaf = 0; _dkIpState = null; _dkIpTarget = null; _dkIpRouteRef = null; _dkIpCum = null;
+  _dkIpRaf = 0; _dkIpState = null; _dkIpTarget = null; _dkIpSpeedSm = null; _dkIpRouteRef = null; _dkIpCum = null;
 }
 function dkInterpOnFix(displayPos){
   try{
@@ -9409,6 +9413,9 @@ function dkInterpOnFix(displayPos){
       fix.lat = _dkIpState.lat; fix.lng = _dkIpState.lng; fix.speed = 0;
       tSeg = _dkIpState.segIdx; tPt = { lat: fix.lat, lng: fix.lng };
     }
+    // [GPS-MUOT] Toc do muc tieu lam muot: toc do GPS nhay tung fix lam phan tien truoc nhay theo.
+    if(typeof _dkIpSpeedSm === 'number' && isFinite(_dkIpSpeedSm)) fix.speed = (fix.speed < 0.3 && _dkIpSpeedSm > 2) ? _dkIpSpeedSm * 0.3 : _dkIpSpeedSm * 0.5 + fix.speed * 0.5;
+    _dkIpSpeedSm = fix.speed;
     _dkIpTarget = { lat: fix.lat, lng: fix.lng, heading: fix.heading, speed: fix.speed, accuracy: fix.accuracy, ts: now,
       segIdx: tSeg, ptLat: tPt ? tPt.lat : fix.lat, ptLng: tPt ? tPt.lng : fix.lng, rawLat: fix.rawLat, rawLng: fix.rawLng };
     if(!_dkIpRaf){ _dkIpLastFrame = performance.now(); _dkIpRaf = requestAnimationFrame(dkInterpLoop); }
@@ -9420,7 +9427,7 @@ function dkInterpLoop(ts){
     if(!_dkIpState || !_dkIpTarget) return;
     var nowMs = Date.now();
     var dtMs = ts - _dkIpLastFrame; _dkIpLastFrame = ts;
-    if(!(dtMs >= 0) || dtMs > 250) dtMs = 16;
+    if(!(dtMs >= 0) || dtMs > 1000) dtMs = 16; // [GPS-MUOT] giu dt that khi khung rot
     var drOn = false;
     try{ drOn = (typeof _drActive !== 'undefined' && !!_drActive); }catch(e){}
     if(drOn){ _dkIpRaf = requestAnimationFrame(dkInterpLoop); return; } // nhuong dead-reckoning
@@ -9440,7 +9447,7 @@ function dkInterpLoop(ts){
       heading: _dkIpTarget.heading, tLat: coords ? _dkIpTarget.ptLat : _dkIpTarget.lat, tLng: coords ? _dkIpTarget.ptLng : _dkIpTarget.lng,
       tSegIdx: coords ? _dkIpTarget.segIdx : null, gapMs: gapMs, dtMs: dtMs });
     _dkIpState = st2;
-    var disp = { lat: st2.lat, lng: st2.lng, heading: st2.heading, speed: speed, accuracy: _dkIpTarget.accuracy, ts: nowMs };
+    var disp = { lat: st2.lat, lng: st2.lng, heading: st2.heading, speed: speed, accuracy: _dkIpTarget.accuracy, ts: nowMs, segIdx: st2.segIdx }; // [GPS-MUOT] huong theo doan cua mui ten, khong theo fix
     try{ if(typeof userMarker !== 'undefined' && userMarker) userMarker.setLngLat([st2.lng, st2.lat]); }catch(e){}
     _dkIpFrameNo++;
     if(_dkIpFrameNo % 2 === 0){
@@ -9451,9 +9458,9 @@ function dkInterpLoop(ts){
         if(_in) _in.style.transform = 'rotate(' + dkArrowRot(st2.heading) + 'deg)'; }catch(e){} }
     }
     if(isNav && coords && googleNav){ // [v338]
-      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
+      if(nowMs - _dkIpLastSnapMs >= 300){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
     } else if(isNav && coords){
-      if(nowMs - _dkIpLastSnapMs >= 200){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
+      if(nowMs - _dkIpLastSnapMs >= 300){ _dkIpLastSnapMs = nowMs; try{ if(typeof dkUpdateRemainingRoute === 'function') dkUpdateRemainingRoute(st2.lat, st2.lng); }catch(e){} }
       if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg = createCircleGeoJSON(_dkIpTarget.rawLng || st2.lng, _dkIpTarget.rawLat || st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg); }catch(e){} dkSyncGpsCircleVisibility(); }
     } else {
       if(nowMs - _dkIpLastCircleMs >= 500){ _dkIpLastCircleMs = nowMs; try{ var _cg2 = createCircleGeoJSON(_dkIpTarget.rawLng || st2.lng, _dkIpTarget.rawLat || st2.lat, _dkIpTarget.accuracy || 10); if(map.getSource('gps-circle-source')) map.getSource('gps-circle-source').setData(_cg2); }catch(e){} dkSyncGpsCircleVisibility(); }
@@ -9485,7 +9492,7 @@ function startWatching() {
     // Fix cu (giu song bang vi tri luu tru) khong tinh la GPS con song.
     try{ const fixTs = pos.timestamp || now; if (now - fixTs < 20000) window._gpsLastRawAt = now; }catch(e){}
     // [perf] APK co 2 nguon GPS do cung callback: fix cach <600ms va dich <15m thi bo phan nang
-    if (_gpsLastAcceptedAt && (now - _gpsLastAcceptedAt) < 600 && _gpsLastAcceptedPos &&
+    if (_gpsLastAcceptedAt && (now - _gpsLastAcceptedAt) < 300 && _gpsLastAcceptedPos &&
         calcDist(_gpsLastAcceptedPos.lat, _gpsLastAcceptedPos.lng, pos.coords.latitude, pos.coords.longitude) < 15) return;
     const acc = pos.coords.accuracy || 999;
     if(_gpsLastAcceptedPos && pos.timestamp && (now - pos.timestamp) > 10000) return;
@@ -9649,7 +9656,10 @@ function startWatching() {
         _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
       } else if (_dkFreezePos) {
         const _movedF = calcDist(_dkFreezePos.lat, _dkFreezePos.lng, displayPos.lat, displayPos.lng);
-        if (_movedF < 8) { // [GPS-SMOOTH] dung yen that: giu trong 8m; qua do muc tieu mo ra va noi suy truot dan, khong nhay
+        // [GPS-MUOT] Khoa cung khi dung yen that (toc do rat thap, rung <5m); toc do
+        // lung chung 0.6-0.8 thi giu toi 8m chong spike. Tha khoa o 5m thay vi 8m
+        // de muc tieu khong nhay mot buoc dai roi mui ten duoi theo tung dot.
+        if (_movedF < (_spdF < 0.6 ? 5 : 8)) {
           displayPos = { lat: _dkFreezePos.lat, lng: _dkFreezePos.lng, speed: displayPos.speed, accuracy: displayPos.accuracy, heading: _dkFreezePos.heading, ts: displayPos.ts };
         } else {
           _dkFreezePos = { lat: displayPos.lat, lng: displayPos.lng, heading: displayPos.heading };
@@ -9700,7 +9710,7 @@ function startWatching() {
       if(window._dkWatchGen !== _dkGen) return;
       if(err || !position || !position.coords){ if(!_dkNativeOk){ _dkNativeOk = true; _dkWebWatch(); } return; }
       const t = Date.now();
-      if(t - _dkNativeFeedAt < 900) return;
+      if(t - _dkNativeFeedAt < 400) return; // [GPS-MUOT] GPS goc cap nhanh hon, noi suy co fix moi som
       _dkNativeFeedAt = t; _dkNativeOk = true;
       _dkGpsCb(position);
     };
@@ -14383,7 +14393,7 @@ try{
   function dkRouteHeadingAt(pos){
     try{
       if(!pos || !currentRouteCoords || currentRouteCoords.length < 2) return null;
-      let _idx = (typeof lastSnapIndex === 'number' && lastSnapIndex >= 0) ? lastSnapIndex : 0;
+      let _idx = (pos && typeof pos.segIdx === 'number' && pos.segIdx >= 0) ? pos.segIdx : ((typeof lastSnapIndex === 'number' && lastSnapIndex >= 0) ? lastSnapIndex : 0); // [GPS-MUOT]
       let _acc = 0, _prev = { lat: pos.lat, lng: pos.lng }, _tgt = null;
       for(let _i = _idx + 1; _i < currentRouteCoords.length; _i++){
         const _pt = { lat: currentRouteCoords[_i][0], lng: currentRouteCoords[_i][1] };
@@ -15523,6 +15533,7 @@ try{
         if(br === null || br === undefined || !isFinite(br)) br = getBearing();
         try{ window._dkCamBearing = br; }catch(e){}
         const _offY = (window.innerWidth <= 768) ? Math.round(map.getContainer().clientHeight * 0.16) : 110;
+        try{ window._dkCamHoldUntil = Date.now() + 550; }catch(e){} // [GPS-MUOT]
         map.easeTo({ center:[_ctr.lng, _ctr.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:[0, _offY], duration:500, essential:true });
         try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
       }
@@ -15575,7 +15586,9 @@ try{
           if(!map) return;
           // Throttle nhe de khong giat, nhung khong chan khi user vua bam Located
           const nowC = Date.now();
-          if(nowC - _lastCamAt < 100) return; // [GPS-SMOOTH] camera theo cung nhip noi suy
+          if(window._dkCamHoldUntil && nowC < window._dkCamHoldUntil) return; // [GPS-MUOT] dang ease Ve giua thi khong can thiep
+          const _dtCam = Math.min(Math.max(nowC - _lastCamAt, 0), 500);
+          if(_dtCam < 33) return; // [GPS-MUOT] camera theo nhip noi suy ~30fps
           _lastCamAt = nowC;
           let br = null; try{ br = dkRouteHeadingAt(pos); }catch(e){}
           if(br === null || br === undefined || !isFinite(br)) br = getBearing();
@@ -15583,7 +15596,7 @@ try{
           try{
             if(typeof window._dkCamBearing !== 'number' || !isFinite(window._dkCamBearing)) window._dkCamBearing = (map.getBearing() || 0);
             let _dBr = ((br - window._dkCamBearing + 540) % 360) - 180;
-            let _step = _dBr * 0.25; if(_step > 6) _step = 6; if(_step < -6) _step = -6; // [GPS-SMOOTH] buoc xoay nho theo nhip 100ms
+            let _step = _dBr * Math.min(1, _dtCam / 400); const _capBr = 60 * _dtCam / 1000; if(_step > _capBr) _step = _capBr; if(_step < -_capBr) _step = -_capBr; // [GPS-MUOT] xoay theo thoi gian that, toi da 60 do/giay
             window._dkCamBearing = (window._dkCamBearing + _step + 360) % 360;
             br = window._dkCamBearing;
           }catch(e){}
@@ -15594,9 +15607,11 @@ try{
             const _cc = map.getCenter();
             const _dd = calcDist(_cc.lat, _cc.lng, pos.lat, pos.lng);
             const _bd = Math.abs(((map.getBearing()||0) - br + 540) % 360 - 180);
-            if(_dd < 1.5 && _bd < 2){ try{ const compS=document.querySelector('#gNavCompassBtn .compass-arrow'); if(compS) compS.style.transform='rotate('+(-br)+'deg)'; }catch(e){} return; } // [GPS-SMOOTH]
+            if(_dd < 0.3 && _bd < 0.5){ try{ const compS=document.querySelector('#gNavCompassBtn .compass-arrow'); if(compS) compS.style.transform='rotate('+(-br)+'deg)'; }catch(e){} return; } // [GPS-SMOOTH]
           }catch(e){}
-          map.easeTo({ center:[pos.lng, pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:_offC, duration:160, essential:false }); // [GPS-SMOOTH]
+          // [GPS-MUOT] jumpTo theo tung khung noi suy thay easeTo 160ms khoi dong lai moi 100ms:
+          // ease cu bi huy giua chung lam camera di theo xung, mui ten nhin nhay du noi suy muot.
+          map.jumpTo({ center:[pos.lng, pos.lat], bearing: br, pitch:0, zoom: Math.max(map.getZoom(), 17.5), offset:_offC });
           try{ const comp=document.querySelector('#gNavCompassBtn .compass-arrow'); if(comp) comp.style.transform='rotate('+(-br)+'deg)'; }catch(e){}
         }catch(e){}
       };

@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v94';
+const SHELL_CACHE = 'drivekit-shell-v95';
 const FIREBASE_CACHE = 'dk-firebase-v1';
 const TILE_CACHE_MAX = 1500;
 const MAP_HOSTS = [
@@ -253,7 +253,7 @@ self.addEventListener('fetch', (event) => {
         } else if (cached) {
           const freshFirst = await Promise.race([
             revalidate,
-            new Promise((r) => setTimeout(() => r(null), 1200))
+            new Promise((r) => setTimeout(() => r(null), 2000))
           ]);
           if (freshFirst && freshFirst.status === 200) return freshFirst;
           event.waitUntil(revalidate);
