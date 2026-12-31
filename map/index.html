@@ -1529,8 +1529,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(!dkNativeBound){
       dkNativeBound=true;
       try{ plug.addListener('detections',dkNativeHandle); }catch(e){}
+      try{ plug.addListener('modelProgress',function(d){ status('Đang tải '+(d.label||'mô hình')+' lần đầu: '+(d.pct||0)+'%. Chỉ tải một lần, lần sau mở quét ngay.'); }); }catch(e){}
     }
-    await plug.start({tiles:dkCamTilesOn(),veh:dkVehOn()});
+    var m=window.DK_MODEL_ACTIVE||{};
+    await plug.start({tiles:dkCamTilesOn(),veh:dkVehOn(),signFile:m.file||'',signUrl:m.url||'',signBytes:m.bytes||0});
     dkNativeOn=true;
     var v=document.getElementById('dkCamSignVideo'); if(v) v.style.opacity='0';
     return true;
@@ -2471,7 +2473,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     buf=null;
     return session;
   }
-  var DK_MODEL_ACTIVE={cache:'dk-sign-model-v7-cctv108',file:'sign108-cctv-trial-2-fp16.onnx',url:'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',bytes:19167093};
+  var DK_MODEL_ACTIVE=window.DK_MODEL_ACTIVE={cache:'dk-sign-model-v7-cctv108',file:'sign108-cctv-trial-2-fp16.onnx',url:'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',bytes:19167093};
   var dkActiveClasses=SIGN_CLASSES;
   /* Minh chot 2026-12-31: chi dung ban mo hinh moi nhat. Tai/nap loi thi
      bao loi ro, khong lui ve ban cu. Ban moi nap thanh cong thi ep xoa

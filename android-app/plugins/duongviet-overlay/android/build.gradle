@@ -33,18 +33,17 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
-    // Model ONNX dong san trong APK: tai luc build (file nhi phan khong
-    // day qua snapshot duoc). Model bien moi nhat + model xe COCO.
-    aaptOptions {
-        noCompress 'onnx'
-    }
-    // Bo thu vien x86/x86_64 cua ONNX Runtime: dien thoai Android la ARM,
-    // giu ca hai kien truc x86 lam APK phinh them ~42MB vo ich.
+    // Model ONNX KHONG dong san trong APK (2026-12-31, Minh chot giam
+    // dung luong): lan dau mo camera app tu tai model ve bo nho may.
+    // Chi giu thu vien ONNX Runtime arm64-v8a (dien thoai Android hien
+    // nay), bo x86/x86_64/armeabi-v7a lam APK phinh ~55MB vo ich.
     packagingOptions {
         exclude 'lib/x86/libonnxruntime.so'
         exclude 'lib/x86/libonnxruntime4j_jni.so'
         exclude 'lib/x86_64/libonnxruntime.so'
         exclude 'lib/x86_64/libonnxruntime4j_jni.so'
+        exclude 'lib/armeabi-v7a/libonnxruntime.so'
+        exclude 'lib/armeabi-v7a/libonnxruntime4j_jni.so'
     }
 }
 
@@ -76,23 +75,3 @@ dependencies {
 }
 
 
-// Tai model ve assets truoc khi build; da co file du lon thi bo qua.
-tasks.register('downloadDkModels') {
-    doLast {
-        def assetsDir = file('src/main/assets')
-        assetsDir.mkdirs()
-        def models = [
-            'sign108-cctv-trial-2-fp16.onnx': 'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',
-            'yolo11n_416.onnx': 'https://huggingface.co/vitorsalomao/yolo11n-onnx/resolve/main/yolo11n_416.onnx'
-        ]
-        models.each { name, url ->
-            def dest = new File(assetsDir, name)
-            if (!dest.exists() || dest.length() < 1000000) {
-                println "Tai model ${name} tu ${url}"
-                ant.get(src: url, dest: dest)
-            }
-            println "Model ${name}: ${dest.length()} byte"
-        }
-    }
-}
-preBuild.dependsOn('downloadDkModels')

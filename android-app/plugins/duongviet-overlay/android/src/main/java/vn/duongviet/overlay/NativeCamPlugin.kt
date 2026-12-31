@@ -31,6 +31,9 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.FloatBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,7 +49,10 @@ import kotlin.math.roundToInt
  * dien web (sheet, chip, canh bao) giu nguyen. ImageAnalysis giu khung
  * moi nhat, khung thua bo thang khong xep hang.
  *
- * Nhan dien tren may bang ONNX Runtime Android, model dong san trong APK:
+ * Nhan dien tren may bang ONNX Runtime Android. Model KHONG dong san
+ * trong APK (2026-12-31, Minh chot giam dung luong): lan dau mo camera
+ * tai tu kho model ve bo nho may, chi giu ban moi nhat, ban moi ve ep
+ * xoa ban cu, tai loi bao loi khong lui ban cu:
  *  - Model bien/camera 108 lop, input 640: khung day du (bien + den
  *    giao thong) roi 3 tile phong to vung tren (chi lay CCTV/CCTV_gantry),
  *    dung thu tu va nguong nhu ban web (bien 0.60 o web, camera 0.45).
@@ -103,11 +109,18 @@ class NativeCamPlugin : Plugin() {
     private var signSession: OrtSession? = null
     private var vehSession: OrtSession? = null
     private var savedWebViewBg: Int? = null
+    @Volatile private var signModelFile = "sign108-cctv-trial-2-fp16.onnx"
+    @Volatile private var signModelUrl = "https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx"
+    @Volatile private var signModelBytes = 19167093L
+    @Volatile private var modelError: String? = null
 
     @PluginMethod
     fun start(call: PluginCall) {
         tilesOn = call.getBoolean("tiles", true) ?: true
         vehOn = call.getBoolean("veh", false) ?: false
+        call.getString("signFile")?.takeIf { it.endsWith(".onnx") && !it.contains("/") }?.let { signModelFile = it }
+        call.getString("signUrl")?.takeIf { it.startsWith("https://") }?.let { signModelUrl = it }
+        call.getLong("signBytes")?.let { if (it > 0) signModelBytes = it }
         if (getPermissionState("camera") != PermissionState.GRANTED) {
             requestPermissionForAlias("camera", call, "cameraPermCallback")
             return
@@ -160,26 +173,108 @@ class NativeCamPlugin : Plugin() {
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 try { addNnapi() } catch (e: Exception) { Log.w(TAG, "NNAPI khong dung duoc: ${e.message}") }
             }
-            val signBytes = context.assets.open("sign108-cctv-trial-2-fp16.onnx").use { it.readBytes() }
-            signSession = env.createSession(signBytes, opts)
+            val signFile = ensureModel(signModelFile, signModelUrl, signModelBytes, "mô hình biển/camera")
+            signSession = env.createSession(signFile.readBytes(), opts)
             try {
-                val vehBytes = context.assets.open("yolo11n_416.onnx").use { it.readBytes() }
-                vehSession = env.createSession(vehBytes, opts)
+                val vehFile = ensureModel(
+                    "yolo11n_416.onnx",
+                    "https://huggingface.co/vitorsalomao/yolo11n-onnx/resolve/main/yolo11n_416.onnx",
+                    0L, "mô hình xe"
+                )
+                vehSession = env.createSession(vehFile.readBytes(), opts)
             } catch (e: Exception) {
                 Log.w(TAG, "Khong nap duoc model xe: ${e.message}")
             }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Khong nap duoc model bien", e)
+            modelError = e.message
             false
         }
+    }
+
+    /**
+     * Model nam trong bo nho may (filesDir/models), chi giu ban moi nhat:
+     * file dich dung ten + dung dung luong thi dung ngay, khong tai lai.
+     * Ban moi khac ten thi xoa sach model cu truoc khi tai; tai loi nem
+     * loi ra ngoai, khong lui ve ban cu (Minh chot).
+     */
+    private fun ensureModel(name: String, url: String, expectedBytes: Long, label: String): File {
+        val dir = File(context.filesDir, "models").apply { mkdirs() }
+        val dest = File(dir, name)
+        if (dest.exists() && dest.length() > 1000000 &&
+            (expectedBytes <= 0 || dest.length() == expectedBytes)) {
+            // Don model cu con sot lai, chi giu ban dang dung + model xe.
+            dir.listFiles()?.forEach {
+                if (it.name.endsWith(".onnx") && it.name != name && it.name != "yolo11n_416.onnx" &&
+                    name != "yolo11n_416.onnx") it.delete()
+            }
+            return dest
+        }
+        if (name != "yolo11n_416.onnx") {
+            dir.listFiles()?.forEach {
+                if (it.name.endsWith(".onnx") && it.name != "yolo11n_416.onnx") it.delete()
+            }
+        } else if (dest.exists()) dest.delete()
+        val tmp = File(dir, name + ".part")
+        if (tmp.exists()) tmp.delete()
+        notifyListeners("modelProgress", JSObject().apply {
+            put("label", label); put("pct", 0)
+        })
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.instanceFollowRedirects = true
+        try {
+            if (conn.responseCode !in 200..299) {
+                throw Exception("máy chủ model trả " + conn.responseCode)
+            }
+            val total = if (expectedBytes > 0) expectedBytes else conn.contentLengthLong
+            var done = 0L
+            var lastPct = -1
+            conn.inputStream.use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (total > 0) {
+                            val pct = (done * 100 / total).toInt()
+                            if (pct != lastPct && pct % 5 == 0) {
+                                lastPct = pct
+                                notifyListeners("modelProgress", JSObject().apply {
+                                    put("label", label); put("pct", pct)
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        if (tmp.length() < 1000000 || (expectedBytes > 0 && tmp.length() != expectedBytes)) {
+            val got = tmp.length()
+            tmp.delete()
+            throw Exception("tải $label không đủ dung lượng ($got byte)")
+        }
+        if (!tmp.renameTo(dest)) {
+            tmp.copyTo(dest, overwrite = true)
+            tmp.delete()
+        }
+        notifyListeners("modelProgress", JSObject().apply {
+            put("label", label); put("pct", 100)
+        })
+        return dest
     }
 
     private fun startCamera(call: PluginCall) {
         val act = activity ?: run { call.reject("Không có activity"); return }
         analysisExecutor.execute {
             if (!ensureSessions()) {
-                act.runOnUiThread { call.reject("Không nạp được mô hình trong APK", "model_load") }
+                act.runOnUiThread { call.reject("Không tải/nạp được mô hình mới nhất: " + (modelError ?: "lỗi không rõ") + ". Kiểm tra mạng rồi mở lại camera.", "model_load") }
                 return@execute
             }
             act.runOnUiThread { bindCamera(call) }
