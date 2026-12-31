@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2026123116" />
+<link rel="stylesheet" href="styles.css?v=2026123117" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -1055,7 +1055,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2026123116"></script>
+<script type="module" src="app.js?v=2026123117"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2026123105"></script>
@@ -1475,7 +1475,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      qua gui ve day hien chip/doc giong/bao cao nhu cu. Khong co plugin
      (ban web) hoac native loi thi dung camera web nhu cu. Nhip quet
      native giu nhanh, khung thua bo thang, khong giam nhip. */
-  var dkNativeOn=false, dkNativeBound=false, dkNativeFrameW=0, dkNativeFrameH=0;
+  var dkNativeOn=false, dkNativeBound=false, dkNativeFrameW=0, dkNativeFrameH=0, dkNativeProgressAt=0, dkNativeStartGen=0;
   function dkNativePlugin(){
     try{ return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativeCam)||null; }catch(e){ return null; }
   }
@@ -1530,13 +1530,36 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   async function dkNativeStart(){
     var plug=dkNativePlugin(); if(!plug) return false;
+    var gen=++dkNativeStartGen;
     if(!dkNativeBound){
       dkNativeBound=true;
       try{ plug.addListener('detections',dkNativeHandle); }catch(e){}
-      try{ plug.addListener('modelProgress',function(d){ status('Đang tải '+(d.label||'mô hình')+' lần đầu: '+(d.pct||0)+'%. Chỉ tải một lần, lần sau mở quét ngay.'); }); }catch(e){}
+      try{ plug.addListener('modelProgress',function(d){ dkNativeProgressAt=Date.now(); status('Đang tải '+(d.label||'mô hình')+' lần đầu: '+(d.pct||0)+'%. Chỉ tải một lần, lần sau mở quét ngay.'); }); }catch(e){}
     }
     var m=window.DK_MODEL_ACTIVE||{};
-    await plug.start({tiles:dkCamTilesOn(),veh:dkVehOn(),signFile:m.file||'',signUrl:m.url||'',signBytes:m.bytes||0});
+    /* Khong de plug.start treo im lang (xin quyen, tai model, nap
+       model): 90 giay khong co tien trinh/phan hoi thi bao loi de
+       chuyen camera web. Tai model cham ma van co % thi khong cat.
+       Native ve muon sau khi da chuyen web thi tat ngay, tranh hai
+       camera cung mo. */
+    dkNativeProgressAt=Date.now();
+    var startP=plug.start({tiles:dkCamTilesOn(),veh:dkVehOn(),signFile:m.file||'',signUrl:m.url||'',signBytes:m.bytes||0});
+    var timedOut=false;
+    try{
+      await new Promise(function(resolve,reject){
+        var iv=setInterval(function(){
+          if(Date.now()-dkNativeProgressAt>90000){
+            clearInterval(iv); timedOut=true;
+            var e=new Error('Camera gốc chưa phản hồi'); e.code='native_timeout'; reject(e);
+          }
+        },1000);
+        Promise.resolve(startP).then(function(){ clearInterval(iv); resolve(); },function(e){ clearInterval(iv); reject(e); });
+      });
+    }catch(e){
+      if(timedOut) Promise.resolve(startP).then(function(){ try{ plug.stop(); }catch(_){} },function(){});
+      throw e;
+    }
+    if(gen!==dkNativeStartGen){ try{ plug.stop(); }catch(_){} return false; }
     dkNativeOn=true;
     var v=document.getElementById('dkCamSignVideo'); if(v) v.style.opacity='0';
     document.body.classList.add('dkNativeCamOn');
@@ -1544,6 +1567,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     return true;
   }
   function dkNativeStop(){
+    dkNativeStartGen++;
     dkCamBoxesClear();
     document.body.classList.remove('dkNativeCamOn');
     var pn0=document.getElementById('dkCamSignPanel'); if(pn0) pn0.classList.remove('dkNativeTransparent');
@@ -2218,16 +2242,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{ localStorage.setItem('dk_cam_activated_v1','1'); localStorage.setItem('dk_sign_photo_consent_v1','1'); }catch(e){}
     var tick=document.getElementById('dkSignPhotoConsent'); if(tick&&!tick.checked){ tick.checked=true; tick.dispatchEvent(new Event('change')); }
     dkCamConsentPopup.style.display='none';
-    /* Xin quyen camera ngay neu chua co quyen. */
-    try{
-      if(navigator.permissions&&navigator.permissions.query){
-        var st=await navigator.permissions.query({name:'camera'});
-        if(st.state==='prompt'&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-          var tmp=await navigator.mediaDevices.getUserMedia({video:true});
-          tmp.getTracks().forEach(function(t){ t.stop(); });
-        }
-      }
-    }catch(e){}
+    /* Khong xin quyen tam o day: camera goc tu xin quyen native,
+       camera web tu xin khi getUserMedia. Xin truoc bang web vua
+       hai lan prompt vua co the treo im lang truoc khi bat that. */
     if(dkCamPendingStart&&!dkCamRunning) document.getElementById('dkCamSignStart').click();
     dkCamPendingStart=false;
   });
@@ -2250,9 +2267,18 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.addEventListener('click',function(e){ if(e.target && e.target.id==='dkCamSignClose'){ dkCamMinimize(); } });
   function status(t){ if(t===dkLastStatus) return; dkLastStatus=t; var e=document.getElementById('dkCamSignStatus'); if(e) e.textContent=t;
     if(t&&t!=='Đang quét.'&&!/^Máy đọc biển|^Gemini đọc biển/.test(t)){ dkCamLastSignText=t; dkCamMiniRender(); } }
+  function dkCamMarkLive(){
+    var p=document.getElementById('dkCamSignPanel'), vv=document.getElementById('dkCamSignVideo');
+    if(p&&vv&&vv.srcObject&&vv.videoWidth>0) p.classList.add('dkCamLive');
+  }
+  function dkCamSetStartingUI(on){
+    var a=document.getElementById('dkCamSignStart');
+    if(a&&on){ a.disabled=true; a.textContent='Đang mở…'; a.style.opacity='.75'; }
+  }
   function dkCamSetRunningUI(on){
     var pn=document.getElementById('dkCamSignPanel'), vv=document.getElementById('dkCamSignVideo');
-    if(vv&&!vv.dataset.dkLiveBound){ vv.dataset.dkLiveBound='1'; vv.addEventListener('playing',function(){ var p=document.getElementById('dkCamSignPanel'); if(p) p.classList.add('dkCamLive'); }); }
+    if(vv&&!vv.dataset.dkLiveBound){ vv.dataset.dkLiveBound='1'; ['playing','canplay','loadedmetadata'].forEach(function(ev){ vv.addEventListener(ev,dkCamMarkLive); }); }
+    if(on) dkCamMarkLive();
     if(pn&&!on) pn.classList.remove('dkCamLive');
     var a=document.getElementById('dkCamSignStart'), b=document.getElementById('dkCamSignStop');
     if(a){ a.disabled=!!on; a.textContent=on?'Đang quét':'Bật camera'; a.style.opacity=on?'.65':'1'; }
@@ -2595,11 +2621,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       if(!track) return stream;
       if(!dkTeleTried&&navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
         dkTeleTried=true;
-        var devs=await navigator.mediaDevices.enumerateDevices();
+        var devs=await dkCamWithTimeout(navigator.mediaDevices.enumerateDevices(),3000,'enum_timeout');
         var tele=devs.filter(function(d){ return d.kind==='videoinput'&&/tele|zoom|3x|5x/i.test(d.label||''); })[0];
         var cur=track.getSettings&&track.getSettings().deviceId;
         if(tele&&tele.deviceId&&tele.deviceId!==cur){
-          var s2=await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints(tele.deviceId));
+          var s2=await dkCamGum(dkCamVideoConstraints(tele.deviceId),8000);
           stream.getTracks().forEach(function(t){t.stop();});
           return dkCamApplyTele(s2);
         }
@@ -3429,11 +3455,63 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       }
     }finally{ dkLastScanMs=Date.now()-_dkScan0; signBusy=false; framePending=false; }
   }
+  /* Duong bat camera khong duoc treo im lang: moi buoc cho (quyen,
+     native, tele, play) deu co timeout va loi hien tieng Viet ro
+     rang tren man Camera thay vi dung yen 'Chua bat camera.' */
+  var dkCamStarting=false;
+  function dkCamWithTimeout(promise,ms,code){
+    return new Promise(function(resolve,reject){
+      var done=false;
+      var to=setTimeout(function(){ if(done) return; done=true; var e=new Error(code||'timeout'); e.code=code||'timeout'; reject(e); },ms);
+      Promise.resolve(promise).then(function(v){ if(done) return; done=true; clearTimeout(to); resolve(v); },function(e){ if(done) return; done=true; clearTimeout(to); reject(e); });
+    });
+  }
+  function dkCamGum(constraints,ms){
+    return new Promise(function(resolve,reject){
+      var done=false;
+      var to=setTimeout(function(){ if(done) return; done=true; var e=new Error('gum_timeout'); e.code='gum_timeout'; reject(e); },ms||30000);
+      navigator.mediaDevices.getUserMedia(constraints).then(function(s){
+        if(done){ try{ s.getTracks().forEach(function(t){ t.stop(); }); }catch(_){} return; }
+        done=true; clearTimeout(to); resolve(s);
+      },function(e){ if(done) return; done=true; clearTimeout(to); reject(e); });
+    });
+  }
+  async function dkCamOpenWebStream(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      var e0=new Error('no-media'); e0.name='NotSupportedError'; throw e0;
+    }
+    var tries=[dkCamVideoConstraints(),{video:{facingMode:'environment'},audio:false},{video:true,audio:false}];
+    var lastErr=null;
+    for(var i=0;i<tries.length;i++){
+      try{ return await dkCamGum(tries[i],30000); }
+      catch(e){
+        lastErr=e;
+        var n=e&&e.name;
+        if((e&&e.code==='gum_timeout')||n==='NotAllowedError'||n==='SecurityError'||n==='NotReadableError'||n==='AbortError') throw e;
+        /* Overconstrained/NotFound: ha muc yeu cau roi thu lai. */
+      }
+    }
+    throw lastErr;
+  }
+  function dkCamErrText(e){
+    var n=e&&e.name, c=e&&e.code;
+    if(c==='gum_timeout') return 'Chờ quyền camera quá lâu. Nếu máy hiện hộp xin quyền, hãy chọn Cho phép rồi bấm Bật camera lại.';
+    if(n==='NotAllowedError'||n==='SecurityError') return 'Chưa cấp quyền camera. Hãy cho phép quyền Camera rồi bấm Bật camera lại.';
+    if(n==='NotFoundError'||n==='OverconstrainedError') return 'Không thấy camera phù hợp trên máy này. Kiểm tra lại rồi bấm Bật camera.';
+    if(n==='NotReadableError'||n==='AbortError') return 'Camera đang được ứng dụng khác dùng hoặc chưa sẵn sàng. Đóng ứng dụng camera khác rồi bấm Bật camera lại.';
+    if(n==='NotSupportedError') return 'Máy/trình duyệt này không mở được camera trong trang. Hãy thử bản APK hoặc trình duyệt khác.';
+    return 'Không mở được camera. Kiểm tra quyền Camera rồi bấm Bật camera lại.';
+  }
   document.getElementById('dkCamSignStart').onclick=async function(){
+    if(dkCamStarting) return;
+    dkCamStarting=true;
+    var dkNativeErrNote='';
     try{
       stopActiveSource(); extSet('off');
+      dkCamSetStartingUI(true);
       if(dkNativePlugin()&&dkCamEngine()==='device'){
         try{
+          status('Đang mở camera gốc… Lần đầu có thể phải tải mô hình, tiến trình sẽ hiện ở đây.');
           if(await dkNativeStart()){
             status('Đang quét (camera gốc).'); dkCamSetRunningUI(true);
             if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
@@ -3442,14 +3520,26 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           }
         }catch(eNat){
           dkNativeOn=false;
-          status('Camera gốc lỗi ('+String(eNat&&eNat.message||eNat)+'), chuyển sang camera web.');
+          if(eNat&&(eNat.code==='camera_denied'||eNat.name==='NotAllowedError')){
+            dkCamRunning=false; dkCamSetRunningUI(false);
+            status('Chưa cấp quyền camera. Hãy cho phép quyền Camera cho Đường Việt rồi bấm Bật camera lại.');
+            return;
+          }
+          dkNativeErrNote=String(eNat&&eNat.message||'').slice(0,160);
+          status('Camera gốc chưa mở được, đang chuyển sang camera web…');
         }
+      }else{
+        status('Đang mở camera… Nếu máy hỏi quyền, hãy chọn Cho phép.');
       }
-      stream=await dkCamApplyTele(await navigator.mediaDevices.getUserMedia(dkCamVideoConstraints()));
-      document.getElementById('dkCamSignVideo').srcObject=stream;
+      stream=await dkCamApplyTele(await dkCamOpenWebStream());
+      var v=document.getElementById('dkCamSignVideo');
+      v.srcObject=stream;
+      try{ await dkCamWithTimeout(v.play(),5000,'play_timeout'); }catch(ePlay){}
+      dkCamMarkLive();
       status('Đang quét.'); dkCamSetRunningUI(true); if(window.dkPerfCameraActive) window.dkPerfCameraActive(true);
       startReading();
-    }catch(e){ dkCamRunning=false; dkCamSetRunningUI(false); status('Không mở được camera, kiểm tra quyền camera.'); }
+    }catch(e){ dkCamRunning=false; dkCamSetRunningUI(false); status(dkCamErrText(e)+(dkNativeErrNote?' (Camera gốc: '+dkNativeErrNote+')':'')); }
+    finally{ dkCamStarting=false; }
   };
   document.getElementById('dkCamStreamGo').onclick=function(){
     var url=document.getElementById('dkCamStreamUrl').value.trim();
