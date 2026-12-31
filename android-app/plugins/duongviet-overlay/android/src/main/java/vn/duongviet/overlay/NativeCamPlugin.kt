@@ -129,6 +129,12 @@ class NativeCamPlugin : Plugin() {
     @Volatile private var signModelBytes = 19167093L
     @Volatile private var modelError: String? = null
     @Volatile private var lastScanDetail: String = ""
+    @Volatile private var accelMode: String = "cpu"
+    // Bo dem tai dung (quet noi tiep tren 1 thread phan tich): tranh cap
+    // phat FloatBuffer/pixels/bitmap 640 moi luot gay GC tren may 4GB.
+    private val inputBuffers = HashMap<Int, FloatBuffer>()
+    private val pixelBuffers = HashMap<Int, IntArray>()
+    private val canvasBitmaps = HashMap<Int, Bitmap>()
 
     @PluginMethod
     fun start(call: PluginCall) {
@@ -183,15 +189,33 @@ class NativeCamPlugin : Plugin() {
         return try {
             val env = OrtEnvironment.getEnvironment()
             ortEnv = env
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(2)
+            // XNNPACK: thu vien CPU toi uu cho ARM (SIMD), nhanh hon CPU EP
+            // thuong 1,5-2x tren model floating point. XNNPACK co threadpool
+            // rieng nen intra-op cua ORT de 1 va tat spinning tranh tranh
+            // CPU (khuyen nghi cua ONNX Runtime). Khong dung NNAPI: tren may
+            // yeu no chia model thanh nhieu manh roi lui CPU, cham hon.
+            val cores = Runtime.getRuntime().availableProcessors()
+            val xnnThreads = min(max(cores - 2, 2), 6)
+            fun makeOpts(useXnnpack: Boolean) = OrtSession.SessionOptions().apply {
                 setInterOpNumThreads(1)
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                // Khong dung NNAPI: tren may yeu no chia model thanh nhieu
-                // manh roi lui CPU, cham hon chay thang CPU song song.
+                if (useXnnpack) {
+                    setIntraOpNumThreads(1)
+                    addConfigEntry("session.intra_op.allow_spinning", "0")
+                    addXnnpack(mapOf("intra_op_num_threads" to xnnThreads.toString()))
+                } else {
+                    setIntraOpNumThreads(min(max(cores - 2, 2), 4))
+                }
             }
             val signFile = ensureModel(signModelFile, signModelUrl, signModelBytes, "mô hình biển/camera")
-            signSession = env.createSession(signFile.readBytes(), opts)
+            val signBytes = signFile.readBytes()
+            signSession = try {
+                env.createSession(signBytes, makeOpts(true)).also { accelMode = "xnnpack" }
+            } catch (e: Exception) {
+                Log.w(TAG, "XNNPACK loi, lui CPU: ${e.message}")
+                env.createSession(signBytes, makeOpts(false)).also { accelMode = "cpu" }
+            }
+            val opts = makeOpts(accelMode == "xnnpack")
             try {
                 val vehFile = ensureModel(
                     "yolo11n_416.onnx",
@@ -465,7 +489,9 @@ class NativeCamPlugin : Plugin() {
         val nh = max(1, (rh * scale).roundToInt())
         val ox = (size - nw) / 2
         val oy = (size - nh) / 2
-        val canvasBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvasBmp = canvasBitmaps.getOrPut(size) {
+            Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        }
         val canvas = Canvas(canvasBmp)
         canvas.drawColor(Color.rgb(114, 114, 114))
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -473,29 +499,38 @@ class NativeCamPlugin : Plugin() {
         val dst = Rect(ox, oy, ox + nw, oy + nh)
         canvas.drawBitmap(bmp, src, dst, paint)
         val input = bitmapToInput(canvasBmp, size)
-        canvasBmp.recycle()
         return Triple(input, scale, Pair(ox, oy))
     }
 
-    /** Bitmap vuong size x size -> tensor NCHW chuan hoa 0..1. */
+    /** Bitmap vuong size x size -> tensor NCHW chuan hoa 0..1 (bo dem tai dung). */
     private fun bitmapToInput(bmp: Bitmap, size: Int): FloatBuffer {
-        val pixels = IntArray(size * size)
+        val pixels = pixelBuffers.getOrPut(size) { IntArray(size * size) }
         bmp.getPixels(pixels, 0, size, 0, 0, size, size)
-        val input = FloatBuffer.allocate(3 * size * size)
+        val input = inputBuffers.getOrPut(size) {
+            java.nio.ByteBuffer.allocateDirect(3 * size * size * 4)
+                .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        }
         val plane = size * size
+        val inv = 1f / 255f
         for (i in pixels.indices) {
-            val p = pixels[i]
-            input.put(i, ((p shr 16) and 0xFF) / 255f)
-            input.put(plane + i, ((p shr 8) and 0xFF) / 255f)
-            input.put(2 * plane + i, (p and 0xFF) / 255f)
+            val px = pixels[i]
+            input.put(i, ((px shr 16) and 0xFF) * inv)
+            input.put(plane + i, ((px shr 8) and 0xFF) * inv)
+            input.put(2 * plane + i, (px and 0xFF) * inv)
         }
         input.rewind()
         return input
     }
 
+    /**
+     * Chay model, tra FloatBuffer tho + so anchor. Doc thang buffer cua
+     * tensor: lay .value thanh Array<FloatArray> sao chep 112x8400 float
+     * moi luot, tren may yeu ton hang chuc ms/luot vo ich.
+     * Bo cuc: [1, 4+soLop, anchors], phan tu (k, a) o vi tri k*anchors+a.
+     */
     private fun runModel(
         session: OrtSession, input: FloatBuffer, size: Int
-    ): Array<FloatArray>? {
+    ): Pair<FloatBuffer, Int>? {
         val env = ortEnv ?: return null
         val tensor = OnnxTensor.createTensor(
             env, input, longArrayOf(1, 3, size.toLong(), size.toLong())
@@ -503,11 +538,43 @@ class NativeCamPlugin : Plugin() {
         tensor.use {
             val result = session.run(mapOf("images" to tensor))
             result.use {
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as? Array<Array<FloatArray>> ?: return null
-                return out[0]
+                val outTensor = result[0] as? OnnxTensor ?: return null
+                val shape = outTensor.info.shape
+                val anchors = shape[2].toInt()
+                val buf = outTensor.floatBuffer
+                val copy = FloatBuffer.allocate(buf.remaining())
+                copy.put(buf)
+                copy.rewind()
+                return Pair(copy, anchors)
             }
         }
+    }
+
+    /** Giai ma ket qua tho thanh Det (toa do input), loc conf >= floor. */
+    private fun decode(
+        out: FloatBuffer, anchors: Int, classes: Array<String>, floor: Float, src: String
+    ): MutableList<Det> {
+        val raw = mutableListOf<Det>()
+        val nc = classes.size
+        for (a in 0 until anchors) {
+            var best = 0f; var bestCls = -1
+            var idx = 4 * anchors + a
+            for (k in 0 until nc) {
+                val sc = out.get(idx)
+                if (sc > best) { best = sc; bestCls = k }
+                idx += anchors
+            }
+            if (best >= floor && bestCls >= 0) {
+                raw.add(
+                    Det(
+                        classes[bestCls], best,
+                        out.get(a), out.get(anchors + a),
+                        out.get(2 * anchors + a), out.get(3 * anchors + a), src
+                    )
+                )
+            }
+        }
+        return raw
     }
 
     private fun scanSigns(bmp: Bitmap): List<Det> {
@@ -519,66 +586,46 @@ class NativeCamPlugin : Plugin() {
         if (tilesOn) {
             val tw = (w * 0.55f).roundToInt()
             val th = (roiH * 0.62f).roundToInt()
-            // Tile giua truoc: camera/bien phia truoc thuong o giua khung.
+            // Chi 1 tile giua (do 31/12 giu 640: full+tile giua+luoi 3
+            // luot nhanh hon 37% so voi full+3tile+luoi 5 luot, chat
+            // luong ngang moi mat). Tile trai/phai bo: luoi 9 o da soi
+            // khung yeu + CV toan vung tren thay phan do.
             regions.add(Region("tile", (w * 0.225f).roundToInt(), 0, tw, th))
-            regions.add(Region("tile", 0, 0, tw, th))
-            regions.add(Region("tile", w - tw, 0, tw, th))
         }
-        val merged = java.util.Collections.synchronizedList(mutableListOf<Det>())
-        // Moi det full+tile (ke ca bien o tile) giu noi bo cho pool khung
-        // yeu cua luoi; canh bao tile van chi CCTV nhu cu.
-        val poolAll = java.util.Collections.synchronizedList(mutableListOf<Det>())
+        val merged = mutableListOf<Det>()
+        val poolAll = mutableListOf<Det>()
         val t0 = System.currentTimeMillis()
-        // Chay song song cac vung: noi tiep 5 luot model tren REDMI la
-        // 5,6 giay/luot (anh 31/12), song song rut xuong gan 1-2 luot.
-        val regionPool = Executors.newFixedThreadPool(regions.size)
-        try {
-            val futures = regions.map { region ->
-                regionPool.submit<Unit> {
-                    val (input, scale, origin) = letterbox(bmp, region.x, region.y, region.rw, region.rh, SIGN_SIZE)
-                    val out = runModel(session, input, SIGN_SIZE) ?: return@submit
-                    val anchors = out[0].size
-                    val raw = mutableListOf<Det>()
-                    for (a in 0 until anchors) {
-                        var best = 0f; var bestCls = -1
-                        for (k in SIGN_CLASSES.indices) {
-                            val sc = out[4 + k][a]
-                            if (sc > best) { best = sc; bestCls = k }
-                        }
-                        if (best >= 0.08f && bestCls >= 0) {
-                            raw.add(
-                                Det(
-                                    SIGN_CLASSES[bestCls], best,
-                                    out[0][a], out[1][a], out[2][a], out[3][a], region.kind
-                                )
-                            )
-                        }
-                    }
-                    for (d in nms(raw)) {
-                        val mapped = Det(
-                            d.sign, d.conf,
-                            (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
-                            (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
-                            (d.w / scale) / w * SIGN_SIZE,
-                            (d.h / scale) / roiH * SIGN_SIZE,
-                            region.kind
-                        )
-                        poolAll.add(mapped)
-                        if (region.kind == "full" || d.sign == "CCTV" || d.sign == "CCTV_gantry") {
-                            merged.add(mapped)
-                        }
+        // Chay NOI TIEP tung vung: XNNPACK tu song song ben trong bang
+        // threadpool rieng. Ban cu chay 4 vung song song, moi vung 2
+        // thread, tong 8 thread tranh nhau tren CPU yeu -> 5,6s/luot.
+        for (region in regions) {
+            try {
+                val (input, scale, origin) = letterbox(bmp, region.x, region.y, region.rw, region.rh, SIGN_SIZE)
+                val (out, anchors) = runModel(session, input, SIGN_SIZE) ?: continue
+                val raw = decode(out, anchors, SIGN_CLASSES, 0.08f, region.kind)
+                for (d in nms(raw)) {
+                    val mapped = Det(
+                        d.sign, d.conf,
+                        (region.x + (d.x - origin.first) / scale) / w * SIGN_SIZE,
+                        (region.y + (d.y - origin.second) / scale) / roiH * SIGN_SIZE,
+                        (d.w / scale) / w * SIGN_SIZE,
+                        (d.h / scale) / roiH * SIGN_SIZE,
+                        region.kind
+                    )
+                    poolAll.add(mapped)
+                    if (region.kind == "full" || d.sign == "CCTV" || d.sign == "CCTV_gantry") {
+                        merged.add(mapped)
                     }
                 }
+            } catch (e: Exception) {
+                Log.w(TAG, "Vung quet loi: ${e.message}")
             }
-            futures.forEach { try { it.get() } catch (e: Exception) { Log.w(TAG, "Vung quet loi: ${e.message}") } }
-        } finally {
-            regionPool.shutdown()
         }
         val regionsMs = System.currentTimeMillis() - t0
         var gridMs = 0L
         // May da cham o full+tile thi bo luoi luot nay, tra ket qua ngay
         // thay vi cong them hon 1 giay nua.
-        if (tilesOn && regionsMs < 3500) {
+        if (tilesOn && regionsMs < 1500) {
             val g0 = System.currentTimeMillis()
             try {
                 merged.addAll(gridScan(session, bmp, w, h, roiH, poolAll))
@@ -588,7 +635,7 @@ class NativeCamPlugin : Plugin() {
             }
             gridMs = System.currentTimeMillis() - g0
         }
-        lastScanDetail = "vùng " + regionsMs + "ms, lưới " + gridMs + "ms"
+        lastScanDetail = "vùng " + regionsMs + "ms, lưới " + gridMs + "ms, " + accelMode
         return nms(merged)
     }
 
@@ -693,22 +740,11 @@ class NativeCamPlugin : Plugin() {
                 )
                 cells.add(CropBox(sx1, sy1, sx2, sy2))
             }
-            val out = runModel(session, bitmapToInput(gridBmp, SIGN_SIZE), SIGN_SIZE)
+            val (out, anchors) = runModel(session, bitmapToInput(gridBmp, SIGN_SIZE), SIGN_SIZE)
                 ?: return emptyList()
-            val anchors = out[0].size
-            val raw = mutableListOf<Det>()
-            for (a in 0 until anchors) {
-                var best = 0f; var bestCls = -1
-                for (k in SIGN_CLASSES.indices) {
-                    val sc = out[4 + k][a]
-                    if (sc > best) { best = sc; bestCls = k }
-                }
-                if (best >= 0.55f && bestCls >= 0) {
-                    val sign = SIGN_CLASSES[bestCls]
-                    if (sign == "DenDo" || sign == "DenXanh") continue
-                    raw.add(Det(sign, best, out[0][a], out[1][a], out[2][a], out[3][a], "grid"))
-                }
-            }
+            val raw = decode(out, anchors, SIGN_CLASSES, 0.55f, "grid")
+                .filter { it.sign != "DenDo" && it.sign != "DenXanh" }
+                .toMutableList()
             val result = mutableListOf<Det>()
             for (d in nms(raw)) {
                 if (d.conf < (if (isCam(d.sign)) 0.55f else 0.75f)) continue
@@ -1023,20 +1059,21 @@ class NativeCamPlugin : Plugin() {
         val session = vehSession ?: return null
         val w = bmp.width; val h = bmp.height
         val (input, scale, origin) = letterbox(bmp, 0, 0, w, h, VEH_SIZE)
-        val out = runModel(session, input, VEH_SIZE) ?: return null
-        val anchors = out[0].size
+        val (out, anchors) = runModel(session, input, VEH_SIZE) ?: return null
         var bestObj: JSObject? = null
         var bestWf = 0f
         for (a in 0 until anchors) {
             var best = 0f; var bestCls = -1
+            var idx = 4 * anchors + a
             for (k in 0 until 80) {
-                val sc = out[4 + k][a]
+                val sc = out.get(idx)
                 if (sc > best) { best = sc; bestCls = k }
+                idx += anchors
             }
             if (best < 0.4f || bestCls !in VEH_CLASSES) continue
-            val cx = ((out[0][a] - origin.first) / scale) / w
-            val bottom = ((out[1][a] + out[3][a] / 2f - origin.second) / scale) / h
-            val wf = (out[2][a] / scale) / w
+            val cx = ((out.get(a) - origin.first) / scale) / w
+            val bottom = ((out.get(anchors + a) + out.get(3 * anchors + a) / 2f - origin.second) / scale) / h
+            val wf = (out.get(2 * anchors + a) / scale) / w
             if (cx < 0.28f || cx > 0.72f || bottom < 0.35f || wf < 0.035f) continue
             if (wf > bestWf) {
                 bestWf = wf
