@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 import onnxruntime as ort
 
-CLASSES = ["B.8a", "Camera", "DenDo", "DenXanh", "HF10-chuong-ngai-vat", "HF31-cam-xe-may-re", "HF44-cam-xe-buyt", "HF71-cam-oto-quay-dau-re-trai", "I.407a", "I.409", "I.420", "I.421", "I.423a", "I.434a", "I.437", "I.438", "I.442", "I.443", "P.102", "P.103a", "P.103b", "P.103c", "P.104", "P.106a", "P.107", "P.111", "P.117", "P.122", "P.123a", "P.123b", "P.124a", "P.124b", "P.124b1", "P.124c", "P.124d", "P.125", "P.127*10", "P.127*100", "P.127*110", "P.127*120", "P.127*20", "P.127*30", "P.127*40", "P.127*50", "P.127*60", "P.127*70", "P.127*80", "P.127*90", "P.128", "P.129", "P.130", "P.131a", "P.131b", "P.131c", "P.133", "P.134", "P.134*50", "P.135", "P.136", "P.137", "P.139", "R.301a", "R.301b", "R.301c", "R.301d", "R.301e", "R.302a", "R.303", "R.306*60", "R.415a", "S.505a*Xe m\u00e1y", "S.505a*Xe t\u1ea3i", "S.505a*Xe t\u1ea3i v\u00e0 c\u00f4ng", "W.201", "W.201a", "W.201b", "W.202", "W.202b", "W.203", "W.203a", "W.203b", "W.203c", "W.205", "W.205a", "W.205b", "W.205c", "W.207", "W.208", "W.209", "W.210", "W.212", "W.220", "W.221a", "W.221b", "W.222a", "W.224", "W.225", "W.227", "W.228a", "W.233", "W.235", "W.239b", "W.244", "W.245a", "W.246a", "W.246c", "I.408"]
+CLASSES = ["B.8a", "CCTV", "DenDo", "DenXanh", "HF10-chuong-ngai-vat", "HF31-cam-xe-may-re", "HF44-cam-xe-buyt", "HF71-cam-oto-quay-dau-re-trai", "I.407a", "I.409", "I.420", "I.421", "I.423a", "I.434a", "I.437", "I.438", "I.442", "I.443", "P.102", "P.103a", "P.103b", "P.103c", "P.104", "P.106a", "P.107", "P.111", "P.117", "P.122", "P.123a", "P.123b", "P.124a", "P.124b", "P.124b1", "P.124c", "P.124d", "P.125", "P.127*10", "P.127*100", "P.127*110", "P.127*120", "P.127*20", "P.127*30", "P.127*40", "P.127*50", "P.127*60", "P.127*70", "P.127*80", "P.127*90", "P.128", "P.129", "P.130", "P.131a", "P.131b", "P.131c", "P.133", "P.134", "P.134*50", "P.135", "P.136", "P.137", "P.139", "R.301a", "R.301b", "R.301c", "R.301d", "R.301e", "R.302a", "R.303", "R.306*60", "R.415a", "S.505a*Xe máy", "S.505a*Xe tải", "S.505a*Xe tải và công", "W.201", "W.201a", "W.201b", "W.202", "W.202b", "W.203", "W.203a", "W.203b", "W.203c", "W.205", "W.205a", "W.205b", "W.205c", "W.207", "W.208", "W.209", "W.210", "W.212", "W.220", "W.221a", "W.221b", "W.222a", "W.224", "W.225", "W.227", "W.228a", "W.233", "W.235", "W.239b", "W.244", "W.245a", "W.246a", "W.246c", "I.408", "CCTV_gantry"]
 SIZE = 640
 MODEL = os.environ.get("MODEL_PATH", "model.onnx")
 SHARED = os.environ.get("SHARED_KEY", "")
@@ -30,7 +30,7 @@ def letterbox(img):
 def predict(data, conf):
     img = Image.open(io.BytesIO(data)).convert("RGB")
     x, scale, pad_x, pad_y, w, h = letterbox(img)
-    out = sess.run(None, {INAME: x})[0][0]  # [4+107, anchors]
+    out = sess.run(None, {INAME: x})[0][0]  # [4+108, anchors]
     boxes = out[:4].T
     scores = out[4:].T
     cls = scores.argmax(axis=1)
