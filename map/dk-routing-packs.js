@@ -119,11 +119,12 @@
 
   function deriveAdvancedPack(doc, landmarkCount) {
     var src = decodePack(doc);
-    var landmarks = chooseLandmarks(src.lats, src.lons, src.doc.bbox, landmarkCount || 6);
-    return encodePack(src, 'advanced', function (e) { return e.head[4] <= ADVANCED_MAX_CLS; }, {
-      altVersion: 1,
-      altLandmarks: landmarks.map(function (i) { return { id: src.ids[i], lat: src.lats[i], lon: src.lons[i] }; })
-    });
+    var out = encodePack(src, 'advanced', function (e) { return e.head[4] <= ADVANCED_MAX_CLS; });
+    var kept = decodePack(out);
+    var landmarks = chooseLandmarks(kept.lats, kept.lons, out.bbox, landmarkCount || 6);
+    out.altVersion = 1;
+    out.altLandmarks = landmarks.map(function (i) { return { id: kept.ids[i], lat: kept.lats[i], lon: kept.lons[i] }; });
+    return out;
   }
 
   function buildAdj(g) {
@@ -264,7 +265,6 @@
     var doneF = new Uint8Array(n), doneB = new Uint8Array(n);
     var hf = [], hu = [], hb = [], hv = [], expanded = 0, mu = Infinity, meet = -1;
     distF[start] = 0; distB[goal] = 0;
-    var hStartGoal = altLowerBound(alt, start, goal);
     var potCache = new Float64Array(n).fill(NaN);
     function potential(v) {
       var cached = potCache[v];
@@ -286,7 +286,7 @@
     while (hf.length && hb.length) {
       var topF = cleanTop(hf, hu, distF, doneF, true);
       var topB = cleanTop(hb, hv, distB, doneB, false);
-      if (!isFinite(topF) || !isFinite(topB) || topF + topB >= mu - hStartGoal) break;
+      if (!isFinite(topF) || !isFinite(topB) || topF + topB >= mu) break;
       if (topF <= topB) {
         var u = heapPop(hf, hu)[1];
         if (doneF[u]) continue;
