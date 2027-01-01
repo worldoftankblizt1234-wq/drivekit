@@ -305,7 +305,18 @@
     + '.dklich-push span{flex:1;font-size:12.5px;color:#9aa0a6}'
     + '.dklich-push button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid #444746;background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}'
     + 'body.light-mode .dklich-push button{border-color:#dadce0}'
-    + '.dklich-push button svg{width:16px;height:16px}';
+    + '.dklich-push button svg{width:16px;height:16px}'
+    + '.dklich-pop-wrap{position:fixed;inset:0;z-index:3400;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}'
+    + '.dklich-pop-wrap.open{display:flex}'
+    + '.dklich-pop{background:#1e1f21;color:#f5f5f5;width:100%;max-width:340px;border-radius:18px;padding:18px;box-sizing:border-box}'
+    + 'body.light-mode .dklich-pop{background:#fff;color:#1f1f1f}'
+    + '.dklich-pop h3{margin:0 0 6px;font-size:17px}'
+    + '.dklich-pop .dklich-pop-sub{font-size:13.5px;color:#9aa0a6;margin-bottom:8px}'
+    + '.dklich-pop .dklich-pop-hol{color:#f28b82;font-weight:700;font-size:15px;margin:6px 0}'
+    + 'body.light-mode .dklich-pop .dklich-pop-hol{color:#d93025}'
+    + '.dklich-pop-ev{font-size:14px;padding:6px 0;border-top:1px solid rgba(127,127,127,.25)}'
+    + '.dklich-pop-close{width:100%;margin-top:14px;padding:12px;border:none;border-radius:999px;background:#33507e;color:#fff;font-size:15px;font-weight:700;cursor:pointer}'
+    + 'body.light-mode .dklich-pop-close{background:#1a73e8}';
   function icon(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
   }
@@ -344,7 +355,7 @@
         return;
       }
       var cell = ev.target.closest('[data-day]');
-      if (cell) { selKey = cell.getAttribute('data-day'); render(); return; }
+      if (cell) { selKey = cell.getAttribute('data-day'); render(); showDayPopup(selKey); return; }
       var evBtn = ev.target.closest('[data-ev]');
       if (evBtn) {
         var found = events.find(function (e) { return e.id === evBtn.getAttribute('data-ev'); });
@@ -469,6 +480,30 @@
       h.names.forEach(function (n) { out.push({ key: keyOf(cur), name: n, inDays: i }); });
     }
     return out.slice(0, count);
+  }
+
+  var popEl = null;
+  function showDayPopup(key) {
+    if (!popEl) {
+      popEl = document.createElement('div');
+      popEl.className = 'dklich-pop-wrap';
+      popEl.innerHTML = '<div class="dklich-pop" data-el="pop"></div>';
+      document.body.appendChild(popEl);
+      popEl.addEventListener('click', function (e) {
+        if (e.target === popEl || e.target.closest('[data-act="popclose"]')) popEl.classList.remove('open');
+      });
+    }
+    var hol = vnHoliday(parseKey(key));
+    var dayEvs = eventsOnDay(events, key);
+    var html = '<h3>' + fmtDayLabel(key) + '</h3>'
+      + '<div class="dklich-pop-sub">Âm lịch: ngày ' + hol.lunar.day + ' tháng ' + hol.lunar.month + (hol.lunar.leap ? ' nhuận' : '') + ' năm ' + hol.lunar.year + '</div>'
+      + hol.names.map(function (n) { return '<div class="dklich-pop-hol">' + esc(n) + '</div>'; }).join('')
+      + dayEvs.map(function (e) {
+          return '<div class="dklich-pop-ev">' + fmtTime(evStart(e)) + ' · ' + esc(e.title) + (e.place ? ' · ' + esc(e.place) : '') + '</div>';
+        }).join('')
+      + '<button type="button" class="dklich-pop-close" data-act="popclose">Đóng</button>';
+    popEl.querySelector('[data-el="pop"]').innerHTML = html;
+    popEl.classList.add('open');
   }
   function render() {
     if (!root) return;
