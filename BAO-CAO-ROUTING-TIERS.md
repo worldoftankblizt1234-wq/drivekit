@@ -39,4 +39,10 @@ Provider stub đếm lượt gọi, manifest stub 1 tỉnh Cao Bằng, dùng fil
 
 ## Push / Tigris / Pages
 
-- Đang thực hiện theo duyệt của Lê; kết quả cuối ghi tại đây.
+- Đã bỏ câu UI: “FREE tự chỉ đường được dùng cơ bản, nâng cao và online; AI chat/Lumi FREE chỉ dùng cơ bản ngoại tuyến, không dùng nâng cao hay online. PLUS dùng nâng cao ngoại tuyến. AI dùng chung gói đã tải trong quyền của gói, không tải bản riêng. SOS, GPS và bản đồ cơ bản không khóa.”
+- Commit local bỏ câu: `7506bcc`. Đã push GitHub main commit `1ab19777537f2b2a335e7ad477188b0d7897dd78` (9 file text; ảnh PNG binary không qua được push-files, vẫn ở local `shots/`).
+- Verify FETCH_HEAD `1ab1977`; root `index.html` blob `74aaf15` không đổi; blob `map/index.html`/`map/app.js`/`map/sw.js`/`map/dk-routing-packs.js` khớp local.
+- Pages live `/map/` HTTP 200, `app.js?v=2027010118`, shell `drivekit-shell-v107`; app.js live không còn câu đã bỏ, có nhãn `FREE · cơ bản/nâng cao + online` và `dkRoutingPolicy`.
+- Tigris CHƯA upload được từ máy ảo: không có key Tigris/connector Tigris; Cloudflare đang nối là adofminh123@gmail.com, còn Worker `birthday-maps` giữ secret Tigris nằm ở tài khoản worldoftankblizt1234. Kiểm tra live: `cao-bang-basic.json.gz` và `cao-bang-advanced.json.gz` đều 404.
+- File sẵn để upload vào gốc bucket `drivekit`: `cao-bang-basic.json.gz` 469.570 byte sha256 `b393c4c0d372adfeb28ceb31f8ba0719b5df9f1dab15ebe68e69f201d2a34136`; `cao-bang-advanced.json.gz` 1.588.232 byte sha256 `166db379e6b7180842619113afb26ff4d4c1bd6aef11a092172a4b047c54749c`. Zip: `drivekit-cao-bang-basic-advanced-tigris.zip`.
+- Chưa thử điện thoại thật; chưa gọi là fixed trên máy Lê.
