@@ -10349,7 +10349,7 @@ function dkRadarDrivers() {
     if (!m || !m.lat || !m.lng || !m.uid) return;
     if (m.visible === false || m.public === false) return;
     if (currentUser && m.uid === currentUser.uid) return;
-    if (now - (m.ts || m.timestamp || 0) > 2 * 3600000) return;
+    if (now - (m.ts || m.timestamp || 0) > ((m.keepMin || 120) * 60000)) return;
     var d = liveHaversine(c.lat, c.lng, m.lat, m.lng);
     if (d > 0.5) return;
     if (dkSosCurrentRoad && m.road && m.road !== dkSosCurrentRoad) return;
@@ -10452,18 +10452,24 @@ window.dkRadarOff = function() {
 var dkRadarPresLast = 0, dkRadarPresPos = null, dkRadarPresInt = null, dkRadarPresUid = null, dkRadarPresErrShown = false;
 function dkRadarVisiblePref() { try { return localStorage.getItem('dk_radar_visible') === '1'; } catch (e) { return false; } }
 function dkDndPref() { try { return localStorage.getItem('dk_dnd') === '1'; } catch (e) { return false; } }
+function dkRadarKeepMin() { try { var v = parseInt(localStorage.getItem('dk_radar_keep_min'), 10); return [30,60,120,240,480].indexOf(v) >= 0 ? v : 120; } catch (e) { return 120; } }
+window.dkRadarKeepChange = function(el) {
+  try { localStorage.setItem('dk_radar_keep_min', String(parseInt(el && el.value, 10) || 120)); } catch (e) {}
+  dkRadarPresenceSyncUI(); dkRadarPresencePush(true);
+};
 window.dkDndToggle = function(el) {
   var on = !!(el && el.checked);
   try { localStorage.setItem('dk_dnd', on ? '1' : '0'); } catch (e) {}
   dkRadarPresenceSyncUI();
   if (on) { try { showCustomToast('Không làm phiền: đóng app là biến mất khỏi radar', 'info'); } catch (e) {} }
-  else { try { showCustomToast('Đóng app vẫn hiện trên radar trong 2 tiếng', 'info'); } catch (e) {} dkRadarPresencePush(true); }
+  else { try { showCustomToast('Đóng app vẫn hiện trên radar trong ' + dkRadarKeepMin() + ' phút', 'info'); } catch (e) {} dkRadarPresencePush(true); }
 };
 function dkRadarPresenceSyncUI() {
   var on = dkRadarVisiblePref();
   document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){ s.checked = on; });
   var dnd = dkDndPref();
   document.querySelectorAll('.dkDndSwitch').forEach(function(s){ s.checked = dnd; });
+  document.querySelectorAll('.dkRadarKeepSel').forEach(function(s){ s.value = String(dkRadarKeepMin()); });
 }
 function dkRadarPresencePush(force) {
   if ((!dkRadarVisiblePref() && !dkSosSignal && !dkSosHelpTarget) || !currentUser || !lastUserPos) return;
@@ -10487,7 +10493,7 @@ function dkRadarPresencePush(force) {
     inCall: !!(typeof dkCall !== 'undefined' && dkCall),
     inLiveRoom: dkOwnInLiveRoom(),
     callSince: (typeof dkCall !== 'undefined' && dkCall) ? (dkCall.startedAt || dkCall.ringingSince || now) : null,
-    timestamp: now, ts: now, dnd: dkDndPref(), expiresAt: now + 2 * 3600000
+    timestamp: now, ts: now, dnd: dkDndPref(), keepMin: dkRadarKeepMin(), expiresAt: now + dkRadarKeepMin() * 60000
   };
   try {
     if (dkRadarPresUid !== uid) { dkRadarPresUid = uid; }
