@@ -10349,7 +10349,7 @@ function dkRadarDrivers() {
     if (!m || !m.lat || !m.lng || !m.uid) return;
     if (m.visible === false || m.public === false) return;
     if (currentUser && m.uid === currentUser.uid) return;
-    if (now - (m.ts || m.timestamp || 0) > 60000) return;
+    if (now - (m.ts || m.timestamp || 0) > 2 * 3600000) return;
     var d = liveHaversine(c.lat, c.lng, m.lat, m.lng);
     if (d > 0.5) return;
     if (dkSosCurrentRoad && m.road && m.road !== dkSosCurrentRoad) return;
@@ -10358,7 +10358,7 @@ function dkRadarDrivers() {
        node cu sot lai sau khi may tat dot ngot khong khoa nguoi ta mai. */
     var inCall = !!m.inCall && (!m.callSince || now - m.callSince < 300 * 60000);
     var drv = { uid:m.uid, name:m.name || 'Tài xế', photo:m.photo || null, lat:m.lat, lng:m.lng, dist:d,
-      inCall: inCall, inLiveRoom: !!m.inLiveRoom || src.live, callSince: m.callSince || null };
+      inCall: inCall, inLiveRoom: !!m.inLiveRoom || src.live, callSince: m.callSince || null, ts: m.ts || m.timestamp || now, stale: now - (m.ts || m.timestamp || now) > 60000 };
     byUid[m.uid] = drv; out.push(drv);
   }); });
   return out;
@@ -10382,7 +10382,7 @@ function dkRadarRenderDrivers() {
       dkRadarMarkers[d.uid] = new maplibregl.Marker({ element: el, anchor:'center' }).setLngLat([d.lng, d.lat]).addTo(map);
     } else dkRadarMarkers[d.uid].setLngLat([d.lng, d.lat]);
     var mel = dkRadarMarkers[d.uid].getElement();
-    if (mel) mel.classList.toggle('busy', !!(d.inCall || d.inLiveRoom));
+    if (mel) { mel.classList.toggle('busy', !!(d.inCall || d.inLiveRoom)); mel.style.opacity = d.stale ? '0.55' : ''; }
   });
   Object.keys(dkRadarMarkers).forEach(function(uid){
     if (!keep[uid]) { try { dkRadarMarkers[uid].remove(); } catch (e) {} delete dkRadarMarkers[uid]; delete dkRadarDriverData[uid]; }
@@ -10451,9 +10451,19 @@ window.dkRadarOff = function() {
    bat duoc. Tat / dang xuat / dong trang -> xoa. Khong bat thi khong ai thay. */
 var dkRadarPresLast = 0, dkRadarPresPos = null, dkRadarPresInt = null, dkRadarPresUid = null, dkRadarPresErrShown = false;
 function dkRadarVisiblePref() { try { return localStorage.getItem('dk_radar_visible') === '1'; } catch (e) { return false; } }
+function dkDndPref() { try { return localStorage.getItem('dk_dnd') === '1'; } catch (e) { return false; } }
+window.dkDndToggle = function(el) {
+  var on = !!(el && el.checked);
+  try { localStorage.setItem('dk_dnd', on ? '1' : '0'); } catch (e) {}
+  dkRadarPresenceSyncUI();
+  if (on) { try { showCustomToast('Không làm phiền: đóng app là biến mất khỏi radar', 'info'); } catch (e) {} }
+  else { try { showCustomToast('Đóng app vẫn hiện trên radar trong 2 tiếng', 'info'); } catch (e) {} dkRadarPresencePush(true); }
+};
 function dkRadarPresenceSyncUI() {
   var on = dkRadarVisiblePref();
   document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){ s.checked = on; });
+  var dnd = dkDndPref();
+  document.querySelectorAll('.dkDndSwitch').forEach(function(s){ s.checked = dnd; });
 }
 function dkRadarPresencePush(force) {
   if ((!dkRadarVisiblePref() && !dkSosSignal && !dkSosHelpTarget) || !currentUser || !lastUserPos) return;
@@ -10477,10 +10487,12 @@ function dkRadarPresencePush(force) {
     inCall: !!(typeof dkCall !== 'undefined' && dkCall),
     inLiveRoom: dkOwnInLiveRoom(),
     callSince: (typeof dkCall !== 'undefined' && dkCall) ? (dkCall.startedAt || dkCall.ringingSince || now) : null,
-    timestamp: now, ts: now
+    timestamp: now, ts: now, dnd: dkDndPref(), expiresAt: now + 2 * 3600000
   };
   try {
-    if (dkRadarPresUid !== uid) { dkRadarPresUid = uid; onDisconnect(ref(db, 'public_users/' + uid)).remove(); }
+    if (dkRadarPresUid !== uid) { dkRadarPresUid = uid; }
+    if (dkDndPref()) onDisconnect(ref(db, 'public_users/' + uid)).remove();
+    else { try { onDisconnect(ref(db, 'public_users/' + uid)).cancel(); } catch (e) {} }
     set(ref(db, 'public_users/' + uid), data).then(function(){ dkRadarPresErrShown = false; }).catch(function(e){
       console.warn('dkRadarPresencePush:', e);
       if (!dkRadarPresErrShown) {
@@ -10540,7 +10552,7 @@ window.dkRadarVisibleToggle = function(el) {
     } catch (e) {}
   }
 };
-window.addEventListener('pagehide', function(){ if (dkRadarVisiblePref()) dkRadarPresenceClear(); });
+window.addEventListener('pagehide', function(){ if (dkRadarVisiblePref() && dkDndPref()) dkRadarPresenceClear(); else dkRadarPresenceStop(); });
 window.addEventListener('pageshow', function(){ dkRadarPresenceStart(); });
 document.addEventListener('DOMContentLoaded', dkRadarPresenceSyncUI);
 
@@ -10629,7 +10641,7 @@ function dkRadarPersonSheet(d, keepOpen) {
   var busyTxt = d.inCall ? 'Đang bận' : (d.inLiveRoom ? 'Đang trong Live Room' : '');
   var status = d.inCall ? 'Đang trong cuộc gọi khác'
     : d.inLiveRoom ? 'Đang trong Live Room'
-    : 'Cách bạn ' + dkCallFmtDist(d.dist) + ' · trong vòng 500 m';
+    : 'Cách bạn ' + dkCallFmtDist(d.dist) + ' · trong vòng 500 m' + (d.stale ? ' · vị trí cách đây ' + Math.max(1, Math.round((Date.now() - (d.ts || Date.now())) / 60000)) + ' phút' : '');
   el.innerHTML =
     '<div class="dk-rps-handle"></div>' +
     '<button type="button" class="dk-rps-x" aria-label="Đóng" onclick="dkRadarPersonSheetClose()">✕</button>' +
@@ -10969,7 +10981,7 @@ function dkCallBubbleDrag(el) {
     if (!moved) return;
     el.style.left = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, ox + dx)) + 'px';
     el.style.top = Math.max(4, Math.min(window.innerHeight - el.offsetHeight - 4, oy + dy)) + 'px';
-    el.style.right = 'auto';
+    el.style.right = 'auto'; el.style.bottom = 'auto';
   });
   el.addEventListener('pointerup', function(){
     var wasDrag = moved;

@@ -520,7 +520,7 @@
       <button type="button" class="profile-btn dk-connect-entry" id="dkConnectEntry" onclick="dkOpenConnect()" aria-haspopup="dialog" style="margin-top:10px;margin-bottom:0;"><span class="dk-connect-entry-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7Z"/><path d="M12 16v5"/></svg><span><b>Kết nối</b><small>Map, Google Calendar, Search và dịch vụ cho Lumi</small></span></span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     </div>
     <button type="button" class="profile-btn dk-connect-entry" onclick="dkOpenLichDuongViet()" aria-haspopup="dialog" style="margin-top:10px;"><span class="dk-connect-entry-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg><span><b>Lịch Đường Việt</b><small>Lịch hẹn riêng trong app, ngoài Google Calendar</small></span></span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
-    <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
+    <div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div><div class="profile-btn dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><span class="dk-radar-vis-text"><b>Không làm phiền</b><small>Bật: đóng app là biến mất khỏi radar. Tắt: đóng app vẫn hiện 2 tiếng</small></span></span><label class="switch"><input type="checkbox" class="dkDndSwitch" onchange="dkDndToggle(this)"><span class="slider"></span></label></div>
     <button class="profile-btn" onclick="openPricingBuy()"><span><i class="fas fa-tag" style="font-size:1.1em;"></i> Bảng giá / Nâng cấp gói</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <button class="profile-btn" onclick="shareRoute()"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><line x1="8.2" y1="10.8" x2="15.8" y2="6.2"/><line x1="8.2" y1="13.2" x2="15.8" y2="17.8"/></svg> Chia sẻ lộ trình hiện tại</span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
     <div class="profile-btn" style="cursor: default;"><span><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5 A8.5 8.5 0 0 1 9.5 4 A8.5 8.5 0 1 0 20 14.5 Z"/></svg> Chế độ Sáng / Tối</span><label class="switch"><input type="checkbox" id="themeToggle" onchange="toggleTheme()"><span class="slider"></span></label></div>
@@ -566,7 +566,7 @@
       <button onclick="dkSaveName()" style="padding:11px 16px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-weight:600;">Lưu</button>
     </div>
     <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:16px;">Tên này hiện trong Live Room và khi bạn đóng góp địa điểm, báo cáo.</div>
-    <div class="dk-radar-vis-row dk-radar-vis-sheet"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div>
+    <div class="dk-radar-vis-row dk-radar-vis-sheet"><span class="dk-radar-vis-main"><svg class="dk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><line x1="12" y1="12" x2="18.5" y2="5.5"/></svg><span class="dk-radar-vis-text"><b>Hiện tôi trên radar</b><small>Tài xế trong 5 km sẽ thấy bạn trên radar</small></span></span><label class="switch"><input type="checkbox" class="dkRadarVisibleSwitch" onchange="dkRadarVisibleToggle(this)"><span class="slider"></span></label></div><div class="dk-radar-vis-row" style="cursor: default;"><span class="dk-radar-vis-main"><span class="dk-radar-vis-text"><b>Không làm phiền</b><small>Bật: đóng app là biến mất khỏi radar. Tắt: đóng app vẫn hiện 2 tiếng</small></span></span><label class="switch"><input type="checkbox" class="dkDndSwitch" onchange="dkDndToggle(this)"><span class="slider"></span></label></div>
     <h3 style="margin:8px 0 4px; font-size:1.05rem;">Hạn mức của bạn</h3>
     <div id="dkQuotaReset" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;"></div>
     <div id="dkQuotaList"><div style="font-size:0.85rem; color:var(--text-muted);">Đang tải hạn mức...</div></div>
@@ -1058,7 +1058,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2027010108"></script>
+<script type="module" src="app.js?v=2027010113"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2027010106"></script>
@@ -2142,7 +2142,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      video chuyen vao chip (khong dung stream/scan/zoom), bam chip mo lai,
      bam X tren chip moi tat han. */
   var dkCamMini=false, dkCamLastSignText='Đang quét biển…';
-  var miniChip=el('<div id="dkCamMiniChip" role="button" aria-label="Mở lại Camera" style="display:none;position:fixed;left:12px;top:calc(76px + var(--safe-top,0px));z-index:2650;max-width:calc(100vw - 24px);box-sizing:border-box;align-items:center;gap:9px;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 6px 5px 5px;box-shadow:0 10px 28px rgba(0,0,0,.38);cursor:pointer">'
+  var miniChip=el('<div id="dkCamMiniChip" role="button" aria-label="Mở lại Camera" style="display:none;position:fixed;left:12px;top:calc(76px + var(--safe-top,0px));z-index:2650;max-width:calc(100vw - 24px);box-sizing:border-box;align-items:center;gap:9px;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 6px 5px 5px;box-shadow:0 10px 28px rgba(0,0,0,.38);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none">'
     +'<span id="dkCamMiniVideo" style="display:block;width:58px;height:38px;flex:0 0 58px;border-radius:999px;overflow:hidden;background:#000"></span>'
     +'<span style="min-width:0;max-width:52vw"><span style="display:block;font-size:.74rem;font-weight:800;line-height:1.15;white-space:nowrap"><span style="color:#22c55e">●</span> Đang quét biển</span>'
     +'<span id="dkCamMiniText" style="display:block;font-size:.72rem;font-weight:700;opacity:.88;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Đang quét biển…</span></span>'
@@ -2194,7 +2194,30 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(dkCamMini||panel.style.display==='none') dkCamRequestOpen(false);
     else dkCamMinimize();
   }
+  var dkCamChipDragged=false;
+  (function(){
+    var sx=0,sy=0,ox=0,oy=0,dragging=false,moved=false;
+    miniChip.addEventListener('pointerdown',function(ev){
+      if(ev.target&&ev.target.id==='dkCamMiniStop') return;
+      var r=miniChip.getBoundingClientRect();
+      sx=ev.clientX; sy=ev.clientY; ox=r.left; oy=r.top; dragging=true; moved=false;
+      try{ miniChip.setPointerCapture(ev.pointerId); }catch(e){}
+    });
+    miniChip.addEventListener('pointermove',function(ev){
+      if(!dragging) return;
+      var dx=ev.clientX-sx, dy=ev.clientY-sy;
+      if(Math.abs(dx)+Math.abs(dy)>6) moved=true;
+      if(!moved) return;
+      miniChip.style.left=Math.max(4,Math.min(window.innerWidth-miniChip.offsetWidth-4,ox+dx))+'px';
+      miniChip.style.top=Math.max(4,Math.min(window.innerHeight-miniChip.offsetHeight-4,oy+dy))+'px';
+    });
+    miniChip.addEventListener('pointerup',function(){
+      dragging=false; dkCamChipDragged=moved; moved=false;
+      setTimeout(function(){ dkCamChipDragged=false; },50);
+    });
+  })();
   miniChip.addEventListener('click',function(e){
+    if(dkCamChipDragged) return;
     if(e.target&&e.target.id==='dkCamMiniStop') return;
     dkCamExpand();
   });
