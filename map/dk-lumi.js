@@ -117,6 +117,8 @@
       + '<div class="dk-lumi-list"></div>'
       + '<div class="dk-lumi-confirm" hidden><button type="button" data-a="confirm">Xác nhận</button>'
       + '<button type="button" data-a="alt" hidden></button>'
+      + '<button type="button" data-a="alt2" hidden></button>'
+      + '<button type="button" data-a="alt3" hidden></button>'
       + '<button type="button" data-a="cancel">Hủy</button></div>'
       + '<div class="dk-lumi-actions">'
       + '<button type="button" data-a="news">Mở tin tức</button>'
@@ -134,6 +136,8 @@
     box.querySelector('[data-a="expand"]').onclick = function () { toggleBubbleList(); };
     box.querySelector('[data-a="confirm"]').onclick = function () { confirmPending(true); };
     box.querySelector('[data-a="alt"]').onclick = function () { altPending(); };
+    box.querySelector('[data-a="alt2"]').onclick = function () { extraPending(2); };
+    box.querySelector('[data-a="alt3"]').onclick = function () { extraPending(3); };
     box.querySelector('[data-a="cancel"]').onclick = function () { confirmPending(false); };
     box.addEventListener('click', function (e) {
       if (box.classList.contains('dk-lumi-full') && e.target === box) closeLumi();
@@ -161,6 +165,11 @@
     var alt = u.box.querySelector('[data-a="alt"]');
     alt.hidden = !(labels && labels.alt);
     if (labels && labels.alt) alt.textContent = labels.alt;
+    ['alt2', 'alt3'].forEach(function (key) {
+      var btn = u.box.querySelector('[data-a="' + key + '"]');
+      btn.hidden = !(labels && labels[key]);
+      if (labels && labels[key]) btn.textContent = labels[key];
+    });
     u.box.querySelector('[data-a="cancel"]').textContent = (labels && labels.cancel) || 'Không';
     setTitle('Cần xác nhận'); setText(question);
     speak(question, listenCommand);
@@ -190,7 +199,7 @@
         : 'Gọi ' + c.name + ' số ' + maskTel(c.tel) + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.',
       { name: c.name, phone: c.tel }, { confirm: 'Có', cancel: 'Không' });
   }
-  var TOOL_LABELS = { map:'Map', directions:'Chỉ đường', metro:'Metro TP.HCM', weather:'Thời tiết', search:'Search', flights:'Vé máy bay', hotels:'Khách sạn', contacts:'Danh bạ' };
+  var TOOL_LABELS = { map:'Map', directions:'Chỉ đường', metro:'Metro Việt Nam', weather:'Thời tiết', search:'Search', flights:'Vé máy bay', hotels:'Khách sạn', contacts:'Danh bạ' };
   function toolOn(id) { return !window.dkConn || !window.dkConn.toolEnabled || window.dkConn.toolEnabled(id); }
   function askEnableTool(id, raw) {
     askConfirm('tool_enable', TOOL_LABELS[id] + ' đang tắt trong mục Kết nối. Bật lại để tôi dùng tiếp không?',
@@ -411,6 +420,12 @@
     if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
     if (kind === 'incident') askContacts('');
     else if (kind === 'mcp_actions' && data && data.actions && data.actions[1]) mcpOpenAction(data.actions[1]);
+  }
+  function extraPending(index) {
+    var kind = state.pending; var data = state.pendingData;
+    state.pending = null; state.pendingData = null;
+    if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true;
+    if (kind === 'mcp_actions' && data && data.actions && data.actions[index]) mcpOpenAction(data.actions[index]);
   }
   function incidentGuide(t) {
     var safe = 'Bạn tấp xe vào lề an toàn, bật đèn cảnh báo, ra khỏi xe ở phía xa dòng xe chạy nếu an toàn. ';
@@ -832,7 +847,7 @@
     if (!action) return;
     if (action.lat != null && action.lng != null && !action.url) {
       closeLumi();
-      if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + (action.label || 'điểm đã chọn'));
+      if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + (action.routeLabel || action.label || 'điểm đã chọn'));
       return;
     }
     var url = action.url || action.fallbackUrl || '';
@@ -918,9 +933,6 @@
         + (it.detail ? '<small>' + esc(it.detail) + '</small>' : '')
         + (it.actionLabel ? '<small class="dk-mcp-action-label">' + esc(it.actionLabel) + '</small>' : '') + '</button>';
     }).join('')
-      + (data.actions && data.actions.length ? '<div class="dk-mcp-actions">' + data.actions.map(function (a, i) {
-          return '<button type="button" data-action="' + i + '">' + esc(a.label) + '</button>';
-        }).join('') + '</div>' : '')
       + (data.receipt ? '<div class="dk-mcp-receipt">' + esc(data.receipt) + '</div>' : '');
     list.querySelectorAll('.dk-mcp-item').forEach(function (b) {
       b.onclick = function () {
@@ -939,16 +951,11 @@
         }
       };
     });
-    list.querySelectorAll('[data-action]').forEach(function (b) {
-      b.onclick = function () {
-        var a = data.actions[Number(b.dataset.action)];
-        askConfirm('mcp_action', 'Bạn có muốn ' + a.label.toLowerCase() + ' không?' + (a.hint ? ' ' + a.hint : ''), { action: a }, { confirm: 'Mở' });
-      };
-    });
     speak(data.tool === 'search.web' ? window.dkMcpAnswerText(data, state.lastSent && state.lastSent.t) : (data.spoken || 'Đã có kết quả.'), function () {
       if (data.actions && data.actions.length) {
+        /* [v380] Chi panel xac nhan chua noi ban ve de the ket qua khong lap cung lua chon. */
         askConfirm('mcp_actions', data.askOpen || 'Bạn có muốn chuyển sang ứng dụng mua vé không?', { actions: data.actions },
-          { confirm: data.actions[0].label.replace(/^Mở /, ''), alt: data.actions[1] ? data.actions[1].label.replace(/^Mở /, '') : '', cancel: 'Không' });
+          { confirm: data.actions[0].label.replace(/^Mở /, ''), alt: data.actions[1] ? data.actions[1].label.replace(/^Mở /, '') : '', alt2: data.actions[2] ? data.actions[2].label.replace(/^Mở /, '') : '', alt3: data.actions[3] ? data.actions[3].label.replace(/^Mở /, '') : '', cancel: 'Không' });
       } else if (data.askOpen && items.length && items[0].url) {
         askConfirm('mcp_open', data.askOpen, { action: { label: items[0].actionLabel || 'Mở nơi bán', url: items[0].url } }, { confirm: 'Chuyển sang' });
       } else listenCommand();
@@ -1303,9 +1310,9 @@
       runMcp('search.web', { query: sq }, raw, 'Search');
       return true;
     }
-    if (/(metro|tau dien)/.test(t) && /(mua ve|gia ve|gia metro|tien ve|ve metro|ga metro|di metro|tu .+ den|gan nhat|bao nhieu)/.test(t)) {
+    if (/(metro|tau dien|cat linh|yen nghia|nhon|cau giay|kim ma|van mieu|ga ha noi)/.test(t) && /(mua ve|gia ve|gia metro|tien ve|ve metro|ve ngay|ve tuan|ve thang|ga metro|di metro|tu .+ den|gan nhat|bao nhieu|chi duong.*ga|dan duong.*ga)/.test(t)) {
       mcpPosition().then(function (pos) {
-        runMcp('metro.plan', pos || {}, raw, 'Metro TP.HCM');
+        runMcp('metro.plan', pos || {}, raw, 'Metro Việt Nam');
       });
       return true;
     }
@@ -1369,7 +1376,7 @@
     { title: 'Bản đồ & di chuyển', items: [
       { id: 'map', label: 'Map', bg: '#dff3e4', fg: '#159947', icon: '<path fill="#16a34a" stroke="none" d="M12 22s7.5-5.6 7.5-11.5a7.5 7.5 0 1 0-15 0C4.5 16.4 12 22 12 22Z"/><circle cx="12" cy="10.3" r="2.8" fill="#fff" stroke="none"/>' },
       { id: 'directions', label: 'Chỉ đường', bg: '#e1ecff', fg: '#2563eb', icon: '<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h.6"/>' },
-      { id: 'metro', label: 'Metro TP.HCM', bg: '#eee7ff', fg: '#7c3aed', icon: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>' }
+      { id: 'metro', label: 'Metro Việt Nam', sub: 'TP.HCM 1 · Hà Nội 2A, 3.1; giá dự kiến, mua ở nơi bán', bg: '#eee7ff', fg: '#7c3aed', icon: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>' }
     ] },
     { title: 'Thông tin', items: [
       { id: 'weather', label: 'Thời tiết', bg: '#fff1d6', fg: '#d97706', icon: '<circle cx="8" cy="8" r="3.4" fill="#f59e0b" stroke="none"/><path fill="#38bdf8" stroke="none" d="M7 19h10.2a4.3 4.3 0 0 0 .7-8.5A6.2 6.2 0 0 0 6 13.2 3.8 3.8 0 0 0 7 19Z"/>' },
@@ -1690,7 +1697,7 @@
         runMcp(tool, args, raw, 'Khách sạn');
         return;
       }
-      var titles = { 'metro.plan': 'Metro TP.HCM', 'weather.current': 'Thời tiết', 'weather.forecast': 'Thời tiết', 'map.search_place': 'Bản đồ & giao thông', 'map.nearby': 'Bản đồ & giao thông', 'map.traffic': 'Bản đồ & giao thông', 'search.web': 'Search' };
+      var titles = { 'metro.plan': 'Metro Việt Nam', 'weather.current': 'Thời tiết', 'weather.forecast': 'Thời tiết', 'map.search_place': 'Bản đồ & giao thông', 'map.nearby': 'Bản đồ & giao thông', 'map.traffic': 'Bản đồ & giao thông', 'search.web': 'Search' };
       if (titles[tool]) {
         if (tool === 'search.web' && !args.query) args.query = raw;
         mcpPosition().then(function (pos) {
@@ -1711,8 +1718,14 @@
       if (state.pending === 'incident' && /(danh ba|nguoi than|goi nguoi)/.test(t)) { altPending(); return; }
       if (state.pending === 'incident' && /(^| )sos( |$)|bat sos|phat sos/.test(t)) { confirmPending(true); return; }
       if (state.pending === 'mcp_actions' && /(vneid|vi en i di)/.test(t)) { altPending(); return; }
-      if (state.pending === 'mcp_actions' && /(momo|mo mo)/.test(t)) { var acts = state.pendingData && state.pendingData.actions; state.pending = null; state.pendingData = null; if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true; mcpOpenAction(acts && acts[2]); return; }
-      if (state.pending === 'mcp_actions' && /(hurc|metro|hcmc)/.test(t)) { confirmPending(true); return; }
+      if (state.pending === 'mcp_actions' && /(momo|mo mo|ha noi metro|hurc|hcmc|mua tai ga)/.test(t)) {
+        var acts = state.pendingData && state.pendingData.actions;
+        var want = /(momo|mo mo)/.test(t) ? 'momo' : /ha noi metro/.test(t) ? 'hanoi-metro' : /(hurc|hcmc)/.test(t) ? 'hurc' : 'station';
+        var chosen = null;
+        (acts || []).forEach(function (a) { if (a.id === want) chosen = a; });
+        if (chosen) { state.pending = null; state.pendingData = null; if (ui) ui.box.querySelector('.dk-lumi-confirm').hidden = true; mcpOpenAction(chosen); return; }
+      }
+      if (state.pending === 'mcp_actions' && /metro/.test(t)) { confirmPending(true); return; }
       if (/^(co|dung|ok|oke)$/.test(t) || /(xac nhan|dong y|dung roi|phat di|gui di|mo di|mo danh ba|doc di)/.test(t)) { confirmPending(true); return; }
       if (/(huy|khong can|khong|thoi|dung)/.test(t)) { confirmPending(false); return; }
       speak('Bạn nói Có để tiếp tục, hoặc Không để bỏ.', listenCommand); return;

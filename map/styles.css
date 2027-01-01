@@ -2395,8 +2395,6 @@ html body #dkNbDots span.on{background:#22c55e}
 #dkLumiBox.dk-lumi-bubble .dk-lumi-actions{justify-content:flex-end}
 
 /* [v362] The MCP can doc duoc tren dien thoai yeu ma khong che ban do khi dang dan duong. */
-.dk-mcp-actions{display:flex;flex-wrap:wrap;gap:8px}
-.dk-mcp-actions button{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:9px 12px;font-weight:800;cursor:pointer}
 .dk-mcp-receipt{font-size:.78rem;opacity:.72;text-align:center;padding:2px 4px}
 .dk-mcp-action-label{opacity:.9!important;font-weight:800}
 /* [v372] The ket noi can quet nhanh bang icon, ten va hanh dong nhu danh sach dau noi tren dien thoai. */

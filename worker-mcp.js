@@ -469,33 +469,140 @@ function mcpItemsResult(tool, provider, items, spoken, extra) {
     spoken, providerCalls: 1
   }, extra || {});
 }
-const MCP_METRO_STATIONS = [
-  ['Bến Thành', 0, 10.7706, 106.6983, ['ben thanh', 'cho ben thanh']],
-  ['Nhà hát Thành phố', 0.6, 10.7767, 106.7030, ['nha hat', 'nha hat thanh pho', 'opera']],
-  ['Ba Son', 2.3, 10.7805, 106.7108, ['ba son']],
-  ['Công viên Văn Thánh', 3.5, 10.7910, 106.7160, ['van thanh', 'cong vien van thanh']],
-  ['Tân Cảng', 4.4, 10.7980, 106.7210, ['tan cang', 'landmark']],
-  ['Thảo Điền', 5.5, 10.8020, 106.7330, ['thao dien']],
-  ['An Phú', 6.7, 10.8030, 106.7450, ['an phu', 'vincom mega mall']],
-  ['Rạch Chiếc', 8.2, 10.8080, 106.7580, ['rach chiec']],
-  ['Phước Long', 9.7, 10.8210, 106.7720, ['phuoc long']],
-  ['Bình Thái', 11.0, 10.8330, 106.7830, ['binh thai']],
-  ['Thủ Đức', 12.8, 10.8460, 106.7880, ['thu duc']],
-  ['Khu Công nghệ cao', 15.2, 10.8570, 106.8060, ['khu cong nghe cao', 'cong nghe cao', 'hi tech']],
-  ['Đại học Quốc gia', 16.7, 10.8700, 106.8140, ['dai hoc quoc gia', 'dhqg', 'suoi tien park']],
-  ['Bến xe Suối Tiên', 19.7, 10.8790, 106.8280, ['ben xe suoi tien', 'suoi tien', 'mien dong moi']]
+/* [v380] Bieu gia tach theo tuyen de lich kiem tra 3 ngay doi dung bang gia, khong sua logic tinh gia. */
+const MCP_METRO_LINES = [
+  {
+    id: 'hcmc1', city: 'TP.HCM', label: 'Metro số 1 TP.HCM Bến Thành – Suối Tiên', short: 'Metro số 1 TP.HCM',
+    fare: { effective_from: '2025-01-21', source: 'Quyết định 5327/QĐ-UBND TP.HCM ngày 21/11/2024', checked_at: '2026-12-25', day: 40000, rangeCash: [7000, 20000], rangeNonCash: [6000, 19000] },
+    stations: [
+      ['Bến Thành', 0, 10.7706, 106.6983, ['ben thanh', 'cho ben thanh']],
+      ['Nhà hát Thành phố', 0.6, 10.7767, 106.7030, ['nha hat thanh pho', 'nha hat', 'opera']],
+      ['Ba Son', 2.3, 10.7805, 106.7108, ['ba son']],
+      ['Công viên Văn Thánh', 3.5, 10.7910, 106.7160, ['cong vien van thanh', 'van thanh']],
+      ['Tân Cảng', 4.4, 10.7980, 106.7210, ['tan cang', 'landmark']],
+      ['Thảo Điền', 5.5, 10.8020, 106.7330, ['thao dien']],
+      ['An Phú', 6.7, 10.8030, 106.7450, ['an phu', 'vincom mega mall']],
+      ['Rạch Chiếc', 8.2, 10.8080, 106.7580, ['rach chiec']],
+      ['Phước Long', 9.7, 10.8210, 106.7720, ['phuoc long']],
+      ['Bình Thái', 11.0, 10.8330, 106.7830, ['binh thai']],
+      ['Thủ Đức', 12.8, 10.8460, 106.7880, ['thu duc']],
+      ['Khu Công nghệ cao', 15.2, 10.8570, 106.8060, ['khu cong nghe cao', 'cong nghe cao', 'hi tech']],
+      ['Đại học Quốc gia', 16.7, 10.8700, 106.8140, ['dai hoc quoc gia', 'dhqg', 'suoi tien park']],
+      ['Bến xe Suối Tiên', 19.7, 10.8790, 106.8280, ['ben xe suoi tien', 'suoi tien', 'mien dong moi']]
+    ]
+  },
+  {
+    id: 'hn2a', city: 'Hà Nội', label: 'Metro Hà Nội tuyến 2A Cát Linh – Yên Nghĩa', short: 'Metro Hà Nội 2A',
+    fare: {
+      effective_from: '2025-08-01', checked_at: '2026-12-25',
+      source: 'Quyết định 3316/QĐ-UBND Hà Nội ngày 27/6/2025, đính chính 3553/QĐ-UBND ngày 30/6/2025; ma trận tiền mặt Hanoi Metro',
+      opening: 8000, perKm: 850, day: 40000, week: 160000, monthPriority: 140000, monthRegular: 280000,
+      rangeCash: [9000, 19000], rangeNonCash: [8595, 18625],
+      cashMatrix: [
+        [0,9,10,11,12,13,14,15,16,17,18,19],[9,0,9,10,11,12,13,14,15,16,18,19],
+        [10,9,0,9,10,11,13,14,15,16,17,18],[11,10,9,0,9,10,11,13,14,15,16,17],
+        [12,11,10,9,0,9,11,12,13,14,15,16],[13,12,11,10,9,0,10,11,12,13,14,15],
+        [14,13,13,12,11,10,0,9,11,12,13,14],[15,14,14,13,12,11,9,0,10,11,12,13],
+        [16,15,15,14,13,12,11,10,0,10,11,12],[17,16,16,15,14,13,12,11,10,0,10,11],
+        [18,18,17,16,15,14,13,12,11,10,0,9],[19,19,18,17,16,15,14,13,12,11,9,0]
+      ]
+    },
+    stations: [
+      ['Cát Linh', 0, 21.0283804, 105.8272765, ['cat linh']],
+      ['La Thành', 0.7, 21.020154, 105.8253499, ['la thanh']],
+      ['Thái Hà', 1.6, 21.0145568, 105.8194727, ['thai ha']],
+      ['Láng', 2.61, 21.0063974, 105.816087, ['ga lang', 'lang']],
+      ['Thượng Đình', 3.69, 20.9976814, 105.8122488, ['thuong dinh']],
+      ['Vành đai 3', 4.74, 20.9922989, 105.8044206, ['vanh dai 3']],
+      ['Phùng Khoang', 6.27, 20.9842848, 105.7930553, ['phung khoang']],
+      ['Văn Quán', 7.44, 20.9777315, 105.7847989, ['van quan']],
+      ['Hà Đông', 8.8, 20.9702189, 105.7749565, ['ga ha dong', 'ha dong']],
+      ['La Khê', 9.95, 20.9638323, 105.7668089, ['la khe']],
+      ['Văn Khê', 11.43, 20.9556405, 105.7561966, ['van khe']],
+      ['Yên Nghĩa', 12.5, 20.9497797, 105.7484253, ['yen nghia']]
+    ]
+  },
+  {
+    id: 'hn31', city: 'Hà Nội', label: 'Metro Hà Nội tuyến 3.1 Nhổn – Cầu Giấy', short: 'Metro Hà Nội 3.1',
+    fare: {
+      effective_from: '2025-08-01', checked_at: '2026-12-25',
+      source: 'Quyết định 3316/QĐ-UBND Hà Nội ngày 27/6/2025, đính chính 3553/QĐ-UBND ngày 30/6/2025; ma trận tiền mặt Hanoi Metro',
+      opening: 8000, perKm: 850, day: 40000, week: 160000, monthPriority: 140000, monthRegular: 280000,
+      rangeCash: [9000, 15000], rangeNonCash: [8935, 14290],
+      cashMatrix: [
+        [0,9,10,11,12,13,14,15],[9,0,9,10,11,12,13,14],[10,9,0,9,10,11,12,13],
+        [11,10,9,0,9,10,11,12],[12,11,10,9,0,9,10,11],[13,12,11,10,9,0,9,10],
+        [14,13,12,11,10,9,0,9],[15,14,13,12,11,10,9,0]
+      ]
+    },
+    stations: [
+      ['Nhổn', 0, 21.0525913, 105.7352317, ['nhon']],
+      ['Minh Khai', 1.1, 21.0479764, 105.7448067, ['minh khai']],
+      ['Phú Diễn', 2.24, 21.0439219, 105.7552704, ['phu dien']],
+      ['Cầu Diễn', 3.04, 21.0412207, 105.7626912, ['cau dien']],
+      ['Lê Đức Thọ', 4.13, 21.0380465, 105.7729903, ['le duc tho']],
+      ['Đại học Quốc gia', 5.12, 21.0366627, 105.782693, ['dai hoc quoc gia ha noi', 'dai hoc quoc gia', 'dhqg ha noi', 'dhqg']],
+      ['Chùa Hà', 6.31, 21.0349218, 105.7943718, ['chua ha']],
+      ['Cầu Giấy', 7.4, 21.0292159, 105.8033629, ['cau giay']]
+    ]
+  }
 ];
-function mcpMetroStation(text) {
+const MCP_METRO_UNDERGROUND = [
+  ['Kim Mã', ['kim ma']], ['Văn Miếu', ['van mieu']], ['Ga Hà Nội', ['ga ha noi']]
+];
+function mcpMetroAllStations() {
+  const out = [];
+  for (const line of MCP_METRO_LINES) line.stations.forEach((station, index) => out.push({ line, station, index }));
+  return out;
+}
+function mcpMetroHits(text) {
   const t = ' ' + mcpNorm(text) + ' ';
-  let best = null;
-  for (const s of MCP_METRO_STATIONS) {
-    for (const a of s[4]) if (t.indexOf(' ' + a + ' ') >= 0 || t.indexOf(a) >= 0) {
-      if (!best || a.length > best.alias.length) best = { station: s, alias: a };
+  const hits = [];
+  for (const entry of mcpMetroAllStations()) {
+    let best = null;
+    for (const alias of entry.station[4]) {
+      const at = t.indexOf(' ' + alias + ' ');
+      if (at >= 0 && (!best || alias.length > best.alias.length)) best = { entry, alias, at };
+    }
+    if (best) hits.push(best);
+  }
+  hits.sort((a, b) => a.at - b.at || b.alias.length - a.alias.length);
+  const slots = [];
+  for (const hit of hits) {
+    const slot = slots.find(x => Math.abs(x.at - hit.at) <= 1 && x.alias === hit.alias);
+    if (slot) slot.candidates.push(hit.entry);
+    else if (!slots.some(x => hit.at >= x.at && hit.at < x.at + x.alias.length + 2)) {
+      slots.push({ at: hit.at, alias: hit.alias, candidates: [hit.entry] });
     }
   }
-  return best ? best.station : null;
+  return slots;
 }
-function mcpMetroFare(km) {
+function mcpMetroCityHint(query, args) {
+  const t = ' ' + mcpNorm([query, args.city, args.from, args.to].filter(Boolean).join(' ')) + ' ';
+  if (/ (ha noi|tuyen 2a|tuyen 3 1|cat linh ha dong|nhon cau giay) /.test(t)) return 'Hà Nội';
+  if (/ (tp hcm|tphcm|sai gon|ho chi minh|metro so 1|ben thanh suoi tien) /.test(t)) return 'TP.HCM';
+  return '';
+}
+function mcpMetroResolveSlots(slots, query, args) {
+  const city = mcpMetroCityHint(query, args);
+  const knownLineIds = new Set();
+  for (const slot of slots) if (slot.candidates.length === 1) knownLineIds.add(slot.candidates[0].line.id);
+  const lat = Number(args.lat), lng = Number(args.lng);
+  const hasGps = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+  return slots.map(slot => {
+    if (slot.candidates.length === 1) return slot.candidates[0];
+    const sameLine = slot.candidates.filter(x => knownLineIds.has(x.line.id));
+    if (sameLine.length === 1) return sameLine[0];
+    const sameCity = city ? slot.candidates.filter(x => x.line.city === city) : [];
+    if (sameCity.length === 1) return sameCity[0];
+    if (hasGps) {
+      const ranked = slot.candidates.map(x => ({ x, d: mcpDistanceKm(lat, lng, x.station[2], x.station[3]) })).sort((a, b) => a.d - b.d);
+      if (ranked[0] && ranked[0].d <= 60) return ranked[0].x;
+    }
+    return null;
+  });
+}
+function mcpMetroFareHcmc(km) {
   if (km <= 7) return 7000;
   if (km <= 8.5) return 9000;
   if (km <= 10) return 10000;
@@ -535,64 +642,136 @@ function mcpMetroPolicy(nowMs) {
       : '';
   return { dateKey, freeToday, supportActive, detailNote, spokenNote };
 }
-function mcpMetroPlan(args, query, nowMs) {
-  const queryStations = [];
-  const queryNorm = ' ' + mcpNorm(query) + ' ';
-  for (const station of MCP_METRO_STATIONS) {
-    let at = -1;
-    for (const alias of station[4]) { const hit = queryNorm.indexOf(alias); if (hit >= 0 && (at < 0 || hit < at)) at = hit; }
-    if (at >= 0) queryStations.push({ station, at });
+function mcpMetroMoney(v) { return Math.round(v).toLocaleString('vi-VN') + 'đ'; }
+function mcpMetroKm(v) { return v.toFixed(1).replace('.', ','); }
+function mcpMetroFarePair(from, to) {
+  const km = Math.abs(to.station[1] - from.station[1]);
+  if (from.line.id === 'hcmc1') {
+    const cash = mcpMetroFareHcmc(km);
+    return { km, cash, nonCash: cash - 1000, nonCashExact: true };
   }
-  queryStations.sort((a, b) => a.at - b.at);
-  const from = mcpMetroStation(args.from || '') || (queryStations[0] && queryStations[0].station) || null;
-  const to = mcpMetroStation(args.to || '') || (queryStations.length > 1 ? queryStations[queryStations.length - 1].station : null);
-  let nearest = null;
-  if (Number.isFinite(Number(args.lat)) && Number.isFinite(Number(args.lng))) {
-    nearest = MCP_METRO_STATIONS.map(s => ({ s, d: mcpDistanceKm(Number(args.lat), Number(args.lng), s[2], s[3]) })).sort((a, b) => a.d - b.d)[0];
-  }
-  const start = from || (nearest ? nearest.s : null);
-  const policy = mcpMetroPolicy(nowMs);
-  const detailWithPolicy = base => policy.detailNote ? policy.detailNote + ' Giá gốc: ' + base + '.' : base;
-  const items = [];
-  let spoken = '';
-  if (start && to && start[0] !== to[0]) {
-    const km = Math.abs(to[1] - start[1]);
-    const cash = mcpMetroFare(km);
-    const baseDetail = 'khoảng ' + km.toFixed(1) + ' km · vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + 'đ không tiền mặt, ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt';
-    items.push({ id: 'metro-route', title: start[0] + ' → ' + to[0], detail: detailWithPolicy(baseDetail), lat: start[2], lng: start[3], actionLabel: 'Dẫn đường tới ga' });
-    spoken = policy.freeToday
-      ? policy.spokenNote + ' Chặng ' + start[0] + ' đến ' + to[0] + ' giá gốc ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. Bạn muốn mở app lấy QR miễn phí không?'
-      : policy.supportActive
-        ? 'Đi Metro ' + start[0] + ' đến ' + to[0] + ': vé dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. ' + policy.spokenNote + ' Bạn muốn chuyển sang app mua vé không?'
-        : 'Đi Metro từ ' + start[0] + ' đến ' + to[0] + ' khoảng ' + km.toFixed(1) + ' km. Vé lượt dự kiến ' + (cash - 1000).toLocaleString('vi-VN') + ' đồng không tiền mặt hoặc ' + cash.toLocaleString('vi-VN') + ' đồng tiền mặt. Giá cuối theo cổng soát vé. Bạn muốn chuyển sang app mua vé không?';
-  } else if (nearest) {
-    const baseDetail = 'cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay · vé lượt 6.000–19.000đ không tiền mặt';
-    items.push({ id: 'metro-nearest', title: 'Ga gần nhất: ' + nearest.s[0], detail: detailWithPolicy(baseDetail), lat: nearest.s[2], lng: nearest.s[3], actionLabel: 'Dẫn đường tới ga' });
-    spoken = policy.spokenNote
-      ? policy.spokenNote + ' Ga gần nhất là ' + nearest.s[0] + ', cách khoảng ' + nearest.d.toFixed(1) + ' km. Bạn muốn mở app, hay dẫn đường tới ga?'
-      : 'Ga Metro gần nhất là ' + nearest.s[0] + ', cách khoảng ' + nearest.d.toFixed(1) + ' km đường chim bay. Bạn muốn chuyển sang app mua vé, hay dẫn đường tới ga?';
-  } else {
-    const baseDetail = '14 ga · vé lượt 6.000–19.000đ không tiền mặt, 7.000–20.000đ tiền mặt · vé ngày 40.000đ';
-    items.push({ id: 'metro-line', title: 'Metro số 1 Bến Thành – Suối Tiên', detail: detailWithPolicy(baseDetail), lat: 10.7706, lng: 106.6983, actionLabel: 'Dẫn đường tới Bến Thành' });
-    spoken = policy.freeToday
-      ? policy.spokenNote + ' Tuyến có 14 ga Bến Thành đến Bến xe Suối Tiên; giá gốc 6.000–19.000 đồng không tiền mặt. Bạn muốn mở app lấy QR miễn phí không?'
-      : policy.supportActive
-        ? 'Metro số 1 có 14 ga Bến Thành đến Bến xe Suối Tiên. Vé gốc 6.000–19.000 đồng không tiền mặt. ' + policy.spokenNote + ' Bạn muốn chuyển sang app mua vé không?'
-        : 'Metro số 1 có 14 ga từ Bến Thành đến Bến xe Suối Tiên. Vé lượt không tiền mặt từ 6.000 đến 19.000 đồng tùy chặng. Bạn muốn chuyển sang app mua vé không?';
-  }
+  const cash = from.line.fare.cashMatrix[from.index][to.index] * 1000;
+  const nonCash = Math.round((from.line.fare.opening + from.line.fare.perKm * km) / 5) * 5;
+  const first = Math.min(from.index, to.index), last = Math.max(from.index, to.index);
+  return { km, cash, nonCash, nonCashExact: first === 0 && (last === 1 || last === from.line.stations.length - 1) };
+}
+function mcpMetroPassText(line) {
+  const f = line.fare;
+  if (line.city === 'Hà Nội') return 'vé ngày ' + mcpMetroMoney(f.day) + ', vé tuần ' + mcpMetroMoney(f.week) + ', vé tháng ưu tiên ' + mcpMetroMoney(f.monthPriority) + ' hoặc thường ' + mcpMetroMoney(f.monthRegular);
+  return 'vé ngày ' + mcpMetroMoney(f.day);
+}
+function mcpMetroFareNote(line) {
+  const d = line.fare.effective_from.split('-').reverse().join('/');
+  return 'Biểu giá hiệu lực ' + d + ', kiểm tra 25/12/2026; giá cuối tại cổng soát vé hoặc app nơi bán.';
+}
+function mcpMetroActions(city, stationEntry, policy) {
   const play = id => 'https://play.google.com/store/apps/details?id=' + id;
   const intent = id => 'intent://#Intent;package=' + id + ';S.browser_fallback_url=' + encodeURIComponent(play(id)) + ';end';
+  const station = stationEntry ? {
+    id: 'station', label: 'Mua tại ga', routeLabel: 'ga ' + stationEntry.station[0],
+    lat: stationEntry.station[2], lng: stationEntry.station[3]
+  } : null;
+  if (city === 'Hà Nội') return [
+    { id: 'hanoi-metro', label: 'Mở Hà Nội Metro', url: intent('com.vnurban.hspeedtrain'), fallbackUrl: play('com.vnurban.hspeedtrain'), hint: 'App chính thức của Hanoi Metro; nếu chưa cài, bạn có thể mua tại ga thay vì cài.' },
+    { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid'), hint: 'Vào dịch vụ giao thông/Metro nếu tài khoản của bạn đã được mở tính năng này.' },
+    station
+  ].filter(Boolean);
+  if (city === 'TP.HCM') return [
+    { id: 'hurc', label: 'Mở HCMC Metro HURC', url: intent('com.fts.metro'), fallbackUrl: play('com.fts.metro'), hint: policy && policy.freeToday ? 'Chọn QR APEC 2027 để lấy QR miễn phí hôm nay.' : '' },
+    { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid'), hint: policy && policy.freeToday ? 'Vào Giao thông vận tải → Metro để tạo QR miễn phí hôm nay.' : 'Vào Dịch vụ giao thông → Metro.' },
+    { id: 'momo', label: 'Mở MoMo', url: intent('com.mservice.momotransfer'), fallbackUrl: play('com.mservice.momotransfer') },
+    station
+  ].filter(Boolean);
+  return [
+    { id: 'hanoi-metro', label: 'Mở Hà Nội Metro', url: intent('com.vnurban.hspeedtrain'), fallbackUrl: play('com.vnurban.hspeedtrain') },
+    { id: 'hurc', label: 'Mở HCMC Metro HURC', url: intent('com.fts.metro'), fallbackUrl: play('com.fts.metro') },
+    { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid') }
+  ];
+}
+function mcpMetroPlan(args, query, nowMs) {
+  args = args || {};
+  const policy = mcpMetroPolicy(nowMs);
+  const qNorm = ' ' + mcpNorm(query) + ' ';
+  const underground = MCP_METRO_UNDERGROUND.find(x => x[1].some(a => qNorm.indexOf(' ' + a + ' ') >= 0));
+  const slots = mcpMetroHits([args.from, args.to].filter(Boolean).join(' den ') || query);
+  const resolved = mcpMetroResolveSlots(slots, query, args);
+  const lat = Number(args.lat), lng = Number(args.lng);
+  const hasGps = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+  const cityHint = mcpMetroCityHint(query, args);
+  let nearest = null;
+  if (hasGps) {
+    const pool = mcpMetroAllStations().filter(x => !cityHint || x.line.city === cityHint);
+    nearest = pool.map(entry => ({ entry, d: mcpDistanceKm(lat, lng, entry.station[2], entry.station[3]) })).sort((a, b) => a.d - b.d)[0];
+  }
+  const items = [];
+  let spoken = '';
+  let actionCity = cityHint;
+  let actionStation = null;
+  let askOpen = 'Bạn có muốn chuyển sang app mua vé Metro không? DriveKit chưa bán QR vé trong app, không bắt cài app; mua tại ga vẫn được.';
+
+  if (underground) {
+    const cauGiay = mcpMetroAllStations().find(x => x.line.id === 'hn31' && x.station[0] === 'Cầu Giấy');
+    items.push({ id: 'metro-underground', title: underground[0] + ' chưa vận hành', detail: 'Đoạn ngầm Cầu Giấy – Kim Mã – Cát Linh – Văn Miếu – Ga Hà Nội chưa mở cho khách, DriveKit không báo giá vé đoạn này. Ga đang chạy gần nhất ở phía tây là Cầu Giấy; Cát Linh đang chạy trên tuyến 2A.', lat: cauGiay.station[2], lng: cauGiay.station[3], actionLabel: 'Dẫn đường tới ga Cầu Giấy' });
+    spoken = underground[0] + ' thuộc đoạn ngầm tuyến 3.1, hiện chưa vận hành nên chưa có giá vé để tính. Bạn có thể đi tới ga Cầu Giấy của đoạn trên cao, hoặc ga Cát Linh của tuyến 2A.';
+    actionCity = 'Hà Nội'; actionStation = cauGiay;
+  } else if (slots.length && resolved.some(x => !x)) {
+    items.push({ id: 'metro-ambiguous', title: 'Ga Đại học Quốc gia ở thành phố nào?', detail: 'Có ga Đại học Quốc gia trên Metro số 1 TP.HCM và tuyến 3.1 Hà Nội. Nói rõ “Đại học Quốc gia Hà Nội” hoặc “Đại học Quốc gia TP.HCM”, hoặc bật vị trí để Lumi chọn theo nơi bạn đang đứng.', actionLabel: 'Nói rõ thành phố' });
+    spoken = 'Ga Đại học Quốc gia có ở cả TP.HCM và Hà Nội. Bạn muốn ga ở Hà Nội hay TP.HCM?';
+    askOpen = '';
+  } else {
+    let from = resolved[0] || null;
+    let to = resolved.length > 1 ? resolved[resolved.length - 1] : null;
+    if (from && to && from.line.id === to.line.id && from.index === to.index) to = null;
+    if (!from && nearest && to) from = nearest.entry;
+    if (from && to && from.line.id !== to.line.id) {
+      actionCity = from.line.city; actionStation = from;
+      if (from.line.city !== to.line.city) {
+        items.push({ id: 'metro-no-route', title: from.station[0] + ' → ' + to.station[0] + ': không có Metro nối hai thành phố', detail: from.line.label + ' và ' + to.line.label + ' là hai hệ thống riêng, không đi Metro xuyên TP.HCM–Hà Nội được và không có giá vé liên thông.', lat: from.station[2], lng: from.station[3], actionLabel: 'Dẫn đường tới ga ' + from.station[0] });
+        spoken = 'Không có tuyến Metro nối TP.HCM với Hà Nội. ' + from.station[0] + ' thuộc ' + from.line.short + ', còn ' + to.station[0] + ' thuộc ' + to.line.short + ', nên không có một giá vé Metro cho cả hành trình này.';
+      } else {
+        const transferA = mcpMetroAllStations().find(x => x.line.id === 'hn2a' && x.station[0] === 'Cát Linh');
+        const transferB = mcpMetroAllStations().find(x => x.line.id === 'hn31' && x.station[0] === 'Cầu Giấy');
+        const firstEnd = from.line.id === 'hn2a' ? transferA : transferB;
+        const secondStart = to.line.id === 'hn2a' ? transferA : transferB;
+        const leg1 = from.index === firstEnd.index ? { cash: 0, nonCash: 0 } : mcpMetroFarePair(from, firstEnd);
+        const leg2 = secondStart.index === to.index ? { cash: 0, nonCash: 0 } : mcpMetroFarePair(secondStart, to);
+        const surfaceKm = mcpDistanceKm(transferA.station[2], transferA.station[3], transferB.station[2], transferB.station[3]);
+        items.push({ id: 'metro-cross-line', title: from.station[0] + ' → ' + to.station[0] + ': hai tuyến chưa nối trực tiếp', detail: 'Đi ' + from.line.short + ' tới ' + firstEnd.station[0] + ', tự chuyển mặt đất khoảng ' + mcpMetroKm(surfaceKm) + ' km đường chim bay tới ' + secondStart.station[0] + ', rồi đi ' + to.line.short + ' tới ' + to.station[0] + '. Hai vé Metro riêng, chưa gồm xe buýt/taxi đoạn chuyển: tiền mặt ' + mcpMetroMoney(leg1.cash + leg2.cash) + ', không tiền mặt khoảng ' + mcpMetroMoney(leg1.nonCash + leg2.nonCash) + '. ' + mcpMetroPassText(from.line) + '. ' + mcpMetroFareNote(from.line), lat: from.station[2], lng: from.station[3], actionLabel: 'Dẫn đường tới ga ' + from.station[0] });
+        spoken = 'Tuyến 2A và 3.1 Hà Nội chưa nối trực tiếp. Bạn đi tới ' + firstEnd.station[0] + ', chuyển mặt đất khoảng ' + mcpMetroKm(surfaceKm) + ' km tới ' + secondStart.station[0] + ', rồi đi tiếp tới ' + to.station[0] + '. Hai vé Metro riêng khoảng ' + mcpMetroMoney(leg1.nonCash + leg2.nonCash) + ' không tiền mặt hoặc ' + mcpMetroMoney(leg1.cash + leg2.cash) + ' tiền mặt, chưa gồm đoạn chuyển mặt đất.';
+      }
+    } else if (from && to) {
+      const fare = mcpMetroFarePair(from, to);
+      const nonCashLabel = (fare.nonCashExact ? '' : 'khoảng ') + mcpMetroMoney(fare.nonCash);
+      items.push({ id: 'metro-route', title: from.station[0] + ' → ' + to.station[0], detail: from.line.label + ' · khoảng ' + mcpMetroKm(fare.km) + ' km tính giá · vé lượt ' + nonCashLabel + ' không tiền mặt, ' + mcpMetroMoney(fare.cash) + ' tiền mặt · ' + mcpMetroPassText(from.line) + '. ' + mcpMetroFareNote(from.line), lat: from.station[2], lng: from.station[3], actionLabel: 'Dẫn đường tới ga ' + from.station[0] });
+      spoken = 'Đi ' + from.line.short + ' từ ' + from.station[0] + ' đến ' + to.station[0] + ', vé lượt ' + nonCashLabel + ' không tiền mặt hoặc ' + mcpMetroMoney(fare.cash) + ' tiền mặt. ' + mcpMetroPassText(from.line).replace(/^v/, 'V') + '. Giá cuối theo cổng soát vé hoặc app nơi bán. Bạn muốn chuyển sang app mua vé không?';
+      actionCity = from.line.city; actionStation = from;
+    } else if (from || nearest) {
+      const entry = from || nearest.entry;
+      const line = entry.line;
+      const nearText = nearest && entry === nearest.entry ? 'Cách khoảng ' + mcpMetroKm(nearest.d) + ' km đường chim bay · ' : '';
+      items.push({ id: 'metro-nearest', title: (from ? 'Ga ' : 'Ga gần nhất: ') + entry.station[0], detail: nearText + line.label + ' · vé lượt ' + mcpMetroMoney(line.fare.rangeNonCash[0]) + '–' + mcpMetroMoney(line.fare.rangeNonCash[1]) + ' không tiền mặt, ' + mcpMetroMoney(line.fare.rangeCash[0]) + '–' + mcpMetroMoney(line.fare.rangeCash[1]) + ' tiền mặt · ' + mcpMetroPassText(line) + '. ' + mcpMetroFareNote(line), lat: entry.station[2], lng: entry.station[3], actionLabel: 'Dẫn đường tới ga ' + entry.station[0] });
+      spoken = (from ? 'Ga ' + entry.station[0] + ' thuộc ' + line.label + '. ' : 'Ga Metro gần nhất là ' + entry.station[0] + ' thuộc ' + line.short + ', cách khoảng ' + mcpMetroKm(nearest.d) + ' km đường chim bay. ') + 'Vé lượt không tiền mặt từ ' + mcpMetroMoney(line.fare.rangeNonCash[0]) + ' đến ' + mcpMetroMoney(line.fare.rangeNonCash[1]) + ' tùy chặng. Bạn muốn dẫn đường tới ga hay chuyển sang app mua vé?';
+      actionCity = line.city; actionStation = entry;
+    } else {
+      for (const line of MCP_METRO_LINES) {
+        const first = line.stations[0];
+        items.push({ id: 'metro-line-' + line.id, title: line.label, detail: line.stations.length + ' ga · vé lượt ' + mcpMetroMoney(line.fare.rangeNonCash[0]) + '–' + mcpMetroMoney(line.fare.rangeNonCash[1]) + ' không tiền mặt, ' + mcpMetroMoney(line.fare.rangeCash[0]) + '–' + mcpMetroMoney(line.fare.rangeCash[1]) + ' tiền mặt · ' + mcpMetroPassText(line) + '. ' + mcpMetroFareNote(line), lat: first[2], lng: first[3], actionLabel: 'Dẫn đường tới ga ' + first[0] });
+      }
+      spoken = 'DriveKit đang tính Metro số 1 TP.HCM, tuyến 2A Cát Linh đến Yên Nghĩa và tuyến 3.1 Nhổn đến Cầu Giấy ở Hà Nội. Bạn nói ga đi và ga đến, tôi tính giá vé dự kiến. Mua vé vẫn ở app nơi bán chính thức hoặc tại ga.';
+      actionCity = cityHint;
+    }
+  }
+  if (policy.detailNote && (actionCity === 'TP.HCM' || (!actionCity && items.some(x => x.id === 'metro-line-hcmc1')))) {
+    const target = items.find(x => x.id === 'metro-line-hcmc1') || items[0];
+    if (target) target.detail = policy.detailNote + ' Giá gốc: ' + target.detail;
+    spoken = policy.spokenNote + ' ' + spoken;
+    if (policy.freeToday && askOpen) askOpen = 'Bạn có muốn mở app để lấy QR miễn phí Metro hôm nay không? DriveKit chưa bán QR vé trong app, không bắt cài app; mua tại ga vẫn được.';
+  }
   return mcpItemsResult('metro.plan', 'drivekit-metro', items, spoken, {
     farePolicy: MCP_METRO_FARE_POLICY,
-    actions: [
-      { id: 'hurc', label: 'Mở HCMC Metro HURC', url: intent('com.fts.metro'), fallbackUrl: play('com.fts.metro'), hint: policy.freeToday ? 'Chọn QR APEC 2027 để lấy QR miễn phí hôm nay.' : '' },
-      { id: 'vneid', label: 'Mở VNeID', url: intent('com.vnid'), fallbackUrl: play('com.vnid'), hint: policy.freeToday ? 'Vào Giao thông vận tải → Metro để tạo QR miễn phí hôm nay.' : 'Vào Dịch vụ giao thông → Metro.' },
-      { id: 'momo', label: 'Mở MoMo', url: intent('com.mservice.momotransfer'), fallbackUrl: play('com.mservice.momotransfer') },
-      { id: 'station', label: 'Mua tại ga', lat: items[0].lat, lng: items[0].lng }
-    ],
-    askOpen: policy.freeToday
-      ? 'Bạn có muốn mở app để lấy QR miễn phí Metro hôm nay không? DriveKit chưa bán QR vé trong app.'
-      : 'Bạn có muốn chuyển sang app mua vé Metro không? DriveKit chưa bán QR vé trong app.'
+    actions: askOpen ? mcpMetroActions(actionCity, actionStation, policy) : [],
+    askOpen,
+    fareMeta: MCP_METRO_LINES.map(line => ({ line: line.id, effective_from: line.fare.effective_from, source: line.fare.source, checked_at: line.fare.checked_at }))
   });
 }
 async function mcpMapFetch(path, params) {
@@ -1191,7 +1370,7 @@ async function mcpStatus(env, row, admin, usage) {
       { id: 'calendar', label: 'Google Calendar', state: 'oauth', note: 'Đọc lịch cần kết nối Google Calendar; FREE chỉ đọc, gói trả phí tạo/xóa được.' },
       { id: 'flights', label: 'Vé máy bay', state: 'ready', note: 'Kiwi tìm vé và trả link đặt; thanh toán ở nơi bán.' },
       { id: 'hotels', label: 'Khách sạn', state: 'ready', note: 'trivago so giá VND và trả link nơi bán.' },
-      { id: 'metro', label: 'Metro TP.HCM', state: 'ready', note: mcpMetroPolicy().freeToday ? 'Hôm nay 1/1/2027 miễn vé Metro số 1 khi quét CCCD/QR miễn phí; mua thường vẫn bị trừ, không hoàn.' : mcpMetroPolicy().supportActive ? 'Tính ga/giá dự kiến; từ 1/1/2027 học sinh phổ thông TP.HCM và nhóm quy định hỗ trợ 100% vé.' : 'Tính ga và giá vé dự kiến rồi hỏi chuyển app mua vé.' }
+      { id: 'metro', label: 'Metro Việt Nam', state: 'ready', note: mcpMetroPolicy().freeToday ? 'Hôm nay 1/1/2027 miễn vé Metro số 1 TP.HCM khi quét CCCD/QR miễn phí; mua thường vẫn bị trừ, không hoàn. Hà Nội 2A, 3.1 tính giá dự kiến.' : mcpMetroPolicy().supportActive ? 'TP.HCM tuyến 1, Hà Nội 2A và 3.1; từ 1/1/2027 học sinh phổ thông TP.HCM và nhóm quy định hỗ trợ 100% vé.' : 'TP.HCM tuyến 1, Hà Nội 2A và 3.1 Nhổn–Cầu Giấy; tính ga, giá vé dự kiến rồi hỏi chuyển app nơi bán hoặc mua tại ga.' }
     ],
     tools: MCP_TOOLS
   };
