@@ -1468,6 +1468,7 @@ window.closePerfSettings = function() {
 try { setTimeout(dkPerfApply, 1500); } catch (e) {}
 })();
 </script>
+<script src="dk-model-chip.js?v=2027010101"></script>
 <script>
 (function(){
   if(document.getElementById('dkCamSignBtn')) return;
@@ -1655,8 +1656,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      camera (canh bao nhe 'co camera phia truoc'), CCTV_gantry cho
      camera tren can/long mon (canh bao manh). Khong bat buoc hop ky
      thuat. Lop Camera cu tu may chu chuan hoa ve CCTV. */
-  function dkIsCam(sign){ return sign==='CCTV'||sign==='CCTV_gantry'||sign==='Camera'; }
-  function dkNormCam(sign){ return sign==='Camera'?'CCTV':sign; }
+  function dkIsCam(sign){ return sign==='CCTV'||sign==='CCTV_gantry'||sign==='Camera'||sign==='traffic_camera'; }
+  function dkNormCam(sign){ return (sign==='Camera'||sign==='traffic_camera')?'CCTV':sign; }
   function dkCamVehSens(){ try{ var n=parseInt(localStorage.getItem('dk_cam_veh_sens')||'3',10); return isFinite(n)?Math.max(1,Math.min(5,n)):3; }catch(e){ return 3; } }
   function dkCamFrontCm(){ try{ var n=parseInt(localStorage.getItem('dk_cam_front_cm')||'80',10); return isFinite(n)?Math.max(0,Math.min(400,n)):80; }catch(e){ return 80; } }
   function dkSpeedKmh(){
@@ -2138,6 +2139,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     +'<button id="dkCamSignStop" style="display:none;position:absolute;right:0;bottom:calc(100% + 8px);padding:11px 22px;border:none;border-radius:12px;background:#991b1b;color:#fff;font-size:14px;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.45)"><i class="fa-solid fa-power-off" style="margin-right:7px"></i>Tắt</button></span>'
     +'</div></div></div>');
   document.body.appendChild(btn); document.body.appendChild(panel);
+  if(window.DKModelChip) dkModelChipUi=window.DKModelChip.mount(panel,{getTier:dkCamTier,getActiveId:function(){ return dkRunningModelId||dkModelChoiceId; },onSelect:dkModelSelect,onStatus:function(t){ status(t); }});
   /* Chip thu nho camera duoi thanh search: dong sheet khi dang quet thi
      video chuyen vao chip (khong dung stream/scan/zoom), bam chip mo lai,
      bam X tren chip moi tat han. */
@@ -2597,8 +2599,34 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     buf=null;
     return session;
   }
-  var DK_MODEL_ACTIVE=window.DK_MODEL_ACTIVE={cache:'dk-sign-model-v7-cctv108',file:'sign108-cctv-trial-2-fp16.onnx',url:'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',bytes:19167093};
-  var dkActiveClasses=SIGN_CLASSES;
+  var DK_MODEL_DEFAULT={id:'live108',name:'Mặc định',cache:'dk-sign-model-v7-cctv108',file:'sign108-cctv-trial-2-fp16.onnx',url:'https://dk-model-duongviet.pages.dev/sign108-cctv-trial-2-fp16.onnx',bytes:19167093,classes:SIGN_CLASSES};
+  var dkModelChoiceId='live108';
+  try{ var _dkChoice=localStorage.getItem('dk_cam_model_choice'); if(_dkChoice==='nano'||_dkChoice==='small'||_dkChoice==='medium') dkModelChoiceId=_dkChoice; }catch(e){}
+  function dkModelById(id){
+    if(window.DKModelChip){ var hit=window.DKModelChip.catalog.filter(function(m){ return m.id===id; })[0]; if(hit) return hit; }
+    return DK_MODEL_DEFAULT;
+  }
+  var DK_MODEL_ACTIVE=window.DK_MODEL_ACTIVE=dkModelById(dkModelChoiceId);
+  var dkActiveClasses=DK_MODEL_ACTIVE.classes||SIGN_CLASSES;
+  var dkRunningModelId=null, dkModelChipUi=null;
+  /* [v405] WHY: doi mo hinh phai nha phien cu truoc khi nap ban moi,
+     hai phien cung resident la duong thang toi tran RAM may yeu. */
+  async function dkModelSelect(m){
+    var target=m||DK_MODEL_DEFAULT;
+    if(m&&dkCamTier()==='weak'&&m.id==='nano'&&!confirm('Máy yếu chạy Nano trong máy có thể lag. Vẫn chọn Nano?')) return;
+    if(m&&dkCamTier()!=='strong'&&m.id==='medium'&&!confirm('Medium nặng 41 MB và tốn RAM, máy này có thể lag. Vẫn chọn Medium?')) return;
+    dkModelChoiceId=target.id; DK_MODEL_ACTIVE=window.DK_MODEL_ACTIVE=target;
+    try{ localStorage.setItem('dk_cam_model_choice',target.id); }catch(e){}
+    if(ortSession&&ortSession.release) try{ ortSession.release(); }catch(e){}
+    ortSession=null; ortLoading=null; dkModelReadyShown=false; dkRunningModelId=null;
+    dkActiveClasses=target.classes||SIGN_CLASSES;
+    if(dkModelChipUi) dkModelChipUi.renderChip();
+    if(dkNativeOn){ status('Đã chọn mô hình '+target.name+'. Tắt rồi bật lại camera để camera gốc nạp bản này.'); return; }
+    status('Đã chọn mô hình '+target.name+(target.id==='live108'?' 108 lớp.':' 85 lớp, thiếu một số lớp so với bản mặc định.'));
+    if(typeof dkCamRunning!=='undefined'&&dkCamRunning&&!dkCamWeakServer()){
+      try{ await loadModelReady(); }catch(e){}
+    }
+  }
   /* Minh chot 2026-12-31: chi dung ban mo hinh moi nhat. Tai/nap loi thi
      bao loi ro, khong lui ve ban cu. Ban moi nap thanh cong thi ep xoa
      moi ban mo hinh bien/camera cu con nam trong may (Cache Storage,
@@ -2611,12 +2639,14 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         var keys=await caches.keys();
         for(var i=0;i<keys.length;i++){
           var k=keys[i];
-          if(k.indexOf('dk-sign-model-')===0&&k!==DK_MODEL_ACTIVE.cache){ await caches.delete(k); continue; }
+          var _dkKeepCaches=[DK_MODEL_DEFAULT.cache].concat(window.DKModelChip?window.DKModelChip.catalog.map(function(m){ return m.cache; }):[]);
+          if(k.indexOf('dk-sign-model-')===0&&_dkKeepCaches.indexOf(k)<0){ await caches.delete(k); continue; }
           try{
             var cache=await caches.open(k), reqs=await cache.keys();
             for(var j=0;j<reqs.length;j++){
               var name=''; try{ name=new URL(reqs[j].url).pathname.split('/').pop()||''; }catch(e){}
-              if(/^sign[0-9a-z-]*\.onnx$/i.test(name)&&name!==DK_MODEL_ACTIVE.file) await cache.delete(reqs[j]);
+              var _dkKeepFiles=[DK_MODEL_DEFAULT.file].concat(window.DKModelChip?window.DKModelChip.catalog.map(function(m){ return m.file; }):[]);
+              if(/^sign[0-9a-z-]*\.onnx$/i.test(name)&&_dkKeepFiles.indexOf(name)<0) await cache.delete(reqs[j]);
             }
           }catch(e){}
         }
@@ -2641,9 +2671,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function loadMergedModel(){
     if(ortSession) return Promise.resolve(ortSession);
     if(ortLoading) return ortLoading;
-    ortLoading=loadOneModel(DK_MODEL_ACTIVE.cache,DK_MODEL_ACTIVE.file,DK_MODEL_ACTIVE.url,DK_MODEL_ACTIVE.bytes,'mô hình gộp biển báo và camera')
+    ortLoading=loadOneModel(DK_MODEL_ACTIVE.cache,DK_MODEL_ACTIVE.file,DK_MODEL_ACTIVE.url,DK_MODEL_ACTIVE.bytes,'mô hình '+DK_MODEL_ACTIVE.name)
       .then(function(s){
-        dkActiveClasses=SIGN_CLASSES; ortSession=s;
+        dkActiveClasses=DK_MODEL_ACTIVE.classes||SIGN_CLASSES; ortSession=s; dkRunningModelId=DK_MODEL_ACTIVE.id; if(dkModelChipUi) dkModelChipUi.renderChip();
         /* Xoa ban cu ngay sau khi ban moi nap thanh cong; khong cho
            viec xoa xong moi quet, va khong go mo hinh dang resident. */
         Promise.resolve(dkPurgeOldSignModels()).catch(function(){});
@@ -2658,11 +2688,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{ if(window.DKResource) window.DKResource.claimResident('vision',95); }catch(e){}
     return loadMergedModel().then(function(s){
       modelLoadHide();
-      if(!dkModelReadyShown){ dkModelReadyShown=true; status('Mô hình gộp biển báo và camera đã sẵn sàng.'); }
+      if(!dkModelReadyShown){ dkModelReadyShown=true; status('Mô hình '+DK_MODEL_ACTIVE.name+' đã sẵn sàng.'); }
       return s;
     }).catch(function(e){
       modelLoadHide();
-      status('Không tải được mô hình mới nhất ('+String(e&&e.message||e)+'). Kiểm tra mạng rồi bật lại camera.');
+      status('Không tải được mô hình '+DK_MODEL_ACTIVE.name+' ('+String(e&&e.message||e)+'). File có thể chưa được đưa lên máy chủ mô hình; chọn lại bản mặc định 108 lớp ở chip góc trên phải.');
       throw e;
     });
   }

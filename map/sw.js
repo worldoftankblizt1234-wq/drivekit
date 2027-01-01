@@ -24,6 +24,7 @@ const SHELL_FILES = [
   './dictionary.js',
   './resource-router.js',
   './dk-cv-trigger.js',
+  './dk-model-chip.js',
   './tv.js',
   './poi-categories.js',
   './places-pack.js',
