@@ -5,72 +5,54 @@ DriveKit là ứng dụng web bản đồ và dẫn đường dành cho người
 - Trang giới thiệu: https://drive-kit.pages.dev/
 - Bản đồ: https://drive-kit.pages.dev/map/
 
-## Tính năng chính
+## Bản đồ và dẫn đường
 
-- Bản đồ, tìm địa điểm, chỉ đường và dẫn đường.
-- Cảnh báo biển báo, camera giao thông và đóng góp dữ liệu cộng đồng.
-- Nhận diện biển báo/camera bằng camera điện thoại, ưu tiên xử lý phía máy chủ và dự phòng trên thiết bị.
-- Thời tiết, mưa theo phút, tin giao thông và tin tài chính.
-- Trợ lý AI/Lumi cho hỏi đáp, lập kế hoạch chuyến đi và tra cứu thông tin.
-- Kết nối các công cụ như bản đồ, thời tiết, tìm kiếm web, Metro, vé máy bay, khách sạn và Google Calendar theo quyền người dùng cấp.
-- Gói dữ liệu ngoại tuyến theo tỉnh và chỉ đường ngoại tuyến trên thiết bị.
-- Gọi điện, SOS và chia sẻ vị trí trong các tình huống khẩn cấp.
+- Tìm địa điểm, xem thông tin nơi đến và chỉ đường.
+- Dẫn đường theo vị trí hiện tại, hỗ trợ nhập tuyến và xem trước hành trình.
+- Cảnh báo tuyến đường, khu vực cấm và thông tin cần chú ý khi di chuyển.
+- Gói dữ liệu ngoại tuyến theo tỉnh để xem bản đồ và tìm đường khi mất mạng.
+- Hỗ trợ nhiều loại phương tiện, gồm ô tô, xe máy và xe tải.
+
+## Biển báo và camera giao thông
+
+- Hiển thị biển báo và camera giao thông trên bản đồ.
+- Dùng camera điện thoại để nhận diện biển báo và camera phía trước.
+- Cảnh báo sớm để người lái chủ động giảm tốc và quan sát.
+- Đóng góp biển báo, camera và thông tin giao thông từ cộng đồng.
+
+## Thời tiết và tin tức
+
+- Xem thời tiết hiện tại và dự báo theo giờ.
+- Theo dõi mưa theo phút và biểu đồ mưa sắp tới.
+- Đọc tin giao thông, tài chính và các chủ đề khác ngay trong ứng dụng.
+- Hỏi trợ lý AI để tóm tắt hoặc tra cứu thông tin cần thiết.
+
+## Trợ lý AI Lumi
+
+- Hỏi đáp bằng chữ hoặc giọng nói.
+- Lập kế hoạch chuyến đi, gợi ý điểm dừng, quán ăn, khách sạn và lịch trình.
+- Tra cứu Metro, vé máy bay, khách sạn, thời tiết và thông tin trên web.
+- Mở nhanh các tính năng của DriveKit bằng câu lệnh tự nhiên.
+- Hỗ trợ lịch, ghi chú, tài liệu và danh bạ khi người dùng kết nối và cấp quyền.
+- Khi đang dẫn đường, Lumi dùng cửa sổ nhỏ và giọng nói để không che bản đồ.
 
 DriveKit chỉ tìm và so sánh vé, phòng hoặc dịch vụ của bên thứ ba. Việc đặt và thanh toán diễn ra tại nhà bán chính thức sau khi người dùng xác nhận.
 
-## Kiến trúc
+## An toàn và hỗ trợ khẩn cấp
 
-- `index.html`: trang giới thiệu và bảng giá.
-- `map/`: ứng dụng bản đồ, giao diện dẫn đường, camera, Lumi và các mô-đun phía trình duyệt.
-- `worker-ai-router.js`: Worker AI, lịch sử chat, TC và định tuyến nhà cung cấp AI.
-- `worker-map-birthday.js`: Worker bản đồ, địa điểm, thời tiết và các API lõi.
-- `worker-mcp.js`: cổng công cụ MCP cho Lumi và trợ lý AI.
-- `worker-pay.js`: thanh toán, gói dịch vụ và hạn mức.
-- `worker-calltool.js`: công cụ hỗ trợ cuộc gọi.
+- Nút SOS và chia sẻ vị trí khi gặp sự cố.
+- Gọi điện và liên hệ người thân đã lưu trong DriveKit.
+- Hướng dẫn xử lý các sự cố thường gặp trên đường.
+- Cảnh báo biển báo, camera và điều kiện thời tiết để hỗ trợ lái xe an toàn hơn.
 
-Ứng dụng được triển khai qua Cloudflare Pages. Các Worker chạy riêng trên Cloudflare và giữ khóa API phía máy chủ; khóa không được đưa vào mã phía trình duyệt.
+## Tài khoản và tiện ích
 
-## Trợ lý AI và bộ lọc quảng cáo
-
-Chuỗi nhà cung cấp AI hiện tại trong Worker `ai`:
-
-1. Kado cho người dùng FREE đã đăng nhập và nội dung không nhạy cảm.
-2. Gemini.
-3. Groq.
-4. Vaaya cho nội dung không nhạy cảm.
-5. Cloudflare Workers AI.
-6. Z.ai.
-7. OpenRouter với `data_collection: deny`.
-
-GitHub Models đã bị gỡ sau khi dịch vụ ngừng hoạt động. Kilo, LLM7, 100milionseek, Mistral và Cohere không nằm trong chuỗi đang chạy.
-
-Kado có thể chèn ưu đãi tài trợ vào câu trả lời có ý định mua sắm. Bộ lọc nằm ngay trong cùng Worker `ai`, không tải câu trả lời về một hệ thống khác rồi gửi lại:
-
-- Nội dung cá cược, tài xỉu, vay tiền, crypto, người lớn và các nhóm nhạy cảm bị chặn trước khi gọi Kado.
-- Dữ liệu Workspace, lịch, Drive, ghi chú, danh bạ và thông tin nhạy cảm không đi qua Kado hoặc Vaaya.
-- Gói trả phí không dùng Kado.
-- Câu trả lời Kado được giữ trong bộ nhớ Worker để kiểm tra trước khi trả cho người dùng.
-- Quảng cáo chỉ được hiện khi nhà bán nằm trong allowlist đã duyệt thủ công, có nhãn **Tài trợ**, đúng một liên kết theo dõi của Kado và đủ điều kiện ưu đãi.
-- Nhà bán chưa duyệt bị bỏ toàn bộ câu trả lời và hệ thống chuyển sang nhà cung cấp dự phòng. Metadata quảng cáo được đưa vào hàng chờ duyệt; cổng kiểm tra phụ bằng Cloudflare chỉ có quyền chặn thêm, không có quyền tự phê duyệt nhà bán mới.
-
-## Dữ liệu và quyền riêng tư
-
-- Khóa API của nhà cung cấp được giữ phía máy chủ. Một số khóa được mã hóa trong D1 và chỉ Worker mới giải mã khi gọi nhà cung cấp.
-- `safety_identifier` gửi cho Kado là mã giả danh ổn định suy ra từ tài khoản, không chứa email, số điện thoại hoặc mã tài khoản gốc.
-- Danh bạ chỉ gồm liên hệ người dùng tự thêm hoặc cấp quyền; DriveKit không đọc ngầm danh bạ điện thoại.
-- Dữ liệu địa điểm và camera trên bản đồ phải có nguồn rõ ràng. Dữ liệu chưa chắc chắn không được đưa thẳng vào bản đồ công khai.
-
-## Phát triển
-
-DriveKit ưu tiên:
-
-- Không xóa tính năng cũ hoặc đổi tên hàm khi vá lỗi.
-- Kiểm tra cấu trúc bản live trước khi sửa bản đồ.
-- Kiểm chứng trên điện thoại thật trước khi coi một lỗi là đã sửa.
-- Hạn chế chi phí Worker và quota của nhà cung cấp; cảnh báo hết hạn mức chỉ hiện một lần, không tự mở trang bảng giá.
-- Không dùng dữ liệu phi thương mại để huấn luyện mô hình thương mại.
-- Không tạo thêm tài khoản hoặc khóa để nhân hạn mức miễn phí của một nhà cung cấp.
+- Đồng bộ lịch sử trò chuyện AI giữa các thiết bị khi đăng nhập.
+- Lưu địa điểm, tuyến đường và thông tin cá nhân cần thiết.
+- Mã giới thiệu, mã quà tặng và điểm đóng góp.
+- Các gói FREE, PLUS, PREMIUM và CONNECT với hạn mức tính năng khác nhau.
+- Giao diện sáng/tối và bố cục tối ưu cho điện thoại.
 
 ## Trạng thái
 
-DriveKit đang được phát triển và kiểm thử liên tục. Một số tính năng có thể ở trạng thái thử nghiệm, phụ thuộc hạn mức của nhà cung cấp bên thứ ba hoặc cần kiểm chứng thêm trên thiết bị thật.
+DriveKit đang được phát triển và kiểm thử liên tục. Một số tính năng có thể ở trạng thái thử nghiệm hoặc cần kiểm chứng thêm trên thiết bị thật.
