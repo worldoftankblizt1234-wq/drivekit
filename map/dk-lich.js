@@ -251,7 +251,7 @@
     + '.dklich-grid{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 6px 6px;border-bottom:1px solid #2b2b2b}'
     + 'body.light-mode .dklich-grid{border-bottom-color:#e8eaed}'
     + 'body.light-mode .dklich-chip{filter:none}'
-    + '.dklich-cell{min-height:56px;padding:3px 2px;border:none;background:transparent;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit}'
+    + '.dklich-cell{height:66px;overflow:hidden;padding:3px 2px;border:none;background:transparent;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit}'
     + '.dklich-num{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px}'
     + '.dklich-cell.out .dklich-num{color:#80868b}'
     + '.dklich-cell.today .dklich-num{background:#33507e;color:#ffffff;font-weight:700}'
