@@ -264,6 +264,10 @@
     + '.dklich-lunar.hot{color:#f28b82;font-weight:700}'
     + 'body.light-mode .dklich-lunar.hot{color:#d93025}'
     + '.dklich-hol{color:#f28b82;font-weight:600}'
+    + '.dklich-cell.hol .dklich-num{color:#f28b82;font-weight:700}'
+    + 'body.light-mode .dklich-cell.hol .dklich-num{color:#d93025}'
+    + '.dklich-cell.hol .dklich-lunar{color:#f28b82}'
+    + 'body.light-mode .dklich-cell.hol .dklich-lunar{color:#d93025}'
     + 'body.light-mode .dklich-hol{color:#d93025}'
     + '.dklich-list{flex:1;overflow-y:auto;padding:10px 14px 96px}'
     + '.dklich-list h3{font-size:14.5px;margin:4px 0 10px;font-weight:600}'
@@ -480,9 +484,8 @@
       var chips = dayEvs.slice(0, 2).map(function (e) {
         return '<span class="dklich-chip" style="background:' + esc(e.color || COLORS[0]) + '">' + esc(e.title) + '</span>';
       }).join('');
-      if (hol.names.length) chips = '<span class="dklich-chip" style="background:#d93025">' + esc(hol.names[0]) + '</span>' + chips;
       var more = dayEvs.length > 2 ? '<span class="dklich-more">+' + (dayEvs.length - 2) + ' nữa</span>' : '';
-      var cls = 'dklich-cell' + (c.inMonth ? '' : ' out') + (c.key === todayKey ? ' today' : '') + (c.key === selKey ? ' sel' : '');
+      var cls = 'dklich-cell' + (hol.names.length ? ' hol' : '') + (c.inMonth ? '' : ' out') + (c.key === todayKey ? ' today' : '') + (c.key === selKey ? ' sel' : '');
       var luTxt = hol.lunar.day === 1 ? '1/' + hol.lunar.month : String(hol.lunar.day);
       var luCls = 'dklich-lunar' + ((hol.lunar.day === 1 || hol.lunar.day === 15) ? ' hot' : '');
       return '<button type="button" class="' + cls + '" data-day="' + c.key + '"><span class="dklich-num">' + c.day + '</span><span class="' + luCls + '">' + luTxt + '</span>' + chips + more + '</button>';
