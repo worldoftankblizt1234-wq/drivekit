@@ -260,6 +260,11 @@
     + 'body.light-mode .dklich-cell.sel .dklich-num{outline-color:#1a73e8}'
     + '.dklich-chip{filter:saturate(.72) brightness(.88);max-width:100%;font-size:10px;line-height:1.5;padding:0 5px;border-radius:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.dklich-more{font-size:10px;color:#9aa0a6}'
+    + '.dklich-lunar{font-size:10px;color:#9aa0a6;line-height:1.2}'
+    + '.dklich-lunar.hot{color:#f28b82;font-weight:700}'
+    + 'body.light-mode .dklich-lunar.hot{color:#d93025}'
+    + '.dklich-hol{color:#f28b82;font-weight:600}'
+    + 'body.light-mode .dklich-hol{color:#d93025}'
     + '.dklich-list{flex:1;overflow-y:auto;padding:10px 14px 96px}'
     + '.dklich-list h3{font-size:14.5px;margin:4px 0 10px;font-weight:600}'
     + '.dklich-empty{color:#9aa0a6;font-size:14px;padding:14px 2px}'
@@ -352,6 +357,115 @@
       var r = addMonths(viewY, viewM, dx < 0 ? 1 : -1); viewY = r.y; viewM = r.m; render();
     }, { passive: true });
   }
+
+  /* [v403] Am lich Viet Nam (mui gio +7) de hien ngay am va ngay le am lich. */
+  function jdFromDate(dd, mm, yy) {
+    var a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
+    var jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+    if (jd < 2299161) jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+    return jd;
+  }
+  function jdToDate(jd) {
+    var a, b, c;
+    if (jd > 2299160) { a = jd + 32044; b = Math.floor((4 * a + 3) / 146097); c = a - Math.floor(b * 146097 / 4); }
+    else { b = 0; c = jd + 32082; }
+    var d = Math.floor((4 * c + 3) / 1461), e = c - Math.floor(1461 * d / 4), m = Math.floor((5 * e + 2) / 153);
+    var day = e - Math.floor((153 * m + 2) / 5) + 1, month = m + 3 - 12 * Math.floor(m / 10), year = b * 100 + d - 4800 + Math.floor(m / 10);
+    return [day, month, year];
+  }
+  function newMoon(k) {
+    var T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = Math.PI / 180;
+    var Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+    Jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+    var M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+    var Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+    var F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+    var C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M)
+      - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr) - 0.0004 * Math.sin(dr * 3 * Mpr)
+      + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr)) - 0.0074 * Math.sin(dr * (M - Mpr))
+      + 0.0004 * Math.sin(dr * (2 * F + M)) - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr))
+      + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+    var deltat = T < -11 ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+      : -0.000278 + 0.000265 * T + 0.000262 * T2;
+    return Jd1 + C1 - deltat;
+  }
+  function sunLongitude(jdn) {
+    var T = (jdn - 2451545.5) / 36525, T2 = T * T, dr = Math.PI / 180;
+    var M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+    var L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+    var DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M)
+      + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+    var L = (L0 + DL) * dr;
+    L = L - Math.PI * 2 * Math.floor(L / (Math.PI * 2));
+    return Math.floor(L / Math.PI * 6);
+  }
+  function newMoonDay(k) { return Math.floor(newMoon(k) + 0.5 + 7 / 24); }
+  function lunarMonth11(yy) {
+    var off = jdFromDate(31, 12, yy) - 2415021, k = Math.floor(off / 29.530588853);
+    var nm = newMoonDay(k);
+    if (sunLongitude(nm) >= 9) nm = newMoonDay(k - 1);
+    return nm;
+  }
+  function leapMonthOffset(a11) {
+    var k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5), last = 0, i = 1, arc = sunLongitude(newMoonDay(k + i));
+    do { last = arc; i++; arc = sunLongitude(newMoonDay(k + i)); } while (arc !== last && i < 14);
+    return i - 1;
+  }
+  function solarToLunar(dd, mm, yy) {
+    var dayNumber = jdFromDate(dd, mm, yy), k = Math.floor((dayNumber - 2415021.076998695) / 29.530588853);
+    var monthStart = newMoonDay(k + 1);
+    if (monthStart > dayNumber) monthStart = newMoonDay(k);
+    var a11 = lunarMonth11(yy), b11 = a11, lunarYear;
+    if (a11 >= monthStart) { lunarYear = yy; a11 = lunarMonth11(yy - 1); }
+    else { lunarYear = yy + 1; b11 = lunarMonth11(yy + 1); }
+    var lunarDay = dayNumber - monthStart + 1, diff = Math.floor((monthStart - a11) / 29);
+    var lunarLeap = false, lunarMonth = diff + 11;
+    if (b11 - a11 > 365) {
+      var leapDiff = leapMonthOffset(a11);
+      if (diff >= leapDiff) { lunarMonth = diff + 10; if (diff === leapDiff) lunarLeap = true; }
+    }
+    if (lunarMonth > 12) lunarMonth -= 12;
+    if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
+    return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap };
+  }
+  var VN_SOLAR = {
+    '1-1': 'Tết Dương lịch', '3-2': 'Thành lập Đảng Cộng sản Việt Nam', '27-2': 'Ngày Thầy thuốc Việt Nam',
+    '8-3': 'Ngày Quốc tế Phụ nữ', '26-3': 'Thành lập Đoàn TNCS Hồ Chí Minh', '30-4': 'Giải phóng miền Nam, thống nhất đất nước',
+    '1-5': 'Ngày Quốc tế Lao động', '7-5': 'Chiến thắng Điện Biên Phủ', '19-5': 'Sinh nhật Chủ tịch Hồ Chí Minh',
+    '1-6': 'Ngày Quốc tế Thiếu nhi', '21-6': 'Ngày Báo chí Cách mạng Việt Nam', '27-7': 'Ngày Thương binh - Liệt sĩ',
+    '19-8': 'Cách mạng tháng Tám thành công', '2-9': 'Quốc khánh nước CHXHCN Việt Nam', '10-10': 'Giải phóng Thủ đô',
+    '20-10': 'Ngày Phụ nữ Việt Nam', '20-11': 'Ngày Nhà giáo Việt Nam', '22-12': 'Thành lập Quân đội nhân dân Việt Nam',
+    '25-12': 'Lễ Giáng sinh'
+  };
+  var VN_LUNAR = {
+    '1-1': 'Tết Nguyên đán', '15-1': 'Tết Nguyên tiêu (Rằm tháng Giêng)', '10-3': 'Giỗ Tổ Hùng Vương',
+    '15-4': 'Lễ Phật đản', '5-5': 'Tết Đoan ngọ', '15-7': 'Lễ Vu lan', '15-8': 'Tết Trung thu',
+    '23-12': 'Ông Công ông Táo', '30-12': 'Tất niên', '29-12': 'Tất niên'
+  };
+  function vnHoliday(date) {
+    var out = [];
+    var sk = date.getDate() + '-' + (date.getMonth() + 1);
+    if (VN_SOLAR[sk]) out.push(VN_SOLAR[sk]);
+    var lu = solarToLunar(date.getDate(), date.getMonth() + 1, date.getFullYear());
+    var lk = lu.day + '-' + lu.month;
+    if (!lu.leap && VN_LUNAR[lk]) {
+      if (lk === '29-12' || lk === '30-12') {
+        var next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+        var nl = solarToLunar(next.getDate(), next.getMonth() + 1, next.getFullYear());
+        if (nl.day === 1 && nl.month === 1) out.push('Tất niên');
+      } else out.push(VN_LUNAR[lk]);
+    }
+    return { names: out, lunar: lu };
+  }
+  function upcomingVn(fromKey, count) {
+    var out = [], d = parseKey(fromKey);
+    for (var i = 0; i < 400 && out.length < count; i++) {
+      var cur = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+      var h = vnHoliday(cur);
+      h.names.forEach(function (n) { out.push({ key: keyOf(cur), name: n, inDays: i }); });
+    }
+    return out.slice(0, count);
+  }
   function render() {
     if (!root) return;
     var todayKey = keyOf(new Date());
@@ -362,15 +476,22 @@
     var cells = monthGrid(viewY, viewM);
     root.querySelector('[data-el="grid"]').innerHTML = cells.map(function (c) {
       var dayEvs = eventsOnDay(events, c.key);
+      var hol = vnHoliday(parseKey(c.key));
       var chips = dayEvs.slice(0, 2).map(function (e) {
         return '<span class="dklich-chip" style="background:' + esc(e.color || COLORS[0]) + '">' + esc(e.title) + '</span>';
       }).join('');
+      if (hol.names.length) chips = '<span class="dklich-chip" style="background:#d93025">' + esc(hol.names[0]) + '</span>' + chips;
       var more = dayEvs.length > 2 ? '<span class="dklich-more">+' + (dayEvs.length - 2) + ' nữa</span>' : '';
       var cls = 'dklich-cell' + (c.inMonth ? '' : ' out') + (c.key === todayKey ? ' today' : '') + (c.key === selKey ? ' sel' : '');
-      return '<button type="button" class="' + cls + '" data-day="' + c.key + '"><span class="dklich-num">' + c.day + '</span>' + chips + more + '</button>';
+      var luTxt = hol.lunar.day === 1 ? '1/' + hol.lunar.month : String(hol.lunar.day);
+      var luCls = 'dklich-lunar' + ((hol.lunar.day === 1 || hol.lunar.day === 15) ? ' hot' : '');
+      return '<button type="button" class="' + cls + '" data-day="' + c.key + '"><span class="dklich-num">' + c.day + '</span><span class="' + luCls + '">' + luTxt + '</span>' + chips + more + '</button>';
     }).join('');
     var list = eventsOnDay(events, selKey);
-    var html = '<h3>' + fmtDayLabel(selKey) + '</h3>';
+    var selHol = vnHoliday(parseKey(selKey));
+    var html = '<h3>' + fmtDayLabel(selKey) + '</h3>'
+      + '<div class="dklich-ev-sub" style="margin:-4px 0 8px">Âm lịch: ngày ' + selHol.lunar.day + ' tháng ' + selHol.lunar.month + (selHol.lunar.leap ? ' nhuận' : '') + ' năm ' + selHol.lunar.year
+      + (selHol.names.length ? ' · <span class="dklich-hol">' + esc(selHol.names.join(' · ')) + '</span>' : '') + '</div>';
     if (!list.length) html += '<div class="dklich-empty">Không có sự kiện. Bấm nút + để tạo lịch hẹn.</div>';
     html += list.map(function (e) {
       var s = evStart(e), en = evEnd(e);
@@ -383,6 +504,13 @@
         + '<span class="dklich-ev-sub" style="display:block">' + esc(sub) + '</span>'
         + (e.note ? '<span class="dklich-ev-sub" style="display:block">' + esc(e.note) + '</span>' : '')
         + '</span></button>';
+    }).join('');
+    html += '<h3 style="margin-top:18px">Ngày lễ sắp tới</h3>' + upcomingVn(todayKey, 6).map(function (u) {
+      var d = parseKey(u.key);
+      var when = u.inDays === 0 ? 'Hôm nay' : (u.inDays === 1 ? 'Ngày mai' : 'Còn ' + u.inDays + ' ngày');
+      return '<div class="dklich-ev" style="cursor:default"><span class="dklich-bar" style="background:#d93025"></span>'
+        + '<span class="dklich-ev-main"><span class="dklich-ev-title">' + esc(u.name) + '</span>'
+        + '<span class="dklich-ev-sub" style="display:block">' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' · ' + when + '</span></span></div>';
     }).join('');
     root.querySelector('[data-el="list"]').innerHTML = html;
   }
