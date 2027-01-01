@@ -4114,7 +4114,8 @@ if (btnGoogleAuth) {
       if (!inApp && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request')) {
         try { await signInWithRedirect(auth, provider); return; } catch(e2){}
       }
-      dkAuthShowError(getAuthErrorMessage(e && e.code));
+      if (e && e.code === 'cancelled') { dkAuthShowError(''); return; }
+      dkAuthShowError(getAuthErrorMessage(e && e.code) + (e && (e.code || e.message) ? ' (' + (e.code || '') + (e.message ? ' ' + e.message : '') + ')' : ''));
     }
   });
 }

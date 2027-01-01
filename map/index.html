@@ -73,7 +73,7 @@
         <input type="text" id="authName" class="auth-input" placeholder="Ví dụ: Minh" maxlength="30" autocomplete="name" />
       </div>
       <div class="auth-field" id="authGenderField" style="display:none;">
-        <label>Giới tính (để nhận quà ngày lễ)</label>
+        <label>Giới tính (không bắt buộc, để nhận quà ngày lễ)</label>
         <div class="dk-gender-row" role="radiogroup" aria-label="Giới tính">
           <button type="button" class="dk-gender-btn" data-gender="nam" onclick="dkPickAuthGender('nam',this)">Nam</button>
           <button type="button" class="dk-gender-btn" data-gender="nu" onclick="dkPickAuthGender('nu',this)">Nữ</button>
@@ -1058,7 +1058,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2027010119"></script>
+<script type="module" src="app.js?v=2027010120"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2027010106"></script>
@@ -4112,9 +4112,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
 <script defer src="tv.js?v=2026122912"></script>
 <style>
 .dk-gender-row{display:flex;gap:8px}
-.dk-gender-btn{flex:1;padding:11px 0;border-radius:12px;border:1.5px solid var(--border,#d1d5db);background:var(--surface,#fff);color:var(--text,#111827);font-weight:700;font-size:.95rem;cursor:pointer}
-.dk-gender-btn.sel{background:#111827;color:#fff;border-color:#111827}
-body:not(.light-mode) .dk-gender-btn.sel{background:#fff;color:#111827;border-color:#fff}
+.dk-gender-btn{flex:1;padding:11px 0;border-radius:12px;border:1.5px solid #cbd5e1;background:#f1f5f9;color:#111827;font-weight:700;font-size:.95rem;cursor:pointer}
+.dk-gender-btn.sel{background:#2563eb;color:#fff;border-color:#2563eb}
+body:not(.light-mode) .dk-gender-btn{background:#1e293b;color:#f1f5f9;border-color:#475569}
+body:not(.light-mode) .dk-gender-btn.sel{background:#2563eb;color:#fff;border-color:#60a5fa}
 #dkGenderSheet{position:fixed;inset:0;z-index:12000;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}
 #dkGenderSheet.open{display:flex}
 .dk-gender-card{width:min(440px,100%);background:var(--surface,#fff);color:var(--text,#111827);border-radius:22px 22px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
