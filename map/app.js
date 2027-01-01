@@ -3603,6 +3603,7 @@ updateLoadingProgress(5, "Đang kiểm tra kết nối...");
 onAuthStateChanged(auth, (user) => {
   const wasLoggedIn = !!currentUser;
   currentUser = user || null; try{window.dkUid=currentUser?currentUser.uid:"";}catch(e){}
+  try{ if (window.dkAiAuthChanged) window.dkAiAuthChanged(currentUser ? currentUser.uid : ''); }catch(e){}
   try{ if (window.dkGcalCheckConnected) window.dkGcalCheckConnected(); }catch(e){}
   try{window.dkIdToken=async function(force){ var t=currentUser&&currentUser.getIdToken?await currentUser.getIdToken(!!force):""; window._dkLastIdToken=t||""; return t; };}catch(e){}
   /* [v391] Token di kem moi loi goi du lieu ca nhan de Worker lay uid tu token da xac minh. */
@@ -19839,22 +19840,55 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   let aiChatLog = []; // [{role, content, provider, ts}] — log phien nay, de luu D1
   let aiChatLogSaved = 0;
   let aiHistoryLoaded = false;
+  let aiHistoryLoadedUid = '';
+  let aiChatLogUid = '';
+  let aiGuestConvId = '';
   let aiHistorySaveTimer = null;
   let aiConvAdopted = false;
   function aiChatUid(){ try{ return (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) || ''; }catch(e){ return ''; } }
   function aiNewConvId(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function aiConvId(){
+  function aiPurgeLegacyLocal(){
     try{
-      let c = localStorage.getItem('drivekit_ai_conv') || '';
-      if (!c){ c = aiNewConvId(); localStorage.setItem('drivekit_ai_conv', c); }
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if (k === 'drivekit_ai_conv' || k === 'drivekit_ai_local_list' || (k && k.indexOf('drivekit_ai_local_') === 0 && k.indexOf('drivekit_ai_local_u_') !== 0)) keys.push(k);
+      }
+      for (const k of keys) localStorage.removeItem(k);
+    }catch(e){}
+  }
+  function aiConvKey(){ const uid = aiChatUid(); return uid ? 'drivekit_ai_conv_u_' + uid : ''; }
+  function aiConvId(){
+    const uid = aiChatUid();
+    if (!uid){ if (!aiGuestConvId) aiGuestConvId = aiNewConvId(); return aiGuestConvId; }
+    try{
+      const key = aiConvKey();
+      let c = localStorage.getItem(key) || '';
+      if (!c){ c = aiNewConvId(); localStorage.setItem(key, c); }
       return c;
     }catch(e){ return aiNewConvId(); }
   }
   function aiSetConvId(c){
-    try{ localStorage.setItem('drivekit_ai_conv', c); }catch(e){}
+    const uid = aiChatUid();
+    if (!uid){ aiGuestConvId = c; return; }
+    try{ localStorage.setItem(aiConvKey(), c); }catch(e){}
   }
+  window.dkAiAuthChanged = function(uid){
+    uid = String(uid || '');
+    if (uid === aiChatLogUid && uid === aiHistoryLoadedUid) return;
+    aiPurgeLegacyLocal();
+    if (aiHistorySaveTimer){ clearTimeout(aiHistorySaveTimer); aiHistorySaveTimer = null; }
+    aiHistory = []; aiChatLog = []; aiChatLogSaved = 0;
+    aiHistoryLoaded = false; aiHistoryLoadedUid = ''; aiChatLogUid = uid;
+    aiConvAdopted = false; aiGuestConvId = ''; aiWelcomed = false;
+    try{ const list = aiEl('aiChatList'); if (list) list.innerHTML = ''; }catch(e){}
+    try{ const box = aiEl('aiConvList'); if (box) box.innerHTML = ''; }catch(e){}
+    try{ aiCloseHistoryDrawer(); }catch(e){}
+  };
   function aiLogChat(role, content, provider){
     try{
+      const uid = aiChatUid();
+      if (uid !== aiChatLogUid){ aiHistory = []; aiChatLog = []; aiChatLogSaved = 0; aiHistoryLoaded = false; aiHistoryLoadedUid = ''; aiChatLogUid = uid; }
       aiChatLog.push({ role, content: String(content || '').slice(0, 8000), provider: provider || '', ts: Date.now() });
       if (aiChatLog.length > 100){ const drop = aiChatLog.length - 100; aiChatLog = aiChatLog.slice(-100); aiChatLogSaved = Math.max(0, aiChatLogSaved - drop); }
       aiSaveHistorySoon();
@@ -19864,17 +19898,19 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   /* [Lich su local 2026-12-02] Luu song song vao localStorage de drawer luon
      hien lich su tren may, ke ca khi luu D1 loi/mang cham/chua dang nhap.
      D1 van la nguon dong bo lien may; local la ban sao tren may nay. */
-  const AI_LOCAL_LIST_KEY = 'drivekit_ai_local_list';
-  const AI_LOCAL_MSG_KEY = c => 'drivekit_ai_local_' + c;
+  const AI_LOCAL_LIST_KEY = () => { const uid = aiChatUid(); return uid ? 'drivekit_ai_local_u_' + uid + '_list' : ''; };
+  const AI_LOCAL_MSG_KEY = c => { const uid = aiChatUid(); return uid ? 'drivekit_ai_local_u_' + uid + '_' + c : ''; };
   function aiLocalSave(){
     try{
+      if (!aiChatUid() || aiChatUid() !== aiChatLogUid) return;
+      aiPurgeLegacyLocal();
       // [Han muc that] Luu tru chat theo goi: tong ban sao local vuot tran thi dung luu them.
       if (!(typeof window.dkIsAdmin === 'function' && window.dkIsAdmin())){
         const capMB = (typeof window.dkLimits === 'function' ? window.dkLimits().chat_mb : 10);
         let total = 0;
         for (let i = 0; i < localStorage.length; i++){
           const k = localStorage.key(i);
-          if (k && k.indexOf('drivekit_ai_local_') === 0) total += (localStorage.getItem(k) || '').length;
+          if (k && k.indexOf('drivekit_ai_local_u_' + aiChatUid() + '_') === 0) total += (localStorage.getItem(k) || '').length;
         }
         if (total > capMB * 1024 * 1024){
           if (!window._dkChatCapWarned){ window._dkChatCapWarned = true; try{ showCustomToast('Lưu trữ trò chuyện AI đã đầy (' + capMB + ' MB của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + '). Xoá lịch sử cũ hoặc nâng cấp gói.', 'warning'); }catch(e){} }
@@ -19889,20 +19925,22 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const lastTs = msgs.length ? (msgs[msgs.length - 1].ts || Date.now()) : Date.now();
       try{ localStorage.setItem(AI_LOCAL_MSG_KEY(conv), JSON.stringify(msgs)); }catch(e){}
       let list = [];
-      try{ list = JSON.parse(localStorage.getItem(AI_LOCAL_LIST_KEY) || '[]'); if (!Array.isArray(list)) list = []; }catch(e){ list = []; }
+      try{ list = JSON.parse(localStorage.getItem(AI_LOCAL_LIST_KEY()) || '[]'); if (!Array.isArray(list)) list = []; }catch(e){ list = []; }
       list = list.filter(x => x && x.conv !== conv);
       list.unshift({ conv, title, last_ts: lastTs, n: msgs.length });
       list = list.slice(0, 20);
-      try{ localStorage.setItem(AI_LOCAL_LIST_KEY, JSON.stringify(list)); }catch(e){}
+      try{ localStorage.setItem(AI_LOCAL_LIST_KEY(), JSON.stringify(list)); }catch(e){}
     }catch(e){}
   }
   function aiLocalList(){
+    if (!aiChatUid()) return [];
     try{
-      const list = JSON.parse(localStorage.getItem(AI_LOCAL_LIST_KEY) || '[]');
+      const list = JSON.parse(localStorage.getItem(AI_LOCAL_LIST_KEY()) || '[]');
       return Array.isArray(list) ? list.filter(x => x && x.conv) : [];
     }catch(e){ return []; }
   }
   function aiLocalMessages(conv){
+    if (!aiChatUid()) return [];
     try{
       const arr = JSON.parse(localStorage.getItem(AI_LOCAL_MSG_KEY(conv)) || '[]');
       return Array.isArray(arr) ? arr : [];
@@ -19912,14 +19950,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{
       const list = aiLocalList();
       for (const c of list){ try{ localStorage.removeItem(AI_LOCAL_MSG_KEY(c.conv)); }catch(e){} }
-      try{ localStorage.removeItem(AI_LOCAL_LIST_KEY); }catch(e){}
+      try{ localStorage.removeItem(AI_LOCAL_LIST_KEY()); }catch(e){}
     }catch(e){}
   }
   function aiLocalDeleteConv(conv){
     try{
       try{ localStorage.removeItem(AI_LOCAL_MSG_KEY(conv)); }catch(e){}
       const list = aiLocalList().filter(x => x.conv !== conv);
-      try{ localStorage.setItem(AI_LOCAL_LIST_KEY, JSON.stringify(list)); }catch(e){}
+      try{ localStorage.setItem(AI_LOCAL_LIST_KEY(), JSON.stringify(list)); }catch(e){}
     }catch(e){}
   }
   async function aiDeleteConv(conv){
@@ -19947,7 +19985,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   let aiSaveErrShown = false; // [v127] chi bao loi luu online 1 lan/phien (tranh spam toast)
   async function aiSaveHistory(){
     const uid = aiChatUid();
-    if (!uid) return;
+    if (!uid || uid !== aiChatLogUid) return;
+    const conv = aiConvId();
     const logRef = aiChatLog; // giu tham chieu mang cu: neu doi doan chat
     const unsaved = logRef.slice(aiChatLogSaved); // giua chung thi khong
     if (!unsaved.length) return; // cap nhat nham aiChatLogSaved cua doan moi
@@ -19960,7 +19999,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // loi oan khi Worker/D1 cham mot nhip. Luu chay ngam, khong chan UI.
     for (let attempt = 0; attempt < 2; attempt++){
       try{
-        const r = await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), conv: aiConvId(), messages: toSend }), signal: AbortSignal.timeout(60000) });
+        const idToken = await window.dkIdToken();
+        if (aiChatUid() !== uid || aiChatLogUid !== uid) return;
+        const r = await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken, conv, messages: toSend }), signal: AbortSignal.timeout(60000) });
         if (r.ok){ if (aiChatLog === logRef) aiChatLogSaved = logRef.length; return; }
         if (attempt === 0){ await new Promise(res => setTimeout(res, 3000)); continue; }
         if (!aiSaveErrShown){
@@ -19979,29 +20020,32 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
   }
   async function aiLoadHistory(){
-    if (aiHistoryLoaded) return false;
     const uid = aiChatUid();
-    if (!uid) return false; // chua dang nhap: chua danh dau da tai, de thu lai sau khi login
-    aiHistoryLoaded = true;
+    if (!uid) return false;
+    if (aiHistoryLoaded && aiHistoryLoadedUid === uid) return false;
+    aiHistoryLoaded = true; aiHistoryLoadedUid = uid; aiChatLogUid = uid;
+    aiPurgeLegacyLocal();
     try{
       // Chua co conv luu san (lan dau dung ban moi): tai toan bo lich su cu
       // (khong loc conv) roi gan chung vao conv moi 1 lan (adoptOld).
       let storedConv = null;
-      try{ storedConv = localStorage.getItem('drivekit_ai_conv') || null; }catch(e){}
+      try{ storedConv = localStorage.getItem(aiConvKey()) || null; }catch(e){}
       const conv = storedConv || aiConvId();
       const url = storedConv
         ? AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50'
         : AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&limit=50';
       const r = await fetch(url, { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
+      if (aiChatUid() !== uid) return false;
       if (!r.ok) return false;
       const j = await r.json();
+      if (aiChatUid() !== uid) return false;
       const msgs = Array.isArray(j.messages) ? j.messages : [];
       if (!storedConv && !aiConvAdopted){
         // Luon thu gan tin cu (conv NULL) vao conv moi, ke ca khi lan tai
         // nay tra ve rong (vd mang cham): neu khong co tin NULL thi UPDATE
         // khong anh huong gi, neu co thi lich su cu hien lai trong drawer.
         aiConvAdopted = true;
-        try{ await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken: await window.dkIdToken(), conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
+        try{ const idToken = await window.dkIdToken(); if (aiChatUid() === uid) await fetch(AI_WORKER_URL + 'chat-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, idToken, conv, messages: [], adoptOld: true }), signal: AbortSignal.timeout(10000) }); }catch(e){}
       }
       if (!msgs.length){
         // [v274] D1 trong nhung may co ban local: nap local roi day len D1.
@@ -20075,11 +20119,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         }
       };
       // Hien lich su local truoc (co ngay, khong doi mang), roi moi gop voi D1.
-      const local = aiLocalList();
       const uid = aiChatUid();
+      const local = uid ? aiLocalList() : [];
       if (!uid){
-        if (!local.length){ box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đăng nhập để xem lịch sử chat trên máy khác. Trên máy này:</div>'; }
-        if (local.length) render(local);
+        box.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:6px 2px">Đăng nhập để xem lịch sử trò chuyện.</div>';
         return;
       }
       if (local.length) render(local);
@@ -20088,6 +20131,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{
         const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&list=1', { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
         const j = r.ok ? await r.json() : {};
+        if (aiChatUid() !== uid) return;
         d1convs = Array.isArray(j.convs) ? j.convs : [];
       }catch(e){ d1convs = []; }
       // Gop: D1 uu tien; local bu nhung doan D1 chua co. Doan hien tai lay
@@ -20122,11 +20166,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           const r = await fetch(AI_WORKER_URL + 'chat-history?uid=' + encodeURIComponent(uid) + '&conv=' + encodeURIComponent(conv) + '&limit=50', { headers: await window.dkAuthHeaders(), signal: AbortSignal.timeout(10000) });
           if (r.ok){
             const j = await r.json();
+            if (aiChatUid() !== uid) return;
             msgs = Array.isArray(j.messages) ? j.messages : [];
           }
         }catch(e){ msgs = []; }
       }
-      // D1 trong (chua kip luu / loi mang) -> doc ban local tren may.
+      if (uid && aiChatUid() !== uid) return;
       let fromLocal = false;
       if (!msgs.length){ msgs = aiLocalMessages(conv); fromLocal = msgs.length > 0; }
       aiHistory = msgs.slice(-AI_HISTORY_MAX).map(m => ({ role: m.role, content: m.content }));
@@ -20160,6 +20205,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ aiLocalSave(); }catch(e){}
     try{
       const uid = aiChatUid();
+      if (!uid || uid !== aiChatLogUid) return;
       const unsaved = aiChatLog.slice(aiChatLogSaved);
       if (uid && unsaved.length && navigator.sendBeacon) navigator.sendBeacon(AI_WORKER_URL + 'chat-history', new Blob([JSON.stringify({ uid, idToken: window._dkLastIdToken || '', conv: aiConvId(), messages: unsaved })], { type: 'application/json' }));
     }catch(e){}
