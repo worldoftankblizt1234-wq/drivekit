@@ -1,0 +1,36 @@
+{
+  "version": "routing-packs-v1",
+  "generatedFrom": "map/graph/*.json",
+  "packs": [
+    {
+      "slug": "cao-bang",
+      "name": "Cao Bằng",
+      "bbox": [
+        105.360775,
+        22.363776,
+        106.85178,
+        23.134751
+      ],
+      "tiers": {
+        "basic": {
+          "file": "graph-packs/basic/cao-bang.json.gz",
+          "nNodes": 7084,
+          "nEdges": 7525,
+          "bytes": 1210565,
+          "bytes_gz": 469570,
+          "sha256": "b393c4c0d372adfeb28ceb31f8ba0719b5df9f1dab15ebe68e69f201d2a34136",
+          "altLandmarks": 0
+        },
+        "advanced": {
+          "file": "graph-packs/advanced/cao-bang.json.gz",
+          "nNodes": 22575,
+          "nEdges": 24359,
+          "bytes": 4186887,
+          "bytes_gz": 1588232,
+          "sha256": "166db379e6b7180842619113afb26ff4d4c1bd6aef11a092172a4b047c54749c",
+          "altLandmarks": 6
+        }
+      }
+    }
+  ]
+}

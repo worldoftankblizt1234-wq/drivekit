@@ -1852,8 +1852,44 @@ async function fetchWorkerRouteFrontend(origin, dest, mode, bypassCache = false,
   if (!j.routes) throw new Error('Không có tuyến đường trả về');
   return j.routes;
 }
+// [v405] Nguon goi quyet dinh quyen FREE: tu bam khac AI/Lumi.
+function dkRoutingPolicy(source) {
+  var src = source === 'ai' ? 'ai' : 'manual';
+  try {
+    if (typeof dkIsAdmin === 'function' && dkIsAdmin()) return { plan: 'ADMIN', source: src, pack: 'advanced', provider: true, label: 'Admin · TomTom/Geoapify hoặc gói nâng cao' };
+    if (typeof dkGuestIs === 'function' && dkGuestIs()) return { plan: 'GUEST', source: src, pack: 'basic', provider: false, label: 'Khách · gói cơ bản A*' };
+    var tier = String((typeof dkTier === 'function' && dkTier()) || 'FREE').toUpperCase();
+    if (tier === 'PLUS') return { plan: tier, source: src, pack: 'advanced', provider: false, label: 'PLUS · gói nâng cao Bidirectional A* + ALT' };
+    if (tier === 'PREMIUM' || tier === 'CONNECT') return { plan: tier, source: src, pack: 'advanced', provider: true, label: tier + ' · TomTom/Geoapify' };
+    if (src === 'ai') return { plan: 'FREE', source: src, pack: 'basic', provider: false, label: 'FREE AI/Lumi · chỉ gói cơ bản A* ngoại tuyến' };
+    return { plan: 'FREE', source: src, pack: null, provider: true, label: 'FREE · cơ bản/nâng cao + online' };
+  } catch (e) {
+    return src === 'ai'
+      ? { plan: 'FREE', source: src, pack: 'basic', provider: false, label: 'FREE AI/Lumi · chỉ gói cơ bản A* ngoại tuyến' }
+      : { plan: 'FREE', source: src, pack: null, provider: true, label: 'FREE · cơ bản/nâng cao + online' };
+  }
+}
+window.dkRoutingPolicy = dkRoutingPolicy;
+window.__dkApiRoute = function () { return apiRoute.apply(null, arguments); };
+window.__dkSetPoints = function (a, b) { startPoint = a; endPoint = b; };
 async function apiRoute(origin, dest, mode, bypassCache = false, specs = null, opts = null) {
   try{ window.dkPerfMark && window.dkPerfMark('apiRoute start'); }catch(e){}
+  var dkPolicy = dkRoutingPolicy(opts && opts.source);
+  if (dkPolicy.plan === 'FREE' && dkPolicy.source === 'manual' && typeof dkGraphTierPref === 'function' && dkGraphTierPref() === 'advanced') {
+    var dkAdv = await dkGraphTryOffline(origin, dest, mode, 'advanced', 'manual');
+    if (dkAdv.routes && dkAdv.routes.length) return dkAdv.routes;
+  }
+  if (!dkPolicy.provider) {
+    var dkOff = await dkGraphTryOffline(origin, dest, mode, dkPolicy.pack, dkPolicy.source);
+    if (dkOff.routes && dkOff.routes.length) return dkOff.routes;
+    var dkPackName = dkPolicy.pack === 'advanced' ? 'nâng cao' : 'cơ bản';
+    var dkMissing = dkOff.missing && dkOff.missing.length ? (' Tỉnh còn thiếu: ' + dkOff.missing.join(', ') + '.') : '';
+    var dkWho = dkPolicy.plan === 'FREE' && dkPolicy.source === 'ai' ? 'AI/Lumi gói FREE' : 'Gói ' + dkPolicy.plan;
+    var dkErr = new Error(dkWho + ' chỉ dùng gói chỉ đường ' + dkPackName + ' đã tải trên máy.' + dkMissing + ' Mở menu → Gói chỉ đường ngoại tuyến để tải gói ' + dkPackName + ' của tỉnh cần đi.');
+    dkErr.dkRoutingGate = true;
+    dkErr.dkMissingPacks = dkOff.missing || [];
+    throw dkErr;
+  }
   if (opts && opts.alternatives) {
     // Route preview needs real alternatives. Geoapify frontend returns one
     // route per request, so ask the Worker first (Valhalla/TomTom can return
@@ -2625,7 +2661,8 @@ async function dkRefreshStartFromLiveGps(){
   }catch(e){ return false; }
 }
 
-window.fetchAndShowRouteOptions = async function() {
+window.fetchAndShowRouteOptions = async function(source) {
+  const dkSource = source === 'ai' ? 'ai' : 'manual';
   if (!startPoint || !endPoint || !startPoint.lat || !endPoint.lat) {
     showCustomToast('Vui lòng chọn đủ Điểm đi và Điểm đến!', 'warning');
     return;
@@ -2643,7 +2680,7 @@ window.fetchAndShowRouteOptions = async function() {
   let dkGraphOfflineErr = null;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     try {
-      const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+      const off0 = await dkGraphTryOffline(startPoint, endPoint, mode, dkRoutingPolicy(dkSource).pack, dkSource);
       if (off0.routes) dkGraphOfflineRoutes = off0.routes; else dkGraphOfflineErr = off0.error;
     } catch (e) { dkGraphOfflineErr = 'failed'; }
   }
@@ -2654,9 +2691,9 @@ window.fetchAndShowRouteOptions = async function() {
         throw new Error('Không có mạng. Chỉ đường ngoại tuyến chưa sẵn sàng cho khu vực này.');
       }
       try {
-        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs(), { alternatives: true });
+        routes = await apiRoute(startPoint, endPoint, mode, false, getCurrentVehicleSpecs(), { alternatives: true, source: dkSource });
       } catch (apiErr) {
-        const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+        const off = await dkGraphTryOffline(startPoint, endPoint, mode, dkRoutingPolicy(dkSource).pack, dkSource);
         if (off.routes) { routes = off.routes; dkGraphOfflineRoutes = routes; }
         else { dkGraphOfflineErr = off.error; throw apiErr; }
       }
@@ -17262,7 +17299,8 @@ try{
   }
 
   /* --- Fetch + hien preview --- */
-  async function fetchPreview(){
+  async function fetchPreview(source){
+    const dkSource = source === 'ai' ? 'ai' : 'manual';
     try{
       if (isNav()){
         if (typeof showCustomToast === 'function') showCustomToast('Đang dẫn đường - đi sai hệ thống sẽ tự đổi', 'info');
@@ -17299,7 +17337,7 @@ try{
         let dkOffUsed = false;
         const dkOffGuidance = 'Chưa có gói đồ thị đường cho khu vực này. Mở menu → Gói chỉ đường ngoại tuyến để tải gói, rồi thử lại khi mất mạng.';
         if (typeof navigator !== 'undefined' && navigator.onLine === false && typeof dkGraphTryOffline === 'function') {
-          const off0 = await dkGraphTryOffline(startPoint, endPoint, mode);
+          const off0 = await dkGraphTryOffline(startPoint, endPoint, mode, dkRoutingPolicy(dkSource).pack, dkSource);
           if (off0.routes) { routes = off0.routes; dkOffUsed = true; }
           else if (off0.error === 'no-packs' || off0.error === 'no-coverage') {
             if (subEl) subEl.textContent = dkOffGuidance;
@@ -17313,13 +17351,13 @@ try{
         if (!routes) {
           try {
             routes = (window._dkStops && window._dkStops.length && typeof window.dkChainedRoute === 'function')
-              ? [await window.dkChainedRoute(startPoint, endPoint, mode, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null))]
-              : await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null), { alternatives: true });
+              ? [await window.dkChainedRoute(startPoint, endPoint, mode, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null), dkSource)]
+              : await apiRoute(startPoint, endPoint, mode, false, (typeof getCurrentVehicleSpecs === 'function' ? getCurrentVehicleSpecs() : null), { alternatives: true, source: dkSource });
           } catch (apiErr) {
             let dkOffDone = false;
             if (typeof dkGraphTryOffline === 'function') {
               try {
-                const off = await dkGraphTryOffline(startPoint, endPoint, mode);
+                const off = await dkGraphTryOffline(startPoint, endPoint, mode, dkRoutingPolicy(dkSource).pack, dkSource);
                 if (off.routes) { routes = off.routes; dkOffUsed = true; dkOffDone = true; }
                 else if (off.error === 'no-packs' || off.error === 'no-coverage') {
                   if (subEl) subEl.textContent = dkOffGuidance;
@@ -20686,7 +20724,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try {
       if (typeof endPoint === 'undefined' || !endPoint) return false;
       if (typeof window.openAlternativeRoutes === 'function') { window.openAlternativeRoutes(); return true; }
-      if (typeof window.fetchAndShowRouteOptions === 'function') { window.fetchAndShowRouteOptions(); return true; }
+      if (typeof window.fetchAndShowRouteOptions === 'function') { window.fetchAndShowRouteOptions('ai'); return true; }
     } catch (e) {}
     return false;
   };
@@ -21605,8 +21643,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ if (typeof openDirections === 'function') openDirections(); }catch(e){}
     try{ closeAiSheet(); }catch(e){}
     try{
-      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions();
-      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
+      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions('ai');
+      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview('ai');
     }catch(e){}
     return 'Đã tìm thấy ' + hit.name + ', đang hiện tuyến đường trên bản đồ — bấm Bắt đầu để dẫn đường.';
   }
@@ -21792,8 +21830,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try{ if (typeof openDirections === 'function') openDirections(); }catch(e){}
     try{ closeAiSheet(); }catch(e){}
     try{
-      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions();
-      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview();
+      if (typeof window.fetchAndShowRouteOptions === 'function') window.fetchAndShowRouteOptions('ai');
+      else if (typeof window.showRoutePreview === 'function') window.showRoutePreview('ai');
     }catch(e){}
     const vlabel = (typeof VEHICLE_LABELS !== 'undefined' && VEHICLE_LABELS[vehicleMode]) || vehicleMode;
     aiAddMsg('ai', 'Đã tìm thấy ' + dest.name + ', đang hiện tuyến đường bằng ' + vlabel + ' trên bản đồ — bấm Bắt đầu để dẫn đường.', 'Đường Việt');
@@ -22095,7 +22133,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!hit || typeof hit.lat !== 'number' || typeof hit.lng !== 'number') return '';
       const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
       const routes = await Promise.race([
-        apiRoute({ lat: lastUserPos.lat, lng: lastUserPos.lng }, { lat: hit.lat, lng: hit.lng }, mode),
+        apiRoute({ lat: lastUserPos.lat, lng: lastUserPos.lng }, { lat: hit.lat, lng: hit.lng }, mode, false, null, { source: 'ai' }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('ROUTE_TIMEOUT')), 10000))
       ]);
       if (!routes || !routes.length) return '';
@@ -23936,7 +23974,7 @@ function dkGraphBuildSteps(g, adj, detail, startLoc, goalLoc) {
 }
 
 // --- Pure core: route with direction-aware edge snapping (edge-state A*) ---
-function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap, speedCapKmh) {
+function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap, speedCapKmh, opts) {
   function spdOf(ei) { return speedCapKmh ? Math.min(g.eSpd[ei], speedCapKmh) : g.eSpd[ei]; }
   function slotTime(k) {
     if (!speedCapKmh) return adj.tim[k];
@@ -23967,7 +24005,24 @@ function dkGraphRoute(g, aLat, aLon, bLat, bLon, restrictFn, penMap, speedCapKmh
       const cb = partialB / (spdOf(eb) * 1000 / 3600);
       let rTime = 0, slots = [];
       if (nodeA !== nodeB) {
-        const r = dkGraphAstarEdges(g, adj, nodeA, nodeB, restrictFn, penMap, bA, speedCapKmh);
+        let r = null;
+        if (opts && opts.advanced && typeof window !== 'undefined' && window.dkRoutingPacks) {
+          try {
+            if (!g._dkAlt) {
+              let minLa = Infinity, maxLa = -Infinity, minLo = Infinity, maxLo = -Infinity;
+              for (let i = 0; i < g.lats.length; i++) {
+                if (g.lats[i] < minLa) minLa = g.lats[i];
+                if (g.lats[i] > maxLa) maxLa = g.lats[i];
+                if (g.lons[i] < minLo) minLo = g.lons[i];
+                if (g.lons[i] > maxLo) maxLo = g.lons[i];
+              }
+              const lm = window.dkRoutingPacks.chooseLandmarks(g.lats, g.lons, [minLo, minLa, maxLo, maxLa], 6);
+              g._dkAlt = window.dkRoutingPacks.buildAlt(g, adj, lm);
+            }
+            r = window.dkRoutingPacks.bidirectionalAlt(g, adj, nodeA, nodeB, restrictFn, penMap, speedCapKmh, g._dkAlt);
+          } catch (e) { r = null; }
+        }
+        if (!r) r = dkGraphAstarEdges(g, adj, nodeA, nodeB, restrictFn, penMap, bA, speedCapKmh);
         if (!r) continue;
         rTime = r.time; slots = r.slots;
       } else {
@@ -24088,6 +24143,28 @@ function dkGraphSaveMeta(m) {
   try { localStorage.setItem(DK_GRAPH_META_KEY, JSON.stringify(m)); } catch (e) {}
 }
 function dkGraphPackUrl(pack) { return DK_GRAPH_WORKER + '/api/graph/' + pack.file; }
+function dkGraphTierPref() {
+  var policy = (typeof dkRoutingPolicy === 'function') ? dkRoutingPolicy('manual') : null;
+  if (policy && (policy.plan === 'PLUS' || policy.plan === 'GUEST')) return policy.pack;
+  try { return localStorage.getItem('drivekit_graph_tier') === 'advanced' ? 'advanced' : 'basic'; } catch (e) { return 'basic'; }
+}
+function dkGraphMetaTier(meta, slug) {
+  return meta && meta[slug] && meta[slug].tier === 'basic' ? 'basic' : 'advanced';
+}
+function dkGraphBasicUrl(slug) { return DK_GRAPH_WORKER + '/api/graph/' + slug + '-basic.json.gz'; }
+var dkRoutingPacksPromise = null;
+function dkLoadRoutingPacks() {
+  if (typeof window !== 'undefined' && window.dkRoutingPacks) return Promise.resolve(window.dkRoutingPacks);
+  if (dkRoutingPacksPromise) return dkRoutingPacksPromise;
+  dkRoutingPacksPromise = new Promise(function (resolve, reject) {
+    const sc = document.createElement('script');
+    sc.src = 'dk-routing-packs.js?v=2027010101';
+    sc.onload = function () { resolve(window.dkRoutingPacks); };
+    sc.onerror = reject;
+    document.head.appendChild(sc);
+  });
+  return dkRoutingPacksPromise;
+}
 
 // --- Browser: manifest (network first, Cache Storage fallback) ---
 async function dkGraphManifest() {
@@ -24456,8 +24533,24 @@ function dkGraphUpdateTruckNote() {
   } catch (e) {}
 }
 
+async function dkGraphLoadBasicDoc(slug, pack) {
+  let cache = null;
+  try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+  if (cache) {
+    const hit = await cache.match(dkGraphBasicUrl(slug));
+    if (hit) {
+      const buf = await hit.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) return dkGraphGunzipJson(buf);
+      return JSON.parse(new TextDecoder().decode(buf));
+    }
+  }
+  await dkGraphDownloadOne(slug, null, null, 'basic');
+  return dkGraphLoadBasicDoc(slug, pack);
+}
+
 async function dkGraphEnsureGraph(slugs) {
-  const key = slugs.join(',');
+  const key = slugs.map(function (slug) { return slug + ':' + dkGraphMetaTier(dkGraphMeta(), slug); }).join(',');
   if (dkGraphLoaded && dkGraphLoaded.key === key) {
     await dkGraphApplyRestrictions(dkGraphLoaded);
     return dkGraphLoaded;
@@ -24469,11 +24562,17 @@ async function dkGraphEnsureGraph(slugs) {
   const packEdgeCounts = [];
   const packShas = [];
   const loadedSlugs = [];
+  const metaForTier = dkGraphMeta();
   for (const s of slugs) {
     const pack = bySlug[s];
     if (!pack) continue;
-    const buf = await dkGraphFetchPackBytes(pack);
-    const doc = await dkGraphGunzipJson(buf);
+    let doc;
+    if (dkGraphMetaTier(metaForTier, s) === 'basic') {
+      doc = await dkGraphLoadBasicDoc(s, pack);
+    } else {
+      const buf = await dkGraphFetchPackBytes(pack);
+      doc = await dkGraphGunzipJson(buf);
+    }
     const decoded = dkGraphDecodePack(doc);
     packEdgeCounts.push(decoded.eFrom.length);
     packShas.push(pack.sha256);
@@ -24506,17 +24605,30 @@ function dkGraphCorridorSlugs(man, downloaded, a, b) {
 }
 
 // --- Browser: offline route attempt -> same route object shape as apiRoute ---
-async function dkGraphTryOffline(origin, dest, mode) {
+async function dkGraphTryOffline(origin, dest, mode, forcedTier, source) {
   try {
     if (typeof caches === 'undefined' || typeof crypto === 'undefined' || !crypto.subtle) return { error: 'no-cache-api' };
     const man = await dkGraphManifest();
     const meta = dkGraphMeta();
+    const policy = (typeof dkRoutingPolicy === 'function') ? dkRoutingPolicy(source) : { pack: 'basic', provider: false };
+    const packTier = forcedTier === 'basic' || forcedTier === 'advanced' ? forcedTier : (policy.provider ? null : policy.pack);
     const downloaded = {};
-    man.packs.forEach(function (p) { if (meta[p.slug] && meta[p.slug].downloaded) downloaded[p.slug] = true; });
+    man.packs.forEach(function (p) {
+      if (!meta[p.slug] || !meta[p.slug].downloaded) return;
+      if (packTier && dkGraphMetaTier(meta, p.slug) !== packTier) return;
+      downloaded[p.slug] = true;
+    });
+    const allPacks = {};
+    man.packs.forEach(function (p) { allPacks[p.slug] = true; });
+    const needed = dkGraphCorridorSlugs(man, allPacks, origin, dest);
+    const missing = needed.filter(function (slug) { return !downloaded[slug]; }).map(function (slug) {
+      const pack = man.packs.find(function (p) { return p.slug === slug; });
+      return pack ? pack.name : slug;
+    });
     const slugs = Object.keys(downloaded);
-    if (!slugs.length) return { error: 'no-packs' };
+    if (!slugs.length) return { error: 'no-packs', missing: missing, packTier: packTier };
     const corridor = dkGraphCorridorSlugs(man, downloaded, origin, dest);
-    if (!corridor.length) return { error: 'no-coverage' };
+    if (!corridor.length) return { error: 'no-coverage', missing: missing, packTier: packTier };
     const m = mode || 'driving';
     // [v342] Tran toc do offline cho xe may de ETA khong tinh nhu o to.
     const speedCapKmh = (m === 'motorcycle' || m === 'hd') ? 50 : null;
@@ -24538,7 +24650,7 @@ async function dkGraphTryOffline(origin, dest, mode) {
         distance: Math.round(r.lenM),
         duration: Math.round(r.timeS),
         legs: [{ steps: r.steps || [] }],
-        provider: 'Offline', mode: m,
+        provider: useAdvanced ? 'Offline nâng cao · Bidirectional A* + ALT' : 'Offline cơ bản · A*', mode: m,
         _pathEdges: r.pathEdges || []
       };
     }
@@ -24548,9 +24660,12 @@ async function dkGraphTryOffline(origin, dest, mode) {
       for (const e of aEdges) { total += g.eLen[e]; if (setB.has(e)) shared += g.eLen[e]; }
       return total > 0 ? shared / total : 1;
     }
+    const useAdvanced = packTier ? packTier === 'advanced' : corridor.some(function (slug) { return dkGraphMetaTier(meta, slug) === 'advanced'; });
+    if (useAdvanced) { try { await dkLoadRoutingPacks(); } catch (e) {} }
     async function runOnGraph(loaded) {
       const forbid = buildForbid(loaded.graph);
-      const first = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, null, speedCapKmh);
+      const routeOpts = { advanced: useAdvanced };
+      const first = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, null, speedCapKmh, routeOpts);
       if (!first) return null;
       const routes = [toRouteObj(first)];
       const penMap = new Map();
@@ -24558,7 +24673,7 @@ async function dkGraphTryOffline(origin, dest, mode) {
         for (const e of routes[routes.length - 1]._pathEdges) {
           penMap.set(e, (penMap.get(e) || 1) * 1.7);
         }
-        const r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, penMap, speedCapKmh);
+        const r = dkGraphRoute(loaded.graph, origin.lat, origin.lng, dest.lat, dest.lng, forbid, penMap, speedCapKmh, routeOpts);
         if (!r) break;
         if (r.timeS > routes[0].duration * 1.5) break;
         const ov = overlapRatio(r.pathEdges, routes[0]._pathEdges, loaded.graph);
@@ -24575,8 +24690,8 @@ async function dkGraphTryOffline(origin, dest, mode) {
       loaded = await dkGraphEnsureGraph(slugs);
       routes = await runOnGraph(loaded);
     }
-    if (!routes) return { error: 'no-coverage' };
-    return { routes: routes };
+    if (!routes) return { error: 'no-coverage', missing: missing, packTier: packTier };
+    return { routes: routes, packTier: packTier || (useAdvanced ? 'advanced' : 'basic') };
   } catch (e) {
     return { error: 'failed', message: (e && e.message) || String(e) };
   }
@@ -24628,10 +24743,20 @@ async function dkGraphRenderList() {
   let doneCount = 0;
   for (const p of man.packs) { if (meta[p.slug] && meta[p.slug].downloaded) doneCount++; }
   const offlineNow = (typeof navigator !== 'undefined' && navigator.onLine === false);
+  const tierPref = dkGraphTierPref();
+  const policy = dkRoutingPolicy('manual');
+  const basicBtn = '<button onclick="dkGraphSetTier(\'basic\')" style="flex:1; padding:10px; border-radius:12px; font-weight:700; border:1px solid var(--border); background:' + (tierPref === 'basic' ? 'var(--primary)' : 'transparent') + '; color:' + (tierPref === 'basic' ? '#fff' : 'var(--text)') + ';">Cơ bản<br><span style="font-size:0.75rem; font-weight:500;">A* thường · AI/Lumi FREE dùng gói này</span></button>';
+  const advBtn = '<button onclick="dkGraphSetTier(\'advanced\')" style="flex:1; padding:10px; border-radius:12px; font-weight:700; border:1px solid var(--border); background:' + (tierPref === 'advanced' ? 'var(--primary)' : 'transparent') + '; color:' + (tierPref === 'advanced' ? '#fff' : 'var(--text)') + ';">Nâng cao<br><span style="font-size:0.75rem; font-weight:500;">Bidirectional A* + ALT · FREE tự bấm dùng được</span></button>';
+  const tierHead = '<div style="font-weight:800; margin:2px 0 8px;">Chỉ đường theo gói: ' + dkGraphEsc(policy.label) + '</div>'
+    + '<div style="display:flex; gap:8px; margin:4px 0 10px;">' + basicBtn + advBtn + '</div>'
+;
   const rows = man.packs.map(function (p) {
     const dl = !!(meta[p.slug] && meta[p.slug].downloaded);
+    const dlTier = dkGraphMetaTier(meta, p.slug);
     const size = dkGraphFmtMB(p.bytes_gz || 0);
-    const state = dl ? '<span style="color:var(--success);">Đã tải • ' + size + '</span>' : '<span style="color:var(--text-muted);">' + size + ' • chưa tải</span>';
+    const state = dl
+      ? '<span style="color:var(--success);">Đã tải ' + (dlTier === 'basic' ? 'cơ bản' : 'nâng cao') + (dlTier === 'advanced' ? ' • ' + size : '') + '</span>'
+      : '<span style="color:var(--text-muted);">' + (tierPref === 'advanced' ? size + ' • ' : 'Nhẹ hơn gói nâng cao • ') + 'chưa tải</span>';
     const btn = dl
       ? '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDelete(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--danger); background:transparent; color:var(--danger);' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Xoá</button>'
       : '<button' + (dkGraphBusy ? ' disabled' : '') + ' onclick="dkGraphDownload(\'' + p.slug + '\')" style="padding:6px 10px; border-radius:8px; border:none; background:var(--primary); color:#fff;' + (dkGraphBusy ? ' opacity:0.55;' : '') + '">Tải</button>';
@@ -24639,7 +24764,7 @@ async function dkGraphRenderList() {
       + '<div style="flex:1; min-width:0;"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + dkGraphEsc(p.name) + '</div>'
       + '<div style="font-size:0.8rem;">' + state + ' <span id="dkGraphProg-' + p.slug + '"></span></div></div>' + btn + '</div>';
   }).join('');
-  listEl.innerHTML = dkGraphAllRowHtml(man, meta, offlineNow) + (rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>');
+  listEl.innerHTML = tierHead + dkGraphAllRowHtml(man, meta, offlineNow) + (rows || '<div style="text-align:center; color:var(--text-muted); padding:16px 0;">Chưa có gói nào.</div>');
   if (statusEl) statusEl.textContent = 'Tổng ' + man.total_packs + ' tỉnh • ' + dkGraphFmtMB(man.total_bytes_gz || 0) + ' • đã tải ' + doneCount + '/' + man.total_packs + '. Chỉ đường ngoại tuyến dùng đồ thị đã tải trên máy.';
   dkGraphRenderStorage();
   dkGraphUpdateTruckNote();
@@ -24654,21 +24779,53 @@ function dkGraphRenderStorage() {
   }).catch(function () {});
 }
 
-async function dkGraphDownloadOne(slug, signal, onProgress) {
+async function dkGraphDownloadOne(slug, signal, onProgress, tier) {
   const man = await dkGraphManifest();
   const pack = man.packs.find(function (p) { return p.slug === slug; });
   if (!pack) throw new Error('unknown-pack');
+  const policy = dkRoutingPolicy('manual');
+  const useTier = tier === 'advanced' ? 'advanced' : (tier === 'basic' ? 'basic' : dkGraphTierPref());
+  if ((policy.plan === 'PLUS' || policy.plan === 'GUEST') && useTier !== policy.pack) throw new Error('Gói ' + policy.plan + ' chỉ tải gói chỉ đường ' + (policy.pack === 'advanced' ? 'nâng cao' : 'cơ bản') + '.');
   const progEl = document.getElementById('dkGraphProg-' + slug);
-  const buf = await dkGraphFetchPackBytes(pack, function (got, total) {
-    if (progEl) progEl.textContent = 'Đang tải… ' + Math.round(got / total * 100) + '%';
+  function prog(got, total) {
+    if (progEl && total) progEl.textContent = 'Đang tải… ' + Math.round(got / total * 100) + '%';
     if (onProgress) { try { onProgress(got, total); } catch (e) {} }
-  }, signal);
+  }
+  if (useTier === 'basic') {
+    let storedBytes = 0, derived = false;
+    let cache = null;
+    try { if (typeof caches !== 'undefined') cache = await caches.open(DK_GRAPH_CACHE); } catch (e) {}
+    let basicBuf = null;
+    try {
+      const res = await fetch(dkGraphBasicUrl(slug), signal ? { signal: signal } : undefined);
+      if (res.ok) basicBuf = await res.arrayBuffer();
+    } catch (e) { if (e && e.name === 'AbortError') throw e; }
+    if (basicBuf) {
+      await dkGraphGunzipJson(basicBuf);
+      storedBytes = basicBuf.byteLength;
+      try { if (cache) await cache.put(dkGraphBasicUrl(slug), new Response(basicBuf.slice(0), { headers: { 'Content-Type': 'application/gzip' } })); } catch (e) {}
+    } else {
+      const fullBuf = await dkGraphFetchPackBytes(pack, prog, signal);
+      const fullDoc = await dkGraphGunzipJson(fullBuf);
+      const mod = await dkLoadRoutingPacks();
+      const basicDoc = mod.deriveBasicPack(fullDoc);
+      const text = JSON.stringify(basicDoc);
+      storedBytes = new TextEncoder().encode(text).length;
+      derived = true;
+      try { if (cache) await cache.put(dkGraphBasicUrl(slug), new Response(text, { headers: { 'Content-Type': 'application/json' } })); } catch (e) {}
+    }
+    const metaB = dkGraphMeta();
+    metaB[slug] = { downloaded: true, tier: 'basic', file: slug + '-basic.json.gz', bytes_stored: storedBytes, derived: derived, at: Date.now() };
+    dkGraphSaveMeta(metaB);
+    dkGraphLoaded = null;
+    return pack;
+  }
+  const buf = await dkGraphFetchPackBytes(pack, prog, signal);
   await dkGraphGunzipJson(buf);
   const meta = dkGraphMeta();
-  meta[slug] = { downloaded: true, file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
+  meta[slug] = { downloaded: true, tier: 'advanced', file: pack.file, bytes_gz: pack.bytes_gz, sha256: pack.sha256, at: Date.now() };
   dkGraphSaveMeta(meta);
   dkGraphLoaded = null;
-  // [v208] Tai kem file phu cam tai + node (best-effort, khong lam hong luot tai goi).
   try { await dkGraphLoadOverlay(slug, pack.sha256); } catch (e) {}
   try { await dkGraphLoadNodes(); } catch (e) {}
   return pack;
@@ -24681,6 +24838,7 @@ async function dkGraphDeleteOne(slug) {
     if (typeof caches !== 'undefined') {
       const cache = await caches.open(DK_GRAPH_CACHE);
       if (pack) await cache.delete(dkGraphPackUrl(pack));
+      await cache.delete(dkGraphBasicUrl(slug));
     }
   } catch (e) {}
   const meta = dkGraphMeta();
@@ -24894,6 +25052,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     dkGraphRenderList();
   };
   window.dkGraphRenderList = dkGraphRenderList;
+  window.dkGraphSetTier = function (tier) {
+    var policy = dkRoutingPolicy('manual');
+    var want = tier === 'advanced' ? 'advanced' : 'basic';
+    if ((policy.plan === 'PLUS' || policy.plan === 'GUEST') && want !== policy.pack) {
+      try { if (typeof showCustomToast === 'function') showCustomToast(policy.label + '. Không tự mở bảng giá.', 'info'); } catch (e) {}
+      dkGraphRenderList();
+      return;
+    }
+    try { localStorage.setItem('drivekit_graph_tier', want); } catch (e) {}
+    dkGraphRenderList();
+  };
   window.dkGraphDownloadAll = dkGraphDownloadAll;
   window.dkGraphCancelAll = function () {
     dkGraphAllState.cancelled = true;
@@ -25156,11 +25325,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
   /* ---------- Diem dung doc duong ---------- */
   window._dkStops = window._dkStops || [];
-  window.dkChainedRoute = async function(start, end, mode, specs){
+  window.dkChainedRoute = async function(start, end, mode, specs, source){
     var pts = [start].concat(window._dkStops || []).concat([end]);
     var merged = null;
     for (var i = 0; i < pts.length - 1; i++){
-      var legRoutes = await apiRoute(pts[i], pts[i + 1], mode, false, specs);
+      var legRoutes = await apiRoute(pts[i], pts[i + 1], mode, false, specs, { source: source === 'ai' ? 'ai' : 'manual' });
       if (!legRoutes || !legRoutes.length) throw new Error('Không tìm được tuyến tới điểm dừng ' + (i + 1) + '.');
       var leg = legRoutes[0];
       if (!merged){
