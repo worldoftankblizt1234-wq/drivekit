@@ -416,6 +416,15 @@
     };
     if (/(^| )(sos|cap cuu|cuu ho|phat sos)( |$)/.test(t) || t.indexOf('phat sos') >= 0)
       return confirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?', {}, 'Phát SOS');
+    if (/(tet|giao thua)/.test(t) && /(bao lau|con may|dem nguoc|khi nao|ngay nao)/.test(t)) {
+      emit(window.dkTetCountdownText ? window.dkTetCountdownText() : 'Giao thừa Tết Đinh Mùi là 00:00 ngày 06/02/2027.', []);
+      return true;
+    }
+    if (window.dkGuestIs && window.dkGuestIs()) {
+      emit('Khách dùng thử chưa dùng được Lumi. Bạn đăng nhập để mở toàn bộ tính năng nhé.', []);
+      if (window.dkGuestRequireLogin) window.dkGuestRequireLogin('Trợ lý AI và Lumi');
+      return true;
+    }
     var guide = incidentGuide(t);
     if (guide) {
       emit(guide, [

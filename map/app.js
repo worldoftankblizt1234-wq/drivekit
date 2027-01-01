@@ -1634,6 +1634,7 @@ window.setSignSize = function(size) {
 
 /* ========== WORKER API WRAPPERS ========== */
 async function apiSearch(query, lat = null, lng = null, radius = null) {
+  if (window.dkGuestIs && window.dkGuestIs() && !window.dkGuestSpend('search')) return { results: [], counts: null, guestExhausted: true };
   try {
     let url = `${WORKER_URL}/api/search?q=${encodeURIComponent(query)}`;
     if (lat && lng) { url += `&lat=${lat}&lng=${lng}`; if (radius) url += `&radius=${radius}`; }
@@ -2391,16 +2392,19 @@ try { setTimeout(function(){ if (window.__dkPerfWantSuspend) window.dkPerfSuspen
 /* ========== SETTINGS MODAL ========== */
 window.openSettings = function() {
   document.getElementById('profileModal').classList.remove('open');
+  try { dkTetTick(); } catch (e) {}
   document.getElementById('settingsModal').classList.add('open');
 };
 window.closeSettings = function() {
   document.getElementById('settingsModal').classList.remove('open');
   document.getElementById('profileModal').classList.add('open');
+  try { dkTetInject(); } catch (e) {}
 };
 
 /* ========== MENU ========== */
 window.openMenu = function() {
   document.getElementById('profileModal').classList.add('open');
+  try { dkTetInject(); dkTetTick(); } catch (e) {}
   renderHistoryList();
   renderSavedRoutesList();
   renderSavedTripsList();
@@ -2409,6 +2413,7 @@ window.openMenu = function() {
 };
 window.closeMenu = function() {
   document.getElementById('profileModal').classList.remove('open');
+  try { dkTetTick(); } catch (e) {}
   // [FIX] Dong menu xong phai hien lai FAB ngay - truoc day khong goi updateUIState nen FAB bi ket an
   try{ if(typeof updateUIState==='function') updateUIState(); }catch(e){}
   try{
@@ -2627,6 +2632,8 @@ window.fetchAndShowRouteOptions = async function() {
   }
   await dkRefreshStartFromLiveGps();
   const mode = currentVehicleMode || 'driving';
+  if (window.dkGuestIs && window.dkGuestIs() && (mode === 'truck' || mode === 'bus')) { window.dkGuestRequireLogin('chỉ đường xe tải/xe buýt'); return; }
+  if (window.dkGuestIs && window.dkGuestIs() && !window.dkGuestSpend('route')) return;
   if (mode === 'truck' && window.dkUsageGate && !(await window.dkUsageGate('truck_route'))) return;
   const bodyEl = document.getElementById('routeOptionsBody');
   bodyEl.innerHTML = `<div style="text-align:center; padding:40px;"><svg class="dk-ic dk-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="font-size:2rem; color:var(--primary);"><path d="M12 3 a9 9 0 1 0 9 9"/></svg><p style="margin-top:10px; color:var(--text-muted);">Đang tìm tuyến (${VEHICLE_LABELS[mode] || mode})...</p></div>`;
@@ -3503,6 +3510,162 @@ function translateFallback(text) {
   return text || '';
 }
 
+/* [v403] Khach dung thu chi mo phan loi de quota khong bi bao khi chua dang nhap. */
+const DK_GUEST_LIMITS = { search: 20, route: 10, weather: 12 };
+const DK_GUEST_BUDGET_KEY = 'dk_guest_budget_v1';
+const DK_TET_TARGET_MS = Date.UTC(2027, 1, 5, 17, 0, 0);
+let dkGuestWarned = {};
+let dkTetTimer = null;
+function dkGuestIs() {
+  try { return !currentUser && localStorage.getItem('dk_guest_mode') === '1'; } catch (e) { return false; }
+}
+function dkGuestBudget() {
+  try {
+    const b = JSON.parse(localStorage.getItem(DK_GUEST_BUDGET_KEY) || 'null');
+    if (b && b.used) return b;
+  } catch (e) {}
+  return { used: { search: 0, route: 0, weather: 0 } };
+}
+function dkGuestRemaining(kind) {
+  const b = dkGuestBudget();
+  if (kind) return Math.max(0, (DK_GUEST_LIMITS[kind] || 0) - (Number(b.used[kind]) || 0));
+  return Object.keys(DK_GUEST_LIMITS).reduce((s, k) => s + dkGuestRemaining(k), 0);
+}
+function dkGuestToast(msg) {
+  try { if (typeof showCustomToast === 'function') { showCustomToast(msg, 'warning'); return; } } catch (e) {}
+  let el = document.getElementById('dkGuestToast');
+  if (!el) { el = document.createElement('div'); el.id = 'dkGuestToast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3600);
+}
+function dkGuestRender() {
+  const guest = dkGuestIs();
+  document.body.classList.toggle('dk-guest', guest);
+  document.body.classList.toggle('dk-guest-exhausted', guest && dkGuestRemaining() <= 0);
+  let chip = document.getElementById('dkGuestChip');
+  if (guest && !chip) {
+    chip = document.createElement('div'); chip.id = 'dkGuestChip';
+    chip.innerHTML = '<span id="dkGuestChipText"></span><button type="button" onclick="dkGuestRequireLogin(\'toàn bộ tính năng\')">Đăng nhập</button>';
+    document.body.appendChild(chip);
+  }
+  if (chip) {
+    chip.style.display = guest ? 'flex' : 'none';
+    const t = document.getElementById('dkGuestChipText');
+    if (t) t.textContent = 'Khách · còn ' + dkGuestRemaining() + ' lượt dùng thử';
+  }
+  const bl = document.getElementById('dkTetBudgetLine');
+  if (bl) bl.textContent = guest
+    ? 'Gói Về quê ăn Tết sắp mở. Khách còn ' + dkGuestRemaining('search') + ' lượt tìm, ' + dkGuestRemaining('route') + ' lượt tuyến, ' + dkGuestRemaining('weather') + ' lượt thời tiết; hết là đăng nhập để dùng tiếp.'
+    : 'Gói Về quê ăn Tết sắp mở.';
+}
+function dkGuestSpend(kind) {
+  if (!dkGuestIs()) return true;
+  if (dkGuestRemaining(kind) <= 0) {
+    if (!dkGuestWarned[kind]) {
+      dkGuestWarned[kind] = true;
+      dkGuestToast('Bạn đã hết lượt dùng thử. Đăng nhập để dùng tiếp, SOS vẫn luôn mở.');
+    }
+    dkGuestRender();
+    return false;
+  }
+  const b = dkGuestBudget();
+  b.used[kind] = (Number(b.used[kind]) || 0) + 1;
+  try { localStorage.setItem(DK_GUEST_BUDGET_KEY, JSON.stringify(b)); } catch (e) {}
+  dkGuestRender();
+  if (dkGuestRemaining() <= 0 && !dkGuestWarned.all) {
+    dkGuestWarned.all = true;
+    dkGuestToast('Đã hết ngân sách dùng thử. Đăng nhập để dùng tiếp, SOS vẫn luôn mở.');
+  }
+  return true;
+}
+window.dkGuestIs = dkGuestIs;
+window.dkGuestRemaining = dkGuestRemaining;
+window.dkGuestSpend = dkGuestSpend;
+window.dkGuestEnter = function() {
+  try { localStorage.setItem('dk_guest_mode', '1'); } catch (e) {}
+  const authScr = document.getElementById('authScreen');
+  if (authScr) authScr.classList.add('hidden');
+  try { applyScreenState(); } catch (e) {}
+  dkGuestRender();
+  dkTetInject();
+};
+window.dkGuestCloseAuth = function() {
+  const authScr = document.getElementById('authScreen');
+  if (authScr && dkGuestIs()) authScr.classList.add('hidden');
+};
+window.dkGuestRequireLogin = function(label) {
+  if (currentUser) return false;
+  const authScr = document.getElementById('authScreen');
+  const sub = document.getElementById('authSubtitle');
+  const closeBtn = document.getElementById('authCloseBtn');
+  const guestBtn = document.getElementById('btnGuestTrial');
+  if (sub) sub.textContent = 'Đăng nhập để mở ' + (label || 'tính năng này') + '. Khách chỉ dùng 20% tính năng lõi.';
+  if (closeBtn) closeBtn.style.display = dkGuestIs() ? 'flex' : 'none';
+  if (guestBtn) guestBtn.textContent = dkGuestIs() ? 'Quay lại bản đồ' : 'Dùng thử không cần đăng nhập';
+  if (authScr) authScr.classList.remove('hidden');
+  return true;
+};
+function dkTetParts() {
+  let ms = Math.max(0, DK_TET_TARGET_MS - Date.now());
+  const d = Math.floor(ms / 86400000); ms -= d * 86400000;
+  const h = Math.floor(ms / 3600000); ms -= h * 3600000;
+  const m = Math.floor(ms / 60000); ms -= m * 60000;
+  const s = Math.floor(ms / 1000);
+  return { d, h, m, s };
+}
+window.dkTetCountdownText = function() {
+  const p = dkTetParts();
+  if (p.d === 0 && p.h === 0 && p.m === 0 && p.s === 0) return 'Đã tới giao thừa Tết Đinh Mùi. Chúc mừng năm mới!';
+  return 'Còn ' + p.d + ' ngày ' + p.h + ' giờ ' + p.m + ' phút nữa tới giao thừa Tết Đinh Mùi, 00:00 ngày 06/02/2027.';
+};
+function dkTetTick() {
+  const card = document.getElementById('dkTetCard');
+  const menu = document.getElementById('profileModal');
+  if (!card || document.hidden || !menu || !menu.classList.contains('open')
+      || document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) {
+    if (dkTetTimer) { clearInterval(dkTetTimer); dkTetTimer = null; }
+    return;
+  }
+  const p = dkTetParts();
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v).padStart(2, '0'); };
+  set('dkTetD', p.d); set('dkTetH', p.h); set('dkTetM', p.m); set('dkTetS', p.s);
+}
+function dkTetInject() {
+  const menuBody = document.querySelector('#profileModal .profile-body');
+  if (!menuBody) { dkGuestRender(); return; }
+  let card = document.getElementById('dkTetCard');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'dkTetCard';
+    card.innerHTML = '<div class="dk-tet-head"><b>Tết Đinh Mùi 2027</b><span>Giao thừa 00:00 · 06/02</span></div>'
+      + '<div class="dk-tet-clock"><span><b id="dkTetD">--</b><small>ngày</small></span><span><b id="dkTetH">--</b><small>giờ</small></span><span><b id="dkTetM">--</b><small>phút</small></span><span><b id="dkTetS">--</b><small>giây</small></span></div>'
+      + '<div class="dk-tet-gift" id="dkTetBudgetLine"></div>';
+  }
+  if (card.parentElement !== menuBody || menuBody.firstElementChild !== card) menuBody.prepend(card);
+  const menu = document.getElementById('profileModal');
+  if (menu && menu.classList.contains('open') && !document.hidden && !dkTetTimer) dkTetTimer = setInterval(dkTetTick, 1000);
+  dkTetTick(); dkGuestRender();
+}
+window.dkTetInject = dkTetInject;
+document.addEventListener('visibilitychange', function() { if (document.hidden) dkTetTick(); else dkTetInject(); });
+/* [v403] Khoa o lop bam de tinh nang cu van con nguyen, chi khach bi chan. */
+document.addEventListener('click', function(e) {
+  if (!dkGuestIs()) return;
+  const t = e.target && e.target.closest ? e.target.closest('button,a,[onclick]') : null;
+  if (!t) return;
+  if (t.id === 'dkBnavSos' || t.id === 'hudBtnSos') return;
+  const oc = (t.getAttribute && t.getAttribute('onclick')) || '';
+  const lockedIds = ['btnAiFab', 'hbRouteImport', 'hbAddPlace', 'hbAddPoi', 'hbWarnPoi'];
+  const lockedCall = /(openAiSheet|openLiveRoomFrame|dkRadarToggle|dkNewsOpen|dkOpenGiaiTri|dkOpenProfile|dkConn|dkMenuCameraToggle|openPricingBuy|openSavePlaceModal|dkSavePoiFromDetail|openQuickPin|openPoiSheet|openReportMenu|dkCode|dkMyCode|dkReferral|dkOff|openOffline|dkOpenOffline)/;
+  const lockedTab = /dkBnavGo\(this,'(call|live|news|profile)'\)/;
+  if (lockedIds.indexOf(t.id) >= 0 || lockedCall.test(oc) || lockedTab.test(oc)) {
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    window.dkGuestRequireLogin('tính năng này');
+  }
+}, true);
+setTimeout(function() { try { dkGuestRender(); dkTetInject(); } catch (e) {} }, 1200);
+
+
 /* ========== LOADING & AUTH ========== */
 let loadProgress = 0;
 let loadInterval = null;
@@ -3527,9 +3690,10 @@ function applyScreenState() {
   const appUI = document.getElementById('appUI');
   if (!loading || !authScr || !appUI) return;
   loading.classList.add('hidden');
-  if (currentUser) {
+  if (currentUser || dkGuestIs()) {
     authScr.classList.add('hidden'); appUI.classList.remove('hidden');
     if (!_appUIInitialized) { _appUIInitialized = true; try { initAppUI(); } catch (e) { console.error('[initAppUI] crash:', e); } }
+    try { dkGuestRender(); dkTetInject(); } catch (e) {}
   } else {
     appUI.classList.add('hidden'); authScr.classList.remove('hidden');
   }
@@ -11383,6 +11547,10 @@ function dkUsageLocalGate(kind) {
 }
 async function dkUsageGate(kind) {
   if (kind === 'weather_chip' || kind === 'weather_route') kind = 'weather';
+  if (window.dkGuestIs && window.dkGuestIs()) {
+    if (kind === 'weather') return window.dkGuestSpend('weather');
+    window.dkGuestRequireLogin('tính năng này'); return false;
+  }
   if (dkIsAdmin() || !currentUser) return true;
   const rw = dkRewardsState();
   if ((kind === 'weather' && rw.weather_forever) || ((kind === 'truck' || kind === 'truck_route') && rw.truck_forever)) return true;
@@ -17051,6 +17219,8 @@ try{
         return;
       }
       const mode = (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving';
+      if (window.dkGuestIs && window.dkGuestIs() && (mode === 'truck' || mode === 'bus')) { window.dkGuestRequireLogin('chỉ đường xe tải/xe buýt'); return; }
+      if (window.dkGuestIs && window.dkGuestIs() && !window.dkGuestSpend('route')) return;
       // [v293] Hien sheet loading NGAY (truoc khi cho GPS/fetch) de nguoi dung thay dang xu ly,
       // khong tuong app do. Sheet preview nam tren dirSheet (z-index da nang).
       const sheet = ensureSheet();
@@ -19655,7 +19825,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
   }
   function wxCloseSheet(){ try{ wxSheetOpen=false; var _fr=document.getElementById('wxFrame'); if(_fr) _fr.setAttribute('src','about:blank'); var sh=document.getElementById('wxSheet'); if(sh){ sh.style.display='none'; sh.style.transform=''; try{ sh.classList.remove('wx-open'); }catch(e){} } }catch(e){} }
-  function wxToggleSheet(){ try{ if(wxSheetOpen){ wxCloseSheet(); return; } if(window.dkUsageExhausted && window.dkUsageExhausted('weather')){ if(window.dkQuotaWarnOnce) window.dkQuotaWarnOnce('weather'); return; } wxCloseCard(); wxOpenSheet(); }catch(e){} }
+  function wxToggleSheet(){ try{ if(wxSheetOpen){ wxCloseSheet(); return; } if(window.dkGuestIs && window.dkGuestIs()){ window.dkGuestRequireLogin('thời tiết chi tiết'); return; } if(window.dkUsageExhausted && window.dkUsageExhausted('weather')){ if(window.dkQuotaWarnOnce) window.dkQuotaWarnOnce('weather'); return; } wxCloseCard(); wxOpenSheet(); }catch(e){} }
   function wxCloseSheetOnMapTap(){ if(wxSheetOpen){ wxCloseSheet(); return true; } return false; }
   window.wxToggleCard=wxToggleCard; window.wxCloseCard=wxCloseCard; window.wxCloseCardOnMapTap=wxCloseCardOnMapTap; window.wxToggleSheet=wxToggleSheet; window.wxCloseSheet=wxCloseSheet; window.wxCloseSheetOnMapTap=wxCloseSheetOnMapTap;
   var wxNav={coordsKey:null, cum:null, total:0, lastIdx:0, lastSeg:-1, lastCheck:0, done:false, fetching:false};
@@ -20230,7 +20400,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // Chua co cache so du -> cho qua (fail open) + lam moi so du ngam.
     try{
       if (typeof window.dkIsAdmin === 'function' && window.dkIsAdmin()) return true;
-      const tc = JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null');
+      const tc = window._dkTcInfo || JSON.parse(localStorage.getItem('drivekit_tc_cache') || 'null');
+      if (!window._dkTcInfo) { try { aiTcLoadBalance(); } catch (e) {} }
       if (!tc || tc.unlimited) return true;
       if (typeof tc.monthly_left !== 'number') return true;
       return (Math.max(0, tc.monthly_left) + (tc.payg_left || 0)) > 0;
@@ -20299,7 +20470,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const idToken = await currentUser.getIdToken();
       const r = await fetch(AI_WORKER_URL + 'tc-balance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
       const j = await r.json().catch(() => null);
-      if (j && j.tc) window._dkTcInfo = j.tc;
+      if (j && j.tc) { window._dkTcInfo = j.tc; try { localStorage.setItem('drivekit_tc_cache', JSON.stringify(j.tc)); } catch (e) {} }
       if (j && j.tc && j.tc.unlimited) { const c = document.getElementById('aiTcChip'); if (c) c.textContent = ' · TC: ∞ Admin'; }
       else if (j && j.tc) aiTcSetChip(Math.max(0, j.tc.monthly_left) + (j.tc.payg_left || 0));
     }catch(e){}
@@ -20995,7 +21166,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (!usedBytes){ try{ usedBytes = (localStorage.getItem('drivekit_saved_trips') || '').length; }catch(e){} }
         if (usedBytes + JSON.stringify(trip).length > capMB * 1024 * 1024){
           showCustomToast('Lưu trữ hành trình đã đầy (' + capMB + ' MB của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + '). Xoá chuyến cũ hoặc nâng cấp gói để lưu thêm.', 'warning');
-          setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 600);
           return;
         }
       }
@@ -21982,6 +22152,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
 
   async function aiAsk(userText, action, systemExtra, opts){
+    if (window.dkGuestIs && window.dkGuestIs()) { window.dkGuestRequireLogin('Trợ lý AI và Lumi'); return; }
     if (aiBusy) return;
     opts = opts || {};
     // Link Google Maps / nhap tuyen: xu ly tren may truoc, khong tru TC.
@@ -22004,7 +22175,6 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }
     if (!aiCheckTc(action || 'qa')){
       aiShowError('Bạn đã hết TC của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + ' trong chu kỳ này. Nâng cấp gói hoặc nạp thêm TC để dùng tiếp AI; lệnh trên máy như phóng to, về nhà, tìm cây xăn vẫn dùng miễn phí.');
-      setTimeout(() => { try { window.openPricingBuy(); } catch (e) {} }, 800);
       return;
     }
     // Luong chi duong dang doi tra loi (chon xe / tham so / dia diem cu the):
@@ -23054,6 +23224,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
 
   /* --- Mo / dong sheet --- */
   async function openAiSheet(){
+    if (window.dkGuestIs && window.dkGuestIs()) { window.dkGuestRequireLogin('Trợ lý AI và Lumi'); return; }
     const sheet = aiEl('aiSheet');
     if (!sheet) return;
     if (sheet.classList.contains('open')){ closeAiSheet(); return; }
@@ -25889,7 +26060,14 @@ function dkSosListen() {
   } catch (e) {}
 }
 window.dkSosOpenAsk = function() {
-  if (!currentUser) return alert('Vui lòng đăng nhập để dùng SOS!');
+  if (!currentUser) {
+    const sheet = dkSosEl('dkSosSheet');
+    if (sheet) sheet.style.display = 'block';
+    ['dkSosStatus','dkSosComing'].forEach(function(id){ const el = dkSosEl(id); if (el) el.style.display = 'none'; });
+    const loc = dkSosEl('dkSosLoc');
+    if (loc) loc.textContent = lastUserPos ? ('Tọa độ: ' + lastUserPos.lat.toFixed(5) + ', ' + lastUserPos.lng.toFixed(5)) : 'Chưa có GPS. Bạn vẫn gọi được số khẩn cấp.';
+    return;
+  }
   dkSosListen(); dkSosRefreshRoad();
   if (dkSosSignal) { dkSosEl('dkSosSheet').style.display = 'block'; return; }
   dkSosEl('dkSosAsk').style.display = 'block';
