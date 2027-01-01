@@ -1058,7 +1058,7 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2027010106"></script>
+<script type="module" src="app.js?v=2027010108"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
 <script src="dk-lumi.js?v=2027010106"></script>
@@ -1635,7 +1635,22 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkCamSignOn(){ return dkCamSetting('dk_cam_sign_on',true); }
   function dkCamSpeakOn(){ return dkCamSetting('dk_cam_speak_on',true); }
   function dkCamTilesOn(){ return dkCamSetting('dk_cam_tiles_on',true); }
-  function dkCamEngine(){ try{ var v=localStorage.getItem('dk_cam_engine'); return (v==='cloud'||v==='auto')?v:'device'; }catch(e){ return 'device'; } }
+  function dkCamEngine(){ try{ var v=localStorage.getItem('dk_cam_engine'); return (v==='cloud'||v==='device')?v:'auto'; }catch(e){ return 'auto'; } }
+  /* [v404] WHY: may yeu doc tren may la duong chinh, may chu chi du
+     phong khi cang that; may trung binh phai canh bao lag truoc. */
+  function dkCamTier(){
+    try{ var saved=localStorage.getItem('dk_perf_profile_v1');
+      if(saved==='weak'||saved==='medium'||saved==='strong') return saved; }catch(e){}
+    var mem=(navigator&&navigator.deviceMemory)||null;
+    var cores=(navigator&&navigator.hardwareConcurrency)||null;
+    if((mem!==null&&mem<=4)||(cores!==null&&cores<=4)) return 'weak';
+    if(mem!==null&&mem>=8&&cores!==null&&cores>=8) return 'strong';
+    return 'medium';
+  }
+  var dkCamMediumAccepted=false, dkCamWarnPendingStart=false, dkScanCycle=0, dkBackupNotified=false;
+  /* [v404] WHY: may yeu chua tai mo hinh, tam doc bang may chu du
+     phong; khong nap suy luan trong may, khong thu quay lai gay giat. */
+  function dkCamWeakServer(){ return dkCamTier()==='weak'&&dkCamEngine()!=='device'; }
   /* CCTV108 (2026-12-30, Minh chot dua vao): lop CCTV chung cho moi
      camera (canh bao nhe 'co camera phia truoc'), CCTV_gantry cho
      camera tren can/long mon (canh bao manh). Khong bat buoc hop ky
@@ -1746,6 +1761,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       outTensor=out[Object.keys(out)[0]];
       var data=outTensor.data, anchors=data.length/84;
       for(var a=0;a<anchors;a++){
+        if(a&&a%1500===0) await dkYieldUi();
         var best=0, bestCls=-1;
         for(var k=0;k<80;k++){ var sc=data[(4+k)*anchors+a]; if(sc>best){ best=sc; bestCls=k; } }
         if(best>=0.4&&DK_VEH_CLASSES[bestCls]){
@@ -1779,7 +1795,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     (function tick(){
       if(gen!==dkReadingGen||!dkVehOn()) return;
       var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-      var wait=eff==='weak'?1400:(eff==='strong'?600:900);
+      var wait=eff==='weak'?2600:(eff==='strong'?600:1200);
       var pressure=0;
       try{ var snap=window.DKResource&&window.DKResource.snapshot?window.DKResource.snapshot():null; if(snap) pressure=snap.pressure||0; }catch(e){}
       if(pressure>=2) wait*=2.5; else if(pressure===1) wait*=1.7;
@@ -1834,8 +1850,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      Chi nha phan phu: mo hinh nhan xe, canvas phu, khung gop anh dang
      gom trong RAM (chuyen xuong hang cho tren may truoc khi nha). */
   var DK_OFFLOAD_MIN_MS=180000;        /* o may chu toi thieu 3 phut */
-  var DK_OFFLOAD_PROBE_GAP_MS=20000;   /* thu ngam cach nhau >=20s */
-  var DK_OFFLOAD_PROBE_OK_NEED=3;      /* 3 lan thu lien tiep on moi ve may */
+  var DK_OFFLOAD_PROBE_GAP_MS=120000;   /* thu ngam cach nhau >=20s */
+  var DK_OFFLOAD_PROBE_OK_NEED=2;      /* 3 lan thu lien tiep on moi ve may */
   var DK_OFFLOAD_MAX_FAIL=3;           /* hong 3 lan: o may chu het phien */
   var DK_SERVER_QUOTA_SEC={FREE:600,PLUS:1200,PREMIUM:2100,CONNECT:1800};
   var dkOffload={active:false,since:0,minUntil:0,probeOk:0,probeAt:0,probeBusy:false,
@@ -1848,9 +1864,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkRamStrained(){
     var heap=dkHeapRatio(), snap=null;
     try{ snap=window.DKResource&&window.DKResource.snapshot?window.DKResource.snapshot():null; }catch(e){}
-    if(heap!==null&&heap>=0.82) return true;
-    if(snap&&snap.pressure>=2&&((heap!==null&&heap>=0.75)||
-      (snap.inferenceEmaMs!==null&&snap.inferenceEmaMs>2200))) return true;
+    if(heap!==null&&heap>=0.75) return true;
+    if(snap&&snap.pressure>=2&&((heap!==null&&heap>=0.68)||
+      (snap.inferenceEmaMs!==null&&snap.inferenceEmaMs>1500))) return true;
+    if(dkSlowStreak>=2) return true;
     return false;
   }
   function dkMonthKeyVN(){
@@ -1895,9 +1912,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   }
   function dkServerQuotaText(){
     var left=dkServerQuotaLeftSec();
-    if(left===Infinity) return 'Quét bằng máy chủ khi máy căng: không giới hạn tháng này.';
+    if(left===Infinity) return 'Máy chủ dự phòng khi máy căng: không giới hạn tháng này.';
     var m=Math.floor(left/60), sec=Math.floor(left%60);
-    return 'Quét bằng máy chủ khi máy căng: còn '+m+' phút'+(sec?' '+sec+' giây':'')+' trong tháng này.';
+    return 'Máy chủ dự phòng khi máy căng: còn '+m+' phút'+(sec?' '+sec+' giây':'')+' trong tháng này.';
   }
   function dkServerQuotaRender(){
     var e=document.getElementById('dkCamServerQuota');
@@ -1955,16 +1972,16 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null;
     try{ dkGridRelease(); }catch(e){}
   }
-  function dkOffloadEnter(gen){
+  function dkOffloadEnter(gen,locked){
     if(dkOffload.active) return true;
     if(dkServerQuotaLeftSec()<=0){ dkOffload.exhausted=true; return false; }
     dkOffload.active=true; dkOffload.gen=gen; dkOffload.since=Date.now();
     dkOffload.minUntil=Date.now()+DK_OFFLOAD_MIN_MS*Math.pow(2,dkOffload.failures);
     dkOffload.probeOk=0; dkOffload.probeAt=0; dkOffload.lastAccountAt=Date.now();
-    dkOffload.exhausted=false;
+    dkOffload.exhausted=false; if(locked) dkOffload.locked=true;
     dkRelieveAuxForRam();
     try{ if(window.DKResource) window.DKResource.claimResident('vision',95); }catch(e){}
-    status('Máy đang căng RAM, chuyển sang máy chủ quét thay để giữ nguyên nhịp quét. '+dkServerQuotaText());
+    status(locked?'Máy yếu chưa tải mô hình, đang đọc bằng máy chủ dự phòng. '+dkServerQuotaText():'Đang đọc bằng máy chủ dự phòng vì máy đang căng. '+dkServerQuotaText());
     return true;
   }
   function dkOffloadExit(reason){
@@ -2005,13 +2022,13 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
         dkOffload.probeOk++;
         if(dkOffload.probeOk>=DK_OFFLOAD_PROBE_OK_NEED){
           dkOffload.failures=0;
-          dkOffloadExit('Máy đã hết căng RAM, quay về quét trên máy.');
+          dkOffloadExit('Máy đã ổn định, quay về đang đọc trên máy.');
         }
       }else{
         dkOffload.probeOk=0; dkOffload.failures++;
         if(dkOffload.failures>=DK_OFFLOAD_MAX_FAIL){
           dkOffload.locked=true;
-          status('Máy vẫn căng RAM, ở lại quét bằng máy chủ hết phiên camera này để tránh nhảy qua lại. '+dkServerQuotaText());
+          status('Máy vẫn căng, ở lại máy chủ dự phòng hết phiên camera này để tránh nhảy qua lại. '+dkServerQuotaText());
         }else{
           dkOffload.minUntil=Date.now()+DK_OFFLOAD_MIN_MS*Math.pow(2,dkOffload.failures);
         }
@@ -2032,7 +2049,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       var wait=200;
       try{
         var eff='medium'; try{ eff=window.dkPerfEffective?window.dkPerfEffective():'medium'; }catch(e){}
-        wait=eff==='weak'?700:(eff==='strong'?250:500);
+        wait=eff==='weak'?1100:(eff==='strong'?400:800);
         var v=document.getElementById('dkCamSignVideo');
         var paused=window.DKResource&&window.DKResource.visionPaused&&window.DKResource.visionPaused();
         if(!document.hidden&&v&&v.videoWidth&&!signBusy&&!paused&&dkCvHealthy()){
@@ -2067,10 +2084,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
      API key / Du lieu / Thoat^ (Thoat thu nho chip quet ngam, ^ mo nut
      Tat tat han). */
   var panel=el('<div id="dkCamSignPanel" style="display:none;position:fixed;inset:0;z-index:2700;overflow:hidden;box-sizing:border-box;background:#000;color:#fff;font-weight:700;font-family:system-ui,sans-serif">'
-    +'<style id="dkCamBeauty">\n#dkCamSignPanel{font-family:\'Be Vietnam Pro\',system-ui,sans-serif!important;letter-spacing:-.01em}\n#dkCamSignPanel button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .15s ease,opacity .15s ease}\n#dkCamSignPanel button:active{transform:scale(.96)}\n#dkCamBottomSheet{left:10px!important;right:10px!important;bottom:calc(10px + var(--safe-bottom,0px))!important;border-radius:24px!important;background:rgba(13,18,28,.68)!important;backdrop-filter:blur(20px) saturate(1.4)!important;-webkit-backdrop-filter:blur(20px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 18px 44px rgba(0,0,0,.45)!important;padding:10px!important}\n#dkCamBottomSheet>div:last-child{gap:6px!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn,#dkCamExitCaret{height:52px!important;border-radius:16px!important;font-size:12.5px!important;font-weight:800!important;white-space:nowrap!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:4px 2px!important}\n#dkCamBottomSheet [data-dkcamtab] i{font-size:16px;line-height:1}\n#dkCamBottomSheet [data-dkcamtab]{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.10)!important;color:rgba(255,255,255,.88)!important}\n#dkCamBottomSheet [data-dkcamtab].dkCamTabOn{background:#fff!important;color:#0f172a!important;border-color:#fff!important}\n#dkCamSignStart{background:#22c55e!important;color:#052e16!important;flex-direction:row!important;font-size:13px!important;gap:7px!important;box-shadow:0 8px 20px rgba(34,197,94,.35)}\n#dkCamSignStart::before{content:\'\';width:8px;height:8px;border-radius:50%;background:#052e16;flex:0 0 8px}\n#dkCamSignStart:disabled{opacity:1!important;background:rgba(34,197,94,.22)!important;color:#4ade80!important;box-shadow:none}\n#dkCamSignStart:disabled::before{background:#4ade80;animation:dkCamPulse 1.4s ease-in-out infinite}\n@keyframes dkCamPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.72)}}\n#dkCamExitBtn{border-radius:16px 0 0 16px!important;background:#dc2626!important;font-size:13px!important;flex-direction:row!important}\n#dkCamExitCaret{border-radius:0 16px 16px 0!important;background:#b91c1c!important;border-left:1px solid rgba(255,255,255,.28)!important;width:28px!important;font-size:11px!important}\n#dkCamSignStop{border-radius:999px!important;padding:12px 26px!important;white-space:nowrap!important;background:#991b1b!important;box-shadow:0 14px 32px rgba(0,0,0,.5)!important;font-size:13.5px!important}\n#dkCamTabSettings,#dkCamTabApi,#dkCamTabData{padding:2px 4px 10px!important;scrollbar-width:none}\n#dkCamTabSettings::-webkit-scrollbar,#dkCamTabApi::-webkit-scrollbar,#dkCamTabData::-webkit-scrollbar{display:none}\n#dkCamTabSettings label,#dkCamTabSettings>div{padding:11px 2px!important;font-size:.88rem!important;font-weight:600!important;border-bottom:1px solid rgba(255,255,255,.09)!important}\n#dkCamSignPanel input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px!important;height:27px!important;flex:0 0 46px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .18s ease;margin:0}\n#dkCamSignPanel input[type=checkbox]::after{content:\'\';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:left .18s ease}\n#dkCamSignPanel input[type=checkbox]:checked{background:#22c55e}\n#dkCamSignPanel input[type=checkbox]:checked::after{left:22px}\n#dkCamSignPanel input[type=range]{accent-color:#22c55e;height:27px}\n#dkCamSignPanel input[type=number],#dkCamSignPanel select,#dkCamSignPanel input[type=password],#dkCamSignPanel input[inputmode=url]{border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.09)!important;padding:8px 10px!important;text-align:center}\n#dkCamSignPanel select{text-align:left}\n#dkCamApiStatus{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 14px!important;font-weight:600!important}\n#dkCamTabData button,#dkCamTabApi button{border-radius:999px!important;padding:10px 14px!important}\n#dkCamPointsStatus{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}\n#dkCamSignStatus{display:inline-block;background:rgba(10,15,25,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:7px 12px;margin-top:7px!important;font-size:.76rem!important;line-height:1.35;max-width:calc(100vw - 52px)}\n#dkCamConsentPopup>div{border-radius:28px 28px 0 0!important;background:#101826!important;padding:14px 22px calc(22px + var(--safe-bottom,0px))!important;box-shadow:0 -18px 50px rgba(0,0,0,.5)}\n#dkCamConsentYes{border-radius:999px!important;padding:15px!important;font-size:15px!important;box-shadow:0 10px 24px rgba(34,197,94,.32)}\n#dkCamConsentNo{border-radius:999px!important;border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.85)!important}\nhtml.dkNativeCamOn,body.dkNativeCamOn{background:transparent!important;background-image:none!important}\nbody.dkNativeCamOn>*:not(#dkCamSignPanel):not(#dkCamMiniChip):not(#dkCamConsentPopup){display:none!important}\n#dkCamSignPanel.dkNativeTransparent{background:transparent!important}\n#dkCamSignPanel.dkNativeTransparent #dkCamSignVideo{display:none!important}\n.dkCamBox{position:absolute;border:2.5px solid #22c55e;border-radius:6px;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25)}\n.dkCamBoxLabel{position:absolute;left:-2.5px;bottom:calc(100% + 2.5px);max-width:72vw;padding:2px 7px;border-radius:6px 6px 6px 0;background:#22c55e;color:#052e16;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.45)}\n.dkCamBoxLabel.dkCamBoxBelow{bottom:auto;top:calc(100% + 2.5px);border-radius:0 6px 6px 6px}\n#dkCamSignPanel #dkCamSignVideo{opacity:0}\n#dkCamSignPanel.dkCamLive #dkCamSignVideo{opacity:1}\n#dkCamBottomSheet>div:last-child{display:grid!important;grid-template-columns:minmax(0,1.55fr) repeat(3,minmax(0,.92fr)) minmax(64px,1.05fr)!important;gap:6px!important}\n#dkCamBottomSheet>div:last-child>*{min-width:0!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn{font-size:clamp(10px,3.3vw,12.5px)!important;min-width:0!important;overflow:hidden!important}\n#dkCamSignStart{gap:5px!important;white-space:normal!important;line-height:1.1!important;text-align:center!important}\n#dkCamExitCaret{flex:0 0 26px!important;width:26px!important;min-width:26px!important;padding:4px 0!important}\n</style>'
+    +'<style id="dkCamBeauty">\n#dkCamSignPanel{font-family:\'Be Vietnam Pro\',system-ui,sans-serif!important;letter-spacing:-.01em}\n#dkCamSignPanel button{font-family:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,background .15s ease,opacity .15s ease}\n#dkCamSignPanel button:active{transform:scale(.96)}\n#dkCamBottomSheet{z-index:3!important;pointer-events:auto!important;touch-action:manipulation;left:10px!important;right:10px!important;bottom:calc(10px + var(--safe-bottom,0px))!important;border-radius:24px!important;background:rgba(13,18,28,.68)!important;backdrop-filter:blur(20px) saturate(1.4)!important;-webkit-backdrop-filter:blur(20px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 18px 44px rgba(0,0,0,.45)!important;padding:10px!important}\n#dkCamBottomSheet>div:last-child{gap:6px!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn,#dkCamExitCaret{height:52px!important;border-radius:16px!important;font-size:12.5px!important;font-weight:800!important;white-space:nowrap!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:4px 2px!important}\n#dkCamBottomSheet [data-dkcamtab] i{font-size:16px;line-height:1}\n#dkCamBottomSheet [data-dkcamtab]{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.10)!important;color:rgba(255,255,255,.88)!important}\n#dkCamBottomSheet [data-dkcamtab].dkCamTabOn{background:#fff!important;color:#0f172a!important;border-color:#fff!important}\n#dkCamSignStart{background:#22c55e!important;color:#052e16!important;flex-direction:row!important;font-size:13px!important;gap:7px!important;box-shadow:0 8px 20px rgba(34,197,94,.35)}\n#dkCamSignStart::before{content:\'\';width:8px;height:8px;border-radius:50%;background:#052e16;flex:0 0 8px}\n#dkCamSignStart:disabled{opacity:1!important;background:rgba(34,197,94,.22)!important;color:#4ade80!important;box-shadow:none}\n#dkCamSignStart:disabled::before{background:#4ade80;animation:dkCamPulse 1.4s ease-in-out infinite}\n@keyframes dkCamPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.72)}}\n#dkCamExitBtn{border-radius:16px 0 0 16px!important;background:#dc2626!important;font-size:13px!important;flex-direction:row!important}\n#dkCamExitCaret{border-radius:0 16px 16px 0!important;background:#b91c1c!important;border-left:1px solid rgba(255,255,255,.28)!important;width:28px!important;font-size:11px!important}\n#dkCamSignStop{border-radius:999px!important;padding:12px 26px!important;white-space:nowrap!important;background:#991b1b!important;box-shadow:0 14px 32px rgba(0,0,0,.5)!important;font-size:13.5px!important}\n#dkCamTabSettings,#dkCamTabApi,#dkCamTabData{padding:2px 4px 10px!important;scrollbar-width:none}\n#dkCamTabSettings::-webkit-scrollbar,#dkCamTabApi::-webkit-scrollbar,#dkCamTabData::-webkit-scrollbar{display:none}\n#dkCamTabSettings label,#dkCamTabSettings>div{padding:11px 2px!important;font-size:.88rem!important;font-weight:600!important;border-bottom:1px solid rgba(255,255,255,.09)!important}\n#dkCamSignPanel input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px!important;height:27px!important;flex:0 0 46px;border-radius:999px;background:rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .18s ease;margin:0}\n#dkCamSignPanel input[type=checkbox]::after{content:\'\';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:left .18s ease}\n#dkCamSignPanel input[type=checkbox]:checked{background:#22c55e}\n#dkCamSignPanel input[type=checkbox]:checked::after{left:22px}\n#dkCamSignPanel input[type=range]{accent-color:#22c55e;height:27px}\n#dkCamSignPanel input[type=number],#dkCamSignPanel select,#dkCamSignPanel input[type=password],#dkCamSignPanel input[inputmode=url]{border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;background:rgba(255,255,255,.09)!important;padding:8px 10px!important;text-align:center}\n#dkCamSignPanel select{text-align:left}\n#dkCamApiStatus{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 14px!important;font-weight:600!important}\n#dkCamTabData button,#dkCamTabApi button{border-radius:999px!important;padding:10px 14px!important}\n#dkCamPointsStatus{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}\n#dkCamSignStatus{display:inline-block;background:rgba(10,15,25,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:7px 12px;margin-top:7px!important;font-size:.76rem!important;line-height:1.35;max-width:calc(100vw - 52px)}\n#dkCamConsentPopup>div{border-radius:28px 28px 0 0!important;background:#101826!important;padding:14px 22px calc(22px + var(--safe-bottom,0px))!important;box-shadow:0 -18px 50px rgba(0,0,0,.5)}\n#dkCamConsentYes{border-radius:999px!important;padding:15px!important;font-size:15px!important;box-shadow:0 10px 24px rgba(34,197,94,.32)}\n#dkCamConsentNo{border-radius:999px!important;border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.85)!important}\nbody.dkCamPanelOpen #dkCamBottomSheet,body.dkCamPanelOpen #dkCamSignStatus{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(13,18,28,.88)!important}\nhtml.dkNativeCamOn,body.dkNativeCamOn{background:transparent!important;background-image:none!important}\nbody.dkNativeCamOn>*:not(#dkCamSignPanel):not(#dkCamMiniChip):not(#dkCamConsentPopup){display:none!important}\n#dkCamSignPanel.dkNativeTransparent{background:transparent!important}\n#dkCamSignPanel.dkNativeTransparent #dkCamSignVideo{display:none!important}\n.dkCamBox{position:absolute;border:2.5px solid #22c55e;border-radius:6px;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25)}\n.dkCamBoxLabel{position:absolute;left:-2.5px;bottom:calc(100% + 2.5px);max-width:72vw;padding:2px 7px;border-radius:6px 6px 6px 0;background:#22c55e;color:#052e16;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.45)}\n.dkCamBoxLabel.dkCamBoxBelow{bottom:auto;top:calc(100% + 2.5px);border-radius:0 6px 6px 6px}\n#dkCamSignPanel #dkCamSignVideo{opacity:0;pointer-events:none}\n#dkCamSignPanel.dkCamLive #dkCamSignVideo{opacity:1}\n#dkCamBottomSheet>div:last-child{display:grid!important;grid-template-columns:minmax(0,1.55fr) repeat(3,minmax(0,.92fr)) minmax(64px,1.05fr)!important;gap:6px!important}\n#dkCamBottomSheet>div:last-child>*{min-width:0!important}\n#dkCamSignStart,#dkCamBottomSheet [data-dkcamtab],#dkCamExitBtn{font-size:clamp(10px,3.3vw,12.5px)!important;min-width:0!important;overflow:hidden!important}\n#dkCamSignStart{gap:5px!important;white-space:normal!important;line-height:1.1!important;text-align:center!important}\n#dkCamExitCaret{flex:0 0 26px!important;width:26px!important;min-width:26px!important;padding:4px 0!important}\n</style>'
     +'<video id="dkCamSignVideo" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000"></video>'
     +'<div id="dkCamBoxes" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1"></div>'
-    +'<div style="position:absolute;top:0;left:0;right:0;padding:calc(10px + var(--safe-top,0px)) 14px 22px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none"><div style="display:flex;align-items:center;gap:9px"><span style="width:34px;height:34px;border-radius:12px;background:rgba(10,15,25,.55);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff"><i class="fa-solid fa-video"></i></span><span style="font-size:1.08rem;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.7)">Camera</span></div>'
+    +'<div style="position:absolute;top:0;left:0;right:0;padding:calc(10px + var(--safe-top,0px)) 14px 22px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none;z-index:2"><div style="display:flex;align-items:center;gap:9px"><span style="width:34px;height:34px;border-radius:12px;background:rgba(10,15,25,.55);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff"><i class="fa-solid fa-video"></i></span><span style="font-size:1.08rem;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.7)">Camera</span></div>'
     +'<div id="dkCamSignStatus" style="font-size:.78rem;font-weight:700;margin-top:2px;text-shadow:0 1px 6px rgba(0,0,0,.8)">Chưa bật camera.</div>'
     +'<div id="dkCamDualResults" style="display:none;gap:8px;margin-top:7px"></div></div>'
     +'<div id="dkCamBottomSheet" style="position:absolute;left:0;right:0;bottom:0;background:rgba(10,15,25,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.18);padding:8px 12px calc(10px + var(--safe-bottom,0px));box-sizing:border-box">'
@@ -2149,7 +2166,16 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     v.style.cssText=v.dataset.dkPanelStyle||'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000';
     if(v.paused&&v.srcObject) v.play().catch(function(){});
   }
+  function dkCamMapPause(on){
+    try{ document.body.classList.toggle('dkCamPanelOpen',!!on);
+      var m=document.getElementById('map');
+      if(m) m.style.visibility=on?'hidden':'';
+      if(on&&window.map&&window.map.stop) window.map.stop();
+      if(!on&&window.map&&window.map.resize) window.map.resize();
+    }catch(e){}
+  }
   function dkCamMinimize(){
+    dkCamMapPause(false);
     if(typeof dkCamRunning==='undefined'||!dkCamRunning){ panel.style.display='none'; return; }
     dkCamMini=true; panel.style.display='none'; dkCamBoxesClear();
     document.body.classList.remove('dkNativeCamOn');document.documentElement.classList.remove('dkNativeCamOn');
@@ -2159,7 +2185,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkCamExpand(){
     dkCamMini=false; miniChip.style.display='none';
     if(dkNativeOn){ document.body.classList.add('dkNativeCamOn');document.documentElement.classList.add('dkNativeCamOn'); var np2=dkNativePlugin(); if(np2){ try{ np2.setPreviewVisible({visible:true}); }catch(e){} } }
-    dkCamVideoToPanel(); panel.style.display='block';
+    dkCamVideoToPanel(); panel.style.display='block'; dkCamMapPause(true);
   }
   function dkCamMiniHide(){
     dkCamMini=false; miniChip.style.display='none'; dkCamVideoToPanel();
@@ -2195,9 +2221,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   function dkCamApiRender(){
     var e=document.getElementById('dkCamApiStatus'); if(!e) return;
     var eng=dkCamEngine();
-    var engTxt=eng==='device'?'trên máy này (mặc định)':(eng==='cloud'?'máy chủ':'tự động (máy chủ trước, lỗi thì về máy)');
+    var engTxt=eng==='device'?'trên máy này':(eng==='cloud'?'máy chủ':'tự động (trên máy trước, máy căng mới dùng máy chủ dự phòng)');
     e.innerHTML='Nhận diện: <b>'+engTxt+'</b><br>'
-      +'Máy chủ dự phòng: '+(eng==='device'?'chỉ quét thay khi máy căng RAM, mô hình vẫn giữ trên máy':'đang bật, hết lượt hoặc lỗi sẽ báo rõ và chuyển về máy')
+      +'Máy chủ dự phòng: '+(eng==='device'?'tắt, chỉ đọc trên máy':(eng==='cloud'?'đang là đường chính theo lựa chọn của bạn':'chỉ đọc thay khi máy căng thật, ổn định rồi quay về trên máy'))
       +'<br>'+dkServerQuotaText()
       +(dkCloudErr?'<br>Lỗi máy chủ gần nhất: '+dkCloudErr:'')
       +'<br>Gemini bằng key của bạn: '+(geminiKey()?'đã lưu key trên máy này (không hiện key)':'chưa có key');
@@ -2235,7 +2261,33 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   document.body.appendChild(dkCamConsentPopup);
   function dkCamActivated(){ try{ return localStorage.getItem('dk_cam_activated_v1')==='1'; }catch(e){ return false; } }
   var dkCamPendingStart=false;
+  var dkCamWarnPopup=el('<div id="dkCamWarnPopup" style="display:none;position:fixed;inset:0;z-index:2950;background:rgba(0,0,0,.62);align-items:flex-end;justify-content:center">'
+    +'<div style="width:min(440px,100%);box-sizing:border-box;background:#111827;color:#fff;font-family:system-ui,sans-serif;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + var(--safe-bottom,0px))">'
+    +'<div style="width:42px;height:5px;border-radius:999px;background:rgba(255,255,255,.28);margin:0 auto 16px"></div>'
+    +'<div style="font-size:1.18rem;font-weight:800;margin-bottom:8px">Camera có thể gây lag</div>'
+    +'<div style="font-size:.9rem;font-weight:500;line-height:1.6;color:rgba(255,255,255,.78)">Máy của bạn ở mức trung bình. Mô hình camera chạy trên máy có thể gây lag và nóng máy. Máy chủ chỉ là dự phòng khi máy căng thật. Nếu bạn vẫn tiếp tục, vui lòng ấn Chấp nhận. Chỉ hỏi lại khi mở lại ứng dụng.</div>'
+    +'<button id="dkCamWarnYes" style="width:100%;margin-top:16px;padding:13px;border:none;border-radius:13px;background:#22c55e;color:#06130c;font-size:15px;font-weight:800">Chấp nhận</button>'
+    +'<button id="dkCamWarnNo" style="width:100%;margin-top:8px;padding:12px;border:1px solid rgba(255,255,255,.35);border-radius:13px;background:transparent;color:#fff;font-size:14px;font-weight:700">Quay lại</button>'
+    +'</div></div>');
+  document.body.appendChild(dkCamWarnPopup);
+  function dkCamWarnGate(startAfter){
+    if(dkCamTier()!=='medium'||dkCamMediumAccepted||dkCamRunning) return false;
+    dkCamWarnPendingStart=!!startAfter;
+    dkCamWarnPopup.style.display='flex';
+    return true;
+  }
+  document.getElementById('dkCamWarnYes').addEventListener('click',function(){
+    dkCamMediumAccepted=true;
+    dkCamWarnPopup.style.display='none';
+    dkCamRequestOpen(dkCamWarnPendingStart);
+    dkCamWarnPendingStart=false;
+  });
+  document.getElementById('dkCamWarnNo').addEventListener('click',function(){
+    dkCamWarnPopup.style.display='none'; dkCamWarnPendingStart=false;
+    var sw=document.getElementById('dkMenuCamSwitch'); if(sw) sw.checked=false;
+  });
   function dkCamRequestOpen(startAfter){
+    if(dkCamWarnGate(startAfter)) return;
     dkCamExpand();
     if(dkCamActivated()){ if(startAfter&&!dkCamRunning) document.getElementById('dkCamSignStart').click(); return; }
     dkCamPendingStart=!!startAfter;
@@ -2335,7 +2387,8 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
        dau tien luon duoc chay (may chu truoc), khong bi chan ngay. */
     try{ if(window.DKResource&&window.DKResource.visionManualReset) window.DKResource.visionManualReset(); }catch(e){}
     try{ if(window.DKResource) window.DKResource.acquire('vision',window.DKResource.PRIORITY.vision); }catch(e){}
-    dkCvStart(gen); dkWarmCloud(); dkVehStart(gen); dkGreenReset();
+    dkCvStart(gen); dkWarmCloud(); if(!dkCamWeakServer()) dkVehStart(gen); else dkVehChip('máy yếu tạm dùng máy chủ dự phòng, chưa tải mô hình trong máy'); dkGreenReset();
+    if(dkCamWeakServer()) dkOffloadEnter(gen,true);
     if(timer) clearTimeout(timer);
     (function loop(){
       if(gen!==dkReadingGen) return;
@@ -2343,7 +2396,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
       dkSyncCombinedLoad();
       /* Cang RAM khong nghi quet, khong giam nhip: chuyen may chu quet
          thay, mo hinh giu resident, thu ngam de quay ve khi het cang. */
-      if(!dkOffload.active&&dkRamStrained()) dkOffloadEnter(gen);
+      if(!dkOffload.active&&dkCamEngine()==='auto'&&!dkCamWeakServer()&&dkRamStrained()) dkOffloadEnter(gen);
       dkOffloadAccount(); dkOffloadProbe(gen);
       var t0=Date.now();
       Promise.resolve(reportFrame()).catch(function(){}).then(function(){
@@ -2356,8 +2409,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
            CV khoe thi gian 12s cong don lam ket qua ve sau khi da qua
            bien 5-6s. May chu khong ton CPU may, chi nghi ngan; suy
            luan trong may moi nghi dai hon de nhuong ban do. */
-        var minIdle=eff==='strong'?200:(dkScanSource==='trong máy'?800:250);
+        var minIdle=eff==='strong'?200:(dkScanSource==='trong máy'?1500:600);
+        if(dkOffload.active||dkScanSource==='máy chủ') period=Math.min(period,2800);
         var wait=Math.max(minIdle,period-elapsed);
+        if(dkScanSource==='trong máy'&&eff!=='strong') wait=Math.max(wait,elapsed);
         if(dkScanPending){ dkScanPending=false; wait=0; }
         try{
           if(window.DKResource&&window.DKResource.combinedLoad&&window.DKResource.combinedLoad()===2&&wait>=2500){
@@ -3107,6 +3162,10 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     }
     return geom;
   }
+  /* WHY: suy luan WASM va giai ma chay tren main thread; nhuong mot
+     khung hinh giua cac vung quet de cham vao sheet duoc xu ly ngay
+     thay vi xep hang sau ca vong quet. */
+  function dkYieldUi(){ return new Promise(function(r){ requestAnimationFrame(function(){ setTimeout(r,0); }); }); }
   async function detectWith(session,classes,threshold,input){
     var size=dkModelSize;
     var tensor=new ort.Tensor('float32',input,[1,3,size,size]);
@@ -3290,6 +3349,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     if(!dkCloudCanvas) dkCloudCanvas=document.createElement('canvas');
     var jobs=[];
     for(var i=0;i<regions.length;i++){
+      if(i) await dkYieldUi();
       var geom=dkDrawRegion(v,regions[i],dkCloudCanvas);
       var blob=await new Promise(function(res){ dkCloudCanvas.toBlob(res,'image/jpeg',regions[i].kind==='full'?0.58:0.5); });
       if(!blob) throw new Error('frame');
@@ -3311,12 +3371,12 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     return dkMergeDets(all);
   }
   function scanStatusText(weakSign,weakCam){
-    var t='Đang quét ('+(dkScanSource||'máy chủ')+(dkLastScanMs?', '+(dkLastScanMs/1000).toFixed(1).replace('.',',')+'s':'')+').';
+    var t='Đang quét ('+(dkScanSource==='máy chủ'?'máy chủ dự phòng':(dkScanSource||'trên máy'))+(dkLastScanMs?', '+(dkLastScanMs/1000).toFixed(1).replace('.',',')+'s':'')+').';
     if(weakCam) t+=' Camera yếu nhất '+Math.round(weakCam.conf*100)+'% (cần 45% mới cảnh báo).';
     else if(weakSign) t+=' Biển yếu nhất '+dkSignLabel(weakSign.sign)+' '+Math.round(weakSign.conf*100)+'% (cần 60%).';
     if(dkCloudErr) t+=' Máy chủ: '+dkCloudErr+'.';
     if(dkTilesSkipped) t+=' Bỏ bớt tile zoom lượt này để giữ nhịp quét.';
-    if(dkOffload.active) t+=' Máy căng RAM, máy chủ quét thay. '+dkServerQuotaText();
+    if(dkOffload.active) t+=' '+dkServerQuotaText();
     return t;
   }
   async function reportFrame(){
@@ -3329,39 +3389,36 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
            nguong bien giu 0.6 nhu cu. Lop Camera tach rieng,
            khong bao cao nhu bien bao. May chu truoc, trong may du phong. */
         var allDets=null; dkTilesSkipped=false;
-        var offloadNow=false;
-        if(dkOffload.active||dkRamStrained()){
-          if(!dkOffload.active) dkOffloadEnter(dkReadingGen);
-          offloadNow=dkOffload.active;
-          if(!offloadNow){
-            status('Máy đang căng RAM nhưng đã hết thời gian quét bằng máy chủ trong tháng này. Không giảm nhịp hay chất lượng quét; chờ máy hết căng hoặc sang tháng mới.');
-            return;
-          }
-        }
+        dkScanCycle++;
+        var engNow=dkCamEngine();
+        if(!dkOffload.active&&dkCamWeakServer()) dkOffloadEnter(dkReadingGen,true);
+        else if(!dkOffload.active&&engNow==='auto'&&dkRamStrained()) dkOffloadEnter(dkReadingGen);
+        var offloadNow=dkOffload.active;
         dkOffloadAccount();
-        if(offloadNow&&dkOffload.exhausted){
-          status('Đã hết thời gian quét bằng máy chủ trong tháng này, máy vẫn đang căng RAM nên tạm dừng quét biển/camera. Không giảm nhịp hay chất lượng quét.');
+        var wantServer=engNow==='cloud'||offloadNow||dkCamWeakServer();
+        if(wantServer&&dkServerQuotaLeftSec()<=0&&engNow!=='cloud'&&!dkCamWeakServer()){
+          if(!dkBackupNotified){ dkBackupNotified=true; status('Đã hết thời gian máy chủ dự phòng trong tháng này, quay về đang đọc trên máy với nhịp chậm.'); }
+          dkOffloadExit(''); offloadNow=false; wantServer=false;
+        }
+        if(dkCamWeakServer()&&dkServerQuotaLeftSec()<=0){
+          if(!dkBackupNotified){ dkBackupNotified=true; status('Máy yếu chưa tải mô hình và đã hết thời gian máy chủ dự phòng trong tháng này. Camera tạm dừng đọc biển, sang tháng mới hoặc nâng gói sẽ đọc tiếp.'); }
           return;
         }
-        if(offloadNow&&!navigator.onLine){
-          status('Máy đang căng RAM nhưng mất mạng nên máy chủ không quét thay được. Mô hình vẫn giữ trên máy, có mạng sẽ quét tiếp ngay.');
-          return;
-        }
-        if((offloadNow||dkCamEngine()!=='device')&&navigator.onLine&&Date.now()>=dkCloudDownUntil){
+        if(wantServer&&navigator.onLine&&Date.now()>=dkCloudDownUntil){
           try{ allDets=await cloudDetect(v); dkScanSource='máy chủ'; }
           catch(eCloud){
             allDets=null; dkCloudErr=dkCloudErrText(eCloud);
             if(eCloud&&eCloud.dkCapacity){ dkCloudCapacityMsg=eCloud.dkCapacityMsg||''; dkCloudDownUntil=Date.now()+60000; }
-            else dkCloudDownUntil=Math.max(dkCloudDownUntil,Date.now()+15000);
-            if(offloadNow){
-              status('Máy chủ quét thay đang lỗi ('+dkCloudErr+'). Không quay về quét trên máy khi RAM còn căng và không giảm chất lượng; sẽ thử lại ngay lượt sau. '+dkServerQuotaText());
+            else dkCloudDownUntil=Math.max(dkCloudDownUntil,Date.now()+60000);
+            if(dkCamWeakServer()){
+              if(!dkBackupNotified){ dkBackupNotified=true; status('Máy chủ dự phòng lỗi ('+dkCloudErr+'). Máy yếu chưa tải mô hình nên tạm dừng đọc biển, sẽ tự thử lại máy chủ.'); }
               return;
             }
-            status('Máy chủ nhận diện lỗi ('+dkCloudErr+'), đang quét bằng mô hình trong máy.');
+            if(!dkBackupNotified){ dkBackupNotified=true; status('Máy chủ dự phòng lỗi ('+dkCloudErr+'), quay về đang đọc trên máy với nhịp chậm.'); }
           }
-        }else if(dkCamEngine()==='device'&&!offloadNow){ dkCloudErr=''; }else if(!navigator.onLine){ dkCloudErr='mất mạng'; }
-        if(offloadNow&&!allDets){
-          status('Máy chủ quét thay chưa sẵn sàng ('+(dkCloudErr||'đang chờ máy chủ')+'). Không giảm nhịp hay chất lượng quét. '+dkServerQuotaText());
+        }else if(engNow==='device'){ dkCloudErr=''; }else if(!navigator.onLine){ dkCloudErr='mất mạng'; }
+        if(dkCamWeakServer()&&!allDets){
+          if(!dkBackupNotified){ dkBackupNotified=true; status('Máy yếu chưa tải mô hình, máy chủ dự phòng chưa sẵn sàng ('+(dkCloudErr||'đang chờ')+'). Tạm dừng đọc biển, sẽ tự thử lại.'); }
           return;
         }
         if(!allDets){
@@ -3373,7 +3430,11 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
           dkScanSource='trong máy';
           await loadModelReady();
           var regions=dkScanRegions(v), merged=[], poolAll=[], inferMs=0, tile0=Date.now();
+          var dkAltCycle=dkCamTier()!=='strong';
+          var dkUseTiles=!dkAltCycle||(dkScanCycle%2===0);
+          if(!dkUseTiles) regions=regions.slice(0,1);
           for(var ri=0;ri<regions.length;ri++){
+            if(ri) await dkYieldUi();
             var region=regions[ri];
             if(region.kind==='tile'){
               if(merged.some(function(d){ return dkIsCam(d.sign)&&d.conf>=0.45; })) break;
@@ -3402,13 +3463,15 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
              Chi khi tile zoom dang bat; tile dung som/bo tile thi
              luoi van chay voi phan da quet. Loi luoi khong duoc lam
              mat ket qua full + tile cua luot nay. */
-          if(dkCamTilesOn()){
+          if(dkCamTilesOn()&&(!dkAltCycle||!dkUseTiles)){
             try{
+              await dkYieldUi();
               var gridRes=await dkGridScan(v,poolAll,regions[0].roiH);
               inferMs+=gridRes.inferMs;
               merged=merged.concat(gridRes.dets);
             }catch(eGrid){}
           }
+          if(inferMs>2400) dkSlowStreak++; else if(inferMs>0) dkSlowStreak=Math.max(0,dkSlowStreak-1);
           if(window.dkPerfNoteInference) window.dkPerfNoteInference(inferMs);
           allDets=dkMergeDets(merged);
         }
@@ -3512,7 +3575,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{
       stopActiveSource(); extSet('off');
       dkCamSetStartingUI(true);
-      if(dkNativePlugin()&&dkCamEngine()==='device'){
+      if(dkNativePlugin()&&(dkCamEngine()==='device'||(dkCamEngine()==='auto'&&dkCamTier()!=='weak'))){
         try{
           status('Đang mở camera gốc… Lần đầu có thể phải tải mô hình, tiến trình sẽ hiện ở đây.');
           if(await dkNativeStart()){
@@ -3606,7 +3669,9 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
     try{ if(window.DKResource){ window.DKResource.release('vision'); window.DKResource.releaseResident('vision'); } }catch(e){}
     if(stream) stream.getTracks().forEach(function(t){t.stop();}); stream=null;
     var vv=document.getElementById('dkCamSignVideo'); vv.pause(); vv.srcObject=null; vv.removeAttribute('src');
-    if(ortSession&&ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; dkCanvas=null; dkInput=null; lastSignSent={};
+    var dkHeapNow=dkHeapRatio();
+    if(ortSession&&(dkHeapNow!==null&&dkHeapNow>0.75)){ if(ortSession.release) ortSession.release(); ortSession=null; ortLoading=null; dkCanvas=null; dkInput=null; }
+    lastSignSent={}; dkSlowStreak=0; dkBackupNotified=false; dkCamMapPause(false);
     dkVehRelease(); dkGreenReset();
     [dkCloudCanvas,dkGeminiCanvas,dkCropCanvas,dkCvCanvas].forEach(function(c){ if(c){ c.width=0; c.height=0; } }); dkCloudCanvas=dkGeminiCanvas=dkCropCanvas=dkCvCanvas=null; dkScanPending=false; dkGridRelease();
     extSet('off');
@@ -3616,6 +3681,7 @@ try { setTimeout(dkPerfApply, 1500); } catch (e) {}
   var _startBtn=document.getElementById('dkCamSignStart'), _stopBtn=document.getElementById('dkCamSignStop');
   var _origStart=_startBtn.onclick, _origStop=_stopBtn.onclick;
   _startBtn.onclick=function(){
+    if(dkCamWarnGate(true)) return;
     if(!dkCamActivated()){ dkCamRequestOpen(true); return; }
     dkCamRunning=true; return _origStart.apply(this,arguments);
   };
