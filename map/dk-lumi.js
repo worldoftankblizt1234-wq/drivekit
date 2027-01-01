@@ -70,12 +70,12 @@
     if (!window.speechSynthesis) { if (done) done(); return; }
     speechSynthesis.cancel();
     clearCmd();
-    state.speaking = true; state.lastSpoken = norm(text); state.speakUntil = Date.now() + 60000; setWave('speaking');
+    state.speaking = true; state.lastSpoken = norm(text); state.speakUntil = Date.now() + 60000; setWave('speaking'); setAiState('responding');
     var u = new SpeechSynthesisUtterance(cleanText(text).replace(/\s*\n\s*/g, ' '));
     u.lang = 'vi-VN';
     var vs = speechSynthesis.getVoices().filter(function (v) { return /^vi/i.test(v.lang || ''); });
     if (vs.length) u.voice = vs[0];
-    u.onend = u.onerror = function () { state.speaking = false; state.speakUntil = Date.now() + 1200; clearCmd(); setWave('listening'); armIdle(); if (done) done(); };
+    u.onend = u.onerror = function () { state.speaking = false; state.speakUntil = Date.now() + 1200; clearCmd(); setWave('listening'); setAiState('completed'); armIdle(); if (done) done(); };
     speechSynthesis.speak(u);
   }
   function stopSpeak() { state.speaking = false; state.speakUntil = Date.now() + 800; clearCmd(); if (window.speechSynthesis) speechSynthesis.cancel(); }
@@ -111,7 +111,7 @@
     var box = document.createElement('div');
     box.id = 'dkLumiBox'; box.hidden = true;
     box.innerHTML = '<div class="dk-lumi-glow"></div><div class="dk-lumi-orb"></div><div class="dk-lumi-main">'
-      + '<div class="dk-lumi-heard"></div>'
+      + '<div class="dk-lumi-heard"></div><div class="dk-lumi-state" aria-live="polite"></div>'
       + '<div class="dk-lumi-title">Lumi đang nghe…</div><div class="dk-lumi-text"></div>'
       + '<div class="dk-lumi-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'
       + '<div class="dk-lumi-list"></div>'
@@ -153,6 +153,15 @@
     return ui;
   }
   function setHeard(t) { buildUI().box.querySelector('.dk-lumi-heard').textContent = t || ''; }
+  var AI_STATE_LABELS = { listening:'Listening', thinking:'Thinking', tools:'Using tools', responding:'Responding', completed:'Completed' };
+  function setAiState(mode) {
+    state.aiState = mode || '';
+    if (!ui) return;
+    var el = ui.box.querySelector('.dk-lumi-state');
+    if (el) el.textContent = AI_STATE_LABELS[mode] || '';
+    ui.box.dataset.aiState = mode || '';
+  }
+  window.dkAiState = setAiState;
   function askConfirm(kind, question, data, labels) {
     state.pending = kind; state.pendingData = data || null;
     var u = buildUI();
@@ -398,9 +407,34 @@
   window.dkLumiTextIntent = function (raw, emit) {
     var t = norm(raw);
     if (!t || !emit) return false;
+    var confirm = function (kind, q, data, label) {
+      emit(q, [
+        { label: label || 'Có', run:function () { confirmPendingAction(kind, data || {}); } },
+        { label:'Không', run:function () { emit('Đã hủy.', []); } }
+      ]);
+      return true;
+    };
+    if (/(^| )(sos|cap cuu|cuu ho|phat sos)( |$)/.test(t) || t.indexOf('phat sos') >= 0)
+      return confirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?', {}, 'Phát SOS');
+    var guide = incidentGuide(t);
+    if (guide) {
+      emit(guide, [
+        { label:'Bật SOS', run:function () { confirmPendingAction('sos', {}); } },
+        { label:'Mở danh bạ', run:function () { readContactsList(emit); } },
+        { label:'Không cần', run:function () {} }
+      ]);
+      return true;
+    }
     if (tvIntent(raw, t, function (msg) { emit(msg, []); })) return true;
+    if (/(live room|list room|phong live|phong truc tiep|tinh nang live|mo phong|vao phong|bat phong)/.test(t)) {
+      emit('Mở Live Room nhé?', [{ label:'Mở Live Room', run:function () { openLiveRoom(); } }, { label:'Không', run:function () {} }]);
+      return true;
+    }
+    if (/(tinh nang cuoc goi|mo cuoc goi|bat cuoc goi|mo goi|bat goi|cuoc goi len)/.test(t)) {
+      emit('Mở tính năng cuộc gọi nhé?', [{ label:'Mở cuộc gọi', run:function () { openCallFeature(); } }, { label:'Không', run:function () {} }]);
+      return true;
+    }
     if (contactIntent(raw, t, emit)) return true;
-    if (/dropbox/.test(t) && dropboxIntent(raw, t, emit)) return true;
     var tool = toolForIntent(raw, t);
     if (tool && !toolOn(tool)) {
       emit(TOOL_LABELS[tool] + ' đang tắt trong mục Kết nối nên tôi không dùng công cụ này. Bật lại ' + TOOL_LABELS[tool] + ' không?', [
@@ -410,6 +444,71 @@
           } },
         { label:'Không', run:function () {} }
       ]);
+      return true;
+    }
+    if (handleConnectionIntent(raw, t, emit)) return true;
+    if (/(bat|mo) camera( bien bao)?/.test(t)) {
+      var sw = document.getElementById('dkMenuCamSwitch');
+      if (window.dkMenuCameraToggle && !(sw && sw.checked)) {
+        window.dkMenuCameraToggle(true);
+        if (sw) sw.checked = true;
+        emit('Đã bật camera biển báo.', []);
+      } else if (sw && sw.checked) emit('Camera biển báo đang bật rồi.', []);
+      else emit('Camera biển báo chưa sẵn sàng trong bản này.', []);
+      return true;
+    }
+    if (t.indexOf('camera phia truoc') >= 0 || t.indexOf('co camera') >= 0 || t.indexOf('camera gan') >= 0) {
+      var cam = window.dkLumiCameraAhead ? window.dkLumiCameraAhead() : null;
+      if (!cam) emit('Chưa có vị trí GPS hoặc dữ liệu camera nên tôi chưa kiểm tra được.', []);
+      else if (!cam.found) emit('Phía trước trong 3 km không thấy camera nào trong dữ liệu của ứng dụng.', []);
+      else emit('Phía trước khoảng ' + (cam.distM >= 1000 ? (cam.distM / 1000).toFixed(1) + ' km' : cam.distM + ' mét') + ' có camera' + (cam.maxspeed ? ', giới hạn ' + cam.maxspeed + ' km trên giờ' : '') + '.', []);
+      return true;
+    }
+    if (/(gia vang|vang sjc|vnindex|vn index|thi truong chung khoan|chung khoan hom nay)/.test(t) && !/(tin|doc|mo|nghe).{0,12}(tai chinh|chung khoan)/.test(t)) {
+      fetch('/api/finance').then(function (r) { return r.json(); }).then(function (d) {
+        var parts = [];
+        var money = function (n) { return Number(n || 0).toLocaleString('vi-VN') + ' đồng'; };
+        if (/vang/.test(t)) (d.gold && d.gold.items || []).slice(0, 2).forEach(function (g) { parts.push(g.name + ' mua vào ' + money(g.buy) + ', bán ra ' + money(g.sell)); });
+        if (/vnindex|vn index|chung khoan|thi truong/.test(t)) (d.stocks || []).slice(0, 2).forEach(function (x) { parts.push(x.symbol + ' ' + Number(x.price).toLocaleString('vi-VN') + ' điểm, ' + (x.change >= 0 ? 'tăng ' : 'giảm ') + Math.abs(Number(x.changePct || 0)).toFixed(2) + ' phần trăm'); });
+        emit(parts.length ? parts.join('. ') + '. Số liệu cập nhật ' + new Date(d.updated).toLocaleString('vi-VN') + '.' : 'Chưa lấy được số tài chính lúc này.', []);
+      }).catch(function () { emit('Chưa lấy được số tài chính lúc này.', []); });
+      return true;
+    }
+    if (/(tin tai chinh|doc tai chinh|mo tai chinh|nghe tai chinh)/.test(t) || /(^| )(tin|tinh) tuc( |$)/.test(t) || t.indexOf('doc tin') >= 0 || t.indexOf('nghe tin') >= 0 || t.indexOf('co tin gi') >= 0 || t.indexOf('tin gi hom nay') >= 0 || t.indexOf('tin hom nay') >= 0 || t.indexOf('tin moi nhat') >= 0 || t.indexOf('doc bao') >= 0) {
+      var kind = /(tai chinh)/.test(t) ? 'finance' : 'traffic';
+      fetch(kind === 'finance' ? '/api/finance' : '/api/news').then(function (r) { return r.json(); }).then(function (d) {
+        var items = (d && d.items) || [];
+        if (!items.length) { emit('Chưa tải được tin lúc này.', []); return; }
+        emit(items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n'),
+          [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]);
+      }).catch(function () { emit('Chưa tải được tin lúc này.', []); });
+      return true;
+    }
+    if (t.indexOf('tom tat') >= 0 && window.dkNewsArticleTextGet && window.dkNewsArticleTextGet()) {
+      window.dkLumiSummarizeArticle();
+      emit('Đang tóm tắt bài đang mở, kết quả hiện trong bài viết.', []);
+      return true;
+    }
+    if (/(gui|chia se) vi tri/.test(t))
+      return confirm('share_location', 'Bạn có muốn tôi chia sẻ vị trí hiện tại của bạn không?', {}, 'Chia sẻ');
+    if (/^(goi|dien)( |$)/.test(t) || t.indexOf('goi dien') >= 0 || t.indexOf('goi cho') >= 0) {
+      var digits = String(raw || '').replace(/[^0-9+]/g, '');
+      if (digits.replace(/\D/g, '').length >= 9)
+        return confirm('call_number', 'Gọi số ' + digits + ' không? Tôi mở tab gọi điền sẵn số, bạn bấm Gọi bằng SIM để máy quay số.', { name: digits, phone: digits }, 'Có');
+      return false;
+    }
+    if (/(doi tuyen|tuyen khac|duong khac|doi duong)/.test(t)) {
+      if (window.dkLumiChangeRoute && window.dkLumiChangeRoute()) emit('Đã mở các tuyến khác, bạn chọn tuyến muốn đi.', []);
+      else emit('Chưa có điểm đến nên chưa đổi tuyến được. Bạn nói dẫn đường tới nơi muốn đi trước nhé.', []);
+      return true;
+    }
+    if (/(luu cho|luu vi tri|danh dau cho|ghi nho cho)/.test(t)) {
+      var saveType = t.indexOf('nha') >= 0 ? 'home' : t.indexOf('cong ty') >= 0 ? 'company' : 'other';
+      var saveLabel = saveType === 'home' ? 'nhà riêng' : saveType === 'company' ? 'công ty' : 'chỗ đã lưu';
+      if (!window.dkLumiSaveHere) { emit('Chưa lưu được lúc này, bạn thử lại sau nhé.', []); return true; }
+      window.dkLumiSaveHere(saveType).then(function (r) {
+        emit(r === 'ok' ? 'Đã lưu chỗ này làm ' + saveLabel + '.' : r === 'login' ? 'Bạn đăng nhập để lưu chỗ này nhé.' : r === 'nogps' ? 'Chưa có vị trí GPS nên chưa lưu được.' : 'Chưa lưu được lúc này, bạn thử lại sau nhé.', []);
+      });
       return true;
     }
     return false;
@@ -546,7 +645,7 @@
       setTitle('Google Drive'); setText('Đang đọc file đã cấp để ghi thêm…');
       window.dkConn.driveList().then(function (out) {
         var files = (out.j && out.j.selected) || [];
-        if (!files.length) { replySpeak('Bạn chưa cấp file nào nên tôi chưa ghi được. Bấm Chọn file trong mục Google Drive trước nhé.'); return null; }
+        if (!files.length) { say('Bạn chưa cấp file nào nên tôi chưa ghi được. Bấm Chọn file trong mục Google Drive trước nhé.'); return null; }
         var file = files[0];
         return window.dkConn.driveRead(file.id).then(function (r) {
           if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được file để ghi thêm.'); return null; }
@@ -739,7 +838,7 @@
   }
   function aiAsk(text) {
     if (state.busy) return;
-    state.busy = true; setWave('thinking');
+    state.busy = true; setWave('thinking'); setAiState('thinking');
     setTitle('Lumi đang trả lời…'); setText(text);
     var ask = window.dkAiAskText;
     if (!ask) { state.busy = false; setText('AI chưa sẵn sàng, thử lại sau.'); return; }
@@ -978,7 +1077,7 @@
   }
   function runMcp(tool, args, query, title, opts) {
     if (state.busy) return;
-    state.busy = true; setWave('thinking'); setTitle(title || 'Lumi đang tra cứu…'); setText(query);
+    state.busy = true; setWave('thinking'); setAiState('tools'); setTitle(title || 'Lumi đang tra cứu…'); setText(query);
     mcpCall(tool, args, query).then(function (data) {
       state.busy = false; renderMcpResult(data, title); renderMcpStatus(true);
     }).catch(function (e) {
@@ -1212,95 +1311,106 @@
     }
     return false;
   }
-  function driveSummarize(raw, t) {
-    if (connNotReady('drive')) return;
-    setTitle('Google Drive'); setText('Đang xem danh sách file bạn đã cấp…');
+  function driveSummarize(raw, t, emit) {
+    var say = emit ? function (msg, actions) { emit(msg, actions || []); } : function (msg) { replySpeak(msg); };
+    if (connNotReady('drive', emit)) return;
+    if (!emit) { setTitle('Google Drive'); setText('Đang xem danh sách file bạn đã cấp…'); }
     window.dkConn.driveList().then(function (out) {
       var files = (out.j && out.j.selected) || [];
-      if (!out.ok) { replySpeak((out.j && out.j.message) || 'Chưa lấy được danh sách file đã cấp.'); return; }
-      if (!files.length) { replySpeak('Bạn chưa cấp file nào cho DriveKit. Vào My AI, mục Kết nối, Google Drive rồi bấm Chọn file, chọn đúng file muốn tôi đọc nhé. File chưa chọn tôi không thấy.'); return; }
+      if (!out.ok) { say((out.j && out.j.message) || 'Chưa lấy được danh sách file đã cấp.'); return; }
+      if (!files.length) { say('Bạn chưa cấp file nào cho DriveKit. Vào My AI, mục Kết nối, Google Drive rồi bấm Chọn file, chọn đúng file muốn tôi đọc nhé. File chưa chọn tôi không thấy.'); return; }
       var want = t.replace(/.*(tom tat|doc|mo) /, '').replace(/(file|tai lieu|tren drive|google drive|da chon|cho toi|giup toi)/g, '').trim();
       var file = null;
       if (want.length > 2) {
         for (var i = 0; i < files.length; i++) if (norm(files[i].name).indexOf(want) >= 0) { file = files[i]; break; }
       }
       if (!file && want.length > 2 && files.length > 1) {
-        replySpeak('Tôi chưa được cấp file khớp tên đó. File đã cấp gồm: ' + files.slice(0, 5).map(function (f) { return f.name; }).join(', ') + '. Bạn nói đúng tên một file trong số này, hoặc bấm Chọn file để cấp thêm.');
+        say('Tôi chưa được cấp file khớp tên đó. File đã cấp gồm: ' + files.slice(0, 5).map(function (f) { return f.name; }).join(', ') + '. Bạn nói đúng tên một file trong số này, hoặc bấm Chọn file để cấp thêm.');
         return;
       }
       file = file || files[0];
-      setText('Đang đọc "' + file.name + '"…');
+      if (!emit) setText('Đang đọc "' + file.name + '"…');
       window.dkConn.driveRead(file.id).then(function (r) {
-        if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được file này.'); return; }
-        replySpeak(extractSummary(r.j.text, file.name));
-      }).catch(function () { replySpeak('Chưa đọc được file do lỗi mạng.'); });
-    }).catch(function () { replySpeak('Chưa lấy được danh sách file đã cấp do lỗi mạng.'); });
+        if (!r.ok) { say((r.j && r.j.message) || 'Chưa đọc được file này.'); return; }
+        say(extractSummary(r.j.text, file.name));
+      }).catch(function () { say('Chưa đọc được file do lỗi mạng.'); });
+    }).catch(function () { say('Chưa lấy được danh sách file đã cấp do lỗi mạng.'); });
   }
-  function notionSummarize(raw, t) {
-    if (connNotReady('notion')) return;
-    setTitle('Notion'); setText('Đang xem trang bạn đã chia sẻ cho DriveKit…');
+  function notionSummarize(raw, t, emit) {
+    var say = emit ? function (msg, actions) { emit(msg, actions || []); } : function (msg) { replySpeak(msg); };
+    if (connNotReady('notion', emit)) return;
+    if (!emit) { setTitle('Notion'); setText('Đang xem trang bạn đã chia sẻ cho DriveKit…'); }
     window.dkConn.notionList().then(function (out) {
       var pages = (out.j && out.j.pages) || [];
-      if (!out.ok) { replySpeak((out.j && out.j.message) || 'Chưa lấy được danh sách trang Notion đã chia sẻ.'); return; }
-      if (!pages.length) { replySpeak('Chưa có trang Notion nào được chia sẻ cho DriveKit. Trong Notion, bạn mở trang muốn tôi đọc và chia sẻ cho kết nối DriveKit trước nhé.'); return; }
+      if (!out.ok) { say((out.j && out.j.message) || 'Chưa lấy được danh sách trang Notion đã chia sẻ.'); return; }
+      if (!pages.length) { say('Chưa có trang Notion nào được chia sẻ cho DriveKit. Trong Notion, bạn mở trang muốn tôi đọc và chia sẻ cho kết nối DriveKit trước nhé.'); return; }
       var want = t.replace(/.*(tom tat|doc|tim|mo) /, '').replace(/(trang|notion|cho toi|giup toi)/g, '').trim();
       var page = null;
       if (want.length > 2) {
         for (var i = 0; i < pages.length; i++) if (norm(pages[i].title).indexOf(want) >= 0) { page = pages[i]; break; }
       }
       if (!page && want.length > 2 && pages.length > 1) {
-        replySpeak('Trang đó chưa được chia sẻ cho DriveKit. Trang đã chia sẻ gồm: ' + pages.slice(0, 5).map(function (p) { return p.title; }).join(', ') + '.');
+        say('Trang đó chưa được chia sẻ cho DriveKit. Trang đã chia sẻ gồm: ' + pages.slice(0, 5).map(function (p) { return p.title; }).join(', ') + '.');
         return;
       }
       page = page || pages[0];
-      setText('Đang đọc trang "' + page.title + '"…');
+      if (!emit) setText('Đang đọc trang "' + page.title + '"…');
       window.dkConn.notionRead(page.id).then(function (r) {
-        if (!r.ok) { replySpeak((r.j && r.j.message) || 'Chưa đọc được trang Notion này.'); return; }
-        replySpeak(extractSummary(r.j.text, page.title));
-      }).catch(function () { replySpeak('Chưa đọc được trang Notion do lỗi mạng.'); });
-    }).catch(function () { replySpeak('Chưa lấy được danh sách trang Notion do lỗi mạng.'); });
+        if (!r.ok) { say((r.j && r.j.message) || 'Chưa đọc được trang Notion này.'); return; }
+        say(extractSummary(r.j.text, page.title));
+      }).catch(function () { say('Chưa đọc được trang Notion do lỗi mạng.'); });
+    }).catch(function () { say('Chưa lấy được danh sách trang Notion do lỗi mạng.'); });
   }
-  function handleConnectionIntent(raw, t) {
-    if (/dropbox/.test(t) && dropboxIntent(raw, t, null)) return true;
+  function handleConnectionIntent(raw, t, emit) {
+    var say = emit ? function (msg, actions) { emit(msg, actions || []); } : function (msg) { replySpeak(msg); };
+    var confirm = function (kind, q, data, label) {
+      if (emit) emit(q, [
+        { label: label || 'Có', run:function () { confirmPendingAction(kind, data || {}); } },
+        { label:'Không', run:function () { emit('Đã hủy.', []); } }
+      ]);
+      else askConfirm(kind, q, data || {}, { confirm: label || 'Có', cancel:'Không' });
+    };
+    if (/dropbox/.test(t) && dropboxIntent(raw, t, emit || null)) return true;
     if (/(chia se|gui) vi tri/.test(t) && /(nguoi than|danh ba|gia dinh|me|bo|anh|chi|em|vo|chong)/.test(t)) {
       var shareWhoM = t.match(/(?:cho|toi) (.+)$/);
       var shareWho = shareWhoM ? shareWhoM[1].replace(/^(nguoi than|danh ba|gia dinh)$/, '').trim() : '';
-      askContacts(shareWho, 'share');
+      if (emit) { if (shareWho) resolveContact(shareWho, 'share', raw, emit); else readContactsList(emit); }
+      else askContacts(shareWho, 'share');
       return true;
     }
     if (/(chon file|cap file|mo google drive|ket noi google drive|ket noi drive)/.test(t)) {
-      if (connNotReady('drive')) return true;
-      askConfirm('drive_pick', 'Tôi mở khung chọn file của Google để bạn chọn file cấp cho Lumi đọc nhé? File không chọn tôi không thấy.', {}, { confirm: 'Chọn file trên Drive' });
+      if (connNotReady('drive', emit)) return true;
+      confirm('drive_pick', 'Tôi mở khung chọn file của Google để bạn chọn file cấp cho DriveKit đọc nhé? File không chọn tôi không thấy.', {}, 'Chọn file trên Drive');
       return true;
     }
     if (/(tao|lap).{0,20}(bang tinh|sheet|trang tinh)/.test(t) || /(tao|lap).{0,20}(tai lieu|file docs|docs|van ban)/.test(t)) {
-      if (connNotReady('drive')) return true;
+      if (connNotReady('drive', emit)) return true;
       var isSheet = /(bang tinh|sheet|trang tinh)/.test(t);
       var nameM = raw.match(/(?:tên|ten)\s+(.+)$/i);
       var name = nameM ? nameM[1].trim() : (isSheet ? 'Bảng tính DriveKit' : 'Tài liệu DriveKit');
-      askConfirm('drive_create', 'Tạo ' + (isSheet ? 'bảng tính' : 'tài liệu') + ' "' + name + '" trên Google Drive của bạn không?',
-        { kind: isSheet ? 'sheet' : 'doc', name: name }, { confirm: 'Có', cancel: 'Không' });
+      confirm('drive_create', 'Tạo ' + (isSheet ? 'bảng tính' : 'tài liệu') + ' "' + name + '" trên Google Drive của bạn không?',
+        { kind: isSheet ? 'sheet' : 'doc', name: name }, 'Có');
       return true;
     }
     if (/(ghi|them|viet).{0,30}(vao file|file da chon|tai lieu da chon)/.test(t)) {
-      if (connNotReady('drive')) return true;
+      if (connNotReady('drive', emit)) return true;
       var contentM = raw.match(/(?:nội dung|noi dung|:)\s*(.+)$/i);
       var content = contentM ? contentM[1].trim() : '';
-      if (!content) { replySpeak('Bạn nói rõ nội dung muốn ghi, ví dụ: ghi vào file đã chọn nội dung mai họp lúc 9 giờ.'); return true; }
-      askConfirm('drive_append', 'Ghi thêm "' + content + '" vào cuối file bạn đã cấp gần nhất không? Tôi đọc file cũ rồi ghi lại kèm nội dung mới.',
-        { content: content }, { confirm: 'Có', cancel: 'Không' });
+      if (!content) { say('Bạn nói rõ nội dung muốn ghi, ví dụ: ghi vào file đã chọn nội dung mai họp lúc 9 giờ.'); return true; }
+      confirm('drive_append', 'Ghi thêm "' + content + '" vào cuối file bạn đã cấp gần nhất không? Tôi đọc file cũ rồi ghi lại kèm nội dung mới.',
+        { content: content }, 'Có');
       return true;
     }
-    if (/(drive|file da chon|tai lieu da chon)/.test(t) && /(tom tat|doc|mo|noi dung)/.test(t)) { driveSummarize(raw, t); return true; }
+    if (/(drive|file da chon|tai lieu da chon)/.test(t) && /(tom tat|doc|mo|noi dung)/.test(t)) { driveSummarize(raw, t, emit); return true; }
     if (/notion/.test(t) && /(tao|lap).{0,20}trang/.test(t)) {
-      if (connNotReady('notion')) return true;
+      if (connNotReady('notion', emit)) return true;
       var titleM = raw.match(/(?:tên|ten)\s+(.+)$/i);
       var title = titleM ? titleM[1].trim() : 'Trang DriveKit';
-      askConfirm('notion_create', 'Tạo trang Notion "' + title + '" dưới trang bạn đã chia sẻ cho DriveKit không?',
-        { title: title }, { confirm: 'Có', cancel: 'Không' });
+      confirm('notion_create', 'Tạo trang Notion "' + title + '" dưới trang bạn đã chia sẻ cho DriveKit không?',
+        { title: title }, 'Có');
       return true;
     }
-    if (/notion/.test(t)) { notionSummarize(raw, t); return true; }
+    if (/notion/.test(t)) { notionSummarize(raw, t, emit); return true; }
     return false;
   }
   function handleMcpIntent(raw, t) {
@@ -1648,7 +1758,7 @@
   /* [v385] Router AI o Worker map-birthday chon tool tu catalog; client chi thuc thi tool trong danh sach cho phep. */
   function routeOrAi(raw, t) {
     if (!window.dkIdToken) { aiAsk(raw); return; }
-    setTitle('Lumi'); setText(raw); setWave('thinking');
+    setTitle('Lumi'); setText(raw); setWave('thinking'); setAiState('thinking');
     Promise.resolve(window.dkIdToken()).then(function (idToken) {
       if (!idToken) throw new Error('no_token');
       return fetch('https://map-birthday.anhminhadof123.workers.dev/api/lumi/route', {
@@ -1928,6 +2038,7 @@
     if (!state.cmdFinal && !state.cmdInterim) setHeard('');
     state.mode = 'command';
     state.blocked = false;
+    setAiState('listening');
     startListen();
   }
 

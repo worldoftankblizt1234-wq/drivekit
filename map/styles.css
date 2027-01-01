@@ -2351,6 +2351,7 @@ html body #dkNbDots span.on{background:#22c55e}
 .dk-lumi-main{position:relative;flex:1;min-width:0;width:100%;overflow-y:auto;touch-action:pan-y}
 .dk-lumi-full .dk-lumi-main{max-width:560px;text-align:center}
 .dk-lumi-heard{min-height:1.3em;color:#bae6fd;font-size:.95rem;font-weight:700}
+.dk-lumi-state{min-height:1.1em;color:#7dd3fc;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .dk-lumi-title{font-weight:900;font-size:1.12rem;margin-top:2px}
 .dk-lumi-full .dk-lumi-title{font-size:1.5rem}
 .dk-lumi-text{opacity:.92;line-height:1.55;margin:6px 0;white-space:pre-wrap}

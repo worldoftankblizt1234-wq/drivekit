@@ -20273,7 +20273,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     if (!list) return null;
     const div = document.createElement('div');
     div.className = 'ai-msg ai typing';
-    div.innerHTML = '<span></span><span></span><span></span>';
+    div.innerHTML = '<em class="ai-state" style="font-style:normal;font-size:.78rem;opacity:.75;margin-right:6px">Thinking</em><span></span><span></span><span></span>';
     list.appendChild(div);
     list.scrollTop = list.scrollHeight;
     return div;
@@ -20351,7 +20351,18 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   };
   window.dkAiAskText = async function (text) {
     if (!currentUser || !currentUser.getIdToken) throw new Error('TC_LOGIN_REQUIRED');
-    var r = await aiCallWorker([{ role: 'user', content: String(text || '') }], [], { feature: 'lumi', maxTokens: 800 });
+    var msgs = [];
+    try {
+      var loc = (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat)
+        ? 'Vị trí hiện tại của người dùng: vĩ độ ' + lastUserPos.lat.toFixed(5) + ', kinh độ ' + lastUserPos.lng.toFixed(5) + '.'
+        : '';
+      if (loc) msgs.push({ role: 'system', content: loc });
+      (aiHistory || []).slice(-6).forEach(function (m) {
+        if (m && (m.role === 'user' || m.role === 'assistant') && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 1500) });
+      });
+    } catch (e) {}
+    msgs.push({ role: 'user', content: String(text || '') });
+    var r = await aiCallWorker(msgs, [], { feature: 'lumi', maxTokens: 800 });
     return (r && r.reply) || '';
   };
   /* [v350] Cau noi de Lumi chay lenh tren may va nhan cau tra loi ngan de doc, khong mo bang AI. */
@@ -22773,6 +22784,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         ]);
         return true;
       }
+      if (tool === 'news.traffic' || tool === 'news.finance' || tool === 'drive.summarize' || tool === 'notion.summarize') {
+        aiLocalUserMsg(text);
+        var out = [];
+        var handledIntent = window.dkLumiTextIntent && window.dkLumiTextIntent(
+          tool === 'news.traffic' ? 'tin tức' : tool === 'news.finance' ? 'tin tài chính' : tool === 'drive.summarize' ? 'tóm tắt file trên drive' : 'tóm tắt trang notion',
+          function(reply, acts){ out.push([reply, acts]); });
+        if (handledIntent) { out.forEach(function(o){ aiLocalActions(o[0], o[1]); }); return true; }
+        return false;
+      }
       if (mcpTools.indexOf(tool) < 0) return false;
       if (tool === 'flights.search' && (!args.flyFrom || !args.flyTo)) return false;
       if (tool === 'hotels.search' && !args.query) return false;
@@ -22793,11 +22813,38 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }).then(function(d){
         var answer = window.dkMcpAnswerText ? window.dkMcpAnswerText(d, text) : (d.spoken || 'Đã có kết quả.');
         if (d.receipt) answer += '\n' + d.receipt;
-        var actions = (d.items || []).filter(function(it){ return it.url; }).slice(0, 3).map(function(it){
-          return { label:(tool === 'search.web' ? 'Mở nguồn: ' : 'Mở: ') + String(it.title || '').slice(0, 42), run:function(){ window.open(it.url, '_blank'); } };
+        var actions = [];
+        (d.items || []).filter(function(it){ return it.url || (tool === 'calendar.list' && it.id) || (it.lat != null && it.lng != null); }).slice(0, 3).forEach(function(it){
+          if (tool === 'calendar.list' && it.id) {
+            actions.push({ label:'Xóa lịch: ' + String(it.title || '').slice(0, 36), run:function(){
+              aiLocalActions('Bạn có muốn xóa sự kiện ' + it.title + ' khỏi Google Calendar không? Việc này tốn một lượt MCP.', [
+                { label:'Có, xóa lịch', run:function(){ window.dkMcpCall('calendar.delete', { eventId: it.id }, text).then(function(){ aiLocalReply('Đã xóa sự kiện ' + it.title + '.'); }).catch(function(e){ aiLocalReply(window.dkFriendlyMcpError ? window.dkFriendlyMcpError(e) : 'Chưa xóa được lịch lúc này.'); }); } },
+                { label:'Không', run:function(){ aiLocalReply('Đã hủy xóa lịch.'); } }
+              ]);
+            } });
+          } else if (it.url) {
+            actions.push({ label:(tool === 'search.web' ? 'Mở nguồn: ' : 'Mở: ') + String(it.title || '').slice(0, 42), run:function(){
+              aiLocalActions(tool === 'search.web' ? 'Bạn có muốn mở nguồn ' + it.title + ' không?' : 'Bạn có muốn chuyển sang nơi bán để tự đặt và thanh toán không? Giá cuối và điều kiện hủy do nơi bán quyết định.', [
+                { label:'Có', run:function(){ window.open(it.url, '_blank'); } },
+                { label:'Không', run:function(){ aiLocalReply('Đã hủy, chưa mở nơi bán.'); } }
+              ]);
+            } });
+          } else {
+            actions.push({ label:'Dẫn đường: ' + String(it.title || '').slice(0, 36), run:function(){
+              aiLocalActions('Bạn có muốn dẫn đường tới ' + it.title + ' không?', [
+                { label:'Có, dẫn đường', run:function(){ if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + it.title); } },
+                { label:'Không', run:function(){ aiLocalReply('Đã hủy dẫn đường.'); } }
+              ]);
+            } });
+          }
         });
-        (d.actions || []).slice(0, 2).forEach(function(a){
-          actions.push({ label:a.label, run:function(){ if (a.url) window.open(a.url, '_blank'); } });
+        (d.actions || []).slice(0, 2).forEach(function(act){
+          actions.push({ label:act.label, run:function(){
+            aiLocalActions(d.askOpen || 'Bạn có muốn chuyển sang ứng dụng mua vé không?', [
+              { label:'Có', run:function(){ if (act.url) window.open(act.url, '_blank'); else if (act.fallbackUrl) window.open(act.fallbackUrl, '_blank'); } },
+              { label:'Không', run:function(){ aiLocalReply('Đã hủy, chưa mở nơi bán.'); } }
+            ]);
+          } });
         });
         aiLocalActions(answer, actions);
         return true;
@@ -22840,7 +22887,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         if (!aiPendingNav || safeDuringPending){ aiRunLocalCmd(lc, text); return; }
       }
     }catch(e){}
-    aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); });
+    if (window.dkAiState) window.dkAiState('thinking');
+    aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); else if (window.dkAiState) window.dkAiState('completed'); });
   }
 
   /* --- Du lieu tuyen duong hien tai (de AI phan tich) --- */
