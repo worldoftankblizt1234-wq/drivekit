@@ -156,6 +156,8 @@
     if (vehIntent && has(t, ['xe dap'])) return { action: 'set_vehicle', mode: 'bicycle' };
     if (t === 'di bo' || has(t, ['che do di bo', 'doi sang di bo', 'chuyen sang di bo'])) return { action: 'set_vehicle', mode: 'walking' };
 
+    if (has(t, ['tat uu tien kado', 'bo uu tien kado'])) return { action: 'kado_prefer_off' };
+    if (has(t, ['bat uu tien kado', 'uu tien kado'])) return { action: 'kado_prefer_on' };
     if (has(t, EXCLUDE)) return null;
     if (hasWord(t, ['dep', 'ngon'])) return null; /* hoi goi y -> LLM */
 

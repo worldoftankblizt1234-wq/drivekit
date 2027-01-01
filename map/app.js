@@ -2404,7 +2404,7 @@ window.closeSettings = function() {
 /* ========== MENU ========== */
 window.openMenu = function() {
   document.getElementById('profileModal').classList.add('open');
-  try { dkTetInject(); dkTetTick(); } catch (e) {}
+  try { dkTetInject(); dkTetTick(); dkRenderKadoToggle(); } catch (e) {}
   renderHistoryList();
   renderSavedRoutesList();
   renderSavedTripsList();
@@ -3663,7 +3663,7 @@ document.addEventListener('click', function(e) {
     window.dkGuestRequireLogin('tính năng này');
   }
 }, true);
-setTimeout(function() { try { dkGuestRender(); dkTetInject(); } catch (e) {} }, 1200);
+setTimeout(function() { try { dkGuestRender(); dkTetInject(); dkRenderKadoToggle(); } catch (e) {} }, 1200);
 
 
 /* ========== LOADING & AUTH ========== */
@@ -11436,6 +11436,43 @@ function dkIsAdmin() {
     return !!(tc && tc.unlimited);
   } catch (e) { return false; }
 }
+/* [v403] Nut gat uu tien Kado chi admin: trang thai theo uid tren may, Worker van kiem tra admin phia server. */
+function dkPreferKadoKey() { return 'dk_prefer_kado_' + ((typeof currentUser !== 'undefined' && currentUser && currentUser.uid) || 'guest'); }
+function dkPreferKado() {
+  try { return !!(typeof dkIsAdmin === 'function' && dkIsAdmin() && localStorage.getItem(dkPreferKadoKey()) === '1'); } catch (e) { return false; }
+}
+function dkRenderKadoToggle() {
+  try {
+    var card = document.getElementById('dkMyAiCard');
+    var row = document.getElementById('dkKadoToggleRow');
+    if (!(typeof dkIsAdmin === 'function' && dkIsAdmin())) { if (row) row.remove(); return; }
+    if (!card) return;
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'dkKadoToggleRow';
+      row.className = 'profile-btn';
+      row.style.cursor = 'default';
+      row.innerHTML = '<span><b>Ưu tiên Kado</b><small style="display:block;color:var(--text-muted);">Chỉ admin · câu AI thường gọi Kado trước</small></span><label class="switch"><input type="checkbox" id="dkKadoToggle" onchange="dkSetPreferKado(this.checked)"><span class="slider"></span></label>';
+      var anchor = document.getElementById('dkLumiStatus');
+      if (anchor && anchor.parentNode === card) card.insertBefore(row, anchor.nextSibling);
+      else card.appendChild(row);
+    }
+    var sw = document.getElementById('dkKadoToggle');
+    if (sw) sw.checked = dkPreferKado();
+  } catch (e) {}
+}
+function dkSetPreferKado(on) {
+  try {
+    if (!(typeof dkIsAdmin === 'function' && dkIsAdmin())) { dkRenderKadoToggle(); return false; }
+    localStorage.setItem(dkPreferKadoKey(), on ? '1' : '0');
+    dkRenderKadoToggle();
+    if (typeof showCustomToast === 'function') showCustomToast(on ? 'Đã bật ưu tiên Kado' : 'Đã tắt ưu tiên Kado', 'success');
+    return true;
+  } catch (e) { return false; }
+}
+window.dkPreferKado = dkPreferKado;
+window.dkSetPreferKado = dkSetPreferKado;
+window.dkRenderKadoToggle = dkRenderKadoToggle;
 function dkPlanView() {
   try {
     const v = JSON.parse(localStorage.getItem('drivekit_pay_plan') || 'null');
@@ -20508,9 +20545,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (exclude && exclude.length) body.exclude = exclude;
       if (opts.feature) body.feature = opts.feature; // [v261] Worker chon thu tu nha cung cap theo loai viec
       if (opts.internal) body.internal = true; // [v265] Goi noi bo (phan loai) khong tru TC
+      if (!opts.internal && typeof dkPreferKado === 'function' && dkPreferKado()) body.preferKado = true;
       // [v265] Gui Firebase ID token de Worker tru TC theo tai khoan
       try{ if (!opts.internal && currentUser && currentUser.getIdToken) body.idToken = await currentUser.getIdToken(); }catch(e){}
-      if (opts.onToken && !opts.internal){
+      if (opts.onToken && !opts.internal && !body.preferKado){
         try{
           const rs = await fetch(AI_WORKER_URL + 'api/ai-stream', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body), signal: ctrl.signal });
           if (rs.status === 402){ const j = await rs.json().catch(()=>null); const err = new Error('TC_INSUFFICIENT'); err.tc = j && j.tc; throw err; }
@@ -22663,6 +22701,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
   function aiRunLocalCmd(cmd, userText){
     const act = cmd.action;
+    if (act === 'kado_prefer_on' || act === 'kado_prefer_off'){
+      const on = act === 'kado_prefer_on';
+      if (!(typeof window.dkIsAdmin === 'function' && window.dkIsAdmin())){ aiLocalExchange(userText, 'Ưu tiên Kado chỉ dành cho tài khoản admin.'); return; }
+      window.dkSetPreferKado(on);
+      aiLocalExchange(userText, on ? 'Đã bật ưu tiên Kado.' : 'Đã tắt ưu tiên Kado.');
+      return;
+    }
     if (act === 'tc_price'){
       window._dkTcTopic = true;
       const fmtN = (n) => Math.round(n).toLocaleString('vi-VN');
