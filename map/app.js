@@ -20522,15 +20522,36 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     list.scrollTop = list.scrollHeight;
     return div;
   }
-  function aiAddTyping(){
+  function aiAddTyping(label){
     const list = aiEl('aiChatList');
     if (!list) return null;
     const div = document.createElement('div');
     div.className = 'ai-msg ai typing';
-    div.innerHTML = '<em class="ai-state" style="font-style:normal;font-size:.78rem;opacity:.75;margin-right:6px">Thinking</em><span></span><span></span><span></span>';
+    div.innerHTML = '<em class="ai-state" style="font-style:normal;font-size:.78rem;opacity:.75;margin-right:6px"></em><span></span><span></span><span></span>';
+    div.querySelector('.ai-state').textContent = label || 'Đang nghĩ…';
     list.appendChild(div);
     list.scrollTop = list.scrollHeight;
     return div;
+  }
+  function aiSetTypingLabel(typing, label){
+    try{ const el = typing && typing.querySelector('.ai-state'); if (el) el.textContent = label; }catch(e){}
+  }
+  // [v401] Bong bong va trang thai phai hien ngay khi bam gui, truoc moi phan loai mang.
+  function aiPreShow(text){
+    aiAddMsg('user', text);
+    const typing = aiAddTyping('Đang xử lý…');
+    window._dkAiPre = { text: text, typing: typing, at: Date.now() };
+    return typing;
+  }
+  function aiConsumePre(text){
+    const pre = window._dkAiPre;
+    if (pre && pre.text === text && Date.now() - pre.at < 120000) return pre;
+    return null;
+  }
+  function aiClearPre(removeTyping){
+    const pre = window._dkAiPre;
+    if (pre && removeTyping && pre.typing) { try{ pre.typing.remove(); }catch(e){} }
+    window._dkAiPre = null;
   }
 
   async function aiCallWorker(messages, exclude, opts){
@@ -20546,6 +20567,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (opts.feature) body.feature = opts.feature; // [v261] Worker chon thu tu nha cung cap theo loai viec
       if (opts.internal) body.internal = true; // [v265] Goi noi bo (phan loai) khong tru TC
       if (!opts.internal && typeof dkPreferKado === 'function' && dkPreferKado()) body.preferKado = true;
+      if (!opts.internal && window._dkAiPre) body.clientTiming = { sentAt: window._dkAiPre.at };
       // [v265] Gui Firebase ID token de Worker tru TC theo tai khoan
       try{ if (!opts.internal && currentUser && currentUser.getIdToken) body.idToken = await currentUser.getIdToken(); }catch(e){}
       if (opts.onToken && !opts.internal && !body.preferKado){
@@ -20594,7 +20616,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       var r = await fetch('/api/ai-search', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ q: String(text || ''), mode: deep ? 'deep' : 'normal' }),
-        signal: AbortSignal.timeout(deep ? 30000 : 18000)
+        signal: AbortSignal.timeout(deep ? 8000 : 3000)
       });
       if (!r.ok) return null;
       return await r.json();
@@ -21771,7 +21793,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // co gi khong vui khong" -> tra loi cau hoi, huy luong cu).
     if (aiIsQuestion(userText)) return false;
     const addUser = () => {
-      aiAddMsg('user', userText);
+      if (!aiConsumePre(userText)) aiAddMsg('user', userText);
       aiHistory.push({ role: 'user', content: userText });
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
     };
@@ -21945,7 +21967,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     }catch(e){}
     if (!lines.length) return '';
     let txt = 'DỮ LIỆU CỦA ỨNG DỤNG (chỉ dùng để trả lời, không bịa thêm):\n' + lines.join('\n');
-    if (txt.length > 9000) txt = txt.slice(0, 9000) + '…';
+    if (txt.length > 2500) txt = txt.slice(0, 2500) + '…';
     return txt;
   }
 
@@ -22190,13 +22212,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
 
   async function aiAsk(userText, action, systemExtra, opts){
-    if (window.dkGuestIs && window.dkGuestIs()) { window.dkGuestRequireLogin('Trợ lý AI và Lumi'); return; }
+    const _pre = aiConsumePre(userText);
+    if (window.dkGuestIs && window.dkGuestIs()) { aiClearPre(true); window.dkGuestRequireLogin('Trợ lý AI và Lumi'); return; }
     if (aiBusy) return;
     opts = opts || {};
     // Link Google Maps / nhap tuyen: xu ly tren may truoc, khong tru TC.
     if (!opts.isRetry && !aiPendingNav && (window.dkIsShortMapsLink(userText) || /google\.[a-z.]+\/maps/.test(userText) || aiWantsRouteImport(userText))) {
       aiHideError();
-      aiAddMsg('user', userText);
+      if (!_pre) aiAddMsg('user', userText);
       aiHistory.push({ role: 'user', content: userText });
       try { aiLogChat('user', userText); } catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
@@ -22206,12 +22229,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         const handledLink = await aiHandleMapsLink(userText);
         if (!handledLink) aiShowRouteImportFrame();
       } finally {
+        aiClearPre(true);
         aiBusy = false;
         if (sendBtnL) sendBtnL.disabled = false;
       }
       return;
     }
     if (!aiCheckTc(action || 'qa')){
+      aiClearPre(true);
       aiShowError('Bạn đã hết TC của gói ' + ((typeof window.dkTier === 'function' && window.dkTier()) || 'FREE') + ' trong chu kỳ này. Nâng cấp gói hoặc nạp thêm TC để dùng tiếp AI; lệnh trên máy như phóng to, về nhà, tìm cây xăn vẫn dùng miễn phí.');
       return;
     }
@@ -22225,7 +22250,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       try{ handled = await aiHandlePendingNav(userText); }catch(e){ handled = false; }
       aiBusy = false;
       if (sendBtn0) sendBtn0.disabled = false;
-      if (handled) return;
+      if (handled) { aiClearPre(true); return; }
       aiPendingNav = null; // khong phai cau tra loi -> huy luong cu, xu ly nhu cau moi
     }
     // [v165] Hien tin nhan user NGAY LAP TUC truoc khi phan loai y dinh:
@@ -22235,7 +22260,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       aiLastRequest = { userText, action: action || 'qa', systemExtra: systemExtra || '' };
       aiExclude = []; // cau hoi moi: thu lai tu nha cung cap dau tien
       aiHideError();
-      aiAddMsg('user', userText);
+      if (!_pre) aiAddMsg('user', userText);
       aiHistory.push({ role: 'user', content: userText });
       try{ aiLogChat('user', userText); }catch(e){}
       if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
@@ -22249,9 +22274,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // ten dia diem qua dai > 50 ky tu thi khong phai ten cho that).
     if (!opts.isRetry){
       let navDest = null;
+      const _navLike = !!aiExtractNavDest(userText) || (!aiIsQuestion(userText) && userText.length <= 80 && /(đi|đến|tới|về|qua|di|den|toi|ve|qua)\s/i.test(userText));
       try{
-        const u = await aiUnderstandMsg(userText);
-        if (u && u.intent === 'nav') navDest = u.dest;
+        if (_navLike) {
+          aiSetTypingLabel(_pre && _pre.typing, 'Đang phân loại…');
+          const u = await aiUnderstandMsg(userText);
+          if (u && u.intent === 'nav') navDest = u.dest;
+        }
       }catch(e){}
       if (!navDest && !aiIsQuestion(userText)){
         const d = aiExtractNavDest(userText);
@@ -22261,13 +22290,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         aiBusy = true;
         const sendBtn = aiEl('aiSendBtn');
         if (sendBtn) sendBtn.disabled = true;
-        let typing = aiAddTyping();
+        let typing = (_pre && _pre.typing) || aiAddTyping('Đang tìm đường…');
+        aiSetTypingLabel(typing, 'Đang tìm đường…');
         try{
           await aiHandleNavRequest(navDest, typing);
         }catch(e){
           if (typing) typing.remove();
           aiAddMsg('ai', 'Có lỗi khi tìm đường, thử lại sau nhé.');
         }finally{
+          aiClearPre(false);
           aiBusy = false;
           if (sendBtn) sendBtn.disabled = false;
         }
@@ -22278,6 +22309,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     try {
       var dkDeepSearch = /chuyên sâu|chuyen sau|phân tích sâu|phan tich sau/i.test(userText) || action === 'advanced';
       if (!opts.isRetry && window.dkAiNeedsSearch(userText)) {
+        aiSetTypingLabel(_pre && _pre.typing, 'Đang tìm dữ liệu…');
         var dkSearch = await window.dkAiSearchContext(userText, dkDeepSearch);
         if (dkSearch && dkSearch.context) {
           var dkSearchTxt = 'DỮ LIỆU TÌM KIẾM ĐÃ LỌC (' + (dkDeepSearch ? 'chuyên sâu, đã mở ' + dkSearch.openedLinks + ' link' : 'thường, đọc RSS/đoạn trích') + '). Chỉ dùng dữ liệu này cho tin tức/số liệu hiện tại, nêu tên nguồn và ngày; nguồn lệch nhau thì nói rõ, không bịa:\n' + dkSearch.context;
@@ -22431,12 +22463,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       const nowLine = 'Ngày giờ hiện tại ở Việt Nam: ' + nowVn.getFullYear() + '-' + pad2(nowVn.getMonth() + 1) + '-' + pad2(nowVn.getDate()) + ' ' + pad2(nowVn.getHours()) + ':' + pad2(nowVn.getMinutes()) + '. Dùng mốc này để tính "hôm nay", "mai", "chiều nay", "thứ bảy này" khi đặt lịch hẹn.';
       systemExtra = (systemExtra ? systemExtra + '\n\n' : '') + nowLine;
     }catch(e){}
-    const system = AI_SYSTEM_PROMPT + (systemExtra ? '\n\n' + systemExtra : '');
-    const messages = [{ role: 'system', content: system }].concat(aiHistory);
+    const _extraCapped = systemExtra ? String(systemExtra).slice(0, 3000) : '';
+    const system = AI_SYSTEM_PROMPT + (_extraCapped ? '\n\n' + _extraCapped : '');
+    const messages = [{ role: 'system', content: system }].concat(aiHistory.slice(-6).map(m => ({ role: m.role, content: String(m.content || '').slice(0, 1000) })));
     aiBusy = true;
     const sendBtn = aiEl('aiSendBtn');
     if (sendBtn) sendBtn.disabled = true;
-    let typing = aiAddTyping();
+    let typing = (_pre && _pre.typing) || aiAddTyping('Đang nghĩ…');
+    aiSetTypingLabel(typing, (typeof dkPreferKado === 'function' && dkPreferKado()) ? 'Kado đang trả lời…' : 'Đang nghĩ…');
     try{
       let res = null;
       let exclude = aiExclude.slice();
@@ -22512,6 +22546,15 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           }
           line.textContent = txt;
           if (aiMsgDiv) aiMsgDiv.appendChild(line);
+        }
+      }catch(e){}
+      try{
+        if (res.meta && aiMsgDiv){
+          const ml = document.createElement('div');
+          ml.style.cssText = 'font-size:11.5px;color:var(--text-muted);margin-top:4px;';
+          const att = (res.meta.attempts || []).join(' · ');
+          ml.textContent = 'Admin · ' + (res.provider || '') + ' · token vào ' + (res.meta.prompt_tokens || 0) + ' / ra ' + (res.meta.completion_tokens || 0) + (att ? ' · thử: ' + att : '');
+          aiMsgDiv.appendChild(ml);
         }
       }catch(e){}
       try{
@@ -22604,6 +22647,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       // KHONG pop() tin user khoi lich su: nut reload can cau hoi nay de goi lai.
       // Neu user bo qua va hoi cau moi, cau cu chi con la ngu canh, khong anh huong.
     }finally{
+      aiClearPre(false);
       aiBusy = false;
       if (sendBtn) sendBtn.disabled = false;
     }
@@ -22620,12 +22664,13 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   let aiListening = false;
 
   function aiLocalUserMsg(userText){
-    aiAddMsg('user', userText);
+    if (!aiConsumePre(userText)) aiAddMsg('user', userText);
     aiHistory.push({ role: 'user', content: userText });
     try{ aiLogChat('user', userText); }catch(e){}
     if (aiHistory.length > AI_HISTORY_MAX) aiHistory = aiHistory.slice(-AI_HISTORY_MAX);
   }
   function aiLocalReply(replyText){
+    aiClearPre(true);
     /* [v350] Cau tra loi lenh tren may cua Lumi di ve popup Lumi thay vi bang AI. */
     if (window._dkLumiSink && Date.now() - window._dkLumiSink.at < 20000) {
       var _sink = window._dkLumiSink; window._dkLumiSink = null;
@@ -23115,12 +23160,17 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       });
     }).catch(function(){ return false; });
   }
+  function aiNeedsMcpRoute(text){
+    const t = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    return /(metro|tau dien|ve may bay|ve tau|khach san|dat phong|lich hen|lich cua|google calendar|thoi tiet|tin tuc|tin giao thong|tin tai chinh|tim tren web|tra cuu web|gia ve|chuyen bay|gan day|quanh day|ket xe|giao thong)/.test(t);
+  }
   function aiSendFromInput(){
     const input = aiEl('aiInput');
     if (!input) return;
     const text = input.value.trim();
     if (!text || aiBusy) return;
     input.value = '';
+    aiPreShow(text);
     // Khong gan toa do o day nua — aiAsk tu lay GPS + ten dia danh chinh xac
     // (Photon/Nominatim qua Worker) roi gui kem cho AI.
     aiSpeakThisTurn = aiLastInputWasVoice;
@@ -23149,7 +23199,9 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
     }catch(e){}
     if (window.dkAiState) window.dkAiState('thinking');
-    aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); else if (window.dkAiState) window.dkAiState('completed'); });
+    if (!aiNeedsMcpRoute(text)) { aiAsk(text, 'qa', ''); return; }
+    aiSetTypingLabel(window._dkAiPre && window._dkAiPre.typing, 'Đang phân loại…');
+    aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); else { aiClearPre(true); if (window.dkAiState) window.dkAiState('completed'); } });
   }
 
   /* --- Du lieu tuyen duong hien tai (de AI phan tich) --- */
