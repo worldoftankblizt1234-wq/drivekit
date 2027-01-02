@@ -20094,7 +20094,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     + 'Cách trả lời: câu đầu tiên trả lời thẳng vào ý chính kèm con số quan trọng nhất (khoảng cách, thời gian, giá) nếu có; tối đa 6 gạch đầu dòng; không lặp lại câu hỏi; không mở đầu bằng lời chào dài dòng.\n'
     + 'Khi có dữ liệu tuyến đường/thời tiết/giao thông được cung cấp, phải dùng đúng các số đó và nói rõ nguồn là dữ liệu của ứng dụng; nếu dữ liệu mâu thuẫn với kiến thức của bạn thì ưu tiên dữ liệu được cung cấp.\n'
     + 'Cuối mỗi câu trả lời về chuyến đi, địa điểm hoặc tuyến đường, thêm 1 dòng gợi ý thực tế ngắn (nghỉ ngơi, đổ xăng/sạc, tránh mưa, giờ xuất phát) nếu phù hợp.\n'
-    + 'Sau câu trả lời về chuyến đi/địa điểm/tuyến đường, kết thúc bằng một dòng <!--SUGGEST:câu hỏi tiếp 1|câu hỏi tiếp 2|câu hỏi tiếp 3--> gồm 2-3 câu hỏi ngắn người dùng có thể hỏi tiếp (mỗi câu dưới 40 ký tự, viết như người dùng sẽ gõ). Không thêm dòng này cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi trả lời lỗi.';
+    + 'Sau câu trả lời về chuyến đi/địa điểm/tuyến đường, kết thúc bằng một dòng <!--SUGGEST:câu hỏi tiếp 1|câu hỏi tiếp 2|câu hỏi tiếp 3--> gồm 2-3 câu hỏi ngắn người dùng có thể hỏi tiếp (mỗi câu dưới 40 ký tự, viết như người dùng sẽ gõ). Không thêm dòng này cho câu hỏi thường, khi đang hỏi thêm thông tin, hay khi trả lời lỗi.'
+    + '\nTÍNH NĂNG THẬT CỦA ĐƯỜNG VIỆT (đã nối, được phép nói là có): bản đồ và chỉ đường online/ngoại tuyến theo gói tỉnh, tìm địa điểm gần đây, thời tiết và cảnh báo mưa, mục Tin tức giao thông và tài chính (giá vàng, chỉ số chứng khoán) cập nhật từ nguồn báo, lịch âm và ngày lễ Việt Nam trong Lịch Đường Việt, lịch hẹn và Google Calendar khi đã kết nối, danh bạ đã lưu và cuộc gọi, SOS và Live Room, camera nhận diện biển báo và camera phía trước, Metro Hà Nội và TP.HCM, tìm vé máy bay và khách sạn (chỉ tìm và so, không đặt hộ), gói FREE/PLUS/PREMIUM/CONNECT và TC, mã giới thiệu, gói bản đồ ngoại tuyến. TUYỆT ĐỐI không nói ứng dụng không có các tính năng trên; nếu chưa có dữ liệu lúc này thì nói chưa tải được và hướng người dùng mở đúng mục trong ứng dụng. Câu hỏi mơ hồ hoặc nhiều nghĩa thì hỏi lại một câu ngắn để rõ ý, không tự đoán rồi trả lời sai. Câu hỏi tiếp nối ngắn như "còn mai thì sao" phải hiểu theo ngữ cảnh câu trước.';
 
   let aiHistory = []; // [{role, content}] — chi giu toi da AI_HISTORY_MAX tin
   /* [Chat history D1 2026-12-01] Lich su chat AI dong bo qua cac may: luu vao
@@ -20681,6 +20682,34 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       if (!r.ok) return null;
       return await r.json();
     } catch (e) { return null; }
+  };
+  /* [v404] Mo hinh lon lot sau router: chi phan y dinh cau kho, tra JSON ngan, khong tru TC. */
+  var _dkBigCache = {};
+  window.dkAiClassifyIntent = async function (text) {
+    var key = String(text || '').trim().toLowerCase();
+    if (!key) return null;
+    if (_dkBigCache[key]) return _dkBigCache[key];
+    var ids = (window.dkIntentCatalog || []).map(function (c) { return c.id; }).join(', ');
+    var hist = [];
+    try { (aiHistory || []).slice(-4).forEach(function (m) { if (m && m.content) hist.push({ role: m.role, content: String(m.content).slice(0, 400) }); }); } catch (e) {}
+    var messages = [{ role: 'system', content: 'Bạn phân loại ý định người dùng trong app bản đồ Đường Việt, xét cả ngữ cảnh hội thoại trước đó. Chỉ trả đúng 1 dòng JSON thô {"intent":"...","confidence":0.0} không giải thích. intent thuộc: ' + ids + ', qa. qa là hỏi đáp thường không thuộc tính năng nào. Ví dụ "hôm nay thế nào" sau khi đang nói tin tức -> {"intent":"news","confidence":0.9}.' }]
+      .concat(hist).concat([{ role: 'user', content: String(text || '') }]);
+    var read = function (reply) {
+      try {
+        var m = String(reply || '').match(/\{[^}]*\}/);
+        if (!m) return null;
+        var j = JSON.parse(m[0]);
+        var ok = (window.dkIntentCatalog || []).some(function (c) { return c.id === j.intent; });
+        if (!ok || Number(j.confidence) < 0.55) return null;
+        return j.intent;
+      } catch (e) { return null; }
+    };
+    try {
+      var r1 = await aiCallWorker(messages, ['100milionseek'], { timeoutMs: 15000, maxTokens: 60, temperature: 0, internal: true });
+      var v1 = read(r1 && r1.reply);
+      if (v1) { _dkBigCache[key] = v1; return v1; }
+    } catch (e) {}
+    return null;
   };
   window.dkAiNeedsSearch = function (text) {
     var t = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -23222,7 +23251,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   }
   function aiNeedsMcpRoute(text){
     const t = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-    return /(metro|tau dien|ve may bay|ve tau|khach san|dat phong|lich hen|lich cua|google calendar|thoi tiet|tin tuc|tin giao thong|tin tai chinh|tim tren web|tra cuu web|gia ve|chuyen bay|gan day|quanh day|ket xe|giao thong)/.test(t);
+    if (/(metro|tau dien|ve may bay|ve tau|khach san|dat phong|lich hen|lich cua|google calendar|thoi tiet|tin tuc|tin giao thong|tin tai chinh|tim tren web|tra cuu web|gia ve|chuyen bay|gan day|quanh day|ket xe|giao thong)/.test(t)) return true;
+    /* [v403] Cong MCP dung chung bo phan loai ngu nghia voi Lumi de cau noi tu nhien khong bi bo sot. */
+    try {
+      const hit = window.dkIntentClassify && window.dkIntentClassify(text);
+      return !!(hit && hit.score >= 2 && ['weather','metro','flights','hotels','places','traffic','calendar'].indexOf(hit.id) >= 0);
+    } catch(e){ return false; }
   }
   function aiSendFromInput(){
     const input = aiEl('aiInput');
@@ -23259,6 +23293,25 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       }
     }catch(e){}
     if (window.dkAiState) window.dkAiState('thinking');
+    if (window.dkIntentNeedsBig && window.dkIntentNeedsBig(text) && window.dkAiClassifyIntent) {
+      window.dkAiClassifyIntent(text).then(function (intent) {
+        var out = [];
+        if (intent && window.dkSemanticDispatch && window.dkSemanticDispatch(intent, text, function (reply, actions) { out.push([reply, actions]); })) {
+          aiLocalUserMsg(text);
+          out.forEach(function (o) { aiLocalActions(o[0], o[1]); });
+          aiClearPre(true);
+          if (window.dkAiState) window.dkAiState('completed');
+          return;
+        }
+        if (intent && ['weather','metro','flights','hotels','places','traffic','calendar'].indexOf(intent) >= 0) {
+          aiTryMcpRoute(text).then(function (handled) { if (!handled) aiAsk(text, 'qa', ''); else { aiClearPre(true); if (window.dkAiState) window.dkAiState('completed'); } });
+          return;
+        }
+        if (!aiNeedsMcpRoute(text)) { aiAsk(text, 'qa', ''); return; }
+        aiTryMcpRoute(text).then(function (handled) { if (!handled) aiAsk(text, 'qa', ''); else { aiClearPre(true); if (window.dkAiState) window.dkAiState('completed'); } });
+      }).catch(function () { aiAsk(text, 'qa', ''); });
+      return;
+    }
     if (!aiNeedsMcpRoute(text)) { aiAsk(text, 'qa', ''); return; }
     aiSetTypingLabel(window._dkAiPre && window._dkAiPre.typing, 'Đang phân loại…');
     aiTryMcpRoute(text).then(function(handled){ if (!handled) aiAsk(text, 'qa', ''); else { aiClearPre(true); if (window.dkAiState) window.dkAiState('completed'); } });

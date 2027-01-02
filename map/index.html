@@ -41,7 +41,7 @@
   setTimeout(function(){ if(typeof maplibregl==='undefined') local(); },2500);
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=2027010106" />
+<link rel="stylesheet" href="styles.css?v=2027010202" />
     <link rel="canonical" href="https://drive-kit.pages.dev/map/">
 </head>
 <body>
@@ -1058,10 +1058,10 @@
 <script>try{var _dkRv=localStorage.getItem('dk_radar_visible')==='1';document.querySelectorAll('.dkRadarVisibleSwitch').forEach(function(s){s.checked=_dkRv;});}catch(e){}</script>
 <script src="resource-router.js?v=2026122801"></script>
 <script src="dk-cv-trigger.js?v=2026122305"></script>
-<script type="module" src="app.js?v=2027010120"></script>
+<script type="module" src="app.js?v=2027010202"></script>
 <script src="dk-finance-export-ref.js?v=2026122301"></script>
 <script src="dk-connections.js?v=2026122510"></script>
-<script src="dk-lumi.js?v=2027010106"></script>
+<script src="dk-lumi.js?v=2027010202"></script>
 <script src="dk-lich.js?v=2027010112"></script>
 <script type="module" src="tutorial.js?v=2026121325"></script>
 <div id="dkSosSheet" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#18181b;color:#eee;border-radius:28px 28px 0 0;padding:14px 18px 26px;box-shadow:0 -16px 48px rgba(0,0,0,.5);font-family:sans-serif">
@@ -4175,6 +4175,10 @@ document.addEventListener('click',function(e){
     setTimeout(function(){ if(window._dkSosPickTimer){clearTimeout(window._dkSosPickTimer);window._dkSosPickTimer=null;} },60);
   }
 },true);
+</script>
+<div id="dkOfflineBadge" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:9999;background:#b45309;color:#fff;font:600 12px system-ui,sans-serif;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none">Ngoại tuyến · bản đồ đã lưu</div>
+<script>
+(function(){function dkBadge(){var b=document.getElementById('dkOfflineBadge');if(b)b.style.display=navigator.onLine?'none':'block';}window.addEventListener('online',dkBadge);window.addEventListener('offline',dkBadge);dkBadge();})();
 </script>
 </body>
 </html>

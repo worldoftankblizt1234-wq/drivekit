@@ -1,13 +1,16 @@
-/* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 36h) */
+/* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 72h, trần 1GB) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v109';
+const SHELL_CACHE = 'drivekit-shell-v111';
 const FIREBASE_CACHE = 'dk-firebase-v1';
-const TILE_CACHE_MAX = 1500;
+const TILE_CACHE_MAX_BYTES = 1024 * 1024 * 1024;
 const MAP_HOSTS = [
   'api.maptiler.com',
-  'maps.track-asia.com'
+  'maps.track-asia.com',
+  'server.arcgisonline.com',
+  'fonts.gstatic.com',
+  'fonts.googleapis.com'
 ];
-const MAX_AGE = 36 * 60 * 60 * 1000;
+const MAX_AGE = 72 * 60 * 60 * 1000;
 
 // Vỏ ứng dụng: đủ để mở app khi không có mạng (đăng nhập đã lưu vẫn dùng được)
 const SHELL_FILES = [
@@ -139,6 +142,37 @@ async function fetchShellFresh(url) {
   return res;
 }
 
+/* Giữ bộ đệm bản đồ trong trần 1GB và hạn 72 giờ: xoá mục quá hạn
+   trước, còn vượt trần thì xoá mục cũ nhất. Trần thật còn bị giới hạn
+   bởi hạn mức trình duyệt cấp cho trang. */
+async function dkTrimTileCache(cache) {
+  try {
+    let cap = TILE_CACHE_MAX_BYTES;
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      if (est && est.quota) cap = Math.min(cap, Math.floor(est.quota * 0.8));
+    }
+    const keys = await cache.keys();
+    const items = [];
+    let total = 0;
+    for (const k of keys) {
+      const r = await cache.match(k);
+      const at = r ? parseInt(r.headers.get('sw-cached-at') || '0', 10) : 0;
+      const size = r ? parseInt(r.headers.get('sw-size') || '0', 10) : 0;
+      items.push({ k, at, size });
+      total += size;
+    }
+    const now = Date.now();
+    items.sort((a, b) => a.at - b.at);
+    for (const it of items) {
+      if (now - it.at > MAX_AGE || total > cap) {
+        await cache.delete(it.k);
+        total -= it.size;
+      }
+    }
+  } catch (e) {}
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -160,41 +194,40 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Tile bản đồ: cache 36 giờ như cũ
-  if (MAP_HOSTS.some((host) => url.hostname.includes(host))) {
+  /* Tile + style/glyph/sprite bản đồ: lưu khu vực đã lái/xem 72 giờ,
+     trần 1GB, xoá cũ nhất trước. Mất mạng thì dùng bản đã lưu kể cả
+     quá hạn, không để trắng bản đồ. */
+  const isMapStyle = url.pathname.endsWith('/api/style');
+  if (isMapStyle || MAP_HOSTS.some((host) => url.hostname.includes(host))) {
     event.respondWith(
       caches.open(TILE_CACHE).then(async (cache) => {
         const cachedResponse = await cache.match(event.request);
-        if (cachedResponse) {
-          const cachedAt = cachedResponse.headers.get('sw-cached-at');
-          if (cachedAt && (Date.now() - parseInt(cachedAt, 10) < MAX_AGE)) {
-            return cachedResponse;
-          }
-          await cache.delete(event.request);
+        const cachedAt = cachedResponse && cachedResponse.headers.get('sw-cached-at');
+        const fresh = cachedAt && (Date.now() - parseInt(cachedAt, 10) < MAX_AGE);
+        if (cachedResponse && (fresh || (self.navigator && self.navigator.onLine === false))) {
+          return cachedResponse;
         }
-        return fetch(event.request).then((networkResponse) => {
+        try {
+          const networkResponse = await fetch(event.request);
           if (networkResponse.status === 200 || networkResponse.status === 0) {
-            const responseToCache = networkResponse.clone();
-            const headers = new Headers(responseToCache.headers);
+            const buf = await networkResponse.clone().arrayBuffer();
+            const headers = new Headers(networkResponse.headers);
             headers.delete('content-encoding');
             headers.delete('content-length');
             headers.set('sw-cached-at', Date.now().toString());
-            const modifiedResponse = new Response(responseToCache.body, {
-              status: responseToCache.status,
-              statusText: responseToCache.statusText,
+            headers.set('sw-size', String(buf.byteLength));
+            await cache.put(event.request, new Response(buf, {
+              status: networkResponse.status,
+              statusText: networkResponse.statusText,
               headers: headers
-            });
-            cache.put(event.request, modifiedResponse).then(async () => {
-              try {
-                const keys = await cache.keys();
-                if (keys.length > TILE_CACHE_MAX) {
-                  await Promise.all(keys.slice(0, keys.length - TILE_CACHE_MAX).map((k) => cache.delete(k)));
-                }
-              } catch (e) {}
-            });
+            }));
+            event.waitUntil(dkTrimTileCache(cache));
           }
           return networkResponse;
-        });
+        } catch (e) {
+          if (cachedResponse) return cachedResponse;
+          throw e;
+        }
       })
     );
     return;

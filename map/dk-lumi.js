@@ -226,6 +226,68 @@
     if (/(dung mcp|mcp ban do|ban do mcp|tim dia diem|tim cho|gan day|gan nhat|quanh day)/.test(t)) return 'map';
     return null;
   }
+  /* [v403] Phan loai y dinh theo cum tu dong nghia + ngu canh hoi tiep, dung chung chat va Lumi de cau noi tu nhien khong roi xuong model thuong. */
+  var DK_INTENT_CATALOG = [
+    { id:'news', label:'Tin tức', keys:['tin tuc','tin moi','tin hom nay','tin gi','co gi moi','thoi su','doc bao','nghe tin','doc tin','su kien hom nay','hom nay co gi','hom nay the nao','cap nhat tin','tin nong','tin giao thong','bao chi','diem tin','tong hop tin'] },
+    { id:'finance', label:'Tài chính', keys:['gia vang','vang sjc','vnindex','vn index','chung khoan','tin tai chinh','thi truong chung khoan','gia do la','ty gia'] },
+    { id:'weather', label:'Thời tiết', keys:['thoi tiet','co mua','troi mua','mua khong','nang khong','nhiet do','bao nhieu do','du bao mua','sap mua','troi co dep','nang nong','lanh khong'] },
+    { id:'traffic', label:'Giao thông', keys:['ket xe','tac duong','giao thong','duong co dong','co ket khong','tinh hinh duong','duong nao ket'] },
+    { id:'routing', label:'Chỉ đường', keys:['chi duong','dan duong','tim duong','di den','di toi','dua toi','cho toi den','cho toi toi','duong di','lo trinh','ve nha','ve cong ty','doi tuyen','tuyen khac'] },
+    { id:'places', label:'Địa điểm gần đây', keys:['gan day','quanh day','gan nhat','tim cho','tim dia diem','cay xang','tram sac','nha thuoc','benh vien','quan an','ca phe','atm','bai do xe','cho do xe'] },
+    { id:'metro', label:'Metro', keys:['metro','tau dien','ga metro','ve metro','gia ve metro'] },
+    { id:'flights', label:'Vé máy bay', keys:['ve may bay','chuyen bay','bay tu','tim bay','dat ve bay','gia ve bay'] },
+    { id:'hotels', label:'Khách sạn', keys:['khach san','phong nghi','dat phong','tim phong','nha nghi','nha nghi gan','khach san gan'] },
+    { id:'calendar', label:'Lịch', keys:['lich hen','lich cua toi','lich sap toi','lich trinh hom nay','google calendar','nhac viec','su kien sap toi','lich duong viet'] },
+    { id:'lunar', label:'Lịch âm và ngày lễ', keys:['lich am','am lich','ngay am','mung may','ram thang','ngay le','le sap toi','tet con bao lau','giao thua','gio to','trung thu','ngay tot'] },
+    { id:'contacts', label:'Danh bạ và cuộc gọi', keys:['danh ba','so dien thoai','goi cho','lien he','nhan tin cho'] },
+    { id:'sos', label:'SOS', keys:['sos','cap cuu','cuu ho','phat sos','khan cap'] },
+    { id:'camera', label:'Camera biển báo', keys:['camera bien bao','bat camera','mo camera','camera phia truoc','co camera','phat nguoi','bien bao phia truoc'] },
+    { id:'offline', label:'Gói ngoại tuyến', keys:['ngoai tuyen','offline','tai goi','goi ban do','tai ban do','khong co mang','mat mang'] },
+    { id:'pricing', label:'Gói và TC', keys:['bang gia','gia goi','goi plus','goi premium','goi connect','nang cap goi','so du tc','con bao nhieu tc','han muc','tai nguyen'] },
+    { id:'referral', label:'Mã giới thiệu', keys:['ma gioi thieu','gioi thieu ban','nhap ma','ma cua toi','chia se ma'] }
+  ];
+  function dkEdit1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; }
+      else { diff++; if (diff > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+    }
+    return diff + (a.length - i) + (b.length - j) <= 1;
+  }
+  function dkIntentScore(t, keys) {
+    var score = 0, words = t.split(' ');
+    keys.forEach(function (k) {
+      if (t.indexOf(k) >= 0) { score += k.indexOf(' ') >= 0 ? 3 : 2; return; }
+      var kw = k.split(' ');
+      if (kw.length === 1 && kw[0].length >= 4) {
+        for (var i = 0; i < words.length; i++) if (words[i].length >= 4 && dkEdit1(words[i], kw[0])) { score += 1; break; }
+      }
+    });
+    return score;
+  }
+  function dkIntentClassify(raw) {
+    var t = norm(raw);
+    if (!t) return null;
+    var follow = /^(con|the con|vay con|roi sao|tiep di|doc tiep|nghe tiep|xem tiep|mai thi sao|ngay mai thi sao|con mai|chi tiet hon|noi ro hon|them di|nua di)\b/.test(t)
+      || /(doc tiep|nghe tiep|xem tiep|tin do|bai do|cai do|cho do|noi do)/.test(t);
+    var ranked = DK_INTENT_CATALOG.map(function (c) { return { id: c.id, label: c.label, score: dkIntentScore(t, c.keys) }; })
+      .filter(function (r) { return r.score > 0; })
+      .sort(function (a, b) { return b.score - a.score; });
+    if (follow && state.lastIntent && (!ranked.length || ranked[0].score < 3)) {
+      return { id: state.lastIntent, label: state.lastIntentLabel || state.lastIntent, score: 3, followUp: true, ambiguous: false };
+    }
+    if (!ranked.length) return null;
+    var top = ranked[0], second = ranked[1];
+    return { id: top.id, label: top.label, score: top.score, followUp: false,
+      ambiguous: !!(second && second.score >= top.score - 1 && second.id !== top.id),
+      alt: second ? { id: second.id, label: second.label } : null };
+  }
+  function dkIntentRemember(hit) {
+    if (hit && hit.id) { state.lastIntent = hit.id; state.lastIntentLabel = hit.label; }
+  }
+  window.dkIntentClassify = dkIntentClassify;
+  window.dkIntentCatalog = DK_INTENT_CATALOG;
   function contactActionLabel(next) {
     return next === 'share' ? 'gửi vị trí' : next === 'sms' ? 'nhắn tin' : next === 'number' ? 'đọc số' : 'gọi';
   }
@@ -403,6 +465,75 @@
     }
     return false;
   }
+  /* [v403] Y dinh da nhan dien phai vao dung tinh nang that cua app; mo ho thi hoi lai bang nut chon thay vi doan. */
+  function dkSemanticNews(kind, emit) {
+    fetch(kind === 'finance' ? '/api/finance' : '/api/news').then(function (r) { return r.json(); }).then(function (d) {
+      var items = (d && d.items) || [];
+      if (!items.length) { emit('Chưa tải được tin lúc này, bạn bấm Mở tin tức để xem trong mục Tin tức nhé.', [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]); return; }
+      state.items = items; state.kind = kind; state.page = 0;
+      emit(items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n'),
+        [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]);
+    }).catch(function () { emit('Chưa tải được tin lúc này, bạn bấm Mở tin tức để xem trong mục Tin tức nhé.', [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]); });
+    return true;
+  }
+  function dkSemanticIntent(raw, t, emit) {
+    var hit = dkIntentClassify(raw);
+    if (!hit || hit.score < 2) return false;
+    if (hit.ambiguous && hit.alt && !hit.followUp) {
+      var self = this;
+      emit('Bạn muốn xem ' + hit.label + ' hay ' + hit.alt.label + '?', [
+        { label: hit.label, run:function () { dkIntentRemember(hit); dkSemanticRun(hit.id, raw, t, emit); } },
+        { label: hit.alt.label, run:function () { dkIntentRemember(hit.alt); dkSemanticRun(hit.alt.id, raw, t, emit); } }
+      ]);
+      return true;
+    }
+    dkIntentRemember(hit);
+    return dkSemanticRun(hit.id, raw, t, emit);
+  }
+  function dkSemanticRun(id, raw, t, emit) {
+    if (id === 'news' || id === 'traffic') return dkSemanticNews('traffic', emit);
+    if (id === 'finance') {
+      if (/(tin|doc|mo|nghe)/.test(t)) return dkSemanticNews('finance', emit);
+      return false;
+    }
+    if (id === 'pricing') {
+      emit('DriveKit có gói FREE 0đ, PLUS 39.000đ, PREMIUM 69.000đ và CONNECT 80.000đ. Bạn bấm mở bảng giá để xem chi tiết và số TC của mình nhé.',
+        [{ label:'Mở bảng giá', run:function () { if (window.openPricingBuy) window.openPricingBuy(); } }]);
+      return true;
+    }
+    if (id === 'referral') {
+      emit('Mã giới thiệu nằm trong mục Hồ sơ của bạn, cả hai đều nhận được phần thưởng khi bạn bè đăng ký bằng mã. Bạn mở Hồ sơ để xem và chia sẻ mã nhé.',
+        [{ label:'Mở Hồ sơ', run:function () { if (window.dkOpenProfile) window.dkOpenProfile(); } }]);
+      return true;
+    }
+    if (id === 'offline') {
+      emit('Bạn tải gói bản đồ ngoại tuyến theo tỉnh để chỉ đường khi không có mạng. Bấm mở mục ngoại tuyến để chọn tỉnh nhé.',
+        [{ label:'Mở gói ngoại tuyến', run:function () { if (window.dkOpenOffline) window.dkOpenOffline('graph'); } }]);
+      return true;
+    }
+    if (id === 'lunar' || id === 'calendar') {
+      emit('Lịch Đường Việt có lịch âm, ngày lễ Việt Nam và lịch hẹn của bạn. Bạn bấm mở lịch để xem nhé.',
+        [{ label:'Mở Lịch Đường Việt', run:function () { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); } }]);
+      return true;
+    }
+    return false;
+  }
+  /* [v404] Cau kho moi len mo hinh lon phan y dinh; cau ro y dung router nhe de khong bao quota. */
+  function dkIntentNeedsBig(raw) {
+    var t = norm(raw);
+    if (!t || t.length < 4) return false;
+    var hit = dkIntentClassify(raw);
+    if (hit && hit.score >= 3 && !hit.ambiguous) return false;
+    if (hit && (hit.ambiguous || hit.score <= 2)) return true;
+    return /(hom nay|bay gio|hien tai|moi nhat|the nao|sao roi|co gi|ung dung|app nay|tinh nang|lam duoc gi|giup toi|cho toi biet)/.test(t);
+  }
+  window.dkIntentNeedsBig = dkIntentNeedsBig;
+  window.dkSemanticDispatch = function (id, raw, emit) {
+    var cat = DK_INTENT_CATALOG.filter(function (c) { return c.id === id; })[0];
+    if (!cat) return false;
+    dkIntentRemember({ id: id, label: cat.label });
+    return dkSemanticRun(id, raw, norm(raw), emit);
+  };
   /* [v379] Chat va voice dung chung intent de trang thai tat cong cu khong lech giua hai duong. */
   window.dkLumiTextIntent = function (raw, emit) {
     var t = norm(raw);
@@ -473,6 +604,7 @@
       else emit('Phía trước khoảng ' + (cam.distM >= 1000 ? (cam.distM / 1000).toFixed(1) + ' km' : cam.distM + ' mét') + ' có camera' + (cam.maxspeed ? ', giới hạn ' + cam.maxspeed + ' km trên giờ' : '') + '.', []);
       return true;
     }
+    if (dkSemanticIntent(raw, t, emit)) return true;
     if (/(gia vang|vang sjc|vnindex|vn index|thi truong chung khoan|chung khoan hom nay)/.test(t) && !/(tin|doc|mo|nghe).{0,12}(tai chinh|chung khoan)/.test(t)) {
       fetch('/api/finance').then(function (r) { return r.json(); }).then(function (d) {
         var parts = [];
@@ -1964,6 +2096,25 @@
     }
     if (/(^| )(mo|bat|kich hoat|vao|chuyen sang|su dung)( |$)/.test(t) && (t.indexOf('tinh nang') >= 0 || t.indexOf('che do') >= 0 || /(^| )(mo|bat) .+ len$/.test(t))) {
       replySpeak('Tính năng đó tôi chưa làm được bằng giọng nói. Tôi chỉ bật được những tính năng đã nối thật: dẫn đường, tìm gần đây, còn bao xa, đổi tuyến, dừng dẫn đường, thời tiết, tin tức, tài chính, vé máy bay, khách sạn, Metro, lịch, tóm tắt bài, camera biển báo, truyền hình, cuộc gọi, Live Room, danh bạ, SOS, lưu nhà và về nhà.');
+      return;
+    }
+    var semHit = dkIntentClassify(raw);
+    if (semHit && semHit.score >= 2 && (semHit.id === 'news' || semHit.id === 'traffic')) { dkIntentRemember(semHit); readNews('traffic'); return; }
+    if (semHit && semHit.score >= 2 && semHit.id === 'finance' && /(tin|doc|mo|nghe)/.test(t)) { dkIntentRemember(semHit); readNews('finance'); return; }
+    if (semHit && semHit.score >= 2 && (semHit.id === 'lunar' || semHit.id === 'calendar')) {
+      dkIntentRemember(semHit);
+      if (window.dkOpenLichDuongViet) { closeLumi(); window.dkOpenLichDuongViet(); }
+      else replySpeak('Lịch Đường Việt chưa sẵn sàng trong bản này.');
+      return;
+    }
+    if (dkIntentNeedsBig(raw) && window.dkAiClassifyIntent) {
+      setTitle('Lumi'); setText(raw); setWave('thinking'); setAiState('thinking');
+      window.dkAiClassifyIntent(raw).then(function (intent) {
+        if (intent === 'news' || intent === 'traffic') { readNews('traffic'); return; }
+        if (intent === 'finance') { readNews('finance'); return; }
+        if ((intent === 'lunar' || intent === 'calendar') && window.dkOpenLichDuongViet) { closeLumi(); window.dkOpenLichDuongViet(); return; }
+        routeOrAi(raw, t);
+      }).catch(function () { routeOrAi(raw, t); });
       return;
     }
     routeOrAi(raw, t);
