@@ -6664,7 +6664,7 @@ function initDkPlacesIconLayer() {
   dkPlacesMoveBound = true;
   map.on('moveend', () => {
     if (dkPlacesTimer) clearTimeout(dkPlacesTimer);
-    dkPlacesTimer = setTimeout(dkPlacesRefreshIcons, 350);
+    dkPlacesTimer = setTimeout(dkPlacesRefreshIcons, 600);
   });
   dkPlacesRefreshIcons();
 }

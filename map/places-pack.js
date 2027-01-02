@@ -16,8 +16,9 @@
      de khong hien dia chi cu. */
   var PLACES_CACHE = 'dk-places-v1';
   var MAN_TTL = 24 * 60 * 60 * 1000;
-  var DETAIL_MAX = 60;
-  var TILE_MAX = 60;
+  var DETAIL_MAX = 120;
+  var TILE_MAX = 120;
+  var DATA_TTL = 72 * 60 * 60 * 1000;
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function placesCache() {
@@ -56,15 +57,23 @@
     try {
       var hit = await cache.match(url);
       if (!hit) return null;
+      var at = +(hit.headers.get('x-dk-at') || 0);
+      if (at && Date.now() - at > DATA_TTL) { await cache.delete(url); return null; }
       var keep = hit.clone();
       cache.delete(url).then(function () { return cache.put(url, keep); }).catch(function () {});
       return hit;
     } catch (e) { return null; }
   }
   async function fetchAndStore(cache, url) {
-    var res = await fetch(url);
+    var res = await fetch(url, { cache: 'force-cache' });
     if (!res.ok) return null;
-    if (cache) { try { await cache.put(url, res.clone()); } catch (e) {} }
+    if (cache) {
+      try {
+        var buf = await res.clone().arrayBuffer();
+        var hdrs = new Headers(res.headers); hdrs.set('x-dk-at', String(Date.now()));
+        await cache.put(url, new Response(buf, { status: res.status, headers: hdrs }));
+      } catch (e) {}
+    }
     return res;
   }
   /* Muc luc: co ban luu thi tra ngay; qua 24 gio moi kiem tra ban moi o nen
@@ -121,7 +130,7 @@
   }
   // Tang phu chi hien khi phong to tu muc nay: pin loi hien tu zoom 14,
   // nhan ten hien tu zoom 15, tang phu thap hon nen de zoom 16 cho do roi.
-  var SECONDARY_MIN_ZOOM = 16;
+  var SECONDARY_MIN_ZOOM = 16.5;
 
   async function getManifest() {
     if (window.DK_PLACES_MANIFEST && window.DK_PLACES_MANIFEST.tiles) return window.DK_PLACES_MANIFEST;
@@ -318,7 +327,7 @@
       }
       nameHits.sort(function (p, q2) { return (q2._score - p._score) || (p.dist_km - q2.dist_km); });
       kindHits.sort(function (p, q2) { return p.dist_km - q2.dist_km; });
-      return nameHits.slice(0, 30).concat(kindHits.slice(0, 30)).slice(0, 40);
+      return nameHits.slice(0, 30).concat(kindHits.slice(0, 30)).slice(0, 40).map(function (r) { return { name: r.name, lat: r.lat, lon: r.lon, kind: r.kind, dist_km: r.dist_km, byName: r.byName }; });
     } catch (e) { return []; }
   };
 
@@ -376,13 +385,17 @@
 
   /* Lay diem trong khung ban do de ve icon: bounds {west,south,east,north}.
      zoom >= SECONDARY_MIN_ZOOM thi them tang phu vao cho con trong cua cap. */
+  var lastBoundsSig = '', lastBoundsRows = null;
   window.dkPlacesTilesForBounds = async function (bounds, kinds, cap, zoom) {
+    var sig = [bounds.west, bounds.south, bounds.east, bounds.north].map(function (v) { return Math.round(v * 400); }).join(',') + '|' + (kinds || []).join('.') + '|' + (zoom >= SECONDARY_MIN_ZOOM ? 1 : 0);
+    if (sig === lastBoundsSig && lastBoundsRows) return lastBoundsRows;
     try {
       var man = await getManifest();
       if (!man || !man.tiles) return [];
       var kindSet = (kinds && kinds.length) ? new Set(kinds) : null;
       var cell = man.cell || 0.25;
       var max = cap || 1500;
+      if (zoom != null && zoom < 15) max = Math.min(max, 300);
       var out = [];
       var seen = {};
       async function collectBounds(manX, prefix, tier) {
@@ -414,6 +427,7 @@
         var man2 = await getSecondaryManifest();
         if (man2) await collectBounds(man2, 'secondary/', 'secondary');
       }
+      lastBoundsSig = sig; lastBoundsRows = out;
       return out;
     } catch (e) { return []; }
   };

@@ -1,6 +1,6 @@
 /* sw.js - Đường Việt: cache vỏ ứng dụng (mở được khi mất mạng) + tile bản đồ (TTL 72h, trần 1GB) */
 const TILE_CACHE = 'drivekit-map-cache-v2';
-const SHELL_CACHE = 'drivekit-shell-v113';
+const SHELL_CACHE = 'drivekit-shell-v114';
 const FIREBASE_CACHE = 'dk-firebase-v1';
 const TILE_CACHE_MAX_BYTES = 1024 * 1024 * 1024;
 const MAP_HOSTS = [
@@ -189,6 +189,30 @@ self.addEventListener('fetch', (event) => {
         const fresh = await revalidate;
         if (fresh) return fresh;
         return new Response('', { status: 504, statusText: 'offline' });
+      })
+    );
+    return;
+  }
+
+  // [v114] Goi dia diem Supabase: dem chung moi tab 72 gio, het han moi tai lai.
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.includes('/storage/v1/object/public/places/')) {
+    event.respondWith(
+      caches.open('dk-places-v1').then(async (cache) => {
+        const cached = await cache.match(event.request.url);
+        const at = cached && +(cached.headers.get('x-dk-at') || 0);
+        if (cached && at && Date.now() - at < 72 * 60 * 60 * 1000) return cached;
+        try {
+          const res = await fetch(event.request);
+          if (res && res.ok) {
+            const buf = await res.clone().arrayBuffer();
+            const hdrs = new Headers(res.headers); hdrs.set('x-dk-at', String(Date.now()));
+            await cache.put(event.request.url, new Response(buf, { status: res.status, headers: hdrs }));
+          }
+          return res;
+        } catch (e) {
+          if (cached) return cached;
+          throw e;
+        }
       })
     );
     return;
