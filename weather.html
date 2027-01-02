@@ -52,6 +52,7 @@
   .bar{ height:5px; border-radius:99px; background:var(--card2); margin:2px 0 0; position:relative; overflow:hidden; }
   .bar i{ position:absolute; top:0; bottom:0; background:var(--accent); border-radius:99px; display:block; }
   .foot{ color:var(--muted); font-size:11px; text-align:center; margin-top:16px; }
+  .foot a{ color:inherit; }
   .retry{ margin-top:14px; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:999px; padding:9px 18px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
 </style>
     <link rel="canonical" href="https://drive-kit.pages.dev/weather.html">
@@ -101,7 +102,7 @@
       <h2>3 ngày tới</h2>
       <div id="wxDays"></div>
     </div>
-    <div class="foot" id="wxFoot">Dữ liệu chuyên sâu: WeatherAPI.com · Mưa từng phút: Rainbow.ai · Dự phòng: OpenWeatherMap</div>
+    <div class="foot" id="wxFoot">Dữ liệu chuyên sâu: WeatherAPI.com · Mưa từng phút: Rainbow.ai · Dự phòng: MET Norway</div>
   </div>
 </div>
 <script>
@@ -390,6 +391,149 @@ function renderDeep(deep, rain){
   mainEl.style.display = 'block';
 }
 
+
+/* MET Norway lam du phong vi du lieu mo CC BY 4.0, dung thuong mai duoc va khong can key. */
+var MET_SYMBOLS = {
+  clearsky: ['Trời quang', '01'], fair: ['Ít mây', '02'], partlycloudy: ['Mây rải rác', '03'],
+  cloudy: ['Nhiều mây', '04'], fog: ['Sương mù', '50'], lightrain: ['Mưa nhẹ', '10'],
+  rain: ['Mưa', '10'], heavyrain: ['Mưa lớn', '09'], lightrainshowers: ['Mưa rào nhẹ', '09'],
+  rainshowers: ['Mưa rào', '09'], heavyrainshowers: ['Mưa rào lớn', '09'],
+  lightsleet: ['Mưa tuyết nhẹ', '13'], sleet: ['Mưa tuyết', '13'], heavysleet: ['Mưa tuyết lớn', '13'],
+  lightsnow: ['Tuyết nhẹ', '13'], snow: ['Tuyết', '13'], heavysnow: ['Tuyết lớn', '13'],
+  lightssleetshowers: ['Mưa tuyết rào nhẹ', '13'], sleetshowers: ['Mưa tuyết rào', '13'],
+  heavysleetshowers: ['Mưa tuyết rào lớn', '13'], lightsnowshowers: ['Tuyết rào nhẹ', '13'],
+  snowshowers: ['Tuyết rào', '13'], heavysnowshowers: ['Tuyết rào lớn', '13']
+};
+function metSymbol(code){
+  var raw = String(code || 'cloudy');
+  var night = /_night$/.test(raw);
+  var base = raw.replace(/_(day|night|polartwilight)$/, '');
+  var thunder = /thunder/.test(base);
+  base = base.replace(/andthunder$/, '').replace(/thunder$/, '');
+  var hit = MET_SYMBOLS[base] || ['Nhiều mây', '04'];
+  return { desc: thunder ? hit[0] + ', có giông' : hit[0], icon: (thunder ? '11' : hit[1]) + (night ? 'n' : 'd') };
+}
+function metPrecip(en){
+  var d = en && en.data || {};
+  var n1 = d.next_1_hours && d.next_1_hours.details;
+  if (n1 && typeof n1.precipitation_amount === 'number') return n1.precipitation_amount;
+  var n6 = d.next_6_hours && d.next_6_hours.details;
+  if (n6 && typeof n6.precipitation_amount === 'number') return n6.precipitation_amount;
+  return 0;
+}
+async function fetchMet(){
+  var la = Number(lat.toFixed(4)), lo = Number(lon.toFixed(4));
+  var key = 'dk_met_wx_' + la + '_' + lo;
+  try {
+    var cached = JSON.parse(localStorage.getItem(key) || 'null');
+    if (cached && cached.exp > Date.now() && cached.data) return cached.data;
+  } catch (e) {}
+  var r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + la + '&lon=' + lo);
+  if (!r.ok) throw new Error('met http ' + r.status);
+  var j = await r.json();
+  var exp = Date.parse(r.headers.get('Expires') || '');
+  if (!isFinite(exp) || exp <= Date.now()) exp = Date.now() + 30 * 60 * 1000;
+  try { localStorage.setItem(key, JSON.stringify({ exp: exp, data: j })); } catch (e) {}
+  return j;
+}
+function renderMet(j, rain){
+  var ts = (j && j.properties && j.properties.timeseries) || [];
+  if (!ts.length) throw new Error('met empty');
+  var tz = -new Date().getTimezoneOffset() * 60;
+  var now = Date.now();
+  var cur = ts[0];
+  for (var i = 0; i < ts.length; i++) { if (Date.parse(ts[i].time) <= now) cur = ts[i]; else break; }
+  var det = (cur.data && cur.data.instant && cur.data.instant.details) || {};
+  var sym = metSymbol(cur.data && cur.data.next_1_hours && cur.data.next_1_hours.summary && cur.data.next_1_hours.summary.symbol_code);
+  setText('wxName', placeName || 'Vị trí của bạn');
+  var upd = new Date();
+  setText('wxUpdated', 'Cập nhật lúc ' + ('0' + upd.getHours()).slice(-2) + ':' + ('0' + upd.getMinutes()).slice(-2) + ' · ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ' · MET Norway');
+  document.getElementById('wxIcon').innerHTML = '<img class="wx-owm" src="' + H.owmIcon(sym.icon) + '" alt="" draggable="false" onerror="this.remove()">';
+  setText('wxTemp', Math.round(det.air_temperature) + '°');
+  setText('wxDesc', sym.desc);
+  setText('wxFeels', 'Độ ẩm và gió theo mô hình dự báo khu vực');
+  setText('wxHum', Math.round(det.relative_humidity) + '%');
+  setText('wxWind', (det.wind_speed || 0) + ' m/s · ' + H.windDir(det.wind_from_direction));
+  setText('wxPres', Math.round(det.air_pressure_at_sea_level) + ' hPa');
+  setText('wxVis', '--');
+  setText('wxCloud', Math.round(det.cloud_area_fraction || 0) + '%');
+  setText('wxSun', '--');
+  setText('wxUv', '--');
+  setText('wxAqi', '--');
+  var alertCard = document.getElementById('wxAlertCard');
+  if (alertCard) alertCard.style.display = 'none';
+  var future = ts.filter(function(en){ return Date.parse(en.time) >= now - 3600000; });
+  var hoursEl = document.getElementById('wxHours');
+  hoursEl.innerHTML = '';
+  future.slice(0, 24).forEach(function(en){
+    var d2 = (en.data && en.data.instant && en.data.instant.details) || {};
+    var s2 = metSymbol(en.data && en.data.next_1_hours && en.data.next_1_hours.summary && en.data.next_1_hours.summary.symbol_code);
+    var div = document.createElement('div'); div.className = 'hour';
+    var t = document.createElement('span'); t.textContent = H.fmtHM(Date.parse(en.time) / 1000, tz); div.appendChild(t);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(s2.icon); ic.alt = ''; ic.onerror = function(){ this.remove(); }; div.appendChild(ic);
+    var tp = document.createElement('b'); tp.textContent = Math.round(d2.air_temperature) + '°'; div.appendChild(tp);
+    var pp = document.createElement('span'); pp.textContent = 'Mưa ' + metPrecip(en) + ' mm'; div.appendChild(pp);
+    hoursEl.appendChild(div);
+  });
+  var byDay = {}, order = [];
+  future.forEach(function(en){
+    var k = H.dayKey(Date.parse(en.time) / 1000, tz);
+    if (!byDay[k]) { byDay[k] = { key: k, dt: Date.parse(en.time) / 1000, tmin: Infinity, tmax: -Infinity, precip: 0, sym: null }; order.push(byDay[k]); }
+    var day = byDay[k];
+    var d3 = (en.data && en.data.instant && en.data.instant.details) || {};
+    if (typeof d3.air_temperature === 'number') {
+      if (d3.air_temperature < day.tmin) day.tmin = d3.air_temperature;
+      if (d3.air_temperature > day.tmax) day.tmax = d3.air_temperature;
+    }
+    day.precip += metPrecip(en);
+    var localHour = new Date(Date.parse(en.time) + tz * 1000).getUTCHours();
+    if (!day.sym || (localHour >= 10 && localHour <= 15)) {
+      day.sym = metSymbol(en.data && en.data.next_6_hours && en.data.next_6_hours.summary && en.data.next_6_hours.summary.symbol_code);
+    }
+  });
+  var days = order.slice(0, 5);
+  var allMin = Infinity, allMax = -Infinity;
+  days.forEach(function(d){ if (d.tmin < allMin) allMin = d.tmin; if (d.tmax > allMax) allMax = d.tmax; });
+  var daysEl = document.getElementById('wxDays');
+  daysEl.innerHTML = '';
+  var todayKey = H.dayKey(Math.floor(now / 1000), tz);
+  days.forEach(function(d){
+    var row = document.createElement('div'); row.className = 'day';
+    var nm = document.createElement('span'); nm.className = 'nm';
+    nm.textContent = (d.key === todayKey) ? 'Hôm nay' : new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'UTC' }).format(new Date((d.dt + tz) * 1000));
+    row.appendChild(nm);
+    var ic = document.createElement('img'); ic.className = 'wx-owm'; ic.src = H.owmIcon(d.sym ? d.sym.icon : '04d'); ic.alt = ''; ic.onerror = function(){ this.remove(); }; row.appendChild(ic);
+    var ds = document.createElement('span'); ds.className = 'ds'; ds.textContent = d.sym ? d.sym.desc : ''; row.appendChild(ds);
+    var pp = document.createElement('span'); pp.className = 'pop'; pp.textContent = Math.round(d.precip * 10) / 10 + ' mm'; row.appendChild(pp);
+    var mm = document.createElement('span'); mm.className = 'mm';
+    var lo2 = document.createElement('span'); lo2.textContent = Math.round(d.tmin) + '° / '; mm.appendChild(lo2);
+    mm.appendChild(document.createTextNode(Math.round(d.tmax) + '°'));
+    row.appendChild(mm);
+    if (isFinite(allMin) && isFinite(allMax) && allMax > allMin) {
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var fill = document.createElement('i');
+      fill.style.left = ((d.tmin - allMin) / (allMax - allMin) * 100) + '%';
+      fill.style.width = (Math.max(8, (d.tmax - d.tmin) / (allMax - allMin) * 100)) + '%';
+      bar.appendChild(fill);
+      var wrap = document.createElement('div'); wrap.style.cssText = 'flex-basis:100%;height:5px;';
+      wrap.appendChild(bar);
+      row.style.flexWrap = 'wrap';
+      row.appendChild(wrap);
+    }
+    daysEl.appendChild(row);
+  });
+  if (rain && rain.ok) applyRain(rain, null);
+  else {
+    var rainEl = document.getElementById('wxRain');
+    var p1 = metPrecip(cur);
+    rainEl.textContent = p1 > 0 ? ('Giờ tới dự báo mưa khoảng ' + p1 + ' mm tại khu vực này.') : 'Giờ tới chưa thấy mưa tại khu vực này.';
+    rainEl.classList.toggle('bad', p1 >= 7.6);
+  }
+  document.getElementById('wxFoot').innerHTML = 'Nguồn: <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0) · Mưa từng phút: Rainbow.ai';
+  stateEl.style.display = 'none';
+  mainEl.style.display = 'block';
+}
+
 var _wxToken = null, _wxUid = null;
 async function wxQuotaGate(){
   var kind = 'weather';
@@ -472,6 +616,10 @@ async function loadWeather(){
       renderDeep(pair[0], pair[1]);
       return;
     }
+    try {
+      renderMet(await fetchMet(), pair[1]);
+      return;
+    } catch (e) {}
     var cur = await fetchJson(WORKER + '/api/weather/current?lat=' + lat + '&lon=' + lon);
     var fc = await fetchJson(WORKER + '/api/weather/forecast?lat=' + lat + '&lon=' + lon);
     render(cur, fc);
