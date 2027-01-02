@@ -38,7 +38,7 @@
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/pricing/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -50,31 +50,37 @@
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/term/</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/policy/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/refund/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/payment/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://drive-kit.pages.dev/delivery/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://drive-kit.pages.dev/contribution/</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>

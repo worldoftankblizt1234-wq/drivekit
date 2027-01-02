@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chính sách bảo mật thông tin — Đường Việt</title>
-<meta name="description" content="Chính sách bảo mật thông tin của Đường Việt: dữ liệu vị trí, tài khoản, báo cáo cộng đồng, ảnh camera biển báo và quyền của người dùng.">
+<title>Chính sách bảo vệ dữ liệu cá nhân — Đường Việt</title>
+<meta name="description" content="Chính sách bảo vệ dữ liệu cá nhân của Đường Việt: dữ liệu vị trí, tài khoản, radar tài xế, SOS, camera biển báo, trợ lý AI, nhà cung cấp xử lý và quyền của người dùng.">
 <style>
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2937; background: #fff; line-height: 1.65; }
   header { background: #0f172a; color: #fff; padding: 16px 20px; }
@@ -13,9 +13,16 @@
   main { max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; }
   h1 { font-size: 28px; margin: 8px 0 4px; }
   h2 { font-size: 19px; margin: 28px 0 6px; }
+  h3 { font-size: 16.5px; margin: 18px 0 4px; }
   p, li { font-size: 16px; }
   ul { padding-left: 22px; }
   .meta { color: #6b7280; font-size: 14px; }
+  .toc { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 18px; }
+  .toc p { margin: 4px 0; font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14.5px; }
+  th, td { border: 1px solid #e5e7eb; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; }
+  .wrap { overflow-x: auto; }
   footer { border-top: 1px solid #e5e7eb; padding: 16px 20px; font-size: 14px; color: #6b7280; }
   footer a { color: #2563eb; }
 </style>
@@ -27,40 +34,132 @@
   <a class="back" href="../map/">Mở bản đồ</a>
 </header>
 <main>
-  <h1>Chính sách riêng tư</h1>
-  <p class="meta">Cập nhật lần cuối: 25/12/2026. Đường Việt là dự án cá nhân, không phải doanh nghiệp.</p>
+  <h1>Chính sách bảo vệ dữ liệu cá nhân</h1>
+  <p class="meta">Cập nhật lần cuối: 02/01/2027. Đường Việt là dự án cá nhân, không phải doanh nghiệp.</p>
+  <p>Chính sách này áp dụng cho Đường Việt trên trình duyệt, bản cài vào màn hình chính (PWA) và ứng dụng Android (APK). Đường Việt dùng dữ liệu để cung cấp bản đồ, dẫn đường, cảnh báo khi lái xe, trợ lý AI và các tính năng kết nối tài xế. Bạn có thể quản lý quyền truy cập, tắt từng tính năng chia sẻ và yêu cầu xóa dữ liệu của mình theo mục 9.</p>
+
+  <div class="toc">
+    <p><b>Mục lục</b></p>
+    <p>1. Ai vận hành · 2. Tài khoản và khách dùng thử · 3. Vị trí, dẫn đường, radar, SOS và gọi điện · 4. Camera biển báo và đóng góp cộng đồng · 5. Trợ lý AI và Lumi · 6. Kết nối dịch vụ của bạn · 7. Thời tiết, địa điểm, bản đồ, ngoại tuyến và tin tức · 8. Thanh toán, gói, mã và điểm · 9. Quyền của bạn và xóa dữ liệu · 10. Bên xử lý dữ liệu và chuyển dữ liệu ra nước ngoài · 11. Bảo mật · 12. Trẻ em · 13. Thay đổi chính sách</p>
+  </div>
 
   <h2>1. Ai vận hành</h2>
-  <p>Đường Việt do một cá nhân vận hành. Mọi thắc mắc về dữ liệu của bạn, vui lòng liên hệ qua email: <a href="mailto:worldoftrankblizt1234@gmail.com">worldoftrankblizt1234@gmail.com</a>.</p>
+  <p>Đường Việt do một cá nhân vận hành. Mọi thắc mắc hoặc yêu cầu về dữ liệu của bạn, vui lòng liên hệ qua email: <a href="mailto:worldoftankblizt1234@gmail.com">worldoftankblizt1234@gmail.com</a>.</p>
+  <p>Đường Việt không bán dữ liệu của bạn, không dùng dữ liệu của bạn để lập hồ sơ quảng cáo và không theo dõi bạn giữa các ứng dụng khác. Ngoại lệ duy nhất liên quan đến nội dung tài trợ trong trợ lý AI được nói rõ ở mục 5.</p>
 
-  <h2>2. Dữ liệu chúng tôi thu thập</h2>
+  <h2>2. Tài khoản và khách dùng thử</h2>
   <ul>
-    <li><b>Tài khoản:</b> địa chỉ email, tên hiển thị và mã người dùng khi bạn đăng nhập (qua Firebase Authentication). Không đăng nhập thì không dùng được bản đồ.</li>
-    <li><b>Vị trí:</b> vị trí GPS của bạn khi dùng dẫn đường, tìm quanh đây, và vị trí gắn với nội dung bạn gửi lên.</li>
-    <li><b>Nội dung bạn gửi:</b> trạm dừng nghỉ, địa điểm cộng đồng, báo cáo và cảnh báo — kèm tọa độ, thời gian gửi, mã người dùng và tên tác giả — được lưu trong cơ sở dữ liệu Firestore để hiển thị cho người dùng khác.</li>
-    <li><b>Truy vấn qua máy chủ trung gian:</b> các yêu cầu tìm kiếm, lộ trình và tra cứu địa chỉ đi qua máy chủ của Đường Việt và được lưu cache tạm thời: kết quả tìm kiếm 7 ngày, lộ trình 24 giờ, tra cứu địa chỉ 30 ngày.</li>
-    <li><b>Ảnh camera biển báo:</b> khi bạn bật tính năng camera biển báo và đồng ý cấp quyền camera, khung hình được xử lý để nhận diện biển báo; ảnh cắt của biển kèm tọa độ có thể được gửi lên máy chủ để xác minh cộng đồng. Không bật tính năng này thì ứng dụng không truy cập camera.</li>
-    <li><b>Trợ lý AI:</b> nội dung bạn nhập cho trợ lý AI được gửi tới nhà cung cấp mô hình để tạo câu trả lời; lịch sử trò chuyện chỉ lưu khi bạn đã đăng nhập.</li>
-    <li><b>Google Calendar (tùy chọn):</b> chỉ khi bạn tự bấm kết nối Google Calendar trong mục My AI &gt; Kết nối, Đường Việt mới truy cập các sự kiện lịch của bạn (quyền calendar.events) để trợ lý Lumi đọc lịch trình sắp tới, nhắc bạn trước chuyến đi, và — với gói trả phí, chỉ khi bạn yêu cầu rõ ràng — tạo hoặc xóa sự kiện theo lệnh của bạn. Dữ liệu lịch chỉ dùng để cung cấp các tính năng này cho chính bạn; chúng tôi không bán dữ liệu lịch, không dùng cho quảng cáo, và không chia sẻ cho bên thứ ba ngoài việc xử lý cần thiết để trả lời yêu cầu của bạn. Việc sử dụng dữ liệu nhận từ Google APIs tuân thủ Google API Services User Data Policy, bao gồm các yêu cầu Limited Use. Bạn có thể ngắt kết nối trong ứng dụng hoặc thu hồi quyền bất cứ lúc nào tại myaccount.google.com &gt; Bảo mật &gt; Quyền truy cập của bên thứ ba; sau khi thu hồi, Đường Việt không truy cập lịch của bạn nữa.</li>
-    <li><b>Thanh toán:</b> khi mua gói, hệ thống ghi nhận mã đơn, gói đã mua và trạng thái thanh toán để kích hoạt quyền lợi. Đường Việt không lưu số thẻ ngân hàng của bạn; chuyển khoản thực hiện qua ứng dụng ngân hàng của bạn bằng mã QR.</li>
-    <li><b>Dịch vụ bên thứ ba:</b> khi bạn dùng ứng dụng, các dịch vụ bản đồ và dữ liệu (MapTiler, TrackAsia, TomTom, Mapillary, Firebase) nhận request gồm địa chỉ IP, vùng bản đồ bạn đang xem và từ khóa tìm kiếm, theo chính sách riêng tư của từng dịch vụ.</li>
+    <li><b>Khách không đăng nhập:</b> bạn vẫn xem được bản đồ và dùng thử một phần tính năng với ngân sách lượt dùng giới hạn (tìm kiếm, tính tuyến, thời tiết). Khi hết lượt dùng thử, bạn cần đăng nhập để dùng tiếp các tính năng đó; SOS và đăng nhập vẫn mở. Lượt dùng thử được đếm trên thiết bị của bạn.</li>
+    <li><b>Tài khoản email:</b> khi đăng ký bằng email, chúng tôi lưu địa chỉ email, tên hiển thị và mã người dùng (uid) qua Firebase Authentication. Mật khẩu do Firebase quản lý, Đường Việt không đọc được mật khẩu của bạn.</li>
+    <li><b>Đăng nhập Google (trên web):</b> nếu bạn chọn đăng nhập bằng Google, Đường Việt nhận email, tên hiển thị và ảnh đại diện mà Google cấp để tạo và nhận ra tài khoản của bạn. Đường Việt không nhận mật khẩu Google, danh bạ hay nội dung khác trong tài khoản Google của bạn qua cách đăng nhập này.</li>
+    <li><b>Giới tính (không bắt buộc):</b> bạn có thể chọn giới tính trong hồ sơ để nhận quà dịp lễ, bấm lại để bỏ chọn bất cứ lúc nào. Bỏ trống không ảnh hưởng việc sử dụng.</li>
+    <li><b>Dữ liệu gắn với tài khoản:</b> gói đang dùng và hạn gói, số dư TC, hạn mức đã dùng, địa điểm đã lưu, lộ trình/chuyến đi đã lưu, lịch sử trò chuyện AI (mục 5) và các kết nối bạn tự bật (mục 6). Dữ liệu này được giữ trong thời gian tài khoản còn tồn tại, trừ khi bạn xóa từng mục trong ứng dụng hoặc yêu cầu xóa tài khoản theo mục 9.</li>
+    <li><b>Cài đặt trên máy:</b> giao diện sáng/tối, lớp bản đồ, giọng đọc, loại xe, câu gọi Lumi tự thêm, số người thân cho SOS và các lựa chọn tương tự được lưu trong bộ nhớ của trình duyệt/ứng dụng trên máy bạn và không tự gửi đi nơi khác. Xóa dữ liệu trang web hoặc gỡ ứng dụng sẽ xóa các cài đặt này.</li>
+    <li><b>Danh bạ bạn tự thêm:</b> tên và số điện thoại bạn tự thêm vào Danh bạ Đường Việt chỉ lưu trên máy của bạn theo tài khoản, không đồng bộ lên máy chủ. Đường Việt không tự đọc danh bạ điện thoại của bạn; chỉ khi bạn tự chọn một liên hệ qua màn hình chọn của thiết bị hoặc tự nhập tay thì số đó mới được lưu. Bạn sửa hoặc xóa từng liên hệ bất cứ lúc nào.</li>
   </ul>
 
-  <h2>3. Mục đích sử dụng dữ liệu</h2>
-  <p>Dữ liệu chỉ dùng để vận hành ứng dụng: dẫn đường, tìm kiếm, hiển thị địa điểm và cảnh báo cộng đồng, và giữ an toàn cho dịch vụ. Chúng tôi không dùng dữ liệu của bạn để quảng cáo.</p>
+  <h2>3. Vị trí, dẫn đường, radar, SOS và gọi điện</h2>
+  <p>Vị trí GPS là <b>dữ liệu cá nhân nhạy cảm</b>. Đường Việt chỉ dùng vị trí sau khi bạn cấp quyền vị trí cho trình duyệt/ứng dụng, và bạn thu hồi quyền này bất cứ lúc nào trong cài đặt thiết bị. Khi quyền vị trí bị tắt, các tính năng cần vị trí sẽ không hoạt động.</p>
+  <ul>
+    <li><b>Xem bản đồ và dẫn đường:</b> vị trí, tốc độ, hướng di chuyển và độ chính xác GPS được xử lý trên máy bạn để hiện vị trí, bám tuyến và cảnh báo. Vị trí chỉ rời khỏi máy khi bạn dùng tính năng cần máy chủ, ví dụ tìm địa điểm gần bạn, tính tuyến trực tuyến, xem thời tiết tại vị trí, hỏi trợ lý AI kèm ngữ cảnh vị trí, hoặc bật radar/SOS/Live Room như dưới đây.</li>
+    <li><b>Tính tuyến trực tuyến:</b> điểm đi, điểm đến, điểm dừng, loại xe và thông số xe (số chỗ, số trục, tải trọng, kích thước) được gửi qua máy chủ trung gian của Đường Việt tới nhà cung cấp định tuyến (Valhalla, Geoapify, TomTom hoặc LocationIQ) để tính tuyến. Kết quả tìm kiếm, lộ trình và tra cứu địa chỉ qua máy chủ trung gian có thể được đệm tạm thời để trả lời nhanh hơn: kết quả tìm kiếm tối đa 7 ngày, lộ trình tối đa 24 giờ, tra cứu địa chỉ tối đa 30 ngày.</li>
+    <li><b>Radar tài xế:</b> chỉ khi bạn bật “Hiện tôi trên radar”, vị trí hiện tại, tên đường gần bạn, tên hiển thị và trạng thái bận của bạn mới được chia sẻ để tài xế ở gần (khoảng 500 m) thấy và có thể gọi cho bạn. Tắt radar hoặc đăng xuất sẽ gỡ bạn khỏi radar.</li>
+    <li><b>Không làm phiền và vị trí cuối:</b> nếu bạn bật Không làm phiền, khi đóng ứng dụng bạn biến mất khỏi radar và không nhận cuộc gọi từ radar (SOS là tính năng riêng, xem dưới đây). Nếu bạn tắt Không làm phiền, vị trí cuối của bạn có thể tiếp tục hiện mờ trên radar kèm thời gian đã trôi qua, trong thời lượng bạn chọn (30 phút, 1, 2, 4 hoặc 8 giờ; mặc định 2 giờ), rồi tự hết hạn.</li>
+    <li><b>SOS:</b> khi bạn phát tín hiệu SOS, loại sự cố, tọa độ, địa chỉ/tuyến đường gần nhất và tên hiển thị của bạn được gửi tới tài xế trong bán kính mở rộng dần (500 m, rồi 1 km, rồi 2,5 km) để họ có thể tới giúp. Tín hiệu SOS tự hết hạn sau khoảng 30 phút, hoặc sớm hơn khi bạn bấm kết thúc/hủy. Khi bạn dùng SOS để gọi số khẩn cấp 113/114/115/112, số cứu hộ hoặc người thân, cuộc gọi diễn ra qua SIM/nhà mạng của bạn, ngoài hệ thống Đường Việt. Nếu bạn chia sẻ vị trí qua Zalo, SMS hoặc liên kết bản đồ, nội dung đã gửi ra ngoài không thu hồi lại được.</li>
+    <li><b>Gọi điện trong ứng dụng và Live Room:</b> khi bạn gọi một tài xế khác hoặc vào phòng Live Room bằng mã phòng, tên hiển thị, trạng thái cuộc gọi, thời lượng gọi (để trừ phút theo gói) và — trong Live Room — vị trí thời gian thực của bạn được chia sẻ với người cùng cuộc gọi/phòng. Âm thanh cuộc gọi được truyền qua dịch vụ truyền thông thời gian thực của bên thứ ba; Đường Việt không ghi âm cuộc gọi. Rời phòng hoặc kết thúc cuộc gọi sẽ ngừng chia sẻ vị trí của bạn trong phòng/cuộc gọi đó. Để báo cuộc gọi đến khi ứng dụng đang đóng, ứng dụng dùng thông báo đẩy của trình duyệt/hệ điều hành và Firebase Cloud Messaging trên Android; bạn tắt được trong cài đặt thông báo.</li>
+    <li><b>Báo cáo sự cố trên đường:</b> khi bạn báo CSGT, tai nạn, kẹt xe, ổ gà, ngập nước hoặc sự cố tương tự, loại báo cáo, tọa độ và thời gian được lưu để cảnh báo tài xế khác, kèm mã người dùng nếu bạn đã đăng nhập. Báo cáo tự hết hạn sau 30 phút đến 7 ngày tùy loại sự cố.</li>
+    <li><b>Nhập và chia sẻ tuyến:</b> tệp tuyến bạn nhập (GPX/KML và định dạng tương tự) được đọc ngay trên máy. Khi bạn tạo liên kết chia sẻ tuyến, dữ liệu tuyến được gửi lên máy chủ Đường Việt để tạo liên kết; ai có liên kết đều mở được tuyến đó, vì vậy đừng chia sẻ liên kết chứa địa chỉ nhà riêng cho người lạ.</li>
+  </ul>
 
-  <h2>4. Dữ liệu chúng tôi không thu thập</h2>
-  <p>Đường Việt không có quảng cáo và không gắn công cụ theo dõi hành vi (analytics). Các cài đặt giao diện như cỡ biển báo hay trạng thái thanh công cụ chỉ lưu trong bộ nhớ của trình duyệt trên máy bạn (localStorage) và không được gửi đi đâu.</p>
+  <h2>4. Camera biển báo và đóng góp cộng đồng</h2>
+  <ul>
+    <li><b>Camera trên máy:</b> khi bạn bật tính năng camera biển báo và cấp quyền camera, khung hình được xử lý để nhận diện biển báo và camera giao thông. Trên máy đủ mạnh, việc nhận diện chạy ngay trên thiết bị và khung hình không rời khỏi máy. Mô hình nhận diện được tải về và lưu trong bộ nhớ đệm trên máy; xóa dữ liệu ứng dụng sẽ xóa mô hình đã tải. Không bật tính năng này thì ứng dụng không truy cập camera.</li>
+    <li><b>Đọc biển bằng máy chủ (máy yếu):</b> trên máy yếu, hoặc khi bạn chọn chế độ đọc bằng máy chủ, một số khung hình được gửi lên máy chủ của Đường Việt và chuyển tới dịch vụ đọc biển (Ultralytics, và nhà cung cấp dự phòng khi dịch vụ chính lỗi) để nhận diện rồi trả kết quả về máy bạn. Khung hình gửi đi có thể chứa hình ảnh đường phố, người và biển số xe trong khung hình; khung hình được dùng để xử lý nhận diện, không dùng để quảng cáo và không bán cho bên khác. Thời lượng đọc biển bằng máy chủ có thể bị giới hạn theo gói.</li>
+    <li><b>Khóa Gemini của riêng bạn (tùy chọn, mặc định tắt):</b> nếu bạn tự nhập khóa Gemini của mình, khóa chỉ lưu trên máy bạn và khung hình không chắc chắn được gửi thẳng tới Google bằng khóa đó; chi phí/quota tính vào tài khoản Google của bạn và việc Google xử lý khung hình tuân theo chính sách của Google. Bạn xóa khóa bất cứ lúc nào trong cài đặt camera.</li>
+    <li><b>Đóng góp biển báo/camera/địa điểm:</b> khi bạn báo biển báo, camera, trạm thu phí, thêm địa điểm cộng đồng hoặc gửi báo cáo, nội dung đóng góp kèm tọa độ, thời gian và tên hiển thị của bạn có thể hiển thị cho người dùng khác sau khi được xác minh hoặc duyệt. Báo biển cộng đồng được xác nhận khi có đủ số tài khoản khác nhau báo cùng một biển tại cùng khu vực trong vòng 30 ngày; trong quá trình xác minh, ảnh cắt của biển có thể được gửi tới mô hình AI phía máy chủ để đọc lại.</li>
+    <li><b>Góp ảnh huấn luyện (chỉ khi bạn đồng ý):</b> ứng dụng có thể chụp sẵn một số khung hình khi thấy biển báo, nhưng chỉ gửi lên khi bạn tích đồng ý và bấm Gửi. Ảnh đã gửi được dùng để huấn luyện và cải thiện mô hình đọc biển của Đường Việt. Bạn không bắt buộc góp ảnh; không tích đồng ý thì ảnh không được gửi.</li>
+    <li><b>Điểm đóng góp:</b> đóng góp được xác nhận có thể được ghi điểm vào sổ điểm gắn với thiết bị/tài khoản của bạn để đổi ưu đãi theo quy định trong ứng dụng.</li>
+  </ul>
 
-  <h2>5. Lưu trữ và bảo mật</h2>
-  <p>Dữ liệu được lưu trên hạ tầng của Firebase/Google với các biện pháp bảo mật hợp lý. Chúng tôi không bán dữ liệu của bạn và không chia sẻ dữ liệu cho bên thứ ba nào ngoài các dịch vụ cần thiết để chạy ứng dụng nêu ở mục 2.</p>
+  <h2>5. Trợ lý AI và Lumi</h2>
+  <ul>
+    <li><b>Nội dung bạn gửi cho AI:</b> câu hỏi, lệnh giọng nói đã chuyển thành chữ và ngữ cảnh cần thiết để trả lời (ví dụ vị trí, tuyến đang đi, địa điểm đã lưu, báo cáo giao thông gần bạn) được gửi qua máy chủ Đường Việt tới nhà cung cấp mô hình AI. Các nhà cung cấp hiện có trong chuỗi xử lý gồm: Kado, Google Gemini, Groq, Vaaya, Cloudflare Workers AI, Z.ai, OpenRouter, Kilo, OVH và 100milionseek. Tùy tình trạng từng nhà, một lượt hỏi có thể được chuyển qua nhà dự phòng khác nhau; bạn không chọn trực tiếp nhà cung cấp cho từng lượt.</li>
+    <li><b>Lịch sử trò chuyện:</b> lịch sử chat AI chỉ lưu khi bạn đã đăng nhập, gắn với mã người dùng của bạn trên máy chủ Đường Việt, và bạn xóa từng đoạn hoặc xóa toàn bộ lịch sử trong ứng dụng bất cứ lúc nào. Xóa lịch sử trong Đường Việt không xóa được dữ liệu đã gửi tới nhà cung cấp AI trước đó.</li>
+    <li><b>Lumi giọng nói:</b> micro chỉ hoạt động khi bạn kích hoạt tính năng giọng nói hoặc bật nghe câu gọi Lumi và đã cấp quyền micro. Lời nói được chuyển thành chữ trên thiết bị hoặc qua dịch vụ nhận dạng giọng nói của thiết bị/trình duyệt; lệnh chắc chắn được xử lý ngay trên máy, câu hỏi cần AI được gửi như lượt chat ở trên. Việc nhạy cảm như SOS, gọi điện, chia sẻ vị trí hoặc tiêu TC luôn hỏi xác nhận Có/Không trước khi thực hiện. Bạn tắt nghe câu gọi hoặc thu hồi quyền micro bất cứ lúc nào.</li>
+    <li><b>Dữ liệu nhạy cảm và lớp che thông tin:</b> các nhà cung cấp dự phòng cuối chuỗi (Kilo, OVH, 100milionseek) và Vaaya chỉ nhận lượt hỏi được phân loại là không nhạy cảm. Trước khi gửi tới nhóm dự phòng cuối, số điện thoại, email, biển số xe, số CCCD và số nhà trong câu hỏi được thay bằng mã tạm và khôi phục lại trong câu trả lời. Dù vậy, bạn không nên gửi mật khẩu, mã OTP, số thẻ ngân hàng hay giấy tờ tùy thân cho trợ lý AI.</li>
+    <li><b>Việc nhà cung cấp AI lưu và huấn luyện dữ liệu:</b> mỗi nhà cung cấp có chính sách riêng. Đường Việt cấu hình OpenRouter ở chế độ không thu thập dữ liệu (data_collection: deny). Một số nhà cung cấp ở gói miễn phí, gồm Google Gemini ở gói Free/Unpaid và nhà dự phòng 100milionseek, có thể lưu câu hỏi/câu trả lời và dùng để cải thiện hoặc huấn luyện mô hình theo điều khoản của họ. Dữ liệu từ dịch vụ bạn kết nối ở mục 6 (Google Calendar, Google Drive, Notion) không được gửi thô tới các nhà cung cấp dùng dữ liệu để huấn luyện; việc sử dụng dữ liệu nhận từ Google APIs tuân thủ Google API Services User Data Policy, bao gồm các yêu cầu Limited Use.</li>
+    <li><b>Gợi ý tài trợ có nhãn:</b> với người dùng gói FREE đã đăng nhập, câu trả lời AI có thể kèm gợi ý sản phẩm/dịch vụ của nhà tài trợ qua Kado. Gợi ý tài trợ luôn được gắn nhãn tài trợ rõ ràng, phải qua kiểm duyệt của Đường Việt trước khi hiển thị, và không áp dụng cho lượt hỏi nhạy cảm, dữ liệu từ dịch vụ bạn kết nối, khách chưa đăng nhập hoặc gói trả phí. Đường Việt không bán lịch sử vị trí hay lịch sử trò chuyện của bạn cho nhà tài trợ.</li>
+    <li><b>Tìm kiếm và công cụ qua AI:</b> khi bạn hỏi tin tức, giá cả, vé máy bay, khách sạn, Metro hoặc tìm kiếm trên web, câu hỏi và ngữ cảnh cần thiết được gửi tới nguồn dữ liệu tương ứng (nguồn tin RSS, dịch vụ tìm kiếm web, Kiwi, trivago/LiteAPI và nhà cung cấp tương tự) để lấy kết quả kèm nguồn. Đường Việt chỉ tìm và so sánh; việc đặt vé/phòng và thanh toán diễn ra tại nơi bán chính thức sau khi bạn xác nhận, không thanh toán trong Đường Việt.</li>
+    <li><b>Đọc tin bằng giọng nói:</b> khi bạn bấm nghe một bài tin, nội dung bài có thể được gửi tới dịch vụ chuyển văn bản thành giọng nói (Speechify) để tạo âm thanh; bản âm thanh được đệm trên máy chủ tối đa 7 ngày. Bạn cũng có thể chọn giọng đọc của máy.</li>
+  </ul>
 
-  <h2>6. Quyền của bạn</h2>
-  <p>Bạn có thể yêu cầu xem hoặc xóa nội dung do bạn đăng, hoặc yêu cầu hỗ trợ xóa tài khoản và dữ liệu liên quan, bằng cách gửi email đến địa chỉ ở mục 1. Nội dung cộng đồng đã hiển thị công khai có thể còn tồn tại trong bản sao lưu trong một thời gian ngắn sau khi xóa.</p>
+  <h2>6. Kết nối dịch vụ của bạn</h2>
+  <p>Các kết nối dưới đây là tùy chọn, chỉ hoạt động khi bạn tự bấm Kết nối trong mục My AI &gt; Kết nối, và bạn hủy kết nối bất cứ lúc nào. Hủy kết nối sẽ ngừng quyền truy cập của Đường Việt; dữ liệu đã tạo trong dịch vụ của bạn (sự kiện lịch, trang Notion) vẫn nằm trong tài khoản của bạn tại dịch vụ đó.</p>
+  <ul>
+    <li><b>Google Calendar:</b> quyền <i>calendar.events</i> để trợ lý đọc lịch trình sắp tới, nhắc bạn trước chuyến đi và — chỉ khi bạn yêu cầu rõ ràng và xác nhận — tạo hoặc xóa sự kiện theo lệnh của bạn. Dữ liệu lịch chỉ dùng để cung cấp tính năng này cho chính bạn; không bán, không dùng cho quảng cáo, không chia sẻ cho bên thứ ba ngoài việc xử lý cần thiết để trả lời yêu cầu của bạn. Bạn cũng có thể thu hồi quyền tại myaccount.google.com &gt; Bảo mật &gt; Quyền truy cập của bên thứ ba.</li>
+    <li><b>Google Drive:</b> quyền <i>drive.file</i>, Đường Việt chỉ thấy tệp bạn tự chọn qua màn hình chọn tệp của Google, để liệt kê, đọc và tóm tắt nội dung tệp đó theo yêu cầu của bạn. Tệp bạn không chọn thì Đường Việt không truy cập được.</li>
+    <li><b>Notion:</b> chỉ các trang bạn chia sẻ cho Đường Việt mới được liệt kê, đọc, tóm tắt hoặc tạo trang con theo yêu cầu của bạn.</li>
+    <li><b>Danh bạ:</b> xem mục 2; số điện thoại bạn tự thêm chỉ lưu trên máy.</li>
+    <li><b>Công tắc công cụ:</b> bạn tắt được từng công cụ AI dùng (bản đồ, chỉ đường, Metro, thời tiết, tìm kiếm, vé máy bay, khách sạn, danh bạ). Tắt công cụ nào thì trợ lý không dùng công cụ đó nữa.</li>
+  </ul>
 
-  <h2>7. Thay đổi chính sách</h2>
-  <p>Chính sách này có thể được cập nhật trên trang này. Thay đổi quan trọng sẽ được ghi rõ trong phần ngày cập nhật ở đầu trang.</p>
+  <h2>7. Thời tiết, địa điểm, bản đồ, ngoại tuyến và tin tức</h2>
+  <ul>
+    <li><b>Thời tiết:</b> tọa độ của bạn hoặc điểm đến/điểm dọc tuyến được gửi tới nhà cung cấp thời tiết: WeatherAPI và Rainbow là nguồn chính; MET Norway (dữ liệu CC BY 4.0, có ghi nguồn trong ứng dụng) và OpenWeatherMap là nguồn dự phòng. Để giảm lượt gọi, yêu cầu thời tiết dự phòng có thể đi qua lớp đệm của Đường Việt trên Netlify và Supabase với tọa độ làm tròn theo ô lưới khoảng 0,01 độ, để nhiều người trong cùng khu vực dùng chung một bản đệm không gắn với danh tính của bạn.</li>
+    <li><b>Địa điểm và tìm kiếm:</b> dữ liệu địa điểm được tải theo khu vực bản đồ bạn đang xem từ kho địa điểm của Đường Việt trên Supabase, qua cổng kiểm soát lượt gọi; bản đệm khu vực trên máy bạn được giữ tối đa 72 giờ. Câu tìm kiếm và tọa độ gần bạn có thể được gửi tới nhà cung cấp tìm kiếm (Geoapify và nhà dự phòng) khi dữ liệu sẵn có không đủ.</li>
+    <li><b>Ô bản đồ và lớp dữ liệu:</b> khi bạn xem bản đồ, nhà cung cấp ô bản đồ (TrackAsia, MapTiler, Esri cho ảnh vệ tinh, TomTom cho lớp giao thông, Mapillary cho ảnh đường phố) nhận địa chỉ IP, khu vực bản đồ và mức phóng bạn đang xem để trả dữ liệu. Ô bản đồ được đệm trên máy bạn để mở nhanh và dùng khi mất mạng trong thời gian ngắn.</li>
+    <li><b>Ngoại tuyến:</b> gói bản đồ theo vùng và gói chỉ đường theo tỉnh bạn tự tải được lưu trên máy bạn tới khi bạn xóa. Khu vực bạn đã xem/đã lái khi có mạng cũng có thể được tự lưu đệm trên máy tối đa 72 giờ, trần 1 GB, để mở lại khi mất mạng; bản đệm cũ nhất bị xóa trước khi vượt trần. Xóa dữ liệu trang web/ứng dụng sẽ xóa toàn bộ dữ liệu ngoại tuyến trên máy.</li>
+    <li><b>Tin tức và tài chính:</b> tin giao thông/tài chính lấy từ nguồn RSS của các báo và nguồn giá vàng/chỉ số; máy chủ Đường Việt đệm danh sách tin tối đa 15 phút và nội dung bài đã trích xuất tối đa 6 giờ. Ảnh trong bài được tải từ máy chủ của báo, nên báo đó có thể thấy địa chỉ IP của bạn.</li>
+  </ul>
+
+  <h2>8. Thanh toán, gói, mã và điểm</h2>
+  <ul>
+    <li><b>Thanh toán:</b> khi mua gói hoặc nạp TC bằng chuyển khoản QR, hệ thống ghi nhận mã đơn, gói/TC đã mua, số tiền, nội dung chuyển khoản và trạng thái thanh toán để kích hoạt quyền lợi. Đường Việt không lưu số thẻ ngân hàng của bạn; việc chuyển tiền diễn ra trong ứng dụng ngân hàng của bạn, xác nhận giao dịch qua dịch vụ đối soát (VietQR/SePay). Chứng từ giao dịch được giữ theo nghĩa vụ kế toán và để xử lý khiếu nại/hoàn tiền.</li>
+    <li><b>Mã giới thiệu và mã quà:</b> mã giới thiệu của bạn, lượt nhập mã và thưởng hai phía được ghi trong bảng tính vận hành của Đường Việt (Google Sheets/Apps Script) và cộng vào tài khoản của bạn. Ai nhận được liên kết giới thiệu của bạn đều thấy mã giới thiệu trong liên kết.</li>
+    <li><b>Chống lạm dụng:</b> địa chỉ IP, mã thiết bị và số lượt gọi có thể được dùng để giới hạn lượt, chống bào hạn mức và chống gian lận mã/điểm.</li>
+  </ul>
+
+  <h2>9. Quyền của bạn và xóa dữ liệu</h2>
+  <p>Theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15, bạn có quyền: được biết về việc xử lý dữ liệu của mình; đồng ý, không đồng ý hoặc rút lại đồng ý; xem, chỉnh sửa hoặc yêu cầu chỉnh sửa dữ liệu; yêu cầu cung cấp, xóa, hạn chế xử lý hoặc phản đối xử lý dữ liệu; và khiếu nại, tố cáo, khởi kiện, yêu cầu bồi thường theo quy định của pháp luật.</p>
+  <ul>
+    <li>Nhiều việc bạn tự làm ngay trong ứng dụng: tắt radar/Không làm phiền, hủy SOS, rời Live Room, xóa lịch sử chat, xóa địa điểm/lộ trình đã lưu, xóa liên hệ danh bạ, hủy kết nối Calendar/Drive/Notion, thu hồi quyền vị trí/camera/micro/thông báo trong cài đặt thiết bị, xóa dữ liệu trang web/ứng dụng để xóa dữ liệu trên máy.</li>
+    <li>Để yêu cầu xem, sửa hoặc xóa dữ liệu gắn với tài khoản, hoặc xóa toàn bộ tài khoản, gửi email tới <a href="mailto:worldoftankblizt1234@gmail.com">worldoftankblizt1234@gmail.com</a> từ email của tài khoản. Chúng tôi phản hồi và xử lý yêu cầu hợp lệ trong vòng 30 ngày kể từ khi nhận đủ thông tin xác minh.</li>
+    <li>Khi xóa tài khoản, dữ liệu tài khoản, lịch sử trò chuyện, địa điểm/lộ trình đã lưu và kết nối của bạn bị xóa khỏi hệ thống đang chạy. Nội dung cộng đồng bạn đã đóng góp (biển báo, địa điểm, báo cáo) có thể ở lại trên bản đồ ở dạng không còn gắn với tài khoản của bạn, vì tài xế khác đang dựa vào dữ liệu đó để lái xe an toàn. Chứng từ giao dịch được giữ theo nghĩa vụ kế toán. Dữ liệu đã gửi tới nhà cung cấp bên thứ ba trước đó (ví dụ nhà cung cấp AI, ngân hàng) tuân theo chính sách lưu trữ của từng nhà.</li>
+  </ul>
+
+  <h2>10. Bên xử lý dữ liệu và chuyển dữ liệu ra nước ngoài</h2>
+  <p>Để vận hành, Đường Việt dùng các bên xử lý dữ liệu sau. Máy chủ của các bên này có thể đặt ngoài Việt Nam, nên việc bạn sử dụng tính năng tương ứng đồng nghĩa dữ liệu cần thiết cho tính năng đó được chuyển ra nước ngoài và xử lý theo chính sách của từng bên:</p>
+  <div class="wrap">
+  <table>
+    <tr><th>Nhóm</th><th>Bên xử lý</th><th>Dữ liệu liên quan</th></tr>
+    <tr><td>Hạ tầng và lưu trữ</td><td>Cloudflare (Pages, Workers, D1, KV), Firebase/Google (tài khoản, dữ liệu cộng đồng, radar/SOS, thông báo đẩy), Supabase (kho địa điểm, cổng đệm thời tiết/địa điểm), Netlify (đệm thời tiết), Tigris (gói chỉ đường ngoại tuyến), Google Sheets/Apps Script (mã giới thiệu/quà)</td><td>Dữ liệu tài khoản, nội dung bạn gửi, lượt gọi tính năng, dữ liệu đệm</td></tr>
+    <tr><td>Bản đồ và định tuyến</td><td>TrackAsia, MapTiler, Esri, TomTom, Geoapify, LocationIQ, Valhalla, Mapillary</td><td>Khu vực bản đồ đang xem, điểm đi/đến, câu tìm kiếm, địa chỉ IP</td></tr>
+    <tr><td>Thời tiết</td><td>WeatherAPI, Rainbow, MET Norway, OpenWeatherMap</td><td>Tọa độ làm tròn theo nhu cầu dự báo</td></tr>
+    <tr><td>Trợ lý AI và giọng nói</td><td>Kado, Google Gemini, Groq, Vaaya, Cloudflare Workers AI, Z.ai, OpenRouter, Kilo, OVH, 100milionseek, Speechify, dịch vụ tìm kiếm web và nguồn tin</td><td>Câu hỏi, ngữ cảnh, nội dung bài tin khi bạn bấm nghe/tóm tắt</td></tr>
+    <tr><td>Kết nối của bạn</td><td>Google (Calendar, Drive), Notion</td><td>Chỉ dữ liệu bạn tự kết nối và chia sẻ</td></tr>
+    <tr><td>Đọc biển bằng máy chủ</td><td>Ultralytics và nhà cung cấp dự phòng</td><td>Khung hình camera bạn gửi đọc</td></tr>
+    <tr><td>Thanh toán và đặt dịch vụ</td><td>Ngân hàng của bạn, VietQR/SePay; nơi bán vé/phòng khi bạn xác nhận mở (Kiwi, trivago/LiteAPI và nơi bán chính thức)</td><td>Thông tin giao dịch; thông tin đặt dịch vụ tại nơi bán</td></tr>
+  </table>
+  </div>
+  <p>Chúng tôi không chia sẻ dữ liệu của bạn cho bên nào ngoài các bên cần thiết để chạy tính năng bạn dùng, trừ khi pháp luật yêu cầu hoặc bạn đồng ý.</p>
+
+  <h2>11. Bảo mật</h2>
+  <p>Kết nối tới Đường Việt được mã hóa. Khóa truy cập nhà cung cấp được giữ phía máy chủ, không đặt trong ứng dụng phía người dùng (trừ khóa bản đồ công khai bị giới hạn theo địa chỉ trang web được phép và khóa Gemini của riêng bạn nếu bạn tự nhập, chỉ lưu trên máy bạn). Lịch sử trò chuyện và dữ liệu tài khoản được tách theo mã người dùng và yêu cầu đăng nhập đúng tài khoản. Không hệ thống nào an toàn tuyệt đối; nếu xảy ra vi phạm dữ liệu gây hại cho bạn, Đường Việt sẽ thông báo cho bạn và cơ quan có thẩm quyền theo quy định của pháp luật.</p>
+
+  <h2>12. Trẻ em</h2>
+  <p>Nếu bạn chưa đủ 18 tuổi, việc sử dụng các tính năng thu thập dữ liệu cá nhân, mua gói trả phí và đóng góp nội dung cần có sự đồng ý của cha mẹ hoặc người giám hộ theo quy định của pháp luật. Cha mẹ/người giám hộ có thể liên hệ qua email ở mục 1 để yêu cầu xem hoặc xóa dữ liệu của trẻ.</p>
+
+  <h2>13. Thay đổi chính sách</h2>
+  <p>Chính sách này có thể được cập nhật trên trang này khi tính năng hoặc nhà cung cấp thay đổi. Thay đổi quan trọng sẽ được ghi rõ trong phần ngày cập nhật ở đầu trang. Việc bạn tiếp tục sử dụng Đường Việt sau khi chính sách thay đổi nghĩa là bạn đồng ý với bản mới, trừ phần xử lý dữ liệu cần sự đồng ý riêng theo pháp luật.</p>
 </main>
-<footer>Đường Việt — dự án cá nhân. Liên hệ: <a href="mailto:worldoftrankblizt1234@gmail.com">worldoftrankblizt1234@gmail.com</a> · <a href="../term/">Điều khoản sử dụng</a> · <a href="../refund/">Đổi trả &amp; hoàn tiền</a> · <a href="../payment/">Thanh toán</a> · <a href="../delivery/">Giao nhận dịch vụ</a></footer>
+<footer>
+  Đường Việt — dự án cá nhân. Liên hệ: <a href="mailto:worldoftankblizt1234@gmail.com">worldoftankblizt1234@gmail.com</a> ·
+  <a href="../term/">Điều khoản sử dụng</a> ·
+  <a href="../policy/">Chính sách bảo vệ dữ liệu cá nhân</a> ·
+  <a href="../refund/">Đổi trả &amp; hoàn tiền</a> ·
+  <a href="../payment/">Thanh toán</a> ·
+  <a href="../delivery/">Giao nhận dịch vụ</a> ·
+  <a href="../contribution/">Ghi nhận nguồn</a>
+</footer>
 </body>
 </html>
