@@ -3,6 +3,12 @@
    Tra ve null khi goi chua co loai duoc hoi (app dung duong lui Worker). */
 (function () {
   var BASE = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/storage/v1/object/public/places/';
+  var GATE = 'https://hbbwlcugkfbdkgmqnlsy.supabase.co/functions/v1/dk-gate?type=places&path=';
+  // [v115] Qua cong de dem chung va chan quet, cong loi thi lui ve kho nhu cu.
+  async function gateFetch(url) {
+    try { var r = await fetch(GATE + encodeURIComponent(url.slice(BASE.length)), { cache: 'force-cache' }); if (r.ok) return r; } catch (e) {}
+    return fetch(url, { cache: 'force-cache' });
+  }
   var tileMem = new Map();
   var bandLoading = new Map();
   var manPromise = null;
@@ -65,7 +71,7 @@
     } catch (e) { return null; }
   }
   async function fetchAndStore(cache, url) {
-    var res = await fetch(url, { cache: 'force-cache' });
+    var res = await gateFetch(url);
     if (!res.ok) return null;
     if (cache) {
       try {
@@ -90,7 +96,7 @@
           var checkedAt = +(lsGet(lsKey) || 0);
           if (Date.now() - checkedAt >= MAN_TTL) {
             lsSet(lsKey, String(Date.now()));
-            fetch(url).then(async function (res) {
+            gateFetch(url).then(async function (res) {
               if (!res.ok) return;
               var freshText = await res.clone().text();
               var fresh = JSON.parse(freshText);
