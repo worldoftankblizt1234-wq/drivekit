@@ -466,17 +466,25 @@
     return false;
   }
   /* [v403] Y dinh da nhan dien phai vao dung tinh nang that cua app; mo ho thi hoi lai bang nut chon thay vi doan. */
-  function dkSemanticNews(kind, emit) {
+  function dkSemanticNews(kind, emit, raw) {
     fetch(kind === 'finance' ? '/api/finance' : '/api/news').then(function (r) { return r.json(); }).then(function (d) {
       var items = (d && d.items) || [];
       if (!items.length) { emit('Chưa tải được tin lúc này, bạn bấm Mở tin tức để xem trong mục Tin tức nhé.', [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]); return; }
       state.items = items; state.kind = kind; state.page = 0;
+      var pick = norm(raw).match(/bai (?:thu )?(\d)|tin (?:so|thu) ?(\d)/);
+      var pickAt = pick ? Number(pick[1] || pick[2]) - 1 : -1;
+      if (pickAt >= 0 && items[pickAt]) {
+        emit('Bài ' + (pickAt + 1) + ': ' + items[pickAt].title + (items[pickAt].source ? ' (' + items[pickAt].source + ')' : '') + '. Bạn bấm mở tin tức để đọc bài này nhé.',
+          [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]);
+        return;
+      }
       emit(items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n'),
         [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]);
     }).catch(function () { emit('Chưa tải được tin lúc này, bạn bấm Mở tin tức để xem trong mục Tin tức nhé.', [{ label:'Mở tin tức', run:function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }]); });
     return true;
   }
   function dkSemanticIntent(raw, t, emit) {
+    if (dkMultiParts(raw).length >= 2) return dkMultiIntent(raw, emit);
     var hit = dkIntentClassify(raw);
     if (!hit || hit.score < 2) return false;
     if (hit.ambiguous && hit.alt && !hit.followUp) {
@@ -491,9 +499,9 @@
     return dkSemanticRun(hit.id, raw, t, emit);
   }
   function dkSemanticRun(id, raw, t, emit) {
-    if (id === 'news' || id === 'traffic') return dkSemanticNews('traffic', emit);
+    if (id === 'news' || id === 'traffic') return dkSemanticNews('traffic', emit, raw);
     if (id === 'finance') {
-      if (/(tin|doc|mo|nghe)/.test(t)) return dkSemanticNews('finance', emit);
+      if (/(tin|doc|mo|nghe)/.test(t)) return dkSemanticNews('finance', emit, raw);
       return false;
     }
     if (id === 'pricing') {
@@ -518,10 +526,160 @@
     }
     return false;
   }
+  /* [v405] Cau nhieu viec ro rang phai lam du tung viec; nut chon chi danh cho mot y dinh that su mo ho. */
+  function dkIntentRanked(t) {
+    return DK_INTENT_CATALOG.map(function (c) {
+      var at = -1;
+      c.keys.forEach(function (k) { var i = t.indexOf(k); if (i >= 0 && (at < 0 || i < at)) at = i; });
+      return { id: c.id, label: c.label, score: dkIntentScore(t, c.keys), at: at };
+    }).filter(function (r) { return r.score > 0; });
+  }
+  function dkMultiClauses(raw) {
+    return String(raw || '').split(/[,;]|\s+(?:rồi|roi|r|và|va|tiện|tien|xong|với|voi)\s+/i)
+      .map(function (s) { return s.trim(); }).filter(function (s) { return s.length >= 3; });
+  }
+  function dkMultiParts(raw) {
+    var t = norm(raw);
+    if (!t || /(^| )(sos|cap cuu|cuu ho)( |$)/.test(t)) return [];
+    var clauses = dkMultiClauses(raw);
+    var byId = {};
+    dkIntentRanked(t).forEach(function (r) { if (r.score >= 3) byId[r.id] = r; });
+    var add = function (id, label, at) { if (!byId[id]) byId[id] = { id: id, label: label, score: 3, at: at == null ? t.length : at }; };
+    var m;
+    if ((m = t.match(/(tau dien|metro)/))) add('metro', 'Metro', m.index);
+    if ((m = t.match(/(va xe|bom lop|cho sua xe|cho khac|gan hon|tim cho)/))) add('places', 'Địa điểm gần đây', m.index);
+    if ((m = t.match(/(nhac (tui|toi)|tao lich|them lich|dat lich)/))) add('calendar', 'Lịch', m.index);
+    if ((m = t.match(/(chi duong|dan duong|tim duong|chay toi|di bo .* toi|ve nha|ve cong ty)/))) add('routing', 'Chỉ đường', m.index);
+    if (byId.news && byId.finance && /tin tai chinh/.test(t) && !/(gia vang|vnindex|chung khoan)/.test(t)) delete byId.news;
+    if (byId.lunar && byId.calendar && !/(nhac|tao lich|them lich|dat lich|lich hen|lich cua)/.test(t)) delete byId.calendar;
+    if (byId.traffic && byId.news) delete byId.traffic;
+    var parts = Object.keys(byId).map(function (id) {
+      var r = byId[id];
+      var clause = clauses.filter(function (c) {
+        return dkIntentRanked(norm(c)).some(function (x) { return x.id === id && x.score >= 3; });
+      })[0] || raw;
+      return { id: id, label: r.label, at: r.at < 0 ? t.length : r.at, clause: clause };
+    }).sort(function (a, b) { return a.at - b.at; });
+    var marker = /[,;]/.test(String(raw || '')) || /\b(roi|va|tien|xong|voi|con)\b/.test(t) || parts.length >= 3;
+    return (parts.length >= 2 && marker) ? parts : [];
+  }
+  window.dkMultiParts = dkMultiParts;
+  function dkFinanceText(t) {
+    return fetch('/api/finance').then(function (r) { return r.json(); }).then(function (d) {
+      var parts = [], money = function (n) { return Number(n || 0).toLocaleString('vi-VN') + ' đồng'; };
+      if (/vang/.test(t)) (d.gold && d.gold.items || []).slice(0, 2).forEach(function (g) {
+        parts.push(g.name + ' mua vào ' + money(g.buy) + ', bán ra ' + money(g.sell));
+      });
+      if (/vnindex|vn index|chung khoan|thi truong/.test(t)) (d.stocks || []).slice(0, 2).forEach(function (x) {
+        parts.push(x.symbol + ' ' + Number(x.price).toLocaleString('vi-VN') + ' điểm');
+      });
+      return parts.length ? parts.join('. ') + '. Số liệu cập nhật ' + new Date(d.updated).toLocaleString('vi-VN') + '.' : 'Chưa lấy được số tài chính lúc này.';
+    }).catch(function () { return 'Chưa lấy được số tài chính lúc này.'; });
+  }
+  function dkMcpPart(part, raw) {
+    var query = part.clause;
+    if (part.id === 'weather' && /\bmai\b/.test(norm(raw)) && !/\bmai\b/.test(norm(query))) query += ' ngày mai';
+    var route = window.dkRouteTool ? window.dkRouteTool(query) : Promise.resolve(null);
+    return route.then(function (j) {
+      var tool = j && j.tool, args = (j && j.args) || {};
+      var want = { weather: /^weather\./, flights: /^flights\./, hotels: /^hotels\./, metro: /^metro\./, places: /^map\./ }[part.id];
+      if (!j || !j.ok || !tool || Number(j.confidence) < 0.55 || (want && !want.test(tool))) {
+        if (part.id === 'places') { tool = 'map.nearby'; args = { query: query }; }
+        else if (part.id === 'metro') { tool = 'metro.plan'; args = {}; }
+        else return { label: part.label, text: 'Chưa tra được phần này lúc này, bạn hỏi lại riêng phần ' + part.label.toLowerCase() + ' nhé.', actions: [] };
+      }
+      if (tool === 'flights.search') {
+        if (!args.departureDate) args.departureDate = mcpFlightDate(mcpDateAt(raw, norm(raw), 0));
+        args.adults = Math.min(9, Math.max(1, Number(args.adults) || 1)); args.currency = 'VND';
+      }
+      if (tool === 'hotels.search') {
+        if (!args.arrival) args.arrival = mcpIsoDate(mcpDateAt(raw, norm(raw), 0));
+        if (!args.departure) args.departure = mcpIsoDate(mcpDateAt(raw, norm(raw), 1));
+        args.adults = Math.min(10, Math.max(1, Number(args.adults) || 2)); args.rooms = Math.min(5, Math.max(1, Number(args.rooms) || 1));
+      }
+      return mcpPosition().then(function (pos) {
+        return mcpCall(tool, Object.assign({}, args, pos || {}), query);
+      }).then(function (d) {
+        var actions = [];
+        (d.items || []).filter(function (it) { return it.lat != null && it.lng != null; }).slice(0, 1).forEach(function (it) {
+          actions.push({ label: 'Dẫn đường: ' + String(it.title || '').slice(0, 36), run: function () {
+            if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + it.title);
+          } });
+        });
+        return { label: part.label, text: window.dkMcpAnswerText ? window.dkMcpAnswerText(d, query) : (d.spoken || 'Đã có kết quả.'), actions: actions };
+      });
+    }).catch(function (e) {
+      return { label: part.label, text: friendlyMcpError(e), actions: [] };
+    });
+  }
+  function dkMultiRunPart(part, raw, parts) {
+    var t = norm(raw);
+    if (part.id === 'finance') return dkFinanceText(t).then(function (text) { return { label: part.label, text: text, actions: [] }; });
+    if (part.id === 'news' || part.id === 'traffic') {
+      return fetch('/api/news').then(function (r) { return r.json(); }).then(function (d) {
+        var items = (d && d.items) || [];
+        return { label: part.label, text: items.length ? items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n') : 'Chưa tải được tin lúc này.',
+          actions: [{ label: 'Mở tin tức', run: function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }] };
+      }).catch(function () { return { label: part.label, text: 'Chưa tải được tin lúc này.', actions: [] }; });
+    }
+    if (part.id === 'routing') {
+      var hasPlaces = parts.some(function (p) { return p.id === 'places'; });
+      if (hasPlaces && !/(ve nha|ve cong ty|bien hoa|da lat|cho ben thanh)/.test(t)) {
+        return Promise.resolve({ label: part.label, text: 'Bạn bấm nút dẫn đường ở phần địa điểm bên dưới để chạy tới nơi gần nhất.', actions: [] });
+      }
+      var nav = window.dkLumiNavigateRoute ? window.dkLumiNavigateRoute(raw) : (window.dkLumiNavigate ? window.dkLumiNavigate(part.clause) : Promise.resolve(null));
+      return Promise.resolve(nav).then(function (r) {
+        if (!r) return { label: part.label, text: 'Chưa tách được điểm đi và điểm đến, bạn nói rõ hai nơi nhé.', actions: [] };
+        if (!r.found) return { label: part.label, text: 'Chưa tìm thấy ' + (r.dest || 'điểm đến') + ' trên bản đồ.', actions: [] };
+        return { label: part.label, text: 'Đã hiện tuyến ' + (r.from ? 'từ ' + r.from + ' ' : '') + 'tới ' + r.name + (r.vehicle ? ' bằng ' + r.vehicle : '') + ' trên bản đồ, bạn xem tuyến rồi bấm Bắt đầu.', actions: [] };
+      }).catch(function () { return { label: part.label, text: 'Chưa tìm được đường lúc này, bạn thử lại sau nhé.', actions: [] }; });
+    }
+    if (part.id === 'offline') {
+      return Promise.resolve({ label: part.label, text: 'Bạn bấm mở gói ngoại tuyến để tải tỉnh cần dùng khi không có mạng.',
+        actions: [{ label: 'Mở gói ngoại tuyến', run: function () { if (window.dkOpenOffline) window.dkOpenOffline('graph'); } }] });
+    }
+    if (part.id === 'lunar') {
+      return Promise.resolve({ label: part.label, text: 'Lịch Đường Việt có lịch âm và ngày lễ Việt Nam, bạn bấm mở lịch để xem ngày mai là mùng mấy và có phải ngày lễ không.',
+        actions: [{ label: 'Mở Lịch Đường Việt', run: function () { if (window.dkOpenLichDuongViet) window.dkOpenLichDuongViet(); } }] });
+    }
+    if (part.id === 'calendar') {
+      var cal = parseCalendarCreate(raw);
+      if (!cal) return Promise.resolve({ label: part.label, text: 'Bạn nói rõ tên việc và giờ nhắc nhé.', actions: [] });
+      return Promise.resolve({ label: part.label, text: 'Tạo lịch "' + cal.title + '" lúc ' + cal.start.toLocaleString('vi-VN') + ' không?',
+        actions: [{ label: 'Có, tạo lịch', run: function () { askCalendarCreate(cal, raw); } }, { label: 'Không', run: function () {} }] });
+    }
+    if (part.id === 'pricing' || part.id === 'referral') {
+      var out = [];
+      dkSemanticRun(part.id, raw, t, function (msg, acts) { out.push({ label: part.label, text: msg, actions: acts || [] }); });
+      return Promise.resolve(out[0] || { label: part.label, text: 'Chưa mở được phần này lúc này.', actions: [] });
+    }
+    return dkMcpPart(part, raw);
+  }
+  function dkMultiIntent(raw, emit) {
+    var parts = dkMultiParts(raw);
+    if (parts.length < 2) return false;
+    parts.forEach(function (p) { dkIntentRemember(p); });
+    var chain = Promise.resolve([]);
+    parts.forEach(function (part) {
+      chain = chain.then(function (sections) {
+        return dkMultiRunPart(part, raw, parts).then(function (section) { sections.push(section); return sections; });
+      });
+    });
+    chain.then(function (sections) {
+      var actions = [];
+      sections.forEach(function (s) { (s.actions || []).forEach(function (a) { if (actions.length < 6) actions.push(a); }); });
+      emit('Tôi làm đủ ' + sections.length + ' việc trong câu của bạn:\n'
+        + sections.map(function (s, i) { return (i + 1) + '. ' + s.label + ': ' + s.text; }).join('\n'), actions);
+    }).catch(function () {
+      emit('Chưa làm đủ các việc trong câu lúc này, bạn gửi lại từng việc giúp tôi nhé.', []);
+    });
+    return true;
+  }
   /* [v404] Cau kho moi len mo hinh lon phan y dinh; cau ro y dung router nhe de khong bao quota. */
   function dkIntentNeedsBig(raw) {
     var t = norm(raw);
     if (!t || t.length < 4) return false;
+    if (dkMultiParts(raw).length >= 2) return false;
     var hit = dkIntentClassify(raw);
     if (hit && hit.score >= 3 && !hit.ambiguous) return false;
     if (hit && (hit.ambiguous || hit.score <= 2)) return true;
@@ -556,6 +714,20 @@
       if (window.dkGuestRequireLogin) window.dkGuestRequireLogin('Trợ lý AI và Lumi');
       return true;
     }
+    if (/(doc so|so cua)/.test(t) && /(goi|dien)/.test(t)) {
+      var whoBoth = (t.match(/(?:doc so|so)(?: cua)? (.+?)(?:,| roi| va| xong|$)/) || [])[1] || '';
+      whoBoth = whoBoth.replace(/^(cua|cho) /, '').replace(/ (tui|toi)$/, '').trim();
+      var foundBoth = whoBoth && window.dkConn && window.dkConn.findSaved ? window.dkConn.findSaved(whoBoth) : [];
+      if (foundBoth.length === 1) {
+        var cBoth = foundBoth[0];
+        emit('Số của ' + cBoth.name + ' là ' + cBoth.tel + '. Gọi ' + cBoth.name + ' luôn không?', [
+          { label:'Có, mở tab gọi', run:function () { if (window.dkConn) window.dkConn.openCallSheet(cBoth); } },
+          { label:'Không', run:function () { emit('Đã hủy gọi.', []); } }
+        ]);
+        return true;
+      }
+    }
+    if (dkMultiIntent(raw, emit)) return true;
     var guide = incidentGuide(t);
     if (guide) {
       emit(guide, [
@@ -675,7 +847,7 @@
       return 'Bạn dừng xe ngay nơi an toàn, tắt máy, mọi người ra khỏi xe và tránh xa xe. Gọi 114 cứu hỏa nếu cháy thật. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
     if (/(thung lop|no lop|xep lop|vo lop)/.test(t))
       return safe + 'Đặt biển cảnh báo sau xe rồi mới thay lốp dự phòng, hoặc gọi cứu hộ nếu không thay được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
-    if (/(het xang|het dien|het pin xe)/.test(t))
+    if (/(^het xang|het xang roi|het sach xang|het dien|het pin xe)/.test(t))
       return safe + 'Bạn tìm cây xăng hoặc trạm sạc gần nhất, hoặc gọi cứu hộ kéo xe nếu không đi tiếp được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
     if (/(xe hong|hong xe|chet may|khong no may|de khong no|xe khong chay|ngap nuoc|sa lay|mac ket tren duong|su co tren duong|gap su co|bi .+ tren duong|tren duong bi)/.test(t))
       return safe + 'Đặt biển cảnh báo sau xe và gọi cứu hộ nếu xe không chạy tiếp được. Bạn muốn tôi bật SOS hay mở danh bạ gọi người thân?';
@@ -693,6 +865,7 @@
       if (kind === 'read_news' && state.items.length) { showPage(false); setText('Chọn tin muốn nghe, hoặc nói xem thêm.'); listenCommand(); return; }
       setText('Đã hủy.'); speak('Đã hủy.', listenCommand); return;
     }
+    if (kind === 'multi_action') { if (data && data.run) data.run(); return; }
     if (kind === 'read_news') { playItem(data && data.item); return; }
     if (kind === 'contact_number_reveal') { replySpeak('Số của ' + data.name + ' là ' + data.phone + '.'); return; }
     if (kind === 'tool_enable') {
@@ -1257,7 +1430,7 @@
   function parseCalendarCreate(raw, nowIn) {
     var words = String(raw || '').trim().split(/\s+/).filter(Boolean);
     var nw = words.map(function (w) { return norm(w); });
-    var triggers = [['tao', 'lich'], ['them', 'lich'], ['dat', 'lich'], ['nhac', 'lich'], ['nhac', 'toi']];
+    var triggers = [['tao', 'lich'], ['them', 'lich'], ['dat', 'lich'], ['nhac', 'lich'], ['nhac', 'toi'], ['nhac', 'tui']];
     var at = -1;
     for (var i = 0; i + 1 < nw.length; i++) {
       for (var j = 0; j < triggers.length; j++) {
@@ -1288,7 +1461,7 @@
     } else if (/ ngay mot /.test(flat)) day.setDate(day.getDate() + 2);
     else if (/ ngay mai /.test(flat) || / mai /.test(' ' + afterTime + ' ')) day.setDate(day.getDate() + 1);
     else if (/ tuan sau /.test(flat)) day.setDate(day.getDate() + 7);
-    var dropSeq = [['toi', 'nay'], ['hom', 'nay'], ['sang', 'nay'], ['chieu', 'nay'], ['ngay', 'mai'], ['ngay', 'mot'], ['tuan', 'sau'], ['vao', 'luc']];
+    var dropSeq = [['toi', 'nay'], ['hom', 'nay'], ['sang', 'nay'], ['chieu', 'nay'], ['ngay', 'mai'], ['sang', 'mai'], ['chieu', 'mai'], ['toi', 'mai'], ['ngay', 'mot'], ['tuan', 'sau'], ['vao', 'luc']];
     var kept = [];
     for (var k = at; k < words.length; k++) {
       var seq = false;
@@ -1985,6 +2158,13 @@
       askConfirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?');
       return;
     }
+    if (dkMultiIntent(raw, function (msg, actions) {
+      var confirmAction = (actions || []).filter(function (a) { return /^Có/.test(a.label); })[0];
+      if (confirmAction) {
+        setTitle('Lumi'); setText(msg);
+        askConfirm('multi_action', msg, { run: confirmAction.run }, { confirm: confirmAction.label, cancel: 'Không' });
+      } else replySpeak(msg);
+    })) return;
     var guide = incidentGuide(t);
     if (guide) {
       askConfirm('incident', guide, null, { confirm: 'Bật SOS', alt: 'Mở danh bạ', cancel: 'Không cần' });

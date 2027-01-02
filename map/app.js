@@ -20752,6 +20752,46 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     await aiNavigateWith(hit, (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving', null);
     return { found: true, name: hit.name };
   };
+  /* [v405] Cau chi duong co diem di, loai xe va tai trong phai giu du ca ba khi tinh tuyen. */
+  window.dkLumiNavigateRoute = async function (text) {
+    var t = String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+    var vehicle = /xe tai/.test(t) ? 'truck' : /xe buyt/.test(t) ? 'bus' : /xe may/.test(t) ? 'motorcycle' : /di bo/.test(t) ? 'walking' : /xe dap/.test(t) ? 'bicycle' : null;
+    var weightM = t.match(/xe tai\s+(\d+(?:[.,]\d+)?)\s*tan/);
+    var specs = weightM ? { weight: Number(weightM[1].replace(',', '.')) } : null;
+    var clean = function (s) {
+      var out = String(s || '').replace(/\s+(xe tai|xe may|o to|xe buyt|di bo|xe dap|xa ko|xa khong|bang goi|ne deo|ne cho).*$/, '');
+      var filler = /^(e|mai|tui|toi|chi duong|dan duong|tim duong|chay|di bo|di|tu|ve|bo)\s+/;
+      while (filler.test(out)) out = out.replace(filler, '');
+      return out.replace(/\s+(a|nha|nhe|giup|gium|luon)$/, '').trim();
+    };
+    var pair = t.match(/(?:chay|di|tu)?\s*([a-z0-9 ]+?)\s+(?:len|toi|den|ve)\s+([a-z0-9 ]+?)(?:\s+xe tai|\s+xe may|\s+o to|\s+xe buyt|,|$)/);
+    var fromName = pair ? clean(pair[1]) : '';
+    var destName = pair ? clean(pair[2]) : '';
+    if (/ve nha/.test(t)) destName = 'nhà';
+    if (/ve cong ty/.test(t)) destName = 'công ty';
+    if (!destName) {
+      var dest = aiExtractNavDest(text);
+      if (!dest) return null;
+      destName = dest;
+    }
+    if (fromName && /(chi duong|dan duong|tim duong|troi|mua|gia vang|ne deo|cam tai)/.test(fromName)) fromName = '';
+    var destHit = await aiFindNavHit(destName);
+    if (!destHit) return { found: false, dest: destName };
+    var fromHit = null;
+    if (fromName && fromName.length >= 2 && fromName !== destName) {
+      fromHit = await aiFindNavHit(fromName).catch(function () { return null; });
+      if (fromHit) {
+        try {
+          startPoint = { lat: fromHit.lat, lng: fromHit.lng, name: fromHit.name };
+          var e0 = document.getElementById('dirInputStart'); if (e0) e0.value = fromHit.name;
+        } catch (e) {}
+      }
+    }
+    aiSpeakThisTurn = false;
+    await aiNavigateWith(destHit, vehicle || (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving', specs);
+    var vlabel = vehicle === 'truck' ? ('xe tải' + (specs ? ' ' + specs.weight + ' tấn' : '')) : vehicle === 'walking' ? 'đi bộ' : null;
+    return { found: true, name: destHit.name, from: fromHit ? fromHit.name : '', vehicle: vlabel };
+  };
   /* [v350] Doi tuyen mo danh sach tuyen thay the san co de nguoi dung chon, khong tu doi khi dang lai. */
   window.dkLumiChangeRoute = function () {
     try {
