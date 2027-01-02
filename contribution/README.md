@@ -8,8 +8,6 @@
 - Overture Maps Foundation — dữ liệu địa điểm và tòa nhà mở.
 - Mapillary — ảnh đường phố và dữ liệu hình ảnh, giấy phép CC BY-SA.
 - Wikipedia / Wikimedia Foundation — thông tin và hình ảnh địa điểm, giấy phép CC BY-SA.
-- VAIS-1000 — dữ liệu giọng tiếng Việt, giấy phép CC BY 4.0.
-- Hi-Fi TTS — dữ liệu/model nền cho giọng đọc, giấy phép CC BY 4.0.
 - Font Awesome Free — biểu tượng giao diện, giấy phép CC BY 4.0.
 
 ## Thư viện mã nguồn mở
@@ -17,10 +15,6 @@
 - MapLibre — thư viện hiển thị bản đồ.
 - Turf.js — tính toán địa lý.
 - ONNX Runtime — chạy model nhận diện trên thiết bị.
-- Piper — giọng đọc trên thiết bị.
-- Sherpa-onnx — runtime giọng đọc trên thiết bị.
-- eSpeak NG — chuyển chữ thành âm vị.
-- DongLao-TTS — giọng đọc tiếng Việt.
 - WebRTC — kết nối âm thanh/video trực tiếp.
 
 ## Lưu ý thương hiệu
