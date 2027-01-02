@@ -3496,15 +3496,16 @@ window.flyToNearbyPlace = function(lat, lon, name) {
 /* ========== TOAST & HELPERS ========== */
 function showCustomToast(message, type = 'info') {
   /* [v377] Thieu khoa error lam nen toast trong suot, chu trang tren nen trang khong doc duoc. */
-  const colors = { success: 'linear-gradient(135deg, #10b981, #059669)', danger: 'linear-gradient(135deg, #ef4444, #b91c1c)', error: 'linear-gradient(135deg, #ef4444, #b91c1c)', warning: 'linear-gradient(135deg, #f59e0b, #d97706)', info: 'linear-gradient(135deg, #3b82f6, #2563eb)' };
+  const colors = { success: 'linear-gradient(135deg, #047857, #065f46)', danger: 'linear-gradient(135deg, #dc2626, #991b1b)', error: 'linear-gradient(135deg, #dc2626, #991b1b)', warning: 'linear-gradient(135deg, #fbbf24, #f59e0b)', info: 'linear-gradient(135deg, #2563eb, #1d4ed8)' };
+  const textColors = { warning: '#3f2a00' };
   const icons = { success: 'fa-check-circle', danger: 'fa-exclamation-triangle', error: 'fa-exclamation-triangle', warning: 'fa-exclamation-circle', info: 'fa-info-circle' };
   const toast = document.createElement('div');
-  toast.style.cssText = `position:fixed;top:calc(80px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-20px);background:${colors[type] || colors.info};color:white;padding:14px 20px;border-radius:12px;font-weight:700;font-size:0.9rem;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;opacity:0;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);pointer-events:none;max-width:90vw;text-align:center;`;
-  toast.innerHTML = `${dkFaSvg(icons[type] || icons.info, 'font-size:1.2rem;')}<span>${message}</span>`;
+  toast.style.cssText = `position:fixed;top:calc(80px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-20px);background:${colors[type] || colors.info};color:${textColors[type] || 'white'};padding:14px 20px;border-radius:12px;font-weight:700;font-size:0.9rem;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,0.3);display:flex;align-items:center;gap:10px;opacity:0;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);pointer-events:none;max-width:90vw;text-align:center;`;
+  toast.innerHTML = `${dkFaSvg(icons[type] || icons.info, 'font-size:1.2rem;flex:none;')}<span>${escapeHtml(message)}</span>`;
   document.body.appendChild(toast);
   requestAnimationFrame(() => { toast.style.opacity = '1'; toast.style.transform = 'translateX(-50%) translateY(0)'; });
   if (navigator.vibrate) navigator.vibrate(50);
-  setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(-50%) translateY(-20px)'; setTimeout(() => toast.remove(), 300); }, 4000);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(-50%) translateY(-20px)'; setTimeout(() => toast.remove(), 300); }, Math.min(12000, Math.max(4000, String(message || '').length * 55)));
 }
 function createTouchMarkerElement() {
   const el = document.createElement('div');
@@ -20742,18 +20743,47 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
       return lc.action;
     } catch (e) { window._dkLumiSink = null; return null; }
   };
+  /* [v406] Ten thanh pho tran phai ve trung tam, khong khop dia diem thuong mai chua ten do. */
+  var DK_CITY_CENTERS = {
+    'da lat': ['Đà Lạt', 11.9404, 108.4583], 'bien hoa': ['Biên Hòa', 10.9575, 106.8427],
+    'bao loc': ['Bảo Lộc', 11.5475, 107.8077], 'ha noi': ['Hà Nội', 21.0278, 105.8342],
+    'ho chi minh': ['TP. Hồ Chí Minh', 10.7769, 106.7009], 'sai gon': ['TP. Hồ Chí Minh', 10.7769, 106.7009],
+    'da nang': ['Đà Nẵng', 16.0544, 108.2022], 'hue': ['Huế', 16.4637, 107.5909],
+    'nha trang': ['Nha Trang', 12.2388, 109.1967], 'can tho': ['Cần Thơ', 10.0452, 105.7469],
+    'hai phong': ['Hải Phòng', 20.8449, 106.6881], 'vung tau': ['Vũng Tàu', 10.4114, 107.1362],
+    'phan thiet': ['Phan Thiết', 10.9289, 108.1023], 'quy nhon': ['Quy Nhơn', 13.7563, 109.2297],
+    'buon ma thuot': ['Buôn Ma Thuột', 12.6662, 108.0500], 'pleiku': ['Pleiku', 13.9833, 108.0000],
+    'dong nai': ['Đồng Nai', 10.9575, 106.8427], 'lam dong': ['Lâm Đồng', 11.9404, 108.4583],
+    'binh duong': ['Bình Dương', 11.3254, 106.4770], 'khanh hoa': ['Khánh Hòa', 12.2388, 109.1967],
+    'quang ninh': ['Quảng Ninh', 20.9101, 107.1839], 'nghe an': ['Nghệ An', 18.6796, 105.6813],
+    'thanh hoa': ['Thanh Hóa', 19.8067, 105.7852], 'dak lak': ['Đắk Lắk', 12.6662, 108.0500],
+    'gia lai': ['Gia Lai', 13.9833, 108.0000], 'an giang': ['An Giang', 10.5216, 105.1259],
+    'kien giang': ['Kiên Giang', 10.0125, 105.0809], 'ca mau': ['Cà Mau', 9.1769, 105.1524]
+  };
+  function dkCityCenterHit(name) {
+    var key = aiNormName(name).replace(/^(thanh pho|tp|tinh) /, '').trim();
+    var c = DK_CITY_CENTERS[key];
+    return c ? { name: c[0], lat: c[1], lng: c[2], cityCenter: true } : null;
+  }
+  window.dkCityCenterHit = dkCityCenterHit;
+  function dkRouteConfirmed(opts) {
+    return !!(opts && opts.confirmed) || document.body.classList.contains('navigating') || document.body.classList.contains('google-nav');
+  }
   /* [v350] Lumi dan duong bang cung duong tim diem den cua tro ly AI de khong lech ket qua tim kiem. */
-  window.dkLumiNavigate = async function (text) {
-    var dest = aiExtractNavDest(text);
+  window.dkLumiNavigate = async function (text, opts) {
+    var dest = (window.dkExplicitRouteDest && window.dkExplicitRouteDest(text)) || aiExtractNavDest(text);
     if (!dest) return null;
+    if (!dkRouteConfirmed(opts)) return { found: false, needsConfirm: true, dest: dest };
     var hit = await aiFindNavHit(dest);
     if (!hit) return { found: false, dest: dest };
     aiSpeakThisTurn = false;
     await aiNavigateWith(hit, (typeof currentVehicleMode !== 'undefined' && currentVehicleMode) || 'driving', null);
     return { found: true, name: hit.name };
   };
+  window.dkLumiNavigateConfirmed = function (text) { return window.dkLumiNavigate(text, { confirmed: true }); };
   /* [v405] Cau chi duong co diem di, loai xe va tai trong phai giu du ca ba khi tinh tuyen. */
-  window.dkLumiNavigateRoute = async function (text) {
+  window.dkLumiNavigateRoute = async function (text, opts) {
+    if (!dkRouteConfirmed(opts)) return { found: false, needsConfirm: true, dest: (window.dkExplicitRouteDest && window.dkExplicitRouteDest(text)) || '' };
     var t = String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
     var vehicle = /xe tai/.test(t) ? 'truck' : /xe buyt/.test(t) ? 'bus' : /xe may/.test(t) ? 'motorcycle' : /di bo/.test(t) ? 'walking' : /xe dap/.test(t) ? 'bicycle' : null;
     var weightM = t.match(/xe tai\s+(\d+(?:[.,]\d+)?)\s*tan/);
@@ -21493,6 +21523,10 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   // moi (hoi xe truoc) dung chung: POI cong dong truoc, roi apiSearch
   // (TomTom) khong bias GPS, cham diem ten khop. Tra hit {lat,lng,name} hoac null.
   async function aiFindNavHit(destName){
+    const coordsHit = (typeof parseCoordsText === 'function') ? parseCoordsText(destName) : null;
+    if (coordsHit) return { lat: coordsHit.lat, lng: coordsHit.lng, name: 'Tọa độ ' + coordsHit.lat + ', ' + coordsHit.lng };
+    const cityHit = dkCityCenterHit(destName);
+    if (cityHit) return { lat: cityHit.lat, lng: cityHit.lng, name: 'Trung tâm ' + cityHit.name, cityCenter: true };
     let lat = null, lng = null;
     try{
       if (typeof lastUserPos !== 'undefined' && lastUserPos && lastUserPos.lat){ lat = lastUserPos.lat; lng = lastUserPos.lng; }
@@ -21691,6 +21725,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
   async function aiResolveNavDest(destText){
     const c = (typeof parseCoordsText === 'function') ? parseCoordsText(destText) : null;
     if (c) return { kind: 'coords', dest: { name: 'Tọa độ ' + c.lat.toFixed(5) + ', ' + c.lng.toFixed(5), lat: c.lat, lng: c.lng } };
+    const cityHit = dkCityCenterHit(destText);
+    if (cityHit) return { kind: 'specific', dest: { name: 'Trung tâm ' + cityHit.name, lat: cityHit.lat, lng: cityHit.lng } };
     const [hit, verdict] = await Promise.all([
       aiFindNavHit(destText).catch(() => null),
       aiClassifyDest(destText).catch(() => null),
@@ -22403,7 +22439,8 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // ten dia diem qua dai > 50 ky tu thi khong phai ten cho that).
     if (!opts.isRetry){
       let navDest = null;
-      const _navLike = !!aiExtractNavDest(userText) || (!aiIsQuestion(userText) && userText.length <= 80 && /(đi|đến|tới|về|qua|di|den|toi|ve|qua)\s/i.test(userText));
+      const _explicitDest = window.dkExplicitRouteDest ? window.dkExplicitRouteDest(userText) : null;
+      const _navLike = !!_explicitDest;
       try{
         if (_navLike) {
           aiSetTypingLabel(_pre && _pre.typing, 'Đang phân loại…');
@@ -22411,10 +22448,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
           if (u && u.intent === 'nav') navDest = u.dest;
         }
       }catch(e){}
-      if (!navDest && !aiIsQuestion(userText)){
-        const d = aiExtractNavDest(userText);
-        if (d && d.length <= 50) navDest = d;
-      }
+      if (!navDest && _explicitDest) navDest = _explicitDest;
       if (navDest){
         aiBusy = true;
         const sendBtn = aiEl('aiSendBtn');
@@ -22745,7 +22779,7 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         try{
           const planDest = aiExtractPlanDest(userText);
           if (planDest){
-            const navReply = await aiDoNavigate(planDest);
+            const navReply = 'Tôi chưa mở chỉ đường trong câu kế hoạch này. Khi nào muốn đi, bạn nói rõ “Chỉ đường đến [địa điểm cụ thể]” rồi xác nhận Có thì tôi mới làm.';
             aiAddMsg('ai', navReply, 'Đường Việt');
             aiMaybeSpeakReply(navReply);
             aiHistory.push({ role: 'assistant', content: navReply });
@@ -22996,7 +23030,14 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
         return;
       }
       aiLocalUserMsg(userText);
-      aiNavigateWith({ lat: p.lat, lng: p.lng, name: p.address || label }, (typeof currentVehicleMode !== 'undefined' ? currentVehicleMode : 'car'), null);
+      if (document.body.classList.contains('navigating') || document.body.classList.contains('google-nav')) {
+        aiNavigateWith({ lat: p.lat, lng: p.lng, name: p.address || label }, (typeof currentVehicleMode !== 'undefined' ? currentVehicleMode : 'car'), null);
+      } else {
+        aiLocalActions('Chỉ đường đến ' + label + ' phải không?', [
+          { label: 'Có, chỉ đường', run: function () { aiNavigateWith({ lat: p.lat, lng: p.lng, name: p.address || label }, (typeof currentVehicleMode !== 'undefined' ? currentVehicleMode : 'car'), null); } },
+          { label: 'Không', run: function () { aiLocalReply('Đã hủy, tôi không mở chỉ đường.'); } }
+        ]);
+      }
       return;
     }
     if (act === 'nearby'){
@@ -23314,10 +23355,12 @@ try{ window.dk360 = { setMode: dk360SetMode, toggle: dk360Toggle, jumpTo: dk360J
     // thi chi cho phep lenh ban do an toan, con lai de aiAsk xu ly cau tra loi.
     try{
       /* [v379] Danh ba va trang thai tat cong cu phai chan truoc lenh cuc bo/AI de chat khong dung du lieu da huy. */
-      var _dkIntentOut = [];
-      if (window.dkLumiTextIntent && window.dkLumiTextIntent(text, function(reply, actions){ _dkIntentOut.push([reply, actions]); })) {
-        aiLocalUserMsg(text);
-        _dkIntentOut.forEach(function(out){ aiLocalActions(out[0], out[1]); });
+      var _dkIntentUserShown = false;
+      if (window.dkLumiTextIntent && window.dkLumiTextIntent(text, function(reply, actions){
+        if (!_dkIntentUserShown) { aiLocalUserMsg(text); _dkIntentUserShown = true; }
+        aiLocalActions(reply, actions);
+      })) {
+        if (!_dkIntentUserShown) aiLocalUserMsg(text);
         return;
       }
       if (/(^|\s)(tc|tài nguyên|tai nguyen|hạn mức|han muc)(\s|$|\?)/i.test(text)) window._dkTcTopic = true;

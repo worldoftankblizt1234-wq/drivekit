@@ -57,6 +57,42 @@
   function navigating() {
     return document.body.classList.contains('navigating') || document.body.classList.contains('google-nav');
   }
+  /* [v406] Chi vao luong chi duong khi cau lenh neu ro diem den cu the, de cau ke hoach khong tu bat man tuyen. */
+  function dkExplicitRouteDest(raw) {
+    var text = String(raw || '').trim();
+    var m = text.match(/^(?:ê|e|này|nay|làm ơn|lam on|giúp tôi|giup toi|hãy|hay)?[\s,]*?(?:chỉ đường|chi duong|dẫn đường|dan duong)\s+(?:đến|den|tới|toi)\s+(.+)$/i);
+    if (!m) return null;
+    var dest = m[1].trim().replace(/\s+(nhé|nhe|nha|giùm|gium|giúp|giup)[!.?]*$/i, '').replace(/[!.?]+$/, '').trim();
+    var coords = /^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(dest);
+    if (!dest || dest.length > 80 || (!coords && /[,;]/.test(dest))) return null;
+    if (/(\bcoi\b|\bxem\b|gia vang|thoi tiet|mua|tin tuc)/i.test(norm(dest))) return null;
+    return dest;
+  }
+  window.dkExplicitRouteDest = dkExplicitRouteDest;
+  function dkRouteDestLabel(dest) {
+    if (/^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(dest)) return 'tọa độ ' + dest;
+    var hit = window.dkCityCenterHit ? window.dkCityCenterHit(dest) : null;
+    return hit ? 'trung tâm ' + hit.name : dest;
+  }
+  function dkRunConfirmedRoute(raw) {
+    var run = window.dkLumiNavigateConfirmed || window.dkLumiNavigate;
+    if (!run) return Promise.resolve(null);
+    return Promise.resolve(run(raw, { confirmed: true }));
+  }
+  function dkRouteConfirm(raw, emit) {
+    var dest = dkExplicitRouteDest(raw);
+    if (!dest) return false;
+    emit('Chỉ đường đến ' + dkRouteDestLabel(dest) + ' phải không?', [
+      { label: 'Có, chỉ đường', run: function () {
+          dkRunConfirmedRoute(raw).then(function (r) {
+            if (!r || !r.found) emit('Chưa tìm thấy ' + dkRouteDestLabel(dest) + ' trên bản đồ, bạn nói tên cụ thể hơn nhé.', []);
+            else emit('Đã mở chỉ đường đến ' + (r.name || dkRouteDestLabel(dest)) + ', bạn xem tuyến rồi bấm Bắt đầu.', []);
+          }).catch(function () { emit('Chưa mở được chỉ đường lúc này, bạn thử lại sau nhé.', []); });
+        } },
+      { label: 'Không', run: function () { emit('Đã hủy, tôi không mở chỉ đường.', []); } }
+    ]);
+    return true;
+  }
   function setWave(mode) {
     if (!ui) return;
     ui.box.classList.remove('dk-lumi-listening', 'dk-lumi-speaking', 'dk-lumi-thinking');
@@ -603,7 +639,7 @@
         var actions = [];
         (d.items || []).filter(function (it) { return it.lat != null && it.lng != null; }).slice(0, 1).forEach(function (it) {
           actions.push({ label: 'Dẫn đường: ' + String(it.title || '').slice(0, 36), run: function () {
-            if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + it.title);
+            if (window.dkLumiNavigate) window.dkLumiNavigate('chỉ đường đến ' + it.title, { confirmed: true });
           } });
         });
         return { label: part.label, text: window.dkMcpAnswerText ? window.dkMcpAnswerText(d, query) : (d.spoken || 'Đã có kết quả.'), actions: actions };
@@ -623,16 +659,9 @@
       }).catch(function () { return { label: part.label, text: 'Chưa tải được tin lúc này.', actions: [] }; });
     }
     if (part.id === 'routing') {
-      var hasPlaces = parts.some(function (p) { return p.id === 'places'; });
-      if (hasPlaces && !/(ve nha|ve cong ty|bien hoa|da lat|cho ben thanh)/.test(t)) {
-        return Promise.resolve({ label: part.label, text: 'Bạn bấm nút dẫn đường ở phần địa điểm bên dưới để chạy tới nơi gần nhất.', actions: [] });
-      }
-      var nav = window.dkLumiNavigateRoute ? window.dkLumiNavigateRoute(raw) : (window.dkLumiNavigate ? window.dkLumiNavigate(part.clause) : Promise.resolve(null));
-      return Promise.resolve(nav).then(function (r) {
-        if (!r) return { label: part.label, text: 'Chưa tách được điểm đi và điểm đến, bạn nói rõ hai nơi nhé.', actions: [] };
-        if (!r.found) return { label: part.label, text: 'Chưa tìm thấy ' + (r.dest || 'điểm đến') + ' trên bản đồ.', actions: [] };
-        return { label: part.label, text: 'Đã hiện tuyến ' + (r.from ? 'từ ' + r.from + ' ' : '') + 'tới ' + r.name + (r.vehicle ? ' bằng ' + r.vehicle : '') + ' trên bản đồ, bạn xem tuyến rồi bấm Bắt đầu.', actions: [] };
-      }).catch(function () { return { label: part.label, text: 'Chưa tìm được đường lúc này, bạn thử lại sau nhé.', actions: [] }; });
+      var plan = '';
+      if (/bien hoa/.test(t) && /da lat/.test(t)) plan = 'Tôi ghi nhận kế hoạch Biên Hòa đi Đà Lạt' + (/xe tai\s*5\s*tan/.test(t) ? ' bằng xe tải 5 tấn' : '') + (/cam tai/.test(t) ? ', tránh đèo cấm tải' : '') + '. ';
+      return Promise.resolve({ label: part.label, text: plan + 'Tôi chưa tính và chưa mở chỉ đường trong câu kế hoạch này. Khi nào muốn đi, bạn nói rõ “Chỉ đường đến [địa điểm cụ thể]” rồi xác nhận Có thì tôi mới làm.', actions: [] });
     }
     if (part.id === 'offline') {
       return Promise.resolve({ label: part.label, text: 'Bạn bấm mở gói ngoại tuyến để tải tỉnh cần dùng khi không có mạng.',
@@ -727,7 +756,12 @@
         return true;
       }
     }
+    if (!navigating() && dkRouteConfirm(raw, emit)) return true;
     if (dkMultiIntent(raw, emit)) return true;
+    if (!navigating() && /(chi duong|dan duong)/.test(t)) {
+      emit('Tôi chưa mở chỉ đường. Khi nào muốn đi, bạn nói rõ “Chỉ đường đến [địa điểm cụ thể]” hoặc “Chỉ đường đến [tọa độ cụ thể]”, tôi sẽ hỏi xác nhận trước khi làm.', []);
+      return true;
+    }
     var guide = incidentGuide(t);
     if (guide) {
       emit(guide, [
@@ -1260,7 +1294,7 @@
     if (!action) return;
     if (action.lat != null && action.lng != null && !action.url) {
       closeLumi();
-      if (window.dkLumiNavigate) window.dkLumiNavigate('dẫn đường tới ' + (action.routeLabel || action.label || 'điểm đã chọn'));
+      if (window.dkLumiNavigate) window.dkLumiNavigate('chỉ đường đến ' + (action.routeLabel || action.label || 'điểm đã chọn'), { confirmed: true });
       return;
     }
     var url = action.url || action.fallbackUrl || '';
@@ -2158,6 +2192,16 @@
       askConfirm('sos', 'Bạn có muốn tôi phát SOS kèm vị trí của bạn không?');
       return;
     }
+    if (!navigating() && dkExplicitRouteDest(raw)) {
+      var routeDest = dkExplicitRouteDest(raw);
+      askConfirm('multi_action', 'Chỉ đường đến ' + dkRouteDestLabel(routeDest) + ' phải không?', { run: function () {
+        dkRunConfirmedRoute(raw).then(function (r) {
+          if (!r || !r.found) replySpeak('Chưa tìm thấy ' + dkRouteDestLabel(routeDest) + ' trên bản đồ, bạn nói tên cụ thể hơn nhé.');
+          else { setTitle('Lumi'); setText('Đã mở chỉ đường đến ' + (r.name || dkRouteDestLabel(routeDest)) + '.'); speak('Đã mở chỉ đường đến ' + (r.name || dkRouteDestLabel(routeDest)) + ', bạn xem tuyến rồi bấm Bắt đầu.', closeLumi); }
+        }).catch(function () { replySpeak('Chưa mở được chỉ đường lúc này, bạn thử lại sau nhé.'); });
+      } }, { confirm: 'Có, chỉ đường', cancel: 'Không' });
+      return;
+    }
     if (dkMultiIntent(raw, function (msg, actions) {
       var confirmAction = (actions || []).filter(function (a) { return /^Có/.test(a.label); })[0];
       if (confirmAction) {
@@ -2252,6 +2296,15 @@
       return;
     }
     if (handleMcpIntent(raw, t)) return;
+    if (!navigating() && /(^| )(ve nha|ve cong ty)( |$)/.test(t) && window.dkLumiLocalCommand) {
+      var homeLabel = /ve cong ty/.test(t) ? 'Công ty' : 'Nhà riêng';
+      askConfirm('multi_action', 'Chỉ đường đến ' + homeLabel + ' phải không?', { run: function () {
+        var repliedHome = false;
+        var actHome = window.dkLumiLocalCommand(raw, function (reply) { repliedHome = true; replySpeak(reply); });
+        if (actHome && !repliedHome) { setTitle('Lumi'); setText('Đang chỉ đường đến ' + homeLabel + '.'); speak('Đang chỉ đường đến ' + homeLabel + ', bạn xem tuyến rồi bấm Bắt đầu.', closeLumi); }
+      } }, { confirm: 'Có, chỉ đường', cancel: 'Không' });
+      return;
+    }
     /* [v350] Lenh tren may chay truoc de khong tru TC; chi cau ngoai he thong moi qua AI. */
     if (window.dkLumiLocalCommand) {
       var replied = false;
@@ -2264,14 +2317,8 @@
         return;
       }
     }
-    if (/(chi duong|dan duong|tim duong|di den|di toi|dua toi|cho toi den|cho toi toi)/.test(t) && window.dkLumiNavigate) {
-      setTitle('Lumi'); setText('Đang tìm nơi bạn muốn tới…'); setWave('thinking');
-      window.dkLumiNavigate(raw).then(function (r) {
-        if (!r) { aiAsk(raw); return; }
-        if (!r.found) { replySpeak('Tôi chưa tìm thấy ' + r.dest + ' trên bản đồ. Bạn nói tên cụ thể hơn nhé.'); return; }
-        setTitle('Lumi'); setText('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.');
-        speak('Đã tìm thấy ' + r.name + ', tuyến đang hiện trên bản đồ. Bấm Bắt đầu để dẫn đường.', closeLumi);
-      }).catch(function () { replySpeak('Chưa tìm được đường lúc này, bạn thử lại sau nhé.'); });
+    if (!navigating() && /(chi duong|dan duong)/.test(t)) {
+      replySpeak('Tôi chưa mở chỉ đường. Khi nào muốn đi, bạn nói rõ Chỉ đường đến một địa điểm cụ thể hoặc tọa độ cụ thể, tôi sẽ hỏi xác nhận trước khi làm.');
       return;
     }
     if (/(^| )(mo|bat|kich hoat|vao|chuyen sang|su dung)( |$)/.test(t) && (t.indexOf('tinh nang') >= 0 || t.indexOf('che do') >= 0 || /(^| )(mo|bat) .+ len$/.test(t))) {
