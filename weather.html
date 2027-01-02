@@ -429,7 +429,9 @@ async function fetchMet(){
     if (cached && cached.exp > Date.now() && cached.data) return cached.data;
   } catch (e) {}
   var r = null;
-  try { r = await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/functions/v1/dk-gate?type=met&lat=' + la + '&lon=' + lo); if (!r.ok) r = null; } catch (e) { r = null; }
+  // [v116] Netlify dem CDN truoc, het hoac loi moi lui ve cong Supabase roi MET truc tiep.
+  try { r = await fetch('https://drivekit-weather.netlify.app/.netlify/functions/met?lat=' + la + '&lon=' + lo); if (!r.ok) r = null; } catch (e) { r = null; }
+  if (!r) { try { r = await fetch('https://hbbwlcugkfbdkgmqnlsy.supabase.co/functions/v1/dk-gate?type=met&lat=' + la + '&lon=' + lo); if (!r.ok) r = null; } catch (e) { r = null; } }
   if (!r) r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + la + '&lon=' + lo);
   if (!r.ok) throw new Error('met http ' + r.status);
   var j = await r.json();
