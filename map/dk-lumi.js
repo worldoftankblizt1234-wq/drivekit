@@ -612,6 +612,15 @@
       return parts.length ? parts.join('. ') + '. Số liệu cập nhật ' + new Date(d.updated).toLocaleString('vi-VN') + '.' : 'Chưa lấy được số tài chính lúc này.';
     }).catch(function () { return 'Chưa lấy được số tài chính lúc này.'; });
   }
+  /* [v407] Y thoi tiet da ro ma phan loai may chu hong thi goi thang cong cu, de mot luot phan loai loi khong lam mat ca phan tra cuu. */
+  function dkWeatherPlace(clause, raw) {
+    var src = String(clause || raw || '');
+    var m = src.match(/(?:khúc|khuc|ở|o|tại|tai|khu vực|khu vuc)\s+(.+?)(?:\s+(?:ko|không|khong|ngày mai|ngay mai|mai|hôm nay|hom nay|thế nào|the nao)\b.*)?$/i);
+    if (m && m[1].trim().length >= 2) return m[1].replace(/[,;].*$/, '').trim();
+    var t = norm(src).replace(/\b(coi|troi|thoi tiet|du bao|co|mua|nang|nong|lanh|khong|ko|ngay mai|mai|hom nay|the nao|sao|cho|toi|biet|kiem tra|check)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.length >= 2 ? t : '';
+  }
+  window.dkWeatherPlace = dkWeatherPlace;
   function dkMcpPart(part, raw) {
     var query = part.clause;
     if (part.id === 'weather' && /\bmai\b/.test(norm(raw)) && !/\bmai\b/.test(norm(query))) query += ' ngày mai';
@@ -622,7 +631,12 @@
       if (!j || !j.ok || !tool || Number(j.confidence) < 0.55 || (want && !want.test(tool))) {
         if (part.id === 'places') { tool = 'map.nearby'; args = { query: query }; }
         else if (part.id === 'metro') { tool = 'metro.plan'; args = {}; }
-        else return { label: part.label, text: 'Chưa tra được phần này lúc này, bạn hỏi lại riêng phần ' + part.label.toLowerCase() + ' nhé.', actions: [] };
+        else if (part.id === 'weather') {
+          var place = dkWeatherPlace(part.clause, raw);
+          tool = 'weather.forecast';
+          args = { query: query, place: place, location: place, days: /\bmai\b/.test(norm(raw)) ? 2 : 1 };
+        }
+        else return { label: part.label, ok: false, text: 'Chưa tra được phần này lúc này, bạn hỏi lại riêng phần ' + part.label.toLowerCase() + ' nhé.', actions: [] };
       }
       if (tool === 'flights.search') {
         if (!args.departureDate) args.departureDate = mcpFlightDate(mcpDateAt(raw, norm(raw), 0));
@@ -633,7 +647,13 @@
         if (!args.departure) args.departure = mcpIsoDate(mcpDateAt(raw, norm(raw), 1));
         args.adults = Math.min(10, Math.max(1, Number(args.adults) || 2)); args.rooms = Math.min(5, Math.max(1, Number(args.rooms) || 1));
       }
-      return mcpPosition().then(function (pos) {
+      if (/^weather\./.test(tool || '')) {
+        var namedPlace = args.place || args.location || dkWeatherPlace(part.clause, raw);
+        if (namedPlace) { args.place = namedPlace; args.location = namedPlace; }
+        if (/\bmai\b/.test(norm(raw))) { tool = 'weather.forecast'; args.days = Math.max(2, Number(args.days) || 0); }
+      }
+      var namedWeather = /^weather\./.test(tool || '') && (args.place || args.location);
+      return (namedWeather ? Promise.resolve(null) : mcpPosition()).then(function (pos) {
         return mcpCall(tool, Object.assign({}, args, pos || {}), query);
       }).then(function (d) {
         var actions = [];
@@ -642,21 +662,21 @@
             if (window.dkLumiNavigate) window.dkLumiNavigate('chỉ đường đến ' + it.title, { confirmed: true });
           } });
         });
-        return { label: part.label, text: window.dkMcpAnswerText ? window.dkMcpAnswerText(d, query) : (d.spoken || 'Đã có kết quả.'), actions: actions };
+        return { label: part.label, ok: true, text: window.dkMcpAnswerText ? window.dkMcpAnswerText(d, query) : (d.spoken || 'Đã có kết quả.'), actions: actions };
       });
     }).catch(function (e) {
-      return { label: part.label, text: friendlyMcpError(e), actions: [] };
+      return { label: part.label, ok: false, text: friendlyMcpError(e), actions: [] };
     });
   }
   function dkMultiRunPart(part, raw, parts) {
     var t = norm(raw);
-    if (part.id === 'finance') return dkFinanceText(t).then(function (text) { return { label: part.label, text: text, actions: [] }; });
+    if (part.id === 'finance') return dkFinanceText(t).then(function (text) { return { label: part.label, ok: !/^Chưa/.test(text), text: text, actions: [] }; });
     if (part.id === 'news' || part.id === 'traffic') {
       return fetch('/api/news').then(function (r) { return r.json(); }).then(function (d) {
         var items = (d && d.items) || [];
-        return { label: part.label, text: items.length ? items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n') : 'Chưa tải được tin lúc này.',
+        return { label: part.label, ok: items.length > 0, text: items.length ? items.slice(0, 5).map(function (it, i) { return (i + 1) + '. ' + it.title; }).join('\n') : 'Chưa tải được tin lúc này.',
           actions: [{ label: 'Mở tin tức', run: function () { if (window.dkNewsOpen) window.dkNewsOpen(); } }] };
-      }).catch(function () { return { label: part.label, text: 'Chưa tải được tin lúc này.', actions: [] }; });
+      }).catch(function () { return { label: part.label, ok: false, text: 'Chưa tải được tin lúc này.', actions: [] }; });
     }
     if (part.id === 'routing') {
       var plan = '';
@@ -697,10 +717,9 @@
     chain.then(function (sections) {
       var actions = [];
       sections.forEach(function (s) { (s.actions || []).forEach(function (a) { if (actions.length < 6) actions.push(a); }); });
-      emit('Tôi làm đủ ' + sections.length + ' việc trong câu của bạn:\n'
-        + sections.map(function (s, i) { return (i + 1) + '. ' + s.label + ': ' + s.text; }).join('\n'), actions);
+      emit(sections.map(function (s, i) { return (i + 1) + '. ' + s.label + ': ' + s.text; }).join('\n'), actions);
     }).catch(function () {
-      emit('Chưa làm đủ các việc trong câu lúc này, bạn gửi lại từng việc giúp tôi nhé.', []);
+      emit('Chưa xử lý được câu này lúc này, bạn gửi lại từng việc giúp tôi nhé.', []);
     });
     return true;
   }
@@ -1313,14 +1332,28 @@
   /* [v387] Chat va Lumi dung chung router va cach tom tat ket qua MCP de hai noi tra loi cung mot kieu. */
   window.dkRouteTool = function (raw) {
     if (!window.dkIdToken) return Promise.resolve(null);
-    return Promise.resolve(window.dkIdToken()).then(function (idToken) {
-      if (!idToken) return null;
+    var attempt = function (idToken) {
       return fetch('https://map-birthday.anhminhadof123.workers.dev/api/lumi/route', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken: idToken, query: raw }),
         signal: AbortSignal.timeout(15000)
-      }).then(function (r) { return r.json().catch(function () { return null; }); });
-    }).catch(function () { return null; });
+      }).then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (r.status >= 500) { var e = new Error('route_http_' + r.status); e.code = r.status; throw e; }
+          return j;
+        });
+      });
+    };
+    return Promise.resolve(window.dkIdToken()).then(function (idToken) {
+      if (!idToken) return null;
+      return attempt(idToken).catch(function (e1) {
+        window.dkRouteToolLastError = (e1 && (e1.code || e1.name || e1.message)) || 'route_error';
+        return attempt(idToken);
+      });
+    }).catch(function (e) {
+      window.dkRouteToolLastError = (e && (e.code || e.name || e.message)) || 'route_error';
+      return null;
+    });
   };
   function dkExtractPrices(items) {
     var found = [];
