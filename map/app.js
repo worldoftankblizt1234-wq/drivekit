@@ -5881,7 +5881,7 @@ function dkFetchDataText(file) {
 async function _dkFetchDataTextInner(file) {
   const urls = [file, DK_SUPABASE_DATA + file];
   let cache = null;
-  try { cache = await caches.open('dk-data-v2'); } catch (e) {}
+  try { cache = await caches.open('dk-data-v3'); } catch (e) {}
   // pages.dev tra HTML trang chu (200) cho file du lieu khong con tren repo:
   // phai loai bo noi dung HTML, neu khong JSON.parse loi va dataset rong.
   const _isHtml = (t) => { const s = (t || '').replace(/^\s+/, ''); return s.charAt(0) === '<'; };
